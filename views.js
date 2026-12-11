@@ -23,7 +23,11 @@ const line='<div class="divider"><i></i></div>'
 const badges=list=>`<div class="tags">${list.map(s=>`<span>${esc(s)}</span>`).join('')}</div>`
 const lore=(d,h)=>`<ul>${[d.r.details?.[h.line],...d.r.traits].filter(Boolean).map(s=>`<li>${esc(s)}</li>`).join('')}</ul>`
 export const topNav=()=>button('home','Конструктор','hammer','active')+button('library','Мои герои','users-round')+button('reference','Справочник','book-open')
-export const topActions=()=>ib('dice','dices','Бросить кости')+'<i></i>'+button('new','Новый герой','plus','primary')
+export const topActions=()=>ib('dice','dices','Бросить кости')+'<i></i>'+ `
+  <a class="support" href="https://boosty.to/alvetor" target="_blank" rel="noopener noreferrer"
+     aria-label="Поддержать проект на Boosty" title="Поддержать проект на Boosty · откроется в новой вкладке">
+    <img src="./assets/support.svg" alt="" width="22" height="22"><span>Поддержать</span>
+  </a>`+button('new','Новый герой','plus','primary')
 export const introActions=()=>button('random','Случайный герой','shuffle','glass')+button('export','Экспорт','download','glass')
 export const stepNav=active=>`<div class="kicker">Этапы создания</div>${steps.map((s,i)=>`${i===8?'<hr>':''}<button data-action="step" data-value="${i}" ${i===active?'aria-current="step"':''}>${icon(icons[i],20)}${s}${i===active?icon('chevron-right',17):''}</button>`).join('')}`
 
