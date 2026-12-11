@@ -1,0 +1,289 @@
+import {classes, backgrounds, equipment} from './catalog.js'
+import {createHero, calculate, readHero, rest, dice, sign, rollStat, randomName, clamp, abilities, standard} from './rules.js'
+import * as view from './views.js'
+
+const $=id=>document.getElementById(id)
+const {icon, button, ib, esc, nameOf}=view
+const modal=$('modal')
+const prefix='forge24.v1.'
+const heroes=new Map()
+let current, h, d, timer, memoryOnly=false
+const ui={step:0,filter:0,query:'',queryFilter:'',group:'',refType:0}
+
+function toast(msg){
+  $('toast').textContent=msg
+  $('toast').classList.add('visible')
+  clearTimeout(timer)
+  timer=setTimeout(()=>$('toast').classList.remove('visible'),3200)
+}
+function save(){
+  heroes.set(current,h)
+  try {
+    localStorage.setItem(prefix+current,JSON.stringify(h))
+    localStorage.setItem(prefix+'active',current)
+    memoryOnly=false
+  } catch {memoryOnly=true}
+  $('status').innerHTML=memoryOnly?icon('cloud-off',16)+'Не сохранено · скачайте JSON':icon('cloud-check',17)+'Сохранено в браузере'
+}
+function start(){
+  try{
+    for(const k of Object.keys(localStorage)){
+      if(!k.startsWith(prefix)||!/^[a-f0-9-]{36}$/.test(k.slice(prefix.length))) continue
+      try {heroes.set(k.slice(prefix.length),readHero(JSON.parse(localStorage.getItem(k))))}
+      catch {toast('Повреждённое сохранение пропущено. Данные не удалены.')}
+    }
+    current=localStorage.getItem(prefix+'active')
+  }catch{memoryOnly=true}
+  $('nav').innerHTML=view.topNav()
+  $('actions').innerHTML=view.topActions()
+  $('tools').innerHTML=view.introActions()
+  use(heroes.has(current)?current:heroes.keys().next().value)
+}
+function use(id,hero){
+  current=id||crypto.randomUUID()
+  h=hero||heroes.get(current)||createHero()
+  ui.filter=h.race>=10?1:0
+  go(0)
+}
+function render(){
+  const scroll=$('results')?.scrollTop||0
+  const side=$('steps').scrollLeft
+  d=calculate(h)
+  $('steps').innerHTML=view.stepNav(ui.step)
+  $('steps').scrollLeft=side
+  $('editor').innerHTML=view.editor(h,d,ui)
+  $('summary').innerHTML=view.summary(h,d,ui.step)
+  if($('results')) $('results').scrollTop=scroll
+  save()
+}
+function clearSearch(){ui.query='';ui.queryFilter=''}
+function go(step){
+  modal.close()
+  ui.step=step
+  ui.group=''
+  clearSearch()
+  render()
+  window.scrollTo(0,0)
+  const active=$('steps').querySelector('[aria-current]')
+  if($('steps').scrollWidth>$('steps').clientWidth) $('steps').scrollLeft=active.offsetLeft-$('steps').offsetLeft-24
+}
+function show(title,body,wide=false){
+  modal.className=wide?'big':''
+  modal.innerHTML=`<div class="between"><h2 id="modalName">${esc(title)}</h2>${ib('close','x','Закрыть')}</div>${body}`
+  if(!modal.open) modal.showModal()
+  modal.scrollTop=0
+}
+function download(){
+  const blob=new Blob([JSON.stringify(h,null,2)],{type:'application/json'})
+  const url=URL.createObjectURL(blob)
+  const a=document.createElement('a')
+  a.href=url
+  a.download=nameOf(h).replace(/[\\/:*?"<>|]/g,'-')+'.json'
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(url),2000)
+}
+function showExport(){
+  show('Экспорт героя',`<p>${esc(nameOf(h))} · ${d.c.name} · ${h.level} ур.</p>
+    <div class="stack">${button('download','Скачать JSON','file-json','primary')}${button('print','Печать / Сохранить в PDF','printer')}${button('json','Посмотреть JSON','file-text')}</div>
+    <p>JSON сохраняет все настройки и счётчики. Для PDF выберите «Сохранить как PDF» в окне печати.</p>`)
+}
+function roll(label,sides=20,modifier=0,count=1){
+  const values=Array.from({length:count},()=>dice(sides))
+  const result=values.reduce((a,b)=>a+b,modifier)
+  show(label,`<div class="diceResult"><b>${result}</b>${count}к${sides} ${modifier?sign(modifier):''} · ${values.join(' + ')}</div>
+    ${button('reroll','Бросить ещё','dices','primary wide')}${button('dice','Другие кости','','plain wide')}`)
+  $('modal').querySelector('[data-action=reroll]').onclick=()=>roll(label,sides,modifier,count)
+}
+function activeGroup(){
+  return d.magic.groups.find(g=>g.key===ui.group)||d.magic.groups[0]
+}
+function update(key,value){
+  const [field,index]=key.split('.')
+  if(field==='filter'){ui.filter=value;render();return}
+  if(field==='world') return changeBg(backgrounds.findIndex(x=>x.source===value))
+  if(field==='queryFilter'){ui.queryFilter=value;return showResults()}
+  if(field==='choices') h.choices[index]=value
+  else if(field==='scores'){
+    if(h.mode==='standard'||h.mode==='roll'){
+      const other=h.scores.indexOf(value)
+      if(other<0)return
+      h.scores[other]=h.scores[index]
+    }
+    h.scores[index]=clamp(value,h.mode==='buy'?8:1,h.mode==='buy'?15:30)
+  }else if(field==='mode'){
+    h.mode=value
+    h.scores=value==='roll'?abilities.map(rollStat):value==='buy'?abilities.map(()=>8):value==='manual'?[...d.base]:[...standard]
+  }else if(field==='hp') h.damage=d.hp-clamp(value,0,d.hp)
+  else if(field==='goldBg') h.goldBg=value==='true'
+  else if(field==='level') h.level=clamp(value,1,20)
+  else if(field==='plus1'||field==='plus2'){
+    const other=field==='plus1'?'plus2':'plus1'
+    if(h[other]===value) h[other]=h[field]
+    h[field]=value
+  }else h[field]=value
+  render()
+}
+function changeBg(i){
+  if(h.bg===i)return
+  h.bg=i
+  h.plus1=h.plus2=-1
+  render()
+}
+function showResults(){
+  const el=$('results')
+  if(el) el.innerHTML=ui.step===6?view.shopRows(d,ui):view.spellRows(activeGroup(),ui)
+}
+function showEdit(){show('Персонаж',view.editHero(h)+button('close','Готово','check','primary wide'))}
+function changeResource(key,delta){
+  if(key==='hp'){
+    if(delta>0&&h.temp)h.temp--
+    else h.damage=clamp(h.damage+delta,0,d.hp)
+  }else{
+    const res=d.resources.find(r=>r.key===key)
+    h.spent[key]=clamp(res.max-res.left+delta,0,res.max)
+  }
+  render()
+}
+document.addEventListener('click',e=>{
+  const target=e.target.closest('button[data-action]')
+  if(!target||target.disabled) return
+  const {action,value:v}=target.dataset, i=Number(v)
+  const dialog=modal.open
+  switch(action){
+    case 'step':return go(i)
+    case 'home':return go(0)
+    case 'close':return modal.close()
+    case 'new':use(null,{...createHero(),name:''});showEdit();return
+    case 'random':use(null,createHero(true));toast('Новый герой добавлен в библиотеку');return
+    case 'library':return show('Мои герои',view.library([...heroes].reverse(),current))
+    case 'load':return use(v)
+    case 'copy':{
+      const hero=structuredClone(heroes.get(v))
+      hero.name=nameOf(hero)+' · копия'
+      return use(null,hero)
+    }
+    case 'delete':return show('Удалить героя?',`<p>«${esc(nameOf(heroes.get(v)))}» будет удалён из этого браузера.</p><div class="row">${button('confirmDelete','Удалить','trash-2','danger',v)}${button('library','Отмена')}</div>`)
+    case 'confirmDelete':
+      try{localStorage.removeItem(prefix+v)}catch{show('Ошибка','Не удалось удалить сохранение.');return}
+      heroes.delete(v)
+      if(v===current)use(heroes.keys().next().value)
+      return show('Мои герои',view.library([...heroes].reverse(),current))
+    case 'edit':return showEdit()
+    case 'portrait':return $('portrait').click()
+    case 'resetPortrait':h.portrait='';break
+    case 'rename':h.name=randomName();break
+    case 'level':h.level=clamp(h.level+i,1,20);break
+    case 'bg':return changeBg(i)
+    case 'race':if(h.race!==i){h.race=i;h.line=0}break
+    case 'job':
+      if(h.job===i)return
+      h.job=i;h.subclass=h.gear=h.order=0
+      h.plus1=h.plus2=-1
+      h.armor=h.shield='auto'
+      h.style=['fighter','paladin'].includes(classes[i].id)?'Оборона':'Стрельба'
+      h.choices=Object.fromEntries(Object.entries(h.choices).filter(([k])=>!k.startsWith('class')&&!k.startsWith('mastery')))
+      for(const k of ['cantrip','book','prepared','style']) delete h.picks[k]
+      for(const k of Object.keys(h.spent)) if(/^(r\d+|slot|hitDice)/.test(k)) delete h.spent[k]
+      break
+    case 'rollStats':h.scores=abilities.map(rollStat);break
+    case 'group':ui.group=v;clearSearch();break
+    case 'autoSpells':delete h.picks[v];clearSearch();break
+    case 'spell':{
+      const g=activeGroup(), ids=g.selected.map(s=>s.id)
+      if(ids.includes(v)) h.picks[g.key]=ids.filter(x=>x!==v)
+      else if(ids.length<g.max) h.picks[g.key]=[...ids,v]
+      break
+    }
+    case 'buy':if(equipment[i].price<=d.gold&&h.cart.length<500)h.cart.push(i);break
+    case 'removeItem':h.cart.splice(h.cart.indexOf(i),1);break
+    case 'rest':rest(h,d,v==='long');toast('Ресурсы восстановлены после отдыха');break
+    case 'spend':case 'restore':return changeResource(v,action==='spend'?1:-1)
+    case 'resource':
+      return show('Новый ресурс',`<form id="addResource"><label class="field">Название<input name="label" required maxlength="60" pattern=".*\\S.*"></label><label class="field">Максимум<input name="max" type="number" value="1" min="1" max="999" required></label><label class="field">Восстановление<select name="reset"><option value="long">Долгий отдых</option><option value="short">Короткий отдых</option></select></label><button class="primary wide">Добавить</button></form>`)
+    case 'dropResource':
+      h.resources.splice(i,1)
+      for(let j=i;j<h.resources.length;j++)h.spent['custom'+j]=h.spent['custom'+(j+1)]||0
+      delete h.spent['custom'+h.resources.length]
+      break
+    case 'test':return roll(abilities[i],20,d.mods[i])
+    case 'skill':return roll(v,20,d.skillBonus[v])
+    case 'saveRoll':return roll('Спасбросок · '+abilities[i],20,d.saves[i])
+    case 'dice':
+      return show('Бросок костей',`<div class="fields"><label class="field">Количество<input id="count" type="number" min="1" max="50" value="1"></label><label class="field">Модификатор<input id="mod" type="number" min="-99" max="99" value="0"></label></div><div class="tabs">${[4,6,8,10,12,20,100].map(n=>button('roll','к'+n,'',n===20?'primary':'',n)).join('')}</div>`)
+    case 'roll':return roll('Бросок костей',i,clamp($('mod').value,-99,99),clamp($('count').value,1,50))
+    case 'export':return showExport()
+    case 'download':download();return modal.close()
+    case 'json':return show('JSON персонажа',`<textarea readonly rows="14">${esc(JSON.stringify(h,null,2))}</textarea>${button('download','Скачать JSON','download','primary wide')}`)
+    case 'print':modal.close();window.print();return
+    case 'import':return $('import').click()
+    case 'reference':ui.refType=0;return show('Справочник',view.reference(),true)
+    case 'refType':
+      ui.refType=i
+      modal.querySelectorAll('[data-action=refType]').forEach(t=>t.classList.toggle('picked',t===target))
+      modal.querySelector('input').value=''
+      $('refResults').innerHTML=view.referenceRows(i,'')
+      $('refResults').scrollTop=0
+      return
+    case 'about':
+      return show('О проекте',`<p>Независимый конструктор персонажей для D&D 5e24. Персонажи и портреты хранятся только в этом браузере.</p><p>Названия, перевод терминов и таблицы развития сверены с <a href="https://next.dnd.su/" target="_blank" rel="noopener">next.dnd.su</a>. Дополнительные материалы и варианты 5e14 согласуйте с мастером. Справочник открывает полные описания на внешнем сайте.</p><p>Расчёты охватывают базовые правила одного класса. Особые условия черт и ситуативные эффекты проверяйте по описанию.</p><p>Includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd">dndbeyond.com/srd</a>. Licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><a href="https://github.com/Alvetore/DNDCharGen/blob/main/SOURCES.md">Все источники и лицензии</a>`)
+    default:return
+  }
+  render()
+  if(dialog) showEdit()
+})
+document.addEventListener('input',e=>{
+  const {text,search}=e.target.dataset
+  if(text){
+    h[text]=e.target.value
+    save()
+    if(text==='name')$('summary').innerHTML=view.summary(h,d,ui.step)
+  }
+  if(search==='ref')$('refResults').innerHTML=view.referenceRows(ui.refType,e.target.value)
+  if(search==='query'){ui.query=e.target.value;showResults()}
+})
+document.addEventListener('change',e=>{
+  const el=e.target
+  if(!el.dataset.key)return
+  const key=el.dataset.key
+  update(key,el.hasAttribute('data-number')?Number(el.value):el.value)
+  if(modal.open)showEdit()
+})
+document.addEventListener('submit',e=>{
+  e.preventDefault()
+  const data=new FormData(e.target)
+  if(h.resources.length>=50)return show('Ресурсы','Уже добавлено 50 ресурсов.')
+  h.resources.push({name:data.get('label').trim(),max:clamp(data.get('max'),1,999),short:data.get('reset')==='short'})
+  modal.close()
+  render()
+})
+$('import').onchange=async e=>{
+  const file=e.target.files[0]
+  e.target.value=''
+  if(!file)return
+  try{
+    if(file.size>2000000) throw Error()
+    const hero=readHero(JSON.parse(await file.text()))
+    use(null,hero)
+    toast('Герой добавлен в библиотеку')
+  }catch{show('Не удалось импортировать','<p>Выберите JSON из Кузницы героев размером до 2 МБ. Проверьте формат и версию файла.</p>')}
+}
+$('portrait').onchange=async e=>{
+  const file=e.target.files[0], owner=current
+  e.target.value=''
+  if(!file)return
+  try{
+    if(file.size>12000000||!['image/png','image/jpeg','image/webp'].includes(file.type)) throw Error()
+    const bitmap=await createImageBitmap(file)
+    const canvas=document.createElement('canvas'),side=Math.min(bitmap.width,bitmap.height)
+    canvas.height=canvas.width=360
+    canvas.getContext('2d').drawImage(bitmap,(bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,360,360)
+    bitmap.close()
+    if(current!==owner)return
+    h.portrait=canvas.toDataURL('image/jpeg',.9)
+    render()
+    if(modal.open)showEdit()
+  }catch{show('Ошибка портрета','Выберите PNG, JPEG или WebP до 12 МБ.')}
+}
+window.addEventListener('beforeprint',()=>{$('paper').innerHTML=view.sheet(h,d,true)})
+window.addEventListener('afterprint',()=>{$('paper').innerHTML=''})
+start()

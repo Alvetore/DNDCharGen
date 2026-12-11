@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0c1019">
+  <meta name="description" content="Создайте героя для D&D 5e24. Выберите вид, класс и предысторию, настройте характеристики и заклинания, сохраните и распечатайте лист персонажа.">
+  <title>Кузница героев — конструктор персонажей D&D 5e24</title>
+  <link rel="icon" href="./assets/mark.svg">
+  <link rel="preload" as="image" href="./assets/portraits.webp">
+  <link rel="preload" as="image" href="./assets/valley.webp">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header><div class="wrap bar">
+    <button class="brand plain" data-action="home"><img src="./assets/mark.svg" alt="" width="44" height="44">Кузница героев</button>
+    <nav id="nav" aria-label="Главное меню"></nav>
+    <div id="actions" class="row"></div>
+  </div></header>
+  <main class="wrap">
+    <section class="intro"><div>
+      <h1>Создание персонажа</h1>
+      <div id="status" role="status"></div>
+    </div><div class="row" id="tools"></div></section>
+    <div class="layout">
+      <aside><nav id="steps" class="panel" aria-label="Этапы создания"></nav></aside>
+      <section id="editor" class="panel"></section>
+      <aside id="summary" class="panel"></aside>
+    </div>
+    <noscript>Для расчёта листа персонажа включите JavaScript в браузере.</noscript>
+  </main>
+  <footer class="wrap"><span>Кузница героев · D&amp;D 5e24</span><button class="plain" data-action="about">Источники и лицензии</button></footer>
+  <dialog id="modal" aria-labelledby="modalName"></dialog>
+  <div id="toast" role="status"></div>
+  <input hidden type="file" id="import" accept=".json,application/json">
+  <input hidden type="file" id="portrait" accept="image/png,image/jpeg,image/webp">
+  <article id="paper"></article>
+</body>
+</html>
