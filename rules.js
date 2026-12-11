@@ -33,7 +33,7 @@ export function createHero(random=false){
     mode:'auto', scores:[...standard], scheme:'pair', plus2:-1, plus1:-1, choices:{}, picks:{},
     gear:0, goldBg:false, armor:'auto', shield:'auto', extra:'', custom:'', cart:[], extraGold:0,
     player:'', alignment:'', appearance:'', hook:'', reason:'', past:'', weakness:'', notes:'', portrait:'',
-    damage:0, temp:0, spent:{}, resources:[]
+    damage:0, temp:0, spent:{}, resources:[], adjustments:{}, noBgPack:false
   }
 }
 
@@ -50,6 +50,19 @@ export function readHero(input){
   if(h.portrait && !/^data:image\/(?:jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(h.portrait)) throw Error('Некорректный формат портрета.')
   if(!Array.isArray(input.scores) || input.scores.length!==6 || !input.scores.every(Number.isInteger)) throw Error('Проверьте характеристики в файле.')
   h.scores=input.scores.map(n=>clamp(n,1,30))
+  if(Number.isFinite(input.extraGold)) h.extraGold=input.extraGold
+  const adj=input.adjustments
+  if(adj && typeof adj==='object'){
+    for(const k of ['hp','ac','speed','initiative','dark']){
+      if(Number.isInteger(adj[k])&&adj[k]) h.adjustments[k]=clamp(adj[k],-9999,9999)
+    }
+    for(const key of ['trained','expert','known','toolList','saves','mastery']){
+      if(!Array.isArray(adj[key]))continue
+      const valid=value=>key==='saves'?Number.isInteger(value)&&value>=0&&value<=5:
+        ['trained','expert'].includes(key)?skills.includes(value):typeof value==='string'&&value.length<=150
+      h.adjustments[key]=[...new Set(adj[key].filter(valid))].slice(0,100)
+    }
+  }
   if(!['auto','standard','manual','buy','roll'].includes(h.mode)) h.mode='auto'
   if(h.mode==='standard' && String([...h.scores].sort((a,b)=>b-a))!==String(standard)) h.mode='auto'
   if(h.mode==='buy' && (h.scores.some(n=>n<8||n>15)||points(h.scores)>27)) h.mode='auto'
@@ -164,7 +177,7 @@ function growth(h,c,b,r,priority){
 
 function inventory(h,c,b,r,mods,scores,style){
   const pack=h.gear===-1?h.custom:c.gear[h.gear]
-  const bgPack=h.goldBg?'50 ЗМ':b.gear
+  const bgPack=h.noBgPack?'':h.goldBg?'50 ЗМ':b.gear
   const goldOf=txt=>Number(txt.match(/(\d+)\s*ЗМ/i)?.[1]||0)
   const money=(h.gear===-1?0:goldOf(pack))+goldOf(bgPack)+h.extraGold
   const gold=(Math.round(money*100)-h.cart.reduce((n,i)=>n+Math.round(equipment[i].price*100),0))/100
@@ -350,7 +363,7 @@ export function calculate(h){
   h.line=clamp(h.line,0,(r.options?.length||1)-1)
   h.subclass=clamp(h.subclass,0,c.sub.length-1)
   h.gear=clamp(h.gear,-1,c.gear.length-1)
-  h.extraGold=clamp(h.extraGold,-99999,99999)
+  h.extraGold=clamp(Math.round(h.extraGold*100),-9999900,9999900)/100
   h.temp=clamp(h.temp,0,9999)
   const sub=l>=3?c.sub[h.subclass]:null
   const pb=2+Math.floor((l-1)/4)
@@ -360,20 +373,24 @@ export function calculate(h){
   const {traits,scores}=stats
   const mods=scores.map(n=>Math.floor((n-10)/2))
   const size=r.small||r.sizes&&h.size==='Маленький'?'Маленький':'Средний'
-  const dark=r.id==='elf'&&h.line===2?120:r.dark
+  const adj=h.adjustments
+  const dark=Math.max(0,(r.id==='elf'&&h.line===2?120:r.dark||0)+(adj.dark||0))
   const combatStyles=id==='fighter'?[...styles]:l>=2&&['ranger','paladin'].includes(id)?[...styles,id==='ranger'?'Воин-друид':'Благословенный воитель']:[]
   const style=combatStyles.includes(h.style)?h.style:combatStyles[0]
   const inv=inventory(h,c,b,r,mods,scores,style)
+  inv.ac+=adj.ac||0
   const healthBonus=(r.id==='dwarf'?1:0)+(traits.includes('Крепкий')?2:0)
   const draconic=sub?.name==='Драконье чародейство'
-  const hp=Math.max(1,c.die+mods[2])+(l-1)*Math.max(1,c.die/2+1+mods[2])+l*(healthBonus+Number(draconic))
+  const hp=Math.max(1,Math.max(1,c.die+mods[2])+(l-1)*Math.max(1,c.die/2+1+mods[2])+l*(healthBonus+Number(draconic))+(adj.hp||0))
   h.damage=clamp(h.damage,0,hp)
   let speed=r.speed||(r.id==='elf'&&h.line===1?35:30)
   if(inv.slow) speed-=10
   if(id==='monk'&&inv.free) speed+=parseInt(row['Движение без доспехов'])||0
   if(id==='barbarian'&&l>=5&&!inv.heavy||id==='ranger'&&l>=6&&!inv.heavy) speed+=10
   if(traits.includes('Быстрый')) speed+=10
+  speed=Math.max(0,speed+(adj.speed||0))
   const prof=proficiencies(h,c,b,r,sub,traits,row)
+  for(const key of ['trained','expert','known','toolList','mastery']) if(adj[key])prof[key]=adj[key]
   const skillBonus=Object.fromEntries(skills.map(s=>[s,mods[skillStat[s]]+(prof.expert.includes(s)?2*pb:prof.trained.includes(s)?pb:id==='bard'&&l>=2?Math.floor(pb/2):0)]))
   const priest=['cleric','druid'].includes(id)
   if(priest&&h.order===1){
@@ -383,7 +400,8 @@ export function calculate(h){
   const arms=priest&&!h.order?'Простое и Воинское оружие':c.arms
   const saves=abilities.map((_,i)=>mods[i]+(c.saves.includes(i)||id==='monk'&&l>=14||id==='rogue'&&l>=15&&i>=4?pb:0))
   for(const a of stats.advances) if(a.feat.name==='Устойчивый'&&a.changes.length) saves[a.changes[0].value]=mods[a.changes[0].value]+pb
-  const initiative=mods[1]+(traits.includes('Бдительный')?pb:0)+(sub?.name==='Сумрачный охотник'?mods[4]:0)
+  if(adj.saves) saves.forEach((_,i)=>saves[i]=mods[i]+(adj.saves.includes(i)?pb:0))
+  const initiative=mods[1]+(traits.includes('Бдительный')?pb:0)+(sub?.name==='Сумрачный охотник'?mods[4]:0)+(adj.initiative||0)
   const features=[...c.features,...(sub?.features||[])].filter(x=>x[0]<=l).sort((a,b)=>a[0]-b[0])
   const special=classChoices(h,c,sub,row)
   const magicData=magic(h,c,r,sub,row,traits,mods,pb,style,special)

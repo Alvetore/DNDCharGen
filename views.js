@@ -104,9 +104,19 @@ function statsStep(h,d){
     d.advances.map(a=>fieldset(select('choices.feat'+a.level,a.level+' уровень',a.feat.name,a.options.map(f=>f.name))+
     a.changes.map(x=>select('choices.'+x.key,'Бонус +1',x.value,x.available.map(i=>[i,abilities[i]]),true)).join(''))+featLink(a.feat.name)).join('')
 }
+function adjustmentPanel(h){
+  const keys={hp:'Хиты',ac:'КД',speed:'Скорость',dark:'Тёмное зрение',initiative:'Инициатива',
+    trained:'Навыки',expert:'Экспертность',known:'Языки',toolList:'Инструменты',saves:'Спасброски',mastery:'Оружейное мастерство'}
+  const entries=Object.entries(h.adjustments)
+  if(!entries.length)return ''
+  return details('Поправки LongStoryShort',entries.map(([key,value])=>info(keys[key],
+    Array.isArray(value)?value.map(x=>key==='saves'?abilities[x]:x).join(', ')||'—':sign(value))).join('')+
+    '<p>Перечисленные владения взяты из файла и заменяют выбор Кузницы. Числа прибавлены к расчёту.</p>'+
+    button('resetAdjustments','Вернуть авторасчёт','rotate-ccw','small'))
+}
 function profStep(h,d){
   const p=d.prof
-  return title('Владения')+'<p>Предыстория и вид дают постоянные навыки. Остальные владения можно заменить в списках ниже.</p>'+
+  return title('Владения')+adjustmentPanel(h)+'<p>Предыстория и вид дают постоянные навыки. Остальные владения можно заменить в списках ниже.</p>'+
     badges(p.fixed)+fieldset(p.groups.map(g=>select('choices.'+g.key,g.label,g.value,g.options)).join(''),'two')+
     details('Все навыки',skillList(d))
 }
@@ -153,13 +163,13 @@ export function shopRows(d,ui){
 function gearStep(h,d,ui){
   return title('Снаряжение',fact('coins',d.gold+' ЗМ'))+
     fieldset(select('gear','Снаряжение класса',h.gear,[...d.c.gear.map((name,i)=>[i,i===d.c.gear.length-1?'Золото · '+name:'Набор '+('АБ'[i])]),[-1,'Свой набор']],true)+
-    select('goldBg','От предыстории',String(h.goldBg),[['false','Стартовый набор'],['true','Золото · 50 ЗМ']]))+
-    (h.gear===-1?textField(h,'custom','Свой набор','Согласуйте набор с мастером',true):info('Класс',d.pack))+info('Предыстория',d.bgPack)+
+    select('goldBg','От предыстории',h.noBgPack?'none':String(h.goldBg),[['false','Стартовый набор'],['true','Золото · 50 ЗМ'],['none','Уже учтено в наборе']]))+
+    (h.gear===-1?textField(h,'custom','Свой набор','Согласуйте набор с мастером',true):info('Класс',d.pack))+(d.bgPack?info('Предыстория',d.bgPack):'')+
     fieldset(select('armor','Надетый доспех',h.armor,[['auto','Авто · '+(d.worn?.name||'без доспеха')],['none','Без доспеха'],...armors.map(a=>a.name)])+
     select('shield','Щит',h.shield,[['auto','Авто · '+(d.shield?'со щитом':'без щита')],['yes','Со щитом'],['no','Без щита']]))+
     info('Класс Доспеха',d.ac)+(d.slow?warn('Сила ниже требования доспеха. Скорость снижена на 10 футов.'):'')+
     line+title('Лавка',fact('coins',d.gold+' ЗМ'),'h3')+
-    fieldset(`<label class="field"><span>Поправка к золоту, ЗМ</span><input type="number" min="-99999" max="99999" data-number data-key="extraGold" value="${h.extraGold}"></label>`)+
+    fieldset(`<label class="field"><span>Поправка к золоту, ЗМ</span><input type="number" step="0.01" min="-99999" max="99999" data-number data-key="extraGold" value="${h.extraGold}"></label>`)+
     (d.gold<0?warn('Не хватает золота. Уберите лишние покупки или измените стартовый набор.'):'')+
     `<div class="tags">${[...new Set(h.cart)].map(i=>button('removeItem',equipment[i].name+' × '+h.cart.filter(x=>x===i).length,'x','small',i)).join('')}</div>`+
     searchBar('Поиск снаряжения',[['','Все категории'],...Object.entries(categories)],ui.query,ui.queryFilter)+
@@ -200,14 +210,14 @@ export function sheet(h,d,paper=false){
     <div class="profile"><div class="portrait">${portrait(h)}</div><div><h2>${esc(nameOf(h))}</h2>
       <p>${[d.r.name,d.r.options?.[h.line],d.c.name+' '+h.level+' ур.',d.sub?.name,d.b.name].filter(Boolean).join(' · ')}</p>
       ${info('Бонус владения',sign(d.pb))}</div></div>
-    ${notices(h,d)}${combat(d)}${attributes(d)}
+    ${notices(h,d)}${combat(d)}${attributes(d)}${paper?'':adjustmentPanel(h)}
     <section><h3>Спасброски</h3><div class="tabs">${abilities.map((n,i)=>button('saveRoll',short[i]+' '+sign(d.saves[i]),'','small',i)).join('')}</div></section>
     <section><h3>Навыки</h3>${skillList(d)}${info('Пассивное Восприятие',10+d.skillBonus['Восприятие'])}</section>
     ${counters(h,d,paper)}
     <section><h3>Владения</h3>${info('Языки',prof.known.join(', '))}${info('Инструменты',prof.toolList.join(', '))}${info('Доспехи',d.armor)}${info('Оружие',d.arms)}
     ${prof.mastery.length?info('Оружейное мастерство',prof.mastery.join(', ')):''}${d.style?info('Боевой стиль',d.style):''}${orderNames[d.c.id]?info('Орден',orderNames[d.c.id][h.order]):''}</section>
     <section><h3>Снаряжение · ${d.gold} ЗМ</h3>${info('Надето',(d.worn?.name||'Без доспеха')+(d.shield?', Щит':''))}
-    ${info('Класс',d.pack)}${info('Предыстория',d.bgPack)}${h.cart.length?info('Покупки',h.cart.map(i=>equipment[i].name).join(', ')):''}${h.extra?info('Личные вещи',h.extra):''}</section>
+    ${info(h.gear===-1?'Свой набор':'Класс',d.pack)}${d.bgPack?info('Предыстория',d.bgPack):''}${h.cart.length?info('Покупки',h.cart.map(i=>equipment[i].name).join(', ')):''}${h.extra?info('Личные вещи',h.extra):''}</section>
     <section><h3>Вид и происхождение</h3>${info('Размер',d.size)}${d.dark?info('Тёмное зрение',d.dark+' фт.'):''}
     ${lore(d,h)}${d.traits.map((t,i)=>`<div class="info"><strong>${i?'Черта':'Предыстория'}</strong> ${featLink(t)}</div>`).join('')}</section>
     <section><h3>Классовые умения</h3>${rows(d)}${badges(d.special.choices.map(x=>x.value))}${classFeatures(d)}${h.notes?info('Особенности',h.notes):''}</section>
@@ -221,7 +231,7 @@ export function editor(h,d,ui){
     `<div class="between bottom">${i?button('step','Назад','arrow-left','',i-1):button('import','Импорт JSON','upload','plain')}${i===8?button('export','Экспорт','download','primary'):button('step','Далее · '+steps[i+1],'arrow-right','primary next',i+1)}</div>`
 }
 export function library(heroes,current){
-  return `<p>Герои сохраняются в этом браузере. Для переноса на другое устройство скачайте JSON.</p>
+  return `<p>Герои сохраняются в этом браузере. Импорт принимает JSON Кузницы и LongStoryShort до 5 МБ.</p>
     <div class="row wrapRow">${button('import','Импорт JSON','upload')}${button('new','Новый герой','plus','primary')}</div>
     ${heroes.map(([id,h])=>`<div class="libraryItem">
     <button class="plain" data-action="load" data-value="${id}"><div class="portrait">${portrait(h)}</div><span>${esc(nameOf(h))} ${id===current?icon('check'):''}<small>${species[h.race].name} · ${classes[h.job].name} · ${h.level} ур.</small></span></button>

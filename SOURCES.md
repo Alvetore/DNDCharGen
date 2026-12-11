@@ -11,6 +11,10 @@
 
 This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at [https://www.dndbeyond.com/srd](https://www.dndbeyond.com/srd). The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License available at [https://creativecommons.org/licenses/by/4.0/](https://creativecommons.org/licenses/by/4.0/).
 
+## Совместимость с LongStoryShort
+
+Структура экспорта JSON v2 для редакции 2024 сверена с [My Character Builder](https://mycharacterbuilder.com/). Таблица [lss-cards.js](lss-cards.js) сопоставляет 349 заклинаний каталога next.dnd.su с идентификаторами карточек LongStoryShort из общедоступного справочника конструктора. Для остальных заклинаний экспортируется название. Импорт старого формата проверен на [открытых листах барда в LongStoryShort](https://longstoryshort.app/characters/elf-bard/). Формат стороннего сервиса может измениться.
+
 ## Оформление
 
 - [Manrope](assets/manrope-LICENSE.txt) и [Lora](assets/lora-LICENSE.txt) распространяются на условиях SIL Open Font License. Использованы локальные WOFF2 из Fontsource.

@@ -1,0 +1,182 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {classes,spells} from '../catalog.js'
+import {createHero,calculate,readHero} from '../rules.js'
+import {sheet,select} from '../views.js'
+import {cards} from '../lss-cards.js'
+import {toLss,fromLss,importFile} from '../lss.js'
+
+const makeHero=(id,changes={})=>({...createHero(),job:classes.findIndex(c=>c.id===id),race:3,bg:11,...changes})
+const field=value=>({value})
+const paragraph=text=>field({data:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text}]}]}})
+function external(){
+  // Deliberately independent of the exporter and the optional settings snapshot.
+  return {
+    version:'2',jsonType:'character',sheetEdition:'2024',edition:'2024',
+    data:{
+      name:field('Ива'),info:{charClass:field('Бард'),level:field(1),race:field('Эльфийка (л)'),background:field('Гильдейская рем.')},
+      stats:Object.fromEntries(['str','dex','con','int','wis','cha'].map((name,i)=>[name,{name,score:[8,14,12,11,13,16][i]}])),
+      skills:{arcana:{isProf:2},'animal handling':{isProf:1},'sleight of hand':{isProf:1}},saves:{wis:{isProf:true}},
+      coins:{pp:field(1),gp:field(2),ep:field(1),sp:field(3),cp:field(4),total:field(0)},
+      vitality:{'hp-current':field(6),'hp-max':field(13),'hp-temp':field(3),speed:field('35 футов'),initiative:field('+6'),ac:field(18)},
+      text:{equipment:paragraph('Лютня'),background:field('<p>В детстве<br>Река &amp; лес</p>'),
+        prof:field('<p>Языки: Общий, Эльфийский</p><p>Инструменты: Лютня</p>'),
+        'spells-level-0':field('<p>Фокусы [Prestidigitation]</p>'),'spells-level-1':field('Sleep'),
+        'notes-1':paragraph('Фишка. Ищу легенды'),'notes-2':paragraph('Слабость. Боюсь темноты')},
+      resources:{song:{name:'Песня',resolvedMax:3,current:1,isShortRest:true}},
+      unknownField:'ignore'
+    }
+  }
+}
+
+test('exports LSS v2 wrapper, abilities, gameplay, equipment and ProseMirror resources',()=>{
+  const h={...createHero(),level:2,damage:2,temp:5,extraGold:1.26,spent:{hitDice:1,slot0:1},notes:'Первая\nВторая'}
+  const d=calculate(h),file=toLss(h),data=JSON.parse(file.data)
+  assert.deepEqual([file.version,file.edition,file.sheetEdition,file.jsonType,file.spells.mode],['2','2024','2024','character','cards'])
+  assert.match(file.disabledBlocks._id,/^[a-f0-9]{24}$/)
+  assert.equal(file.linkAccess,'none')
+  assert.equal(data.info.charClass.value,'Следопыт')
+  assert.deepEqual(Object.values(data.stats).map(v=>v.score),d.scores)
+  assert.equal(data.saves.dex.isProf,true)
+  assert.equal(data.skills.survival.isProf,2)
+  assert.equal(data.vitality['hp-current'].value,d.hp-2)
+  assert.equal(data.vitality['hp-temp'].value,5)
+  assert.equal(data.vitality['hp-dice-current'].value,1)
+  assert.equal(data.spells['level-1-slot-0'].isChecked,true)
+  assert.equal(data.spells['level-1-slot-1'].isChecked,false)
+  assert.deepEqual(data.spellsPact,{})
+  assert.equal(data.weaponsList.find(w=>w.name.value==='Длинный лук').mod.value,'+7')
+  assert.deepEqual([data.coins.gp.value,data.coins.sp.value,data.coins.cp.value],[11,2,6])
+  assert.doesNotMatch(JSON.stringify(data.text.equipment),/\d+ ЗМ/)
+  assert.equal(data.text.features.value.data.type,'doc')
+  assert.equal(data.text.features.value.data.content.length,2)
+  const nodes=data.text.traits.value.data.content.filter(n=>n.type==='resource')
+  assert.ok(nodes.length)
+  for(const n of nodes)assert.equal(data.resources[n.attrs.id].id,n.attrs.id)
+  assert.ok(file.spells.prepared.includes('698197caa5dc6923c7028dab'))
+})
+
+test('card IDs, wizard spellbook, text fallback, pact magic and noncasters',()=>{
+  const ids=Object.values(cards)
+  assert.equal(new Set(ids).size,ids.length)
+  for(const [key,id] of Object.entries(cards)){
+    assert.match(id,/^[a-f0-9]{24}$/)
+    assert.ok(spells.some(s=>s.id===key))
+  }
+  const wizard=toLss(makeHero('wizard',{level:5,picks:{prepared:['10704-witch-bolt','10680-thunderwave']}}))
+  const inner=JSON.parse(wizard.data)
+  assert.equal(inner.spellsInfo.base.code,'int')
+  assert.match(JSON.stringify(inner.text['spells-level-1']),/Ведьмин снаряд/)
+  assert.match(JSON.stringify(inner.text.spellbook),/Ведьмин снаряд/)
+  assert.ok(wizard.spells.book.includes(cards['10680-thunderwave']))
+  delete wizard.forge24
+  wizard.spells.prepared.push('unknown-card')
+  const {hero,warnings}=fromLss(wizard)
+  assert.deepEqual(hero.picks.prepared.sort(),['10680-thunderwave','10704-witch-bolt'])
+  assert.match(hero.notes,/unknown-card/)
+  assert.match(warnings.join(' '),/заклинаний/)
+  const warlock=toLss(makeHero('warlock',{level:9,spent:{slot4:1}}))
+  const pact=JSON.parse(warlock.data)
+  assert.deepEqual(pact.spells,{})
+  assert.deepEqual(pact.spellsPact['slots-1'],{value:2,filled:1})
+  assert.equal(fromLss(pact).hero.spent.slot4,1)
+  const fighter=JSON.parse(toLss(makeHero('fighter')).data)
+  assert.deepEqual(fighter.spells,{})
+  assert.deepEqual(fighter.spellsPact,{})
+  assert.equal(fighter.spellsInfo.base.value,'')
+  assert.equal(fighter.info.size.value,'small')
+  const saved=readHero(makeHero('fighter'))
+  assert.deepEqual(fromLss(toLss(saved)).hero,saved)
+})
+
+test('imports standalone, object and string sheets, old HTML, proficiencies, balances and counters',()=>{
+  const file=external()
+  for(const source of [file.data,file,{...file,data:JSON.stringify(file.data)}]){
+    const {hero:h,missing}=importFile('\uFEFF'+JSON.stringify(source))
+    assert.deepEqual(missing,[])
+    const d=calculate(h)
+    assert.deepEqual([d.c.name,d.r.name,d.b.name,h.line],['Бард','Эльф','Ремесленник',1])
+    assert.deepEqual(d.scores,[8,14,12,11,13,16])
+    assert.deepEqual([d.hp,d.hp-h.damage,h.temp,d.ac,d.speed,d.initiative,d.gold],[13,6,3,18,35,6,12.84])
+    assert.equal(d.pack,'Лютня')
+    assert.equal(d.bgPack,'')
+    assert.equal(h.past,'В детстве\nРека & лес')
+    assert.equal(h.hook,'Ищу легенды')
+    assert.equal(h.weakness,'Боюсь темноты')
+    assert.deepEqual(d.prof.known,['Общий','Эльфийский'])
+    assert.deepEqual(d.prof.toolList,['Лютня'])
+    assert.deepEqual(d.prof.expert,['Тайная магия'])
+    assert.equal(d.skillBonus['Тайная магия'],4)
+    assert.equal(d.skillBonus['Ловкость рук'],4)
+    assert.equal(d.skillBonus['Обращение с животными'],3)
+    assert.deepEqual(d.saves,[-1,2,1,0,3,3])
+    assert.deepEqual(h.picks.cantrip,['10610-prestidigitation'])
+    assert.deepEqual(h.picks.prepared,['10644-sleep'])
+    assert.equal(d.resources.find(r=>r.name==='Песня').left,1)
+    assert.match(sheet(h,d),/Поправки LongStoryShort/)
+    assert.equal(calculate({...h,adjustments:{}}).initiative,2)
+  }
+})
+
+test('manual matching, escaping, validation and native JSON compatibility',()=>{
+  const file=external(),raw='<img onerror=alert()>'
+  file.data.info.race.value=raw
+  file.data.name.value=raw
+  file.data.text.features=paragraph('</textarea><script>alert()</script>')
+  file.data.text.prof=paragraph('Языки: '+raw)
+  const {missing}=fromLss(file)
+  assert.equal(missing.length,1)
+  assert.equal(missing[0].key,'race')
+  assert.doesNotMatch(select('race',missing[0].raw,'',[]),/<img/)
+  assert.ok(fromLss(file,{race:500}).missing.length)
+  const {hero}=fromLss(file,{race:1})
+  assert.match(hero.notes,/Вид в LSS/)
+  assert.doesNotMatch(sheet(hero,calculate(hero)),/<script>|<img onerror/)
+  assert.throws(()=>importFile('x'))
+  for(const bad of [null,[],{}, {data:'{'},{...file,jsonType:'monster'},{...file.data,stats:{}},{...file.data,info:{level:field(21)}},{...file.data,info:{level:field('abc')}}])assert.throws(()=>fromLss(bad))
+  const old=createHero()
+  delete old.noBgPack
+  delete old.adjustments
+  const native=importFile(JSON.stringify(old))
+  assert.ok(native.native)
+  assert.deepEqual(native.hero,readHero(createHero()))
+})
+
+test('edits in LSS take precedence over the optional local snapshot',()=>{
+  const h=makeHero('wizard',{level:5,portrait:'data:image/png;base64,AAAA',spent:{slot0:2,hitDice:1},notes:'Архив'})
+  const f=toLss(h),data=JSON.parse(f.data)
+  data.name.value='Нова'
+  data.vitality['hp-current'].value=0
+  data.vitality['hp-dice-current'].value=5
+  data.spells['slots-1'].filled=0
+  for(let i=0;i<4;i++)data.spells['level-1-slot-'+i].isChecked=false
+  data.text.equipment=paragraph('Новый рюкзак')
+  data.text['notes-1']=paragraph('Договор')
+  data.coins={cp:field(37)}
+  data.skills.history.isProf=2
+  data.stats.cha.score=16
+  const {hero}=fromLss({...f,data})
+  const d=calculate(hero)
+  assert.deepEqual([hero.name,hero.portrait,hero.notes,hero.hook],['Нова',h.portrait,'Архив','Договор'])
+  assert.deepEqual([d.hp-hero.damage,hero.spent.hitDice,hero.spent.slot0,d.scores[5],d.gold],[0,0,0,16,0.37])
+  assert.ok(d.prof.expert.includes('История'))
+  assert.equal(d.pack,'Новый рюкзак')
+  assert.equal(d.bgPack,'')
+})
+
+test('all classes and levels round-trip with and without local settings',()=>{
+  for(const [job,c] of classes.entries())for(let level=1;level<=20;level++){
+    const h=readHero({...createHero(),job,level,damage:1,temp:3,extraGold:1.04,resources:[{name:'Пример',max:2,short:true}]})
+    const d=calculate(h)
+    for(const r of d.resources)h.spent[r.key]=Math.min(1,r.max)
+    const file=toLss(h),label=c.name+' '+level
+    assert.deepEqual(fromLss(file).hero,h,label)
+    delete file.forge24
+    const {hero}=fromLss(file)
+    const actual=calculate(hero),expected=calculate(h)
+    for(const k of ['hp','speed','dark','ac','gold','saves','scores','initiative','skillBonus','resources'])
+      assert.deepEqual(actual[k],expected[k],label+' '+k)
+    const selections=d=>d.magic.groups.map(g=>[g.key,g.selected.map(s=>s.id).sort()])
+    assert.deepEqual(selections(actual),selections(expected),label)
+  }
+})

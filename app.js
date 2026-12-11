@@ -1,6 +1,7 @@
 import {classes, backgrounds, equipment} from './catalog.js'
 import {createHero, calculate, readHero, rest, dice, sign, rollStat, randomName, clamp, abilities, standard} from './rules.js'
 import * as view from './views.js'
+import {importFile, toLss} from './lss.js'
 
 const $=id=>document.getElementById(id)
 const {icon, button, ib, esc, nameOf}=view
@@ -73,19 +74,21 @@ function show(title,body,wide=false){
   if(!modal.open) modal.showModal()
   modal.scrollTop=0
 }
-function download(){
-  const blob=new Blob([JSON.stringify(h,null,2)],{type:'application/json'})
+function download(lss=false){
+  const blob=new Blob([JSON.stringify(lss?toLss(h):h,null,2)],{type:'application/json'})
   const url=URL.createObjectURL(blob)
   const a=document.createElement('a')
   a.href=url
-  a.download=nameOf(h).replace(/[\\/:*?"<>|]/g,'-')+'.json'
+  a.download=nameOf(h).replace(/[\\/:*?"<>|]/g,'-')+(lss?' — Long Story Short.json':'.json')
   a.click()
   setTimeout(()=>URL.revokeObjectURL(url),2000)
 }
 function showExport(){
   show('Экспорт героя',`<p>${esc(nameOf(h))} · ${d.c.name} · ${h.level} ур.</p>
-    <div class="stack">${button('download','Скачать JSON','file-json','primary')}${button('print','Печать / Сохранить в PDF','printer')}${button('json','Посмотреть JSON','file-text')}</div>
-    <p>JSON сохраняет все настройки и счётчики. Для PDF выберите «Сохранить как PDF» в окне печати.</p>`)
+    ${button('lss','JSON для LongStoryShort','download','primary wide')}
+    <p>В разделе <a href="https://longstoryshort.app/characters/list/" target="_blank" rel="noopener noreferrer">Мои персонажи ${icon('external-link',14)}</a> нажмите «.json» → «Загрузить .json» и выберите скачанный файл.</p>
+    <div class="stack">${button('download','JSON Кузницы героев','file-json')}${button('print','Печать / Сохранить в PDF','printer')}${button('json','Посмотреть JSON Кузницы','file-text')}</div>
+    <p>Заклинания без карточек LSS попадут в лист текстом. Оба файла содержат заметки и загруженный портрет. Для резервной копии используйте JSON Кузницы.</p>`)
 }
 function roll(label,sides=20,modifier=0,count=1){
   const values=Array.from({length:count},()=>dice(sides))
@@ -114,7 +117,7 @@ function update(key,value){
     h.mode=value
     h.scores=value==='roll'?abilities.map(rollStat):value==='buy'?abilities.map(()=>8):value==='manual'?[...d.base]:[...standard]
   }else if(field==='hp') h.damage=d.hp-clamp(value,0,d.hp)
-  else if(field==='goldBg') h.goldBg=value==='true'
+  else if(field==='goldBg'){h.noBgPack=value==='none';h.goldBg=value==='true'}
   else if(field==='level') h.level=clamp(value,1,20)
   else if(field==='plus1'||field==='plus2'){
     const other=field==='plus1'?'plus2':'plus1'
@@ -212,10 +215,20 @@ document.addEventListener('click',e=>{
       return show('Бросок костей',`<div class="fields"><label class="field">Количество<input id="count" type="number" min="1" max="50" value="1"></label><label class="field">Модификатор<input id="mod" type="number" min="-99" max="99" value="0"></label></div><div class="tabs">${[4,6,8,10,12,20,100].map(n=>button('roll','к'+n,'',n===20?'primary':'',n)).join('')}</div>`)
     case 'roll':return roll('Бросок костей',i,clamp($('mod').value,-99,99),clamp($('count').value,1,50))
     case 'export':return showExport()
+    case 'lss':download(true);return modal.close()
+    case 'resetAdjustments':h.adjustments={};break
     case 'download':download();return modal.close()
     case 'json':return show('JSON персонажа',`<textarea readonly rows="14">${esc(JSON.stringify(h,null,2))}</textarea>${button('download','Скачать JSON','download','primary wide')}`)
     case 'print':modal.close();window.print();return
     case 'import':return $('import').click()
+    case 'resolveImport':{
+      const inputs=[...modal.querySelectorAll('#mapping select')]
+      if(inputs.some(el=>!el.reportValidity()))return
+      return previewImport(Object.fromEntries(inputs.map(el=>[el.dataset.key,Number(el.value)])))
+    }
+    case 'confirmImport':
+      if(pendingHero){use(null,pendingHero);toast('Герой добавлен в библиотеку')}
+      return
     case 'reference':ui.refType=0;return show('Справочник',view.reference(),true)
     case 'refType':
       ui.refType=i
@@ -243,7 +256,7 @@ document.addEventListener('input',e=>{
 })
 document.addEventListener('change',e=>{
   const el=e.target
-  if(!el.dataset.key)return
+  if(!el.dataset.key||el.closest('#mapping'))return
   const key=el.dataset.key
   update(key,el.hasAttribute('data-number')?Number(el.value):el.value)
   if(modal.open)showEdit()
@@ -256,16 +269,47 @@ document.addEventListener('submit',e=>{
   modal.close()
   render()
 })
+let pendingFile='',pendingHero=null
+modal.addEventListener('close',()=>{if(!modal.open){pendingFile='';pendingHero=null}})
+function previewImport(resolved){
+  try{
+    const result=importFile(pendingFile,resolved)
+    if(result.native){
+      use(null,result.hero)
+      pendingFile=''
+      toast('Герой добавлен в библиотеку')
+      return
+    }
+    if(result.missing.length){
+      show('Сопоставление с LongStoryShort',`<p>Для этих названий нет точного совпадения. Выберите подходящие варианты из Кузницы.</p>
+        <div id="mapping">${result.missing.map(({key,label,raw,items})=>view.select(key,label+' · '+(raw||'не указано'),'',[['','Выберите вариант'],...items.map((item,i)=>[i,item.name])])).join('')}</div>
+        ${button('resolveImport','Продолжить','arrow-right','primary wide')}`)
+      modal.querySelectorAll('#mapping select').forEach(el=>el.required=true)
+      return
+    }
+    pendingHero=result.hero
+    const hero=calculate(pendingHero)
+    show('Импорт из LongStoryShort',`<h3>${esc(nameOf(pendingHero))}</h3>
+      <p>${hero.r.name} · ${hero.c.name} · ${pendingHero.level} ур. · ${hero.b.name}</p>
+      <p>КД ${hero.ac} · Хиты ${hero.hp-pendingHero.damage}/${hero.hp} · ${hero.gold} ЗМ</p>
+      ${result.warnings.map(w=>`<p class="warning">${esc(w)}</p>`).join('')}
+      <p>Создадим отдельную копию. Текущий герой останется в библиотеке.</p>
+      ${button('confirmImport','Добавить героя','plus','primary wide')}${button('close','Отмена','','plain wide')}`)
+  }catch(err){
+    pendingFile=''
+    pendingHero=null
+    show('Не удалось импортировать',`<p>${err instanceof SyntaxError?'Файл не содержит корректный JSON.':esc(err.message)}</p>${button('import','Выбрать другой файл','upload','wide')}`)
+  }
+}
 $('import').onchange=async e=>{
   const file=e.target.files[0]
   e.target.value=''
   if(!file)return
   try{
-    if(file.size>2000000) throw Error()
-    const hero=readHero(JSON.parse(await file.text()))
-    use(null,hero)
-    toast('Герой добавлен в библиотеку')
-  }catch{show('Не удалось импортировать','<p>Выберите JSON из Кузницы героев размером до 2 МБ. Проверьте формат и версию файла.</p>')}
+    if(file.size>5000000)throw Error()
+    pendingFile=await file.text()
+    previewImport()
+  }catch{show('Не удалось импортировать','<p>Выберите доступный для чтения файл JSON размером до 5 МБ.</p>')}
 }
 $('portrait').onchange=async e=>{
   const file=e.target.files[0], owner=current
