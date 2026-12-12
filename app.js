@@ -6,6 +6,22 @@ import {importFile, toLss} from './lss.js'
 const $=id=>document.getElementById(id)
 const {icon, button, ib, esc, nameOf}=view
 const modal=$('modal')
+const reader=$('reader')
+const trail=[]
+reader.addEventListener('close',()=>{trail.length=0})
+function readArticle(key,previous){
+  if(reader.open&&!previous){
+    trail.push({key:reader.dataset.key,scroll:reader.scrollTop,expanded:reader.querySelector('details').open,child:key})
+  }
+  reader.dataset.key=key
+  reader.innerHTML=view.article(key,trail.length>0)
+  if(!reader.open)reader.showModal()
+  reader.querySelector('details').open=!!previous?.expanded
+  const child=previous&&[...reader.querySelectorAll('.related button')].find(el=>el.dataset.value===previous.child)
+  const focus=child||$('articleName')
+  focus.focus({preventScroll:true})
+  reader.scrollTop=previous?.scroll||0
+}
 const prefix='forge24.v1.'
 const heroes=new Map()
 let current, h, d, timer, memoryOnly=false
@@ -156,6 +172,12 @@ document.addEventListener('click',e=>{
   const {action,value:v}=target.dataset, i=Number(v)
   const dialog=modal.open
   switch(action){
+    case 'read':return readArticle(v)
+    case 'closeReader':return reader.close()
+    case 'readBack':{
+      const previous=trail.pop()
+      return readArticle(previous.key,previous)
+    }
     case 'step':return go(i)
     case 'home':return go(0)
     case 'close':return modal.close()
@@ -242,7 +264,7 @@ document.addEventListener('click',e=>{
       $('refResults').scrollTop=0
       return
     case 'about':
-      return show('О проекте',`<p>Независимый конструктор персонажей для D&D 5e24. Персонажи и портреты хранятся только в этом браузере.</p><p>Названия, перевод терминов и таблицы развития сверены с <a href="https://next.dnd.su/" target="_blank" rel="noopener">next.dnd.su</a>. Дополнительные материалы и варианты 5e14 согласуйте с мастером. Справочник открывает полные описания на внешнем сайте.</p><p>Расчёты охватывают базовые правила одного класса. Особые условия черт и ситуативные эффекты проверяйте по описанию.</p><p>Includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd">dndbeyond.com/srd</a>. Licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><a href="https://github.com/Alvetore/DNDCharGen/blob/main/SOURCES.md">Все источники и лицензии</a>`)
+      return show('О проекте',`<p>Независимый конструктор персонажей для D&D 5e24. Персонажи и портреты хранятся только в этом браузере.</p><p>Перевод полных описаний — команда <a href="https://next.dnd.su/" target="_blank" rel="noopener">DnD.su</a>. У каждой переведённой статьи есть ссылка на источник. Дополнительные материалы и варианты 5e14 согласуйте с мастером.</p><p>Когда внизу страницы появится «Доступно офлайн», можно открыть этот же адрес без интернета в том же браузере. Внешним ссылкам нужна сеть.</p><p>Расчёты охватывают базовые правила одного класса. Особые условия черт и ситуативные эффекты проверяйте по описанию.</p><p>Includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd">dndbeyond.com/srd</a>. Licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><a href="https://github.com/Alvetore/DNDCharGen/blob/main/SOURCES.md">Все источники и лицензии</a>`)
     default:return
   }
   render()
@@ -340,3 +362,18 @@ $('portrait').onchange=async e=>{
 window.addEventListener('beforeprint',()=>{$('paper').innerHTML=view.sheet(h,d,true)})
 window.addEventListener('afterprint',()=>{$('paper').innerHTML=''})
 start()
+async function prepareOffline(){
+  const status=$('offline')
+  status.textContent='Подготовка офлайн-версии…'
+  try{
+    const registration=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'})
+    if(!registration.active&&registration.installing){
+      registration.installing.addEventListener('statechange',event=>{
+        if(event.target.state==='redundant'&&!registration.active)status.textContent='Офлайн-версия недоступна'
+      })
+    }
+    await navigator.serviceWorker.ready
+    status.innerHTML=icon('check',15)+'Доступно офлайн'
+  }catch{status.textContent='Офлайн-версия недоступна'}
+}
+prepareOffline()

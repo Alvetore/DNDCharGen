@@ -209,12 +209,11 @@ li::marker{color:var(--gold)}
 .source .tabs{margin-bottom:0}
 .scrollList{max-height:430px;overflow:auto;padding-right:8px;scrollbar-color:#485165 transparent;overscroll-behavior:contain}
 .pickRow,.refRow{border-bottom:1px solid var(--line);padding:10px 0}
-.pickRow button.plain{flex:1;text-align:left;justify-content:flex-start}
+.pickRow button.plain:not(.readLink){flex:1;text-align:left;justify-content:flex-start}
 .pickRow small,.refRow small,.libraryItem small,.resource small{display:block;margin-top:4px}
 .pickRow>span{display:flex;gap:10px;align-items:center;font-size:13px}
 .pickRow .square{width:30px;min-height:30px}
-.pickRow>a{min-height:28px;min-width:32px}
-.pickRow>a:last-child{justify-content:center}
+.pickRow .readLink{min-height:32px;min-width:32px}
 .tick{border:1px solid #53617b;width:18px;height:18px;display:grid;place-items:center;flex:none;border-radius:5px}
 [aria-pressed=true] .tick{background:var(--gold);color:var(--page);border-color:var(--gold)}
 .nameField .square{width:44px;min-height:44px}
@@ -237,6 +236,46 @@ dialog h2{font-size:23px}
 dialog>.between:first-child{margin-bottom:18px}
 dialog .stack{display:grid;gap:10px}
 dialog form .field{margin:12px 0}
+button.readLink{display:inline;text-align:left;font-size:13px;font-weight:650;line-height:1.55;color:var(--gold);overflow-wrap:anywhere;border-radius:3px}
+button.readLink:hover:not(:disabled){color:#ffe0ac;text-decoration:underline;text-underline-offset:3px}
+button.readLink svg{margin-left:2px;opacity:.76;vertical-align:-2px}
+#offline,.readerBar span,.readerFoot{display:flex;align-items:center;gap:6px}
+#offline{color:#a7d6ba}
+#reader{width:min(610px,94%);padding:0;overscroll-behavior:contain;scrollbar-color:#485165 transparent}
+body:has(#reader[open]){overflow:hidden}
+.readerBar,.readerFoot{position:sticky;z-index:1;background:#171d29}
+.readerBar{top:0;padding:10px 18px 10px 24px;color:var(--gold);font-size:13px;font-weight:750;border-bottom:1px solid var(--line)}
+#reader .readerBar{margin:0}
+.readerFoot{bottom:0;justify-content:space-between;padding:15px 24px;border-top:1px solid var(--line);flex-wrap:wrap}
+.readerFoot small{font-size:12px}
+.readerBody{padding:22px 24px;overflow-wrap:anywhere}
+#articleName{outline:0;margin:0 0 6px;font-size:25px}
+.readerBody .brief{color:var(--text);font-size:15px;margin:17px 0}
+.readerBody dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 20px;padding:15px 17px;background:#111723;border:1px solid var(--line);border-radius:10px}
+.readerBody dl>div:nth-child(odd):last-child{grid-column:1/-1}
+.readerBody dt{color:var(--muted);font-size:12px}
+.readerBody dd{margin:3px 0 0;font-weight:650;font-size:13px}
+details.expanded{margin-top:18px;border:0}
+.expanded summary{padding:12px 15px;border:1px solid #ac8b5a77;border-radius:9px;color:var(--gold);background:#edbd7010;font:700 14px Manrope,Arial,sans-serif}
+.expanded summary:hover{background:#edbd701c}
+.expanded h4,.related{margin-top:20px}
+.expanded strong{color:var(--text)}
+.expanded ul{padding-left:20px}
+.expanded li{margin:6px 0}
+.tableScroll{overflow:auto;max-height:50dvh;margin:12px 0;border-radius:9px;border:1px solid var(--line);scrollbar-color:#485165 transparent}
+.tableScroll table{border-collapse:collapse;font-size:13px;min-width:100%;overflow-wrap:normal}
+.tableScroll th,.tableScroll td{text-align:left;padding:9px 12px;min-width:47px;vertical-align:top}
+.tableScroll th{position:sticky;top:0;background:#272e3d;color:var(--gold)}
+.tableScroll tr:nth-child(even){background:#111723}
+.related button.readLink{display:block;padding:5px 0}
+@media(max-width:620px){
+  footer{flex-wrap:wrap;gap:10px}
+  #offline{order:1;width:100%;justify-content:center;font-size:12px}
+  .readerBar,.readerFoot{padding:9px 16px}
+  .readerBody{padding:16px}
+  .readerBody dl{padding:12px;gap:10px}
+  #articleName{font-size:21px}
+}
 .libraryItem{border-top:1px solid var(--line);margin-top:14px;padding-top:15px}
 .libraryItem>.plain{flex:1;text-align:left;gap:14px;justify-content:flex-start}
 .libraryItem .portrait{width:46px;height:46px;box-shadow:none;border-width:1px;margin:0}
@@ -389,6 +428,6 @@ dialog form .field{margin:12px 0}
   .resource small{display:inline;margin-left:12px}
   #paper .portrait{border:1px solid #666}
   .info,li,p{line-height:1.4;margin:5px 0}
-  #paper .features a,#paper .info a{display:inline}
+  #paper .readLink{display:inline;font-size:inherit}
   .sheet .profile{margin:6px 4px}
 }

@@ -1,0 +1,91 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync,existsSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
+import {book,sections} from '../book.js'
+import {articles} from '../book-data.js'
+import {classes,spells,backgrounds,feats,equipment} from '../catalog.js'
+import {species} from '../species.js'
+import {article,referenceRows,editor} from '../views.js'
+import {calculate,createHero} from '../rules.js'
+
+test('all catalog cards have a local preview, full reading and correct source',()=>{
+  assert.equal(book.size,Object.keys(articles).length)
+  for(const [key,e] of book){
+    const html=article(key)
+    assert.ok(e.brief&&e.full&&e.brief!==e.full,key)
+    assert.match(html,/<details class="expanded"><summary><span>Полное описание/)
+    assert.doesNotMatch(html,/<script|<iframe|undefined|NaN|onclick=/,key)
+    for(const k of e.related)assert.ok(book.has(k),key+' → '+k)
+    if(key.startsWith('species/@')){
+      assert.match(html,/адаптация 5e14/)
+      assert.doesNotMatch(html,/next\.dnd\.su/)
+    }else{
+      assert.ok(html.includes('https://next.dnd.su/'+e.source),key)
+      assert.match(html,/Перевод — команда DnD\.su/)
+      assert.doesNotMatch(e.source,/@/)
+    }
+  }
+  for(const list of [spells,feats, equipment, classes, species, backgrounds]){
+    for(const item of list)assert.ok([...book.values()].some(e=>e.name===item.name),item.name)
+  }
+  for(const s of spells)assert.equal(Object.keys(book.get('spells/'+s.id).fields).length,4)
+  for(let i=0;i<sections.length;i++)assert.match(referenceRows(i,''),/data-action="read"/)
+  assert.match(referenceRows(0,'Fireball'),/Огненный шар/)
+  assert.match(article('spells/10514-fireball'),/8к6.*1к6/s)
+  assert.match(article('class/paladin#feature.aura-of-protection'),/модификатору Харизмы/)
+  assert.match(article('class/wizard'),/<table>.*<td>20<\/td>/s)
+})
+
+test('sheet and class choices resolve across all subclasses without external navigation',()=>{
+  for(const [job,c] of classes.entries())for(const [subclass] of c.sub.entries()){
+    const h={...createHero(),job,subclass,level:20,cart:[1],gear:-1,custom:'<script>no</script>'}
+    const d=calculate(h)
+    for(const step of [1,6,8]){
+      const html=editor(h,d,{step,query:'',queryFilter:''})
+      assert.doesNotMatch(html,/next\.dnd\.su|<script>|NaN|undefined/)
+      const ids=[...html.matchAll(/data-action="read" data-value="([^"]+)"/g)].map(m=>m[1])
+      for(const id of ids)assert.ok(book.has(id),id)
+      if(step===8)for(const [,,id] of d.features)assert.ok(ids.includes('class/'+c.id+'#'+id))
+    }
+  }
+})
+
+test('offline cache covers local assets, serves bookmarks and leaves other sites alone',async()=>{
+  const scope='https://example.test/DNDCharGen/'
+  const handlers={}
+  const storage=new Map()
+  const cache={
+    addAll:requests=>{
+      for(const r of requests){
+        const path=r.url.slice(scope.length)||'index.html'
+        assert.ok(existsSync(new URL('../'+path,import.meta.url)),path)
+        storage.set(r.url,path)
+      }
+    },
+    match:url=>storage.get(url)
+  }
+  const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
+  runInNewContext(read('sw.js'),{
+    self:{registration:{scope},addEventListener:(type,fn)=>{handlers[type]=fn}},
+    caches:{open:async()=>cache},URL,Request
+  })
+  let job
+  handlers.install({waitUntil:p=>{job=p}})
+  await job
+  for(const path of storage.values()){
+    if(!/\.(js|css|html)$/.test(path))continue
+    for(const m of read(path).matchAll(/(?:from |href=|src=|url\()['"]?(?:\.\/)?((?:assets\/)?[\w-]+\.(?:js|woff2|webp|css|svg))/g)){
+      assert.ok(storage.has(scope+m[1]),m[1])
+    }
+  }
+  const get=url=>{
+    let response
+    handlers.fetch({request:new Request(url),respondWith:p=>{response=p}})
+    return response
+  }
+  assert.equal(await get(scope+'index.html?from=bookmark'),'index.html')
+  assert.equal(await get(scope+'book-data.js'),'book-data.js')
+  assert.equal(get(scope+'unknown.json'),undefined)
+  assert.equal(get('https://next.dnd.su/'),undefined)
+})

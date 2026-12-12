@@ -1,4 +1,5 @@
-import {classes, backgrounds, spells, equipment, feats} from './catalog.js'
+import {classes, backgrounds, equipment} from './catalog.js'
+import {book, sections, speciesKey, featKey} from './book.js'
 import {species} from './species.js'
 import {abilities, short, skills, skillStat, sign, armors, standard, origins, cost, points, shopPrice} from './rules.js'
 
@@ -17,7 +18,14 @@ const fact=(ico,value)=>`<span class="fact">${icon(ico,16)}${esc(value)}</span>`
 const info=(label,value)=>`<div class="info"><strong>${esc(label)}</strong> ${esc(value)}</div>`
 const warn=msg=>`<p class="warning">${icon('circle-alert')}${esc(msg)}</p>`
 const details=(title,body,open=false)=>`<details ${open?'open':''}><summary>${esc(title)}${icon('chevron-down')}</summary>${body}</details>`
-const link=(path,label='Подробнее')=>`<a href="https://next.dnd.su/${esc(path)}" target="_blank" rel="noopener noreferrer">${esc(label)} ${icon('external-link',14)}</a>`
+const link=(key,label=book.get(key)?.name)=>`<button type="button" class="plain readLink" data-action="read" data-value="${esc(key)}" aria-haspopup="dialog" aria-label="Открыть описание — ${esc(book.get(key).name)}">${esc(label)} ${icon('book-open',14)}</button>`
+const itemKeys=new Map(equipment.map(e=>[e.name.toLowerCase(),'equipment/'+e.id]))
+const equipmentLink=name=>{
+  const key=itemKeys.get(name.toLowerCase())
+  return key?link(key,name):esc(name)
+}
+const packInfo=(label,items)=>`<div class="info"><strong>${label}</strong> ${items.split(/(, | и |; )/).map(equipmentLink).join('')}</div>`
+const specialLinks=d=>d.special.choices.map(g=>d.special.path?link('class/'+d.c.id+'/'+d.special.path+'@'+g.value):esc(g.value)).join(', ')
 const title=(name,right='',tag='h2')=>`<div class="between"><${tag}>${esc(name)}</${tag}>${right}</div>`
 const line='<div class="divider"><i></i></div>'
 const badges=list=>`<div class="tags">${list.map(s=>`<span>${esc(s)}</span>`).join('')}</div>`
@@ -54,13 +62,13 @@ function raceStep(h,d,ui){
   const filter=select('filter','',ui.filter,[[0,'Книга игрока'],[1,'Все виды'],[2,'Дополнения']],true)
   return title('Выберите вид',filter)+
     `<div class="gallery">${species.map((x,i)=>ui.filter===0&&i>=10||ui.filter===2&&i<10?'':card(x,i,h.race)).join('')}</div>`+
-    line+title(r.name,r.id?link('species/'+r.id,'О виде'):'<small>Адаптация 5e14</small>','h3')+
+    line+title(r.name,link(speciesKey(r),'О виде'),'h3')+
     `<div class="facts">${fact('ruler',d.size)}${fact('footprints',d.speed+' фт.') }${d.dark?fact('moon','Тёмное зрение '+d.dark+' фт.'):''}</div><p>${r.story}</p>`+
     fieldset((r.options?select('line',r.lineage,h.line,byIndex(r.options),true):'')+
       (r.sizes?select('size','Размер',d.size,['Средний','Маленький']):'')+
       (r.id==='human'?select('origin','Черта происхождения',h.origin,origins.filter(o=>o!==d.b.feat)):'')+
       (r.spells?select('choices.innate','Характеристика магии',d.magic.sources.find(s=>s.key==='innate').stat,[3,4,5].map(i=>[i,abilities[i]]),true):''))+
-    details('Особенности вида',lore(d,h),true)
+    (r.id==='human'?featLink(h.origin):'')+details('Особенности вида',lore(d,h),true)
 }
 const classFeatures=d=>`<div class="features">${d.features.map(([l,name,id])=>`<div><small>${l} ур.</small>${link('class/'+d.c.id+'#'+id,name)}</div>`).join('')}</div>`
 const orderNames={cleric:['Защитник','Чудотворец'],druid:['Страж','Ведун']}
@@ -77,20 +85,22 @@ function classStep(h,d){
     (d.ironMind.length?select('choices.ironMind','Железный разум',h.choices.ironMind??3,d.ironMind.map(i=>[i,abilities[i]]),true):'')+
     (orderNames[c.id]?select('order',c.id==='cleric'?'Божественный орден':'Природный орден',h.order,byIndex(orderNames[c.id]),true):''))+
     fieldset(d.special.choices.map(g=>select('choices.'+g.key,g.label,g.value,g.options)).join(''),'two')+
-    (d.special.choices.length&&d.special.path?link('class/'+c.id+'/'+d.special.path,'Правила выбора'):'')+
+    (d.sub?link('class/'+c.id+'@'+d.sub.name,'О подклассе'):'')+
+    (d.style?`<div class="info"><strong>Боевой стиль</strong> ${d.activeStyles.map(featLink).join(', ')}</div>`:'')+
+    (d.special.choices.length&&d.special.path?`<div class="info">${link('class/'+c.id+'/'+d.special.path,'Правила выбора')} · ${specialLinks(d)}</div>`:'')+
     (d.sub?'':'<p class="muted">Подкласс станет доступен на 3-м уровне.</p>')+
     details('Умения на текущем уровне',rows(d)+classFeatures(d),true)+
     textField(h,'notes','Дополнительные классовые выборы','Дополнительные умения и заметки для игры',true)
 }
 const featLink=name=>{
-  const f=feats.find(x=>x.name===name.split(' (')[0])
-  return f?link('feats/'+f.id,name):esc(name)
+  const key=featKey(name)
+  return key?link(key,name):esc(name)
 }
 function bgStep(h,d){
   const b=d.b
   return title('Предыстория',select('world','',b.source==='EFA'?'EFA':'PH24',[['PH24','Фаэрун'],['EFA','Эберрон']]))+
     `<p>Выберите, чем герой занимался до начала приключений.</p><div class="bgList">${backgrounds.map((x,i)=>x.source!==b.source?'':button('bg',x.name,h.bg===i?'check':'',h.bg===i?'picked':'',i)).join('')}</div>`+
-    line+title(b.name,link('backgrounds/'+b.id+'/'),'h3')+info('Характеристики',b.stats.map(i=>abilities[i]).join(', '))+
+    line+title(b.name,link('backgrounds/'+b.id,'Подробнее'),'h3')+info('Характеристики',b.stats.map(i=>abilities[i]).join(', '))+
     info('Навыки',b.skills.join(', '))+info('Инструменты',b.tool)+`<div class="info"><strong>Черта</strong> ${featLink(b.feat)}</div>`+
     info('Снаряжение',b.gear+' или 50 ЗМ')
 }
@@ -178,7 +188,7 @@ function gearStep(h,d,ui){
   return title('Снаряжение',fact('coins',d.gold+' ЗМ'))+
     fieldset(select('gear','Снаряжение класса',h.gear,[...d.c.gear.map((name,i)=>[i,i===d.c.gear.length-1?'Золото · '+name:'Набор '+('АБ'[i])]),[-1,'Свой набор']],true)+
     select('goldBg','От предыстории',h.noBgPack?'none':String(h.goldBg),[['false','Стартовый набор'],['true','Золото · 50 ЗМ'],['none','Уже учтено в наборе']]))+
-    (h.gear===-1?textField(h,'custom','Свой набор','Согласуйте набор с мастером',true):info('Класс',d.pack))+(d.bgPack?info('Предыстория',d.bgPack):'')+
+    (h.gear===-1?textField(h,'custom','Свой набор','Согласуйте набор с мастером',true):packInfo('Класс',d.pack))+(d.bgPack?packInfo('Предыстория',d.bgPack):'')+
     fieldset(select('armor','Надетый доспех',h.armor,[['auto','Авто · '+(d.worn?.name||'без доспеха')],['none','Без доспеха'],...armors.map(a=>a.name)])+
     select('shield','Щит',h.shield,[['auto','Авто · '+(d.shield?'со щитом':'без щита')],['yes','Со щитом'],['no','Без щита']]))+
     (d.sub?.name==='Бронник'?select('choices.arcaneArmor','Арканный доспех',h.choices.arcaneArmor||'no',[['no','Нет'],['yes','Да, без требования Силы']]):'')+
@@ -226,7 +236,7 @@ export function sheet(h,d,paper=false){
   return `<div class="sheet">
     ${paper?'':title('Лист персонажа',button('print','Печать / PDF','printer','small'))}
     <div class="profile"><div class="portrait">${portrait(h)}</div><div><h2>${esc(nameOf(h))}</h2>
-      <p>${[d.r.name,d.r.options?.[h.line],d.c.name+' '+h.level+' ур.',d.sub?.name,d.b.name].filter(Boolean).join(' · ')}</p>
+      <p>${[link(speciesKey(d.r)),esc(d.r.options?.[h.line]),link('class/'+d.c.id,d.c.name+' '+h.level+' ур.'),d.sub&&link('class/'+d.c.id+'@'+d.sub.name),link('backgrounds/'+d.b.id)].filter(Boolean).join(' · ')}</p>
       ${info('Бонус владения',sign(d.pb))}</div></div>
     ${notices(h,d)}${combat(d)}${attributes(d)}${paper?'':adjustmentPanel(h)}
     ${paper?'':button('initiative','Бросить Инициативу','dices','wide small')}
@@ -236,12 +246,12 @@ export function sheet(h,d,paper=false){
     <section><h3>Навыки</h3>${skillList(d)}${info('Пассивное Восприятие',10+d.skillBonus['Восприятие'])}</section>
     ${counters(h,d,paper)}
     <section><h3>Владения</h3>${info('Языки',prof.known.join(', '))}${info('Инструменты',prof.toolList.join(', '))}${info('Доспехи',d.armor)}${info('Оружие',d.arms)}
-    ${prof.mastery.length?info('Оружейное мастерство',prof.mastery.join(', ')):''}${d.style?info('Боевой стиль',d.activeStyles.join(', ')):''}${orderNames[d.c.id]?info('Орден',orderNames[d.c.id][h.order]):''}</section>
-    <section><h3>Снаряжение · ${d.gold} ЗМ</h3>${info('Надето',(d.worn?.name||'Без доспеха')+(d.shield?', Щит':''))}
-    ${info(h.gear===-1?'Свой набор':'Класс',d.pack)}${d.bgPack?info('Предыстория',d.bgPack):''}${h.cart.length?info('Покупки',h.cart.map(i=>equipment[i].name).join(', ')):''}${h.extra?info('Личные вещи',h.extra):''}</section>
+    ${prof.mastery.length?`<div class="info"><strong>Оружейное мастерство</strong> ${prof.mastery.map(equipmentLink).join(', ')}</div>`:''}${d.style?`<div class="info"><strong>Боевой стиль</strong> ${d.activeStyles.map(featLink).join(', ')}</div>`:''}${orderNames[d.c.id]?info('Орден',orderNames[d.c.id][h.order]):''}</section>
+    <section><h3>Снаряжение · ${d.gold} ЗМ</h3><div class="info"><strong>Надето</strong> ${d.worn?equipmentLink(d.worn.name):'Без доспеха'}${d.shield?', '+equipmentLink('Щит'):''}</div>
+    ${h.gear===-1?info('Свой набор',d.pack):packInfo('Класс',d.pack)}${d.bgPack?packInfo('Предыстория',d.bgPack):''}${h.cart.length?`<div class="info"><strong>Покупки</strong> ${h.cart.map(i=>link('equipment/'+equipment[i].id)).join(', ')}</div>`:''}${h.extra?info('Личные вещи',h.extra):''}</section>
     <section><h3>Вид и происхождение</h3>${info('Размер',d.size)}${d.dark?info('Тёмное зрение',d.dark+' фт.'):''}
     ${lore(d,h)}${d.traits.map((t,i)=>`<div class="info"><strong>${i?'Черта':'Предыстория'}</strong> ${featLink(t)}</div>`).join('')}</section>
-    <section><h3>Классовые умения</h3>${rows(d)}${badges(d.special.choices.map(x=>x.value))}${classFeatures(d)}${h.notes?info('Особенности',h.notes):''}</section>
+    <section><h3>Классовые умения</h3>${rows(d)}${specialLinks(d)}${classFeatures(d)}${h.notes?info('Особенности',h.notes):''}</section>
     ${d.magic.sources.length?'<section><h3>Заклинания</h3>'+d.magic.sources.map(src=>`<div class="source">${magicTitle(src)}${gifts(src)}${src.groups.map(g=>`<div class="info"><strong>${g.label}</strong> ${g.selected.map(s=>link('spells/'+s.id,s.name)).join(', ')||'—'}</div>`).join('')}</div>`).join('')+'</section>':''}
     ${Object.keys(bio).some(k=>h[k])?'<section><h3>Личность</h3>'+Object.entries(bio).filter(([k])=>h[k]).map(([k,v])=>info(v,h[k])).join('')+'</section>':''}
   </div>`
@@ -258,13 +268,54 @@ export function library(heroes,current){
     <button class="plain" data-action="load" data-value="${id}"><div class="portrait">${portrait(h)}</div><span>${esc(nameOf(h))} ${id===current?icon('check'):''}<small>${species[h.race].name} · ${classes[h.job].name} · ${h.level} ур.</small></span></button>
     ${ib('copy','copy','Создать копию',id)}${ib('delete','trash-2','Удалить',id)}</div>`).join('')}`
 }
-export const referenceTypes=['Заклинания','Черты','Снаряжение','Классы','Виды','Предыстории']
 export function referenceRows(type,q){
-  const names={origin:'Черта происхождения',general:'Универсальная черта',dragonmark:'Драконья метка',epic_boon:'Эпический дар',fighting_style:'Боевой стиль'}
-  const path=['spells','feats','equipment','class','species','backgrounds'][type]
-  return [spells,feats,equipment,classes,species,backgrounds][type].filter(x=>contains([x.name,x.id,x.en,x.school,...(x.classes||[]),names[x.kind]].join(' '),q)).map(x=>`<div class="refRow">${x.id?link(path+'/'+x.id,x.name):x.name}
-    ${type===0?spellInfo(x)+`<small>${x.classes.join(', ')}</small>`:`<small>${esc([null,names[x.kind]+' · '+x.level+' ур.',x.price!=null?x.price+' ЗМ':'По договорённости',x.primary,x.story,x.feat][type])}</small>`}</div>`).join('')||'<p>Совпадений нет.</p>'
+  const found=[...book.values()].filter(e=>e.type===type&&contains([e.name,e.detail,e.key,...(e.spell?.classes||[])].join(' '),q))
+  return found.map(e=>`<div class="refRow">${link(e.key)}
+    ${e.spell?spellInfo(e.spell)+`<small>${e.spell.classes.join(', ')}</small>`:`<small>${esc(e.detail)}</small>`}</div>`).join('')||'<p>Совпадений нет.</p>'
 }
 export function reference(){
-  return `<div class="tabs">${referenceTypes.map((n,i)=>button('refType',n,'','small'+(i?'':' picked'),i)).join('')}</div>${searchBar('Поиск по справочнику',[],'','','ref')}<div class="scrollList" id="refResults">${referenceRows(0,'')}</div>`
+  return `<div class="tabs">${sections.map((n,i)=>button('refType',n,'','small'+(i?'':' picked'),i)).join('')}</div>${searchBar('Поиск по справочнику',[],'','','ref')}<div class="scrollList" id="refResults">${referenceRows(0,'')}</div>`
+}
+function paragraphs(text){
+  const lines=text.split('\n')
+  let result=''
+  for(let i=0;i<lines.length;i++){
+    const line=lines[i]
+    if(line.includes('\t')){
+      let rows=''
+      const start=i
+      for(;i<lines.length&&lines[i].includes('\t');i++){
+        const cell=start===i?'th':'td'
+        rows+='<tr>'+lines[i].split('\t').map(s=>`<${cell}>${esc(s)}</${cell}>`).join('')+'</tr>'
+      }
+      i--
+      result+='<div class="tableScroll" tabindex="0" role="region" aria-label="Таблица правил"><table>'+rows+'</table></div>'
+    }else if(line.startsWith('• ')){
+      const list=[line]
+      while(lines[i+1]?.startsWith('• '))list.push(lines[++i])
+      result+='<ul>'+list.map(s=>'<li>'+esc(s.slice(2))+'</li>').join('')+'</ul>'
+    }else if(/^Уровень \d+:/.test(line))result+='<h4>'+esc(line)+'</h4>'
+    else result+='<p>'+esc(line).replace(/^([^.!?]{2,45}\. )/,'<strong>$1</strong>')+'</p>'
+  }
+  return result
+}
+export function article(key,back=false){
+  const e=book.get(key)
+  const fields=Object.entries(e.fields)
+  const source=e.source&&('https://next.dnd.su/'+e.source+(/^(spells|feats|equipment|backgrounds)\//.test(e.source)?'/':''))
+  return `<div class="between readerBar">
+    ${back?button('readBack','Назад','arrow-left','small plain'):`<span>${icon('book-open',17)} ${sections[e.type]}</span>`}
+    ${ib('closeReader','x','Закрыть описание')}</div>
+    <div class="readerBody">
+      <h2 id="articleName" tabindex="-1">${esc(e.name)}</h2>
+      <small>${esc(e.detail)}</small>
+      <p class="brief">${esc(e.brief)}</p>
+      ${fields.length?`<dl>${fields.map(([name,value])=>`<div><dt>${esc(name)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`:''}
+      <details class="expanded"><summary><span>Полное описание</span>${icon('chevron-down')}</summary>
+        ${paragraphs(e.full)}
+        ${e.spell?info('Классы',e.spell.classes.join(', ')):''}
+      </details>
+      ${e.related.length?`<div class="related"><h4>См. также</h4>${[...new Set(e.related)].map(k=>link(k)).join('')}</div>`:''}
+    </div>
+    <div class="readerFoot">${source?`<small>Перевод — команда DnD.su</small><a target="_blank" rel="noopener noreferrer" href="${esc(source)}">На next.dnd.su ${icon('external-link',15)}</a>`:'<small>Кузница героев · адаптация 5e14</small>'}</div>`
 }
