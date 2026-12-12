@@ -31,6 +31,7 @@ for(const e of equipment)add(2,'equipment/'+e.id,e.name,e.price==null?'По до
 for(const c of classes){
   const path='class/'+c.id
   const root=add(3,path,c.name,'Класс · '+c.primary)
+  root.characterClass=c
   for(const branch of [c,...c.sub]){
     const sub=branch!==c
     const parent=sub?add(6,path+'@'+branch.name,branch.name,'Подкласс · '+c.name,path+'#'+branch.features[0][2]):root
@@ -62,9 +63,11 @@ for(const c of classes){
 }
 for(const r of species){
   const related=(r.spells||[]).flat().map(en=>spells.find(s=>s.en===en)).filter(Boolean).map(s=>'spells/'+s.id)
-  add(4,speciesKey(r),r.name,r.id?'Вид':'Вид · адаптация 5e14',r.id?speciesKey(r):null,related)
+  add(4,speciesKey(r),r.name,r.id?'Вид':'Вид · адаптация 5e14',r.id?speciesKey(r):null,related).species=r
 }
-for(const b of backgrounds)add(5,'backgrounds/'+b.id,b.name,'Предыстория · '+featLabel(b.feat)+' — '+b.feat,undefined,[featKey(b.feat)])
+for(const b of backgrounds){
+  add(5,'backgrounds/'+b.id,b.name,'Предыстория · '+featLabel(b.feat)+' — '+b.feat,undefined,[featKey(b.feat)]).background=b
+}
 
 export const sectionCounts=sections.map((_,i)=>[...book.values()].filter(e=>e.type===i).length)
 const classFilter=['job','Все классы',classes.map(c=>c.name)]

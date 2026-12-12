@@ -116,6 +116,25 @@ test('guide covers every article and searches across sections with exact titles 
   assert.doesNotMatch(referenceRows(findEntries(ALL,''),new Set()),/undefined|NaN|<script/)
 })
 
+test('guide rows show actionable facts before opening the article, including in mixed searches',()=>{
+  const row=key=>referenceRows([book.get(key)],new Set())
+  assert.match(row('spells/10514-fireball'),/150 фт\..*3 ур\. · Воплощение · Действие.*В, C, М.*Мгновенная/s)
+  assert.match(row('spells/10479-detect-thoughts'),/class="concentration">Конц\. до 1 мин\./)
+  assert.match(row('equipment/4-dagger'),/2 ЗМ.*1к4, Колющий · Быстрое.*1 фнт\./s)
+  assert.match(row('equipment/44-leather-armor'),/КЗ 11 \+ Лов · Лёгкий доспех/)
+  assert.match(row('backgrounds/902-sage'),/Черта · Посвящённый в магию.*История, Магия.*Тел, Инт, Мдр/s)
+  assert.match(row('class/rogue'),/Кость хитов к8.*Спасброски Лов, Инт/s)
+  assert.match(row('species/human'),/Находчивость · Умелый · Универсальность/)
+  for(const key of ['feats/310-alert','class/rogue@Вор','class/barbarian#feature.rage']){
+    const e=book.get(key)
+    assert.ok(row(key).includes(e.detail)&&row(key).includes(e.brief))
+  }
+  const mixed=referenceRows(findEntries(ALL,'Щит'),new Set())
+  assert.match(mixed,/Реакция/)
+  assert.match(mixed,/Доспехи/)
+  assert.doesNotMatch(mixed,/совершаемая вами, когда по вам попадает/)
+})
+
 test('guide filters combine and each filter covers the complete section',()=>{
   const hits=findEntries(0,'',{level:'0',job:'Волшебник',school:'Воплощение'})
   assert.ok(hits.length)

@@ -439,14 +439,14 @@ export function library(heroes,current,android=false){
 }
 export function reference(){
   return `<div class="row guideBar">
-      <div id="guideTitle" class="row"></div>
+      <div id="guideTitle" class="row" tabindex="-1" autofocus></div>
+      <div class="guideSearch row">${icon('search',19)}
+        <input id="refQuery" type="search" data-search="ref" enterkeyhint="search" autocomplete="off" spellcheck="false">
+        <small id="refCount" role="status"></small>
+        ${ib('clearRef','x','Очистить поиск')}
+      </div>
       ${button('refSaved','Закладки','bookmark')}
       ${ib('closeGuide','x','Закрыть справочник')}
-    </div>
-    <div class="guideSearch row">${icon('search',21)}
-      <input id="refQuery" type="search" data-search="ref" enterkeyhint="search" autocomplete="off" spellcheck="false">
-      <small id="refCount" role="status"></small>
-      ${ib('clearRef','x','Очистить поиск')}
     </div>
     <div id="refFilters"></div>
     <div id="refResults"></div>`
@@ -506,15 +506,40 @@ function bookmark(e,saved){
   return ib('bookmark','bookmark',bookmarkTitle(e,saved),e.key,`aria-pressed="${saved}"`)
 }
 const shortCasting=e=>e.fields['Сотворение'].length>26?e.spell.info.split(' · ')[0]:e.fields['Сотворение']
+function rowFacts(e){
+  const {spell,fields:f,background,characterClass,category}=e
+  if(spell){
+    const duration=f['Длительность'].replace(/^Концентрация, /,'Конц. ').replace(/вплоть до/i,'до')
+      .replace(/минут[ыа]?/,'мин.').replace(/час(?:ов|а)?/,'ч.')
+    return {
+      value:f['Дистанция'].replace(/фут(?:ов|а)?$/,'фт.'),
+      detail:[spell.level?spell.level+' ур.':'Заговор',spell.school,shortCasting(e)].join(' · '),
+      extra:f['Компоненты'].split(' (')[0],end:duration,concentration:duration.startsWith('Конц.')
+    }
+  }
+  if(category){
+    const ac=f['Класс защиты']?.replace('модификатор Ловкости','Лов').replace('не более 2','макс. 2')
+    const facts=f['Урон']?[f['Урон'],f['Мастерство']]:
+      ac?['КЗ '+ac,f['Свойства']?.split(',')[0]]:[categories[category],f['Характеристика']]
+    return {value:f['Цена']||e.detail,detail:facts.filter(Boolean).join(' · '),end:f['Вес']}
+  }
+  if(background)return {value:'Черта · '+background.feat,detail:background.skills.map(skillLabel).join(', '),end:background.stats.map(i=>short[i]).join(', ')}
+  if(characterClass)return {value:'Кость хитов к'+characterClass.die,detail:characterClass.primary+' · Спасброски '+characterClass.saves.map(i=>short[i]).join(', ')}
+  if(e.species)return {value:e.detail,preview:e.species.traits.map(t=>t.split(' — ')[0]).join(' · ')}
+  return {value:e.detail,preview:e.brief}
+}
 export function referenceRows(entries,saved){
   return entries.map(e=>{
-    const s=e.spell
-    const detail=s?[s.level?s.level+' ур.':'Заговор',s.school,shortCasting(e)].join(' · '):
-      e.category?categories[e.category]+' · '+e.detail:e.detail
+    const {value,detail,preview,end,extra,concentration}=rowFacts(e)
+    const subtitle=preview?`<small class="refPreview">${esc(preview)}</small>`:
+      `<small class="refFacts"><span>${esc(detail)}${extra?`<span class="components"> · ${esc(extra)}</span>`:''}</span>
+        ${end?`<span${concentration?' class="concentration"':''}>${esc(end)}</span>`:''}</small>`
     return `<div class="refRow row">
       <button class="plain" data-action="read" data-value="${esc(e.key)}" aria-haspopup="dialog">
-        ${thumb(e)}<span>${esc(e.name)}<small>${esc(detail)}</small></span>
-        ${s?`<span class="spellRange">${esc(e.fields['Дистанция'])}</span>`:''}${icon('chevron-right',17)}
+        ${thumb(e)}<span class="refInfo">
+          <span class="refHeadline"><span>${esc(e.name)}</span><small>${esc(value)}</small></span>
+          ${subtitle}
+        </span>
       </button>${bookmark(e,saved.has(e.key))}
     </div>`
   }).join('')

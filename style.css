@@ -352,21 +352,21 @@ dialog h2{font-size:22px}
 /* Offline reference */
 body:has(dialog[open]){overflow:hidden}
 #guide{
-  --inset:26px;--gutter:14px;width:min(910px,95vw);max-width:100vw;
-  height:min(670px,91dvh);max-height:100dvh;padding:0;overflow:hidden;
+  --inset:20px;--gutter:14px;width:min(1220px,96vw);max-width:100vw;
+  height:94dvh;max-height:100dvh;padding:0;overflow:hidden;
   background:linear-gradient(145deg,#1d2636,#131a27 54%,#121825);border-color:#3a465b
 }
 #guide[open]{display:flex;flex-direction:column}
-#guide.home{height:fit-content;max-height:92dvh}
+#guide.home{height:fit-content;max-height:94dvh}
 /* Keep the search field in place when the first keystroke replaces the covers. */
 @media(min-width:661px) and (min-height:501px){
-  #guide{margin-block-start:max(4dvh,50dvh - 305px)}
+  #guide{margin-block-start:3dvh}
 }
 #guide [hidden]{display:none}
-.guideBar{margin:13px var(--inset) 11px;gap:12px}
-#guideTitle{margin-right:auto;gap:12px;min-width:0}
+.guideBar{margin:10px var(--inset) 0;gap:10px;flex:none}
+#guideTitle{gap:9px;min-width:0;flex:0 0 245px}
 #guideTitle>.icon,.guideScope svg{color:var(--gold)}
-#guideTitle h2{font-size:27px}
+#guideTitle h2{font-size:23px}
 #guide .square,#reader .square{width:42px;min-height:42px}
 #guide [data-action=refSaved]{background:#ffffff06;color:var(--sub);padding:8px 13px}
 #guide [data-action=refSaved] svg{color:var(--gold)}
@@ -375,7 +375,7 @@ body:has(dialog[open]){overflow:hidden}
 .guideScope:has(:focus-visible){outline:2px solid var(--gold);outline-offset:3px;border-radius:4px}
 #refSection{position:absolute;inset:0;opacity:0;height:100%;font:600 16px Manrope,Arial,sans-serif}
 .guideSearch{
-  flex:none;margin:0 var(--inset);padding:0 6px 0 15px;gap:10px;min-height:50px;
+  flex:1;min-width:0;padding:0 3px 0 12px;gap:9px;min-height:44px;
   border:1px solid #3c4960;border-radius:11px;background:#0e1521;color:var(--muted)
 }
 .guideSearch:focus-within{border-color:#bb9966;box-shadow:0 0 0 3px #edbd7010}
@@ -387,12 +387,19 @@ body:has(dialog[open]){overflow:hidden}
 #guide [data-action=clearRef],button[data-action=bookmark]{background:none;border-color:transparent}
 button[data-action=bookmark][aria-pressed=true]:not(.plain,.card){color:var(--gold);border-color:transparent;background:none}
 [data-action=bookmark][aria-pressed=true] svg{fill:currentColor}
-#refFilters:not(:empty){display:flex;gap:9px;margin:12px var(--inset) 0}
+#refFilters:not(:empty){display:flex;gap:8px;margin:8px var(--inset) 0}
 #refFilters .select{flex:0 1 190px}
-#refFilters select{padding-block:7px;min-height:40px;font-size:13px;background:#1e2839}
+#refFilters select{padding-block:6px;min-height:38px;font-size:13px;background:#1e2839}
 #refFilters .filtered{border-color:#ac8b5a;color:var(--gold)}
-#refResults{margin-top:14px;padding:0 var(--inset) var(--inset);overflow:auto;overscroll-behavior:contain;scrollbar-color:#485165 transparent}
-#guide:not(.home) #refResults{flex:1}
+#refResults{margin-top:10px;padding:0 var(--inset) var(--inset);overflow:auto;overscroll-behavior:contain;scrollbar-color:#485165 transparent}
+#guide:not(.home) #refResults{
+  flex:1;display:grid;grid-template-columns:minmax(0,1fr);
+  column-gap:24px;align-content:start;margin-top:8px;border-top:1px solid var(--edge)
+}
+@media(min-width:768px){
+  #guide:not(.home) #refResults{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+#refResults>:is(.noResults,.wide,:only-child){grid-column:1/-1}
 .sectionGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gutter);padding-top:2px}
 .sectionGrid button{
   position:relative;isolation:isolate;overflow:hidden;border-radius:12px;border:1px solid #49556a;
@@ -411,56 +418,73 @@ button[data-action=bookmark][aria-pressed=true]:not(.plain,.card){color:var(--go
 :is(#recent,#favorites) h3{display:flex;gap:8px;align-items:center;margin:14px 0 4px;font:700 14px Manrope,Arial,sans-serif;color:var(--sub)}
 :is(#recent,#favorites) h3 svg{color:var(--gold)}
 :is(#recent,#favorites)>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gutter)}
-:is(#recent,#favorites) button,.refRow button.plain{flex:1;text-align:left;justify-content:flex-start;gap:13px;overflow-wrap:anywhere;padding:10px 8px}
-:is(#recent,#favorites) button{font-size:13px;gap:10px;padding:7px 4px}
+:is(#recent,#favorites) button,.refRow button.plain{flex:1;text-align:left;justify-content:flex-start;gap:10px;overflow-wrap:anywhere;padding:6px 4px}
+:is(#recent,#favorites) button{font-size:13px}
 :is(#recent,#favorites) button:hover,.refRow button.plain:hover{background:#ffffff06}
 .thumb{position:relative;isolation:isolate;overflow:hidden;flex:none;width:42px;aspect-ratio:1;border-radius:9px;background:#0d121c}
 .glyph{display:grid;place-items:center}
 .thumb .art:not(.classes){background-size:500% 490%;background-position:var(--x) calc(var(--y)*.95 + 1%)}
 :is(#recent,#favorites) .thumb{width:36px}
-:is(#recent,#favorites) small,.refRow small{display:block;margin-top:4px;line-height:1.45}
-.refRow{border-bottom:1px solid var(--line);gap:4px}
-.refRow button.plain{font-size:15px;min-height:54px;padding-block:6px}
-.refRow small{font-size:13px;color:#aab8cf}
-.refRow button.plain>span:nth-child(2){flex:1}
-.spellRange{font-size:13px;color:var(--sub);text-align:right;max-width:26%}
-.refRow button.plain>svg{color:var(--muted)}
+:is(#recent,#favorites) small{display:block;margin-top:2px;line-height:1.35}
+.refRow{border-bottom:1px solid var(--line);gap:2px;min-width:0;container-type:inline-size}
+.refRow button.plain{font-size:15px;min-height:48px;align-self:stretch;line-height:1.25;padding-block:5px}
+.refRow .thumb{width:32px;border-radius:7px}
+.refRow .glyph svg{width:18px}
+.refInfo{min-width:0;flex:1;display:grid;gap:3px;grid-template-columns:minmax(0,1fr)}
+.refHeadline,.refFacts{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.refRow small{font-size:12.5px;line-height:1.3;color:#b1bfd5}
+.refHeadline small,.refFacts>span+span{text-align:right;max-width:62%;flex-shrink:0;text-wrap:balance}
+.refHeadline small{color:var(--gold);font-weight:650;line-height:1.25}
+.refFacts .concentration{color:#9edfd0}
+.refFacts .components{white-space:nowrap}
+.refPreview{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@container (max-width: 450px){
+  .refFacts .components{display:none}
+}
+@container (max-width: 359px){
+  .refRow .thumb{display:none}
+}
 .noResults{max-width:350px;text-align:center;margin:clamp(16px,8vh,64px) auto}
 .noResults>svg{color:var(--gold);margin-bottom:10px}
 .noResults button{margin:14px auto}
 @media(max-width:850px){
-  #guide{--inset:17px;--gutter:10px}
+  #guide{--inset:14px;--gutter:10px}
+  #guideTitle{flex-basis:224px}
+  #guideTitle h2{font-size:20px}
+  #guide [data-action=refSaved]{flex:none;width:42px}
+  #guide [data-action=refSaved] span{display:none}
   .sectionGrid button{font-size:16px;padding:11px;height:17vw;min-height:126px}
   .sectionGrid svg{display:none}
 }
+@media(max-width:980px){
+  .refRow button.plain{padding-inline:1px;gap:7px;font-size:14px;min-height:46px}
+  .refRow small{font-size:12px}
+  .refRow .thumb{width:26px}
+}
 @media(max-width:660px){
-  #guide,#guide.home{width:100%;height:100dvh;max-height:100dvh;--inset:14px;border:0;border-radius:0}
-  .guideBar{margin-block:12px;gap:6px}
-  #guideTitle{gap:8px}
+  #guide,#guide.home{width:100%;height:100dvh;max-height:100dvh;--inset:10px;border:0;border-radius:0}
+  .guideBar{margin-top:6px;gap:6px;flex-wrap:wrap}
+  #guideTitle{gap:8px;flex:1}
   #guideTitle h2{font-size:clamp(16px,5.3vw,23px)}
   #guideTitle>.icon{width:22px}
-  #guide [data-action=refSaved]{flex:none;width:42px}
-  #guide [data-action=refSaved] span,.spellRange{display:none}
-  .guideSearch{min-height:46px;padding-left:11px;gap:8px}
+  .guideSearch{order:1;flex:1 0 100%;padding-left:10px;gap:7px}
   #refQuery::placeholder{font-size:14px}
   #refCount{font-size:12px}
   #guide.home #refCount{display:none}
-  #refFilters:not(:empty){gap:5px;margin-top:9px}
+  #refFilters:not(:empty){gap:5px;margin-top:6px}
   #refFilters select{padding:7px 21px 7px 7px;font-size:12px}
   #refFilters .select svg{right:5px;width:13px}
-  #refResults{margin-top:10px}
+  #guide:not(.home) #refResults{margin-top:5px}
   .sectionGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .sectionGrid button{height:clamp(108px,min(34vw,17dvh),177px);min-height:0;font-size:clamp(15px,4.4vw,20px)}
+  .sectionGrid button{height:clamp(84px,min(29vw,14dvh),154px);min-height:0;font-size:clamp(15px,4.4vw,20px)}
   .sectionGrid small{font-size:11px;margin-top:2px}
   .sectionGrid .cover{top:-5%}
   :is(#recent,#favorites)>div{grid-template-columns:1fr;gap:0}
-  .refRow button.plain{padding:10px 2px;gap:10px;font-size:15px}
-  .refRow small{font-size:12px}
-  .refRow .thumb{width:36px}
+  :is(#recent,#favorites) .thumb{width:30px}
 }
 @media(max-height:500px){
   #guide,#guide.home{height:100dvh;max-height:100dvh;--inset:12px;--gutter:9px}
-  .guideBar{margin-block:6px}
+  .guideBar{margin-top:5px}
   #guideTitle h2{font-size:min(5.3vw,19px)}
   .sectionGrid button{height:118px;min-height:0}
   .sectionGrid .cover{top:-12%}
