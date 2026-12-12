@@ -1,5 +1,5 @@
 import {classes, backgrounds, equipment} from './catalog.js'
-import {createHero, calculate, readHero, rest, dice, sign, rollStat, randomName, clamp, abilities, standard} from './rules.js'
+import {createHero, calculate, readHero, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, shopPrice, d20Test} from './rules.js'
 import * as view from './views.js'
 import {importFile, toLss} from './lss.js'
 
@@ -90,12 +90,15 @@ function showExport(){
     <div class="stack">${button('download','JSON Кузницы героев','file-json')}${button('print','Печать / Сохранить в PDF','printer')}${button('json','Посмотреть JSON Кузницы','file-text')}</div>
     <p>Заклинания без карточек LSS попадут в лист текстом. Оба файла содержат заметки и загруженный портрет. Для резервной копии используйте JSON Кузницы.</p>`)
 }
-function roll(label,sides=20,modifier=0,count=1){
-  const values=Array.from({length:count},()=>dice(sides))
-  const result=values.reduce((a,b)=>a+b,modifier)
-  show(label,`<div class="diceResult"><b>${result}</b>${count}к${sides} ${modifier?sign(modifier):''} · ${values.join(' + ')}</div>
+function roll(label,sides,modifier,count,test){
+  const check=test&&d20Test(d,test.kind,test.key)
+  const values=check?check.rolls:Array.from({length:count},()=>dice(sides))
+  const bonus=check?check.modifier:modifier
+  const result=check?check.total:values.reduce((a,b)=>a+b,modifier)
+  show(label,`<div class="diceResult"><b>${result}</b>${values.length}к${sides} ${bonus?sign(bonus):''} · ${values.join(check?' / ':' + ')}</div>
+    ${check?check.notes.map(note=>`<p>${esc(note)}</p>`).join(''):''}
     ${button('reroll','Бросить ещё','dices','primary wide')}${button('dice','Другие кости','','plain wide')}`)
-  $('modal').querySelector('[data-action=reroll]').onclick=()=>roll(label,sides,modifier,count)
+  $('modal').querySelector('[data-action=reroll]').onclick=()=>roll(label,sides,modifier,count,test)
 }
 function activeGroup(){
   return d.magic.groups.find(g=>g.key===ui.group)||d.magic.groups[0]
@@ -197,9 +200,9 @@ document.addEventListener('click',e=>{
       else if(ids.length<g.max) h.picks[g.key]=[...ids,v]
       break
     }
-    case 'buy':if(equipment[i].price<=d.gold&&h.cart.length<500)h.cart.push(i);break
+    case 'buy':if(equipment[i].price!=null&&shopPrice(equipment[i],d.discount)<=d.gold&&h.cart.length<500)h.cart.push(i);break
     case 'removeItem':h.cart.splice(h.cart.indexOf(i),1);break
-    case 'rest':rest(h,d,v==='long');toast('Ресурсы восстановлены после отдыха');break
+    case 'rest':rest(h,d,v==='long',v==='recover');toast('Ресурсы восстановлены после отдыха');break
     case 'spend':case 'restore':return changeResource(v,action==='spend'?1:-1)
     case 'resource':
       return show('Новый ресурс',`<form id="addResource"><label class="field">Название<input name="label" required maxlength="60" pattern=".*\\S.*"></label><label class="field">Максимум<input name="max" type="number" value="1" min="1" max="999" required></label><label class="field">Восстановление<select name="reset"><option value="long">Долгий отдых</option><option value="short">Короткий отдых</option></select></label><button class="primary wide">Добавить</button></form>`)
@@ -208,9 +211,10 @@ document.addEventListener('click',e=>{
       for(let j=i;j<h.resources.length;j++)h.spent['custom'+j]=h.spent['custom'+(j+1)]||0
       delete h.spent['custom'+h.resources.length]
       break
-    case 'test':return roll(abilities[i],20,d.mods[i])
-    case 'skill':return roll(v,20,d.skillBonus[v])
-    case 'saveRoll':return roll('Спасбросок · '+abilities[i],20,d.saves[i])
+    case 'test':case 'skill':case 'saveRoll':case 'initiative':{
+      const label={test:abilities[i],skill:v,saveRoll:'Спасбросок · '+abilities[i],initiative:'Инициатива'}
+      return roll(label[action],20,0,1,{kind:action,key:action==='skill'?v:i})
+    }
     case 'dice':
       return show('Бросок костей',`<div class="fields"><label class="field">Количество<input id="count" type="number" min="1" max="50" value="1"></label><label class="field">Модификатор<input id="mod" type="number" min="-99" max="99" value="0"></label></div><div class="tabs">${[4,6,8,10,12,20,100].map(n=>button('roll','к'+n,'',n===20?'primary':'',n)).join('')}</div>`)
     case 'roll':return roll('Бросок костей',i,clamp($('mod').value,-99,99),clamp($('count').value,1,50))
@@ -248,6 +252,11 @@ document.addEventListener('input',e=>{
   const {text,search}=e.target.dataset
   if(text){
     h[text]=e.target.value
+    if(text==='custom'||text==='extra'){
+      d=calculate(h)
+      $('summary').innerHTML=view.summary(h,d,ui.step)
+      $('armorResult').innerHTML=view.armorResult(d)
+    }
     save()
     if(text==='name')$('summary').innerHTML=view.summary(h,d,ui.step)
   }
@@ -291,7 +300,7 @@ function previewImport(resolved){
     const hero=calculate(pendingHero)
     show('Импорт из LongStoryShort',`<h3>${esc(nameOf(pendingHero))}</h3>
       <p>${hero.r.name} · ${hero.c.name} · ${pendingHero.level} ур. · ${hero.b.name}</p>
-      <p>КД ${hero.ac} · Хиты ${hero.hp-pendingHero.damage}/${hero.hp} · ${hero.gold} ЗМ</p>
+      <p>КЗ ${hero.ac} · Хиты ${hero.hp-pendingHero.damage}/${hero.hp} · ${hero.gold} ЗМ</p>
       ${result.warnings.map(w=>`<p class="warning">${esc(w)}</p>`).join('')}
       <p>Создадим отдельную копию. Текущий герой останется в библиотеке.</p>
       ${button('confirmImport','Добавить героя','plus','primary wide')}${button('close','Отмена','','plain wide')}`)

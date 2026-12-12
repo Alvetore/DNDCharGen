@@ -1,6 +1,6 @@
 import {classes, backgrounds, spells, equipment, feats} from './catalog.js'
 import {species} from './species.js'
-import {abilities, short, skills, skillStat, sign, armors, standard, origins, cost, points} from './rules.js'
+import {abilities, short, skills, skillStat, sign, armors, standard, origins, cost, points, shopPrice} from './rules.js'
 
 export const steps=['Вид','Класс','Предыстория','Характеристики','Владения','Заклинания','Снаряжение','Личность','Лист персонажа']
 const icons=['scan-face','swords','scroll-text','chart-no-axes-column','award','sparkles','backpack','feather','file-text']
@@ -38,7 +38,7 @@ function sprite(i,job=false){
 const portrait=h=>h.portrait?`<img src="${esc(h.portrait)}" alt="">`:sprite(h.race)
 export const nameOf=h=>h.name.trim()||'Без имени'
 export const levelControl=h=>`<div class="level">${ib('level','minus','Понизить уровень',-1,h.level===1?'disabled':'')}<label><span>${h.level} уровень</span><select data-key="level" data-number aria-label="Уровень">${Array.from({length:20},(_,i)=>option(i+1,i+1,h.level)).join('')}</select></label>${ib('level','plus','Повысить уровень',1,h.level===20?'disabled':'')}</div>`
-const combat=d=>`<div class="combat">${[['shield','КД',d.ac],['heart','Хиты',d.hp],['zap','Иниц.',sign(d.initiative)],['footprints','Скорость',d.speed+' фт.']].map(([ico,txt,value])=>`<div>${icon(ico,20)}<b>${value}</b><small>${txt}</small></div>`).join('')}</div>`
+const combat=d=>`<div class="combat">${[['shield','КЗ',d.ac],['heart','Хиты',d.hp],['zap','Иниц.',sign(d.initiative)],['footprints','Скорость',d.speed+' фт.']].map(([ico,txt,value])=>`<div>${icon(ico,20)}<b>${value}</b><small>${txt}</small></div>`).join('')}</div>`
 const attributes=d=>`<div class="attributes">${short.map((k,i)=>`<button data-action="test" data-value="${i}" title="Проверка — ${abilities[i]}"><small>${k}</small><b>${d.scores[i]}</b><span>${sign(d.mods[i])}</span></button>`).join('')}</div>`
 export function summary(h,d,step){
   return `<div class="identity"><button class="portrait" data-action="edit" aria-label="Изменить портрет и имя">${portrait(h)}<em>${icon('image-plus',16)}</em></button>
@@ -70,9 +70,11 @@ function classStep(h,d){
   return title('Выберите класс',levelControl(h))+`<div class="gallery">${classes.map((x,i)=>card(x,i,h.job,true)).join('')}</div>`+
     line+title(c.name,link('class/'+c.id,'О классе'),'h3')+
     `<div class="facts">${fact('heart','Кость хитов к'+c.die)}${fact('stars',c.primary)}</div>`+
-    info('Спасброски',c.saves.map(i=>abilities[i]).join(', '))+info('Доспехи',d.armor)+info('Оружие',d.arms)+
+    info('Владение спасбросками',d.saveProfs.map(i=>abilities[i]).join(', ')||'—')+info('Доспехи',d.armor)+info('Оружие',d.arms)+
     fieldset((d.sub?select('subclass','Подкласс',h.subclass,byIndex(c.sub.map(s=>s.name)),true):'')+
     (d.style?select('style','Боевой стиль',d.style,d.combatStyles):'')+
+    (d.extraStyle?select('choices.extraStyle','Дополнительный боевой стиль',d.extraStyle,d.extraStyles):'')+
+    (d.ironMind.length?select('choices.ironMind','Железный разум',h.choices.ironMind??3,d.ironMind.map(i=>[i,abilities[i]]),true):'')+
     (orderNames[c.id]?select('order',c.id==='cleric'?'Божественный орден':'Природный орден',h.order,byIndex(orderNames[c.id]),true):''))+
     fieldset(d.special.choices.map(g=>select('choices.'+g.key,g.label,g.value,g.options)).join(''),'two')+
     (d.special.choices.length&&d.special.path?link('class/'+c.id+'/'+d.special.path,'Правила выбора'):'')+
@@ -109,7 +111,7 @@ function statsStep(h,d){
     a.changes.map(x=>select('choices.'+x.key,'Бонус +1',x.value,x.available.map(i=>[i,abilities[i]]),true)).join(''))+featLink(a.feat.name)).join('')
 }
 function adjustmentPanel(h){
-  const keys={hp:'Хиты',ac:'КД',speed:'Скорость',dark:'Тёмное зрение',initiative:'Инициатива',
+  const keys={hp:'Хиты',ac:'КЗ',speed:'Скорость',dark:'Тёмное зрение',initiative:'Инициатива',
     trained:'Навыки',expert:'Экспертность',known:'Языки',toolList:'Инструменты',saves:'Спасброски',mastery:'Оружейное мастерство'}
   const entries=Object.entries(h.adjustments)
   if(!entries.length)return ''
@@ -141,14 +143,16 @@ export function spellRows(g,ui){
   }).join('')||'<p>Совпадений нет.</p>'
 }
 const magicTitle=src=>`<div class="between"><h4>${src.label}</h4><small>${short[src.stat]} · Сл ${8+src.attack} · Атака ${sign(src.attack)}</small></div>`
-const gifts=src=>src.fixed.length?`<div class="info"><strong>Дарованные</strong> ${src.fixed.map(g=>link('spells/'+g.spell.id,g.spell.name)).join(', ')}</div>`:''
+const gifts=src=>(src.fixed.length?`<div class="info"><strong>Дарованные</strong> ${src.fixed.map(g=>link('spells/'+g.spell.id,g.spell.name)).join(', ')}</div>`:'')+
+  (src.school?info('Книга заклинаний','Дополнительные заклинания школы «'+src.school.name+'» · '+src.school.count)+
+    (src.school.missing?warn('В книге не хватает заклинаний этой школы · '+src.school.missing):''):'')
 function spellStep(h,d,ui){
   const {slots,groups,sources}=d.magic
   const active=groups.find(g=>g.key===ui.group)||groups[0]
   return title('Заклинания')+
     (slots.length?badges(slots.flatMap((n,i)=>n?[`${i+1} ур. × ${n}`]:[])):'')+
     (sources.length?'':'<p>На этом уровне выбранные класс, вид и предыстория не дают заклинаний.</p>'+button('reference','Открыть справочник','book-open'))+
-    sources.map(src=>`<div class="source">${magicTitle(src)}${src.options?fieldset(select('choices.'+src.key,'Характеристика магии',src.stat,[3,4,5].map(i=>[i,abilities[i]]),true)+(src.chooseList?select('choices.'+src.chooseList.key,'Список',src.chooseList.value,['Жрец','Друид','Волшебник']):'')):''}${gifts(src)}
+    sources.map(src=>`<div class="source">${magicTitle(src)}${src.options?fieldset(select('choices.'+src.key,'Характеристика магии',src.stat,[3,4,5].map(i=>[i,abilities[i]]),true)+(src.chooseList?select('choices.'+src.chooseList.key,'Список',src.chooseList.value,src.chooseList.options):'')):''}${gifts(src)}
       <div class="tabs">${src.groups.map(g=>button('group',g.label+' · '+g.selected.length+'/'+g.max,'',active===g?'picked':'',g.key)).join('')}</div></div>`).join('')+
     (active?line+title(active.label,button('autoSpells','Подобрать','sparkles','small',active.key),'h3')+
       `<p>Чтобы заменить заклинание, сначала снимите его из выбранных.</p><div class="tags">${active.selected.map(s=>button('spell',s.name,'x','small picked',s.id)).join('')}</div>`+
@@ -159,11 +163,17 @@ function spellStep(h,d,ui){
 const categories={weapon:'Оружие',armor:'Доспехи',tool:'Инструменты',item_pack:'Наборы',equipment:'Предметы',spellcasting_focus:'Фокусировки',ammunition:'Боеприпасы'}
 export function shopRows(d,ui){
   return equipment.map((item,i)=>{
-    const price=item.price
+    const price=shopPrice(item,d.discount)
     if(!contains(item.name,ui.query)||ui.queryFilter&&!(item.group==='shield'?'armor':item.group).includes(ui.queryFilter)) return ''
     return `<div class="pickRow">${link('equipment/'+item.id,item.name)}<span>${price!=null?price+' ЗМ '+ib('buy','plus','Добавить '+item.name,i,price>d.gold?'disabled':''):'По договорённости'}</span></div>`
   }).join('')||'<p>Совпадений нет.</p>'
 }
+const gearWarnings=d=>[
+  d.slow&&'Не хватает Силы для доспеха. Скорость снижена на 10 футов.',
+  d.shield&&!d.training.shield&&'Нет тренированности со Щитами. Щит не даёт +2 к КЗ.',
+  d.noisy&&!d.untrained&&'Доспех даёт Помеху проверкам Скрытности.',
+  d.untrained&&'Нет тренированности с этим доспехом. Нельзя творить заклинания. Тесты к20 с Силой или Ловкостью совершаются с Помехой.'
+].filter(Boolean).map(warn).join('')
 function gearStep(h,d,ui){
   return title('Снаряжение',fact('coins',d.gold+' ЗМ'))+
     fieldset(select('gear','Снаряжение класса',h.gear,[...d.c.gear.map((name,i)=>[i,i===d.c.gear.length-1?'Золото · '+name:'Набор '+('АБ'[i])]),[-1,'Свой набор']],true)+
@@ -171,8 +181,10 @@ function gearStep(h,d,ui){
     (h.gear===-1?textField(h,'custom','Свой набор','Согласуйте набор с мастером',true):info('Класс',d.pack))+(d.bgPack?info('Предыстория',d.bgPack):'')+
     fieldset(select('armor','Надетый доспех',h.armor,[['auto','Авто · '+(d.worn?.name||'без доспеха')],['none','Без доспеха'],...armors.map(a=>a.name)])+
     select('shield','Щит',h.shield,[['auto','Авто · '+(d.shield?'со щитом':'без щита')],['yes','Со щитом'],['no','Без щита']]))+
-    info('Класс Доспеха',d.ac)+(d.slow?warn('Сила ниже требования доспеха. Скорость снижена на 10 футов.'):'')+
+    (d.sub?.name==='Бронник'?select('choices.arcaneArmor','Арканный доспех',h.choices.arcaneArmor||'no',[['no','Нет'],['yes','Да, без требования Силы']]):'')+
+    '<div id="armorResult">'+armorResult(d)+'</div>'+
     line+title('Лавка',fact('coins',d.gold+' ЗМ'),'h3')+
+    (d.discount?info('Мастеровой','Цены в лавке уже учитывают скидку 20%.'):'')+
     fieldset(`<label class="field"><span>Поправка к золоту, ЗМ</span><input type="number" step="0.01" min="-99999" max="99999" data-number data-key="extraGold" value="${h.extraGold}"></label>`)+
     (d.gold<0?warn('Не хватает золота. Уберите лишние покупки или измените стартовый набор.'):'')+
     `<div class="tags">${[...new Set(h.cart)].map(i=>button('removeItem',equipment[i].name+' × '+h.cart.filter(x=>x===i).length,'x','small',i)).join('')}</div>`+
@@ -189,22 +201,24 @@ function personalStep(h){
   return title('Личность героя')+editHero(h)+line+fieldset(textField(h,'player',bio.player)+textField(h,'alignment',bio.alignment,'Нейтральное доброе'))+
     Object.entries(bio).slice(2).map(([k,label],i)=>textField(h,k,label,['Что сразу замечают спутники?','Ради чего вы отправились в путь?','Где вы выросли? Кого оставили дома?','Что может сбить вас с пути?','Рост, одежда, особые приметы'][i],true)).join('')
 }
+export const armorResult=d=>info('Класс Защиты',d.ac)+gearWarnings(d)
 export const missing=d=>d.magic.groups.reduce((n,g)=>n+g.max-g.selected.length,0)
 const notices=(h,d)=>[
   !h.name.trim()&&'Укажите имя в разделе «Личность».',
   missing(d)>0&&'Не выбрано заклинаний — '+missing(d)+'.',
   d.gold<0&&'Покупки превышают доступное золото.',
-  h.mode==='buy'&&points(h.scores)<27&&'Остались очки характеристик — '+(27-points(h.scores))+'.',
-  d.slow&&'Не хватает Силы для доспеха. Скорость снижена на 10 футов.'
-].filter(Boolean).map(warn).join('')
+  h.mode==='buy'&&points(h.scores)<27&&'Остались очки характеристик — '+(27-points(h.scores))+'.'
+].filter(Boolean).map(warn).join('')+gearWarnings(d)
 const resets={short:'Короткий отдых',long:'Долгий отдых',one:'+1 за Короткий отдых'}
 function counters(h,d,paper){
+  const recover=d.resources.some(r=>r.key==='sorceryRecovery'&&r.left)&&d.resources.some(r=>r.name==='Очки чародейства'&&r.left<r.max)
   const stepper=(key,value,max)=>`<div class="counter">${paper?'':ib('spend','minus','Потратить',key,!value?'disabled':'')}<b>${value} / ${max}</b>${paper?'':ib('restore','plus','Вернуть',key,value===max?'disabled':'')}</div>`
   return `<section>${title('Хиты и ресурсы','','h3')}
     <div class="between resource"><strong>Хиты</strong>${stepper('hp',d.hp-h.damage,d.hp)}</div>
     ${paper?info('Временные хиты',h.temp):fieldset(`<label class="field"><span>Текущие хиты</span><input type="number" data-key="hp" data-number value="${d.hp-h.damage}" min="0" max="${d.hp}"></label><label class="field"><span>Временные хиты</span><input type="number" data-key="temp" data-number value="${h.temp}" min="0" max="9999"></label>`)}
     ${d.resources.map(r=>`<div class="between resource"><div>${esc(r.name)}<small>${resets[r.reset]}</small></div>${stepper(r.key,r.left,r.max)}${!paper&&r.key.startsWith('custom')?ib('dropResource','trash-2','Удалить ресурс',r.key.slice(6)):''}</div>`).join('')}
-    ${paper?'':`<div class="row wrapRow">${button('resource','Свой ресурс','plus','small')}${button('rest','Короткий отдых','sun','small','short')}${button('rest','Долгий отдых','moon','small','long')}</div>`}
+    ${paper?'':`<div class="row wrapRow">${button('resource','Свой ресурс','plus','small')}${button('rest','Короткий отдых','sun','small','short')}${button('rest','Долгий отдых','moon','small','long')}
+      ${recover?button('rest','Короткий отдых с Чародейским восстановлением','sparkles','small','recover'):''}</div>`}
   </section>`
 }
 export function sheet(h,d,paper=false){
@@ -215,11 +229,14 @@ export function sheet(h,d,paper=false){
       <p>${[d.r.name,d.r.options?.[h.line],d.c.name+' '+h.level+' ур.',d.sub?.name,d.b.name].filter(Boolean).join(' · ')}</p>
       ${info('Бонус владения',sign(d.pb))}</div></div>
     ${notices(h,d)}${combat(d)}${attributes(d)}${paper?'':adjustmentPanel(h)}
-    <section><h3>Спасброски</h3><div class="tabs">${abilities.map((n,i)=>button('saveRoll',short[i]+' '+sign(d.saves[i]),'','small',i)).join('')}</div></section>
+    ${paper?'':button('initiative','Бросить Инициативу','dices','wide small')}
+    <section><h3>Спасброски</h3>${d.aura?(paper?info('Аура защиты',sign(d.auraBonus)):
+      select('choices.aura','Аура защиты',d.auraBonus?'on':'off',[['on','Активна · +'+d.aura+' ко всем спасброскам'],['off','Неактивна · Недееспособный']])):''}
+    <div class="tabs">${abilities.map((n,i)=>button('saveRoll',short[i]+' '+sign(d.saves[i]),'','small',i)).join('')}</div></section>
     <section><h3>Навыки</h3>${skillList(d)}${info('Пассивное Восприятие',10+d.skillBonus['Восприятие'])}</section>
     ${counters(h,d,paper)}
     <section><h3>Владения</h3>${info('Языки',prof.known.join(', '))}${info('Инструменты',prof.toolList.join(', '))}${info('Доспехи',d.armor)}${info('Оружие',d.arms)}
-    ${prof.mastery.length?info('Оружейное мастерство',prof.mastery.join(', ')):''}${d.style?info('Боевой стиль',d.style):''}${orderNames[d.c.id]?info('Орден',orderNames[d.c.id][h.order]):''}</section>
+    ${prof.mastery.length?info('Оружейное мастерство',prof.mastery.join(', ')):''}${d.style?info('Боевой стиль',d.activeStyles.join(', ')):''}${orderNames[d.c.id]?info('Орден',orderNames[d.c.id][h.order]):''}</section>
     <section><h3>Снаряжение · ${d.gold} ЗМ</h3>${info('Надето',(d.worn?.name||'Без доспеха')+(d.shield?', Щит':''))}
     ${info(h.gear===-1?'Свой набор':'Класс',d.pack)}${d.bgPack?info('Предыстория',d.bgPack):''}${h.cart.length?info('Покупки',h.cart.map(i=>equipment[i].name).join(', ')):''}${h.extra?info('Личные вещи',h.extra):''}</section>
     <section><h3>Вид и происхождение</h3>${info('Размер',d.size)}${d.dark?info('Тёмное зрение',d.dark+' фт.'):''}

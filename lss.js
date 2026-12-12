@@ -1,6 +1,6 @@
 import {classes, backgrounds, equipment, spells} from './catalog.js'
 import {species} from './species.js'
-import {abilities, calculate, clamp, createHero, readHero, skillStat, skills, origins} from './rules.js'
+import {abilities, calculate, clamp, createHero, readHero, skillStat, skills, origins, hasWeaponTraining} from './rules.js'
 import {cards} from './lss-cards.js'
 
 const codes=['str','dex','con','int','wis','cha']
@@ -46,7 +46,7 @@ function makeMagic(h,d,text){
     for(const g of src.fixed)add(g.spell)
     for(const g of src.groups)for(const s of g.selected){
       if(g.key!=='book')add(s)
-      if(g.key==='book'||g.key==='prepared'&&d.c.id==='wizard')add(s,true)
+      if(d.c.id==='wizard'&&src.key==='job'&&s.level)add(s,true)
     }
   }
   for(const [key,names] of fallback) text[key]=makeText(key,[...names])
@@ -60,7 +60,7 @@ function makeMagic(h,d,text){
   })
   const primary=d.magic.sources[0]
   const lists=unique(d.magic.sources.flatMap(src=>{
-    if(src.key==='job')return ['rogue','fighter'].includes(d.c.id)?['wizard']:[d.c.id]
+    if(src.lists)return src.lists
     const cls=classes.find(c=>src.label.endsWith('· '+c.name))
     return cls?[cls.id]:[]
   }))
@@ -102,14 +102,14 @@ function attackRows(h,d){
   for(const [type,table] of Object.entries(damageDice))for(const [die,names] of Object.entries(table)){
     for(const name of names.split('|')){
       if(!items.includes(norm(name)))continue
-      const {group}=equipment.find(x=>x.name===name)
+      const item=equipment.find(x=>x.name===name),{group}=item
       const ranged=group.startsWith('ranged'), simple=group.includes('simple')
       const finesse=['Кинжал','Дротик','Рапира','Скимитар','Кнут','Короткий меч'].includes(name)
       const light=['Скимитар','Короткий меч','Одноручный арбалет'].includes(name)
       const monk=d.c.id==='monk'&&!ranged&&(light||simple)
-      const isProf=simple||d.c.id==='rogue'&&(finesse||light)||monk||d.arms.includes('Воинское')&&!['rogue','monk'].includes(d.c.id)
+      const isProf=hasWeaponTraining(d.training,item)
       const index=(finesse||monk&&d.free)?Number(d.mods[1]>d.mods[0]):Number(ranged)
-      const mod=d.mods[index],attack=mod+(isProf?d.pb:0)+(ranged&&d.style==='Стрельба'?2:0)
+      const mod=d.mods[index],attack=mod+(isProf?d.pb:0)+(ranged&&d.activeStyles.includes('Стрельба')?2:0)
       const damage=monk&&d.free&&Number(die.slice(2))<Number(d.row['Боевые искусства'].slice(2))?d.row['Боевые искусства']:die
       rows.push({id:uid('weapon'),name:field(name),mod:field(signed(attack)),dmg:field(damage+(mod?signed(mod):'')),
         ability:codes[index],isProf,dmgType:field(type)})
@@ -125,15 +125,20 @@ export function toLss(input){
   const info=named({charClass:c.name,charSubclass:d.sub?.name||'',level:h.level,background:b.name,
     playerName:h.player,race:r.name,alignment:h.alignment,experience:''})
   info.size=field(d.size==='Маленький'?'small':'medium')
-  const stats={},saves={},skillData={}
+  const stats={},saves={},skillData={},bonuses=[]
+  function modifier(label,target,value){
+    if(value)bonuses.push({id:uid('bonus'),label,target,expr:String(value),source:{kind:'user'},mode:'add',priority:20,kind:'modifier'})
+  }
   codes.forEach((name,i)=>{
     stats[name]={name,score:d.scores[i]}
-    saves[name]={name,isProf:d.saves[i]===d.mods[i]+d.pb}
+    saves[name]={name,isProf:d.saveProfs.includes(i)}
+    modifier('Аура защиты','save.'+name,d.auraBonus)
   })
   for(const skill of skills){
     const name=skillKeys[skill]
     const isProf=prof.expert.includes(skill)?2:prof.trained.includes(skill)?1:0
     skillData[name]={name,baseStat:codes[skillStat[skill]],...(isProf?{isProf}:{})}
+    modifier('Умения класса · '+skill,'skill.'+name,d.skillBonus[skill]-d.mods[skillStat[skill]]-isProf*d.pb)
   }
   // Starter packs include their starting gold. The actual balance goes into coins only.
   const contents=pack=>pack.replace(/(?:,?\s*и\s+|, )?\d+\s*ЗМ\s*$/i,'').trim()
@@ -141,7 +146,7 @@ export function toLss(input){
     prof:['Инструменты: '+prof.toolList.join(', '),'Языки: '+prof.known.join(', '),'Доспехи: '+d.armor,'Оружие: '+d.arms,
       prof.mastery.length?'Оружейное мастерство: '+prof.mastery.join(', '):''].filter(Boolean),
     equipment:[h.gear===-1?d.pack:contents(d.pack),contents(d.bgPack),...h.cart.map(i=>equipment[i].name),h.extra].filter(Boolean),
-    traits:[...d.features.map(([level,name])=>level+' ур. · '+name),d.style,...d.special.choices.map(g=>g.value)].filter(Boolean),
+    traits:[...d.features.map(([level,name])=>level+' ур. · '+name),...d.activeStyles,...d.special.choices.map(g=>g.value)].filter(Boolean),
     allies:[r.options?.[h.line],r.details?.[h.line],...r.traits].filter(Boolean),feats:d.traits,
     attacks:[],items:[],ideals:[],bonds:[],'notes-1':[],'notes-2':[],
     'notes-3':d.magic.sources.map(s=>s.label+' · '+abilities[s.stat]+' · Сл '+(8+s.attack)+' · атака '+(s.attack>=0?'+':'')+s.attack)
@@ -157,9 +162,9 @@ export function toLss(input){
     copper-=value*rate
   }
   const training={'weapon-simple':field(true)}
-  if(/Воинское/.test(d.arms)&&!['rogue','monk'].includes(c.id))training['weapon-martial']=field(true)
-  for(const [type,pattern] of Object.entries({light:/л[её]гк/i,medium:/средн/i,heavy:/тяж[её]л/i})){
-    if(pattern.test(d.armor)){
+  if(d.training.martial)training['weapon-martial']=field(true)
+  for(const type of ['light','medium','heavy']){
+    if(d.training[type+'_armor']){
       training['armor-'+type]=field(true)
       training['armor-label']=field(true)
     }
@@ -175,7 +180,7 @@ export function toLss(input){
       isDying:false,deathFails:0,deathSuccesses:0},
     text,coins,resources:makeResources(d,text),spellsInfo:magic.spellsInfo,spells:magic.standard,spellsPact:magic.pact,
     ...(d.magic.sources.some(s=>s.key==='job')?{casterClass:field(c.name)}:{}),
-    bonuses:[],bonusesSkills:{},bonusesStats:{},weapons:{},weaponsList:attackRows(h,d),
+    bonuses,bonusesSkills:{},bonusesStats:{},weapons:{},weaponsList:attackRows(h,d),
     attunementsList:[{id:uid('attunement'),checked:false,value:''}],conditions:[],wizardStep:'initial',
     isDefault:true,inspiration:false,createdAt:new Date().toISOString()
   }
@@ -265,7 +270,7 @@ function inferScores(h,totals,warnings){
       base[chosen]--
     }
   }
-  h.scores=base.map((n,i)=>clamp(n-bonus[i],1,30))
+  h.scores=base.map((n,i)=>clamp(n>20?n:n-bonus[i],1,30))
   if(calculate(h).scores.some((n,i)=>n!==totals[i]))warnings.push('Проверьте итоговые характеристики. Бонусы выбранных правил не совпали с листом.')
 }
 
@@ -300,7 +305,7 @@ function readProf(h,sheet){
   const natural=calculate({...h,adjustments:{}})
   for(const [k,v] of Object.entries(h.adjustments)){
     if(!Array.isArray(v))continue
-    const base=k==='saves'?codes.flatMap((_,i)=>natural.saves[i]!==natural.mods[i]?[i]:[]):natural.prof[k]
+    const base=k==='saves'?natural.saveProfs:natural.prof[k]
     if(same(v,base))delete h.adjustments[k]
   }
 }
@@ -432,8 +437,9 @@ function readNotes(h,sheet,old,fields,notes,warnings){
   if(changed.length)notes.push('Атаки LSS: '+changed.join(', '))
   const items=list(sheet.attunementsList).map(string).filter(Boolean)
   if(items.length)notes.push('Настройка на предметы: '+items.join(', '))
-  if(list(sheet.bonuses).length){
-    const modifiers=sheet.bonuses.map(b=>[b?.label,b?.target,b?.expr].map(string).filter(Boolean).join(' ')).filter(Boolean)
+  const custom=list(sheet.bonuses).filter(b=>!old?.bonuses.some(x=>x.target===b?.target&&x.label===b.label&&x.expr===b.expr))
+  if(custom.length){
+    const modifiers=custom.map(b=>[b?.label,b?.target,b?.expr].map(string).filter(Boolean).join(' ')).filter(Boolean)
     if(modifiers.length)notes.push('Модификаторы LSS: '+modifiers.join(', '))
     warnings.push('Проверьте пользовательские модификаторы. Формулы из файла не вычисляются.')
   }
@@ -485,8 +491,10 @@ export function fromLss(file,resolved={}){
     const featLines=getText(sheet,'feats').split('\n')
     const origin=origins.find(o=>o!==backgrounds[h.bg].feat&&featLines.some(t=>t.startsWith(o)))
     if(origin)h.origin=origin
-    const style=calculate(h).combatStyles.find(s=>getText(sheet,'traits').split('\n').includes(s))
+    const available=calculate(h).combatStyles
+    const [style,second]=getText(sheet,'traits').split('\n').filter(s=>available.includes(s))
     if(style)h.style=style
+    if(second)h.choices.extraStyle=second
     if(fields.backgroundBonusMode==='triple')h.scheme='triple'
     for(const n of [1,2]){
       const key='backgroundPlus'+n,code=string(fields[key])
