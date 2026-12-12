@@ -1,7 +1,6 @@
-// Bump the revision when publishing changed app files. The previous worker
-// keeps its complete version until all tabs using it have closed.
+// Bump the revision when publishing changed app files.
 const prefix='forge24:'+self.registration.scope+':'
-const version=prefix+'2026-12-12.4'
+const version=prefix+'2026-12-12.5'
 const root=new URL(self.registration.scope)
 const files=[
   './','style.css','app.js','views.js','book.js','book-data.js','catalog.js',
@@ -14,7 +13,12 @@ const files=[
 const urls=new Set(files.map(path=>new URL(path,root).href))
 self.addEventListener('install',event=>{
   const requests=[...urls].map(url=>new Request(url,{cache:'reload'}))
-  event.waitUntil(caches.open(version).then(cache=>cache.addAll(requests)))
+  event.waitUntil((async()=>{
+    const cache=await caches.open(version)
+    await cache.addAll(requests)
+    // Let the next navigation use the complete update even with other tabs open.
+    await self.skipWaiting()
+  })())
 })
 self.addEventListener('activate',event=>{
   event.waitUntil((async()=>{

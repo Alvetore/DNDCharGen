@@ -102,6 +102,7 @@ test('offline cache covers local assets, serves bookmarks and leaves other sites
   const scope='https://example.test/DNDCharGen/'
   const handlers={}
   const storage=new Map()
+  let activated=false
   const cache={
     addAll:requests=>{
       for(const r of requests){
@@ -114,12 +115,21 @@ test('offline cache covers local assets, serves bookmarks and leaves other sites
   }
   const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
   runInNewContext(read('sw.js'),{
-    self:{registration:{scope},addEventListener:(type,fn)=>{handlers[type]=fn}},
+    self:{registration:{scope},addEventListener:(type,fn)=>{handlers[type]=fn},skipWaiting(){
+      assert.ok(storage.has(scope+'app.js'))
+      activated=true
+    }},
     caches:{open:async()=>cache},URL,Request
   })
   let job
   handlers.install({waitUntil:p=>{job=p}})
   await job
+  assert.equal(activated,true)
+  activated=false
+  cache.addAll=async()=>{throw Error('offline')}
+  handlers.install({waitUntil:p=>{job=p}})
+  await assert.rejects(job,/offline/)
+  assert.equal(activated,false)
   for(const path of storage.values()){
     if(!/\.(js|css|html)$/.test(path))continue
     for(const m of read(path).matchAll(/(?:from |href=|src=|url\()['"]?(?:\.\/)?((?:assets\/)?[\w-]+\.(?:js|woff2|webp|css|svg))/g)){

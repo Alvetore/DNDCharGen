@@ -286,6 +286,9 @@ document.addEventListener('click',e=>{
     }
     case 'step':return go(i)
     case 'home':return go(0)
+    case 'reloadSite':
+      if(memoryOnly)return show('Сохраните героя','<p>Перед обновлением скачайте JSON. Изменения не сохранились в браузере.</p>'+button('download','Скачать JSON','download','primary wide'))
+      return location.reload()
     case 'close':return modal.close()
     case 'new':use(null,{...createHero(),name:''});showEdit();return
     case 'random':use(null,createHero(true));toast('Новый герой добавлен в библиотеку');return
@@ -543,7 +546,22 @@ async function prepareOffline(){
   const status=$('offline')
   status.textContent='Подготовка офлайн-версии…'
   try{
-    const registration=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'})
+    const workers=navigator.serviceWorker
+    let controller=workers.controller
+    workers.addEventListener('controllerchange',()=>{
+      if(controller&&workers.controller){
+        $('siteUpdate').innerHTML=button('reloadSite','Обновить Кузницу','refresh-cw','small picked')
+        toast('Новая версия готова. Обновите Кузницу, когда будет удобно.')
+      }
+      controller=workers.controller
+    })
+    const registration=await workers.register('./sw.js',{updateViaCache:'none'})
+    let checked=Date.now()
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden||Date.now()-checked<5*60*1000)return
+      checked=Date.now()
+      registration.update().catch(()=>{}) // A tab can return to the foreground offline.
+    })
     if(!registration.active&&registration.installing){
       registration.installing.addEventListener('statechange',event=>{
         if(event.target.state==='redundant'&&!registration.active)status.textContent='Офлайн-версия недоступна'

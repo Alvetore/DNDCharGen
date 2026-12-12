@@ -81,6 +81,7 @@ header{height:72px;background:#0e121cf7;border-bottom:1px solid #ffffff1a}
 .intro{min-height:clamp(133px,10.2vw,170px);padding:24px 0}
 #status{margin-top:9px;color:#bdcadb;font-size:13px;text-shadow:0 1px 5px #000}
 #status .icon{color:#8ed2b6}
+#siteUpdate:not(:empty){margin-top:10px}
 #tools{gap:12px}
 .layout{display:grid;grid-template-columns: minmax(210px,18fr) minmax(0,57fr) minmax(284px,24fr);gap:var(--gap);align-items:start}
 .panel,dialog{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 32px #0002,inset 0 1px 0 #ffffff04;min-width:0}
