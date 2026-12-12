@@ -1,6 +1,6 @@
 import {classes, backgrounds, equipment} from './catalog.js'
 import {book, sections, sectionOrder, sectionCounts, filters, categories, gearCategory, ALL, SAVED, speciesKey, featKey, featLabel} from './book.js'
-import {species} from './species.js'
+import {species,originalPortraitStyle} from './species.js'
 import {abilities, short, skills, skillStat, skillLabel, sign, armors, standard, origins, cost, points, shopPrice, passiveSkills, coinLabels, conditions, physical, damageRoll, packContents, codes, proficiencyOptions, isDead} from './rules.js'
 import {proficiencyText} from './lss.js'
 
@@ -53,11 +53,20 @@ export function sheetNav(h,d){
 }
 export const stepNav=active=>`<div class="kicker">Этапы создания</div>${steps.map((s,i)=>`${i===8?'<hr>':''}<button data-action="step" data-value="${i}" ${i===active?'aria-current="step"':''}>${icon(icons[i],20)}${s}${i===active?icon('chevron-right',17):''}</button>`).join('')}`
 
-function sprite(i,job=false){
-  const cols=job?4:5
-  return `<span class="art ${job?'classes':''}" style="--x:${i%cols*100/(cols-1)}%;--y:${Math.floor(i/cols)*100/3}%" aria-hidden="true"></span>`
+function sprite(i,atlas=''){
+  const cols=atlas==='classes'?4:5
+  return `<span class="art ${atlas}" style="--x:${i%cols*100/(cols-1)}%;--y:${Math.floor(i/cols)*100/3}%" aria-hidden="true"></span>`
 }
-const portrait=h=>h.portrait?`<img src="${esc(h.portrait)}" alt="">`:sprite(h.race)
+const portraitAtlas=(race,style)=>style===originalPortraitStyle(race)?'':'alternate'
+const portraitMode=h=>h.portrait&&!h.portraitHidden?'custom':h.portraitStyle
+const portrait=(h,style=portraitMode(h))=>style==='custom'?`<img src="${esc(h.portrait)}" alt="">`:sprite(h.race,portraitAtlas(h.race,style))
+function portraitChoices(h){
+  const options=[['male','Мужской'],['female','Женский']]
+  if(h.portrait)options.push(['custom','Свой'])
+  return `<div class="portraitChoices" role="group" aria-label="Портрет героя">${options.map(([style,name])=>
+    `<button type="button" data-action="portraitStyle" data-value="${style}" aria-pressed="${portraitMode(h)===style}" aria-label="${name} портрет"><span class="portraitSample">${portrait(h,style)}</span>${name}</button>`
+  ).join('')}</div>`
+}
 export const nameOf=h=>h.name.trim()||'Без имени'
 export const levelControl=h=>`<div class="level">${ib('level','minus','Понизить уровень',-1,h.level===1?'disabled':'')}<label><span>${h.level} уровень</span><select data-key="level" data-number aria-label="Уровень">${Array.from({length:20},(_,i)=>option(i+1,i+1,h.level)).join('')}</select></label>${ib('level','plus','Повысить уровень',1,h.level===20?'disabled':'')}</div>`
 function combat(d,h,interactive=false){
@@ -79,12 +88,12 @@ export function summary(h,d){
     <div class="between prof"><span>Бонус владения</span><b>${sign(d.pb)}</b></div>
     ${button('step','Лист персонажа','scroll-text','primary wide',8)}</div>`
 }
-const card=(x,i,current,job=false)=>`<button type="button" class="card ${x.name.length>12?'long':''}" aria-pressed="${i===current}" data-action="${job?'job':'race'}" data-value="${i}">${sprite(i,job)}<strong>${x.name.replace("Драконо","Драконо<wbr>")}</strong>${i===current?`<i>${icon('check',14)}</i>`:''}</button>`
+const card=(x,i,current,atlas)=>`<button type="button" class="card ${x.name.length>12?'long':''}" aria-pressed="${i===current}" data-action="${atlas==='classes'?'job':'race'}" data-value="${i}">${sprite(i,atlas)}<strong>${x.name.replace("Драконо","Драконо<wbr>")}</strong>${i===current?`<i>${icon('check',14)}</i>`:''}</button>`
 function raceStep(h,d,ui){
   const r=d.r
   const filter=select('filter','',ui.filter,[[0,'Книга игрока'],[1,'Все виды'],[2,'Дополнения']],true)
-  return title('Выберите вид',filter)+
-    `<div class="gallery">${species.map((x,i)=>ui.filter===0&&i>=10||ui.filter===2&&i<10?'':card(x,i,h.race)).join('')}</div>`+
+  return `<div class="between speciesHeading"><h2>Выберите вид</h2>${filter}${portraitChoices(h)}</div>`+
+    `<div class="gallery">${species.map((x,i)=>ui.filter===0&&i>=10||ui.filter===2&&i<10?'':card(x,i,h.race,portraitAtlas(i,h.portraitStyle))).join('')}</div>`+
     line+title(r.name,link(speciesKey(r),'О виде'),'h3')+
     `<div class="facts">${fact('ruler',d.size)}${fact('footprints',d.speed+' фт.') }${d.dark?fact('moon','Тёмное зрение '+d.dark+' фт.'):''}</div><p>${r.story}</p>`+
     fieldset((r.options?select('line',r.lineage,h.line,byIndex(r.options),true):'')+
@@ -98,7 +107,7 @@ const orderNames={cleric:['Защитник','Чудотворец'],druid:['С�
 const rows=d=>Object.entries(d.row).map(([k,v])=>info(k,v)).join('')
 function classStep(h,d){
   const c=d.c
-  return title('Выберите класс',levelControl(h))+`<div class="gallery">${classes.map((x,i)=>card(x,i,h.job,true)).join('')}</div>`+
+  return title('Выберите класс',levelControl(h))+`<div class="gallery">${classes.map((x,i)=>card(x,i,h.job,'classes')).join('')}</div>`+
     line+title(c.name,link('class/'+c.id,'О классе'),'h3')+
     `<div class="facts">${fact('heart','Кость хитов к'+c.die)}${fact('stars',c.primary)}</div>`+
     info('Владение спасбросками',d.saveProfs.map(i=>abilities[i]).join(', ')||'—')+info('Доспехи',d.armor)+info('Оружие',d.arms)+
@@ -261,7 +270,8 @@ export function portraitCrop(){
     </div>`
 }
 export function editHero(h){
-  return `<div class="editHero"><div class="portrait">${portrait(h)}</div><div>${button('portrait','Загрузить портрет','image-plus','small')}${h.portrait?button('resetPortrait','Вернуть исходный','','plain'):''}</div></div>`+
+  return `<div class="editHero"><div class="portrait">${portrait(h)}</div>${portraitChoices(h)}
+    <div class="row wrapRow">${button('portrait','Загрузить портрет','image-plus','small')}${h.portrait?button('resetPortrait','Удалить фото','','plain'):''}</div></div>`+
     fieldset(textField(h,'name','Имя персонажа','Без имени')+ib('rename','dices','Случайное имя'),'nameField')+levelControl(h)
 }
 const bio={player:'Имя игрока',alignment:'Мировоззрение',hook:'Яркая черта',reason:'Мотивация',past:'Прошлое',weakness:'Слабость',appearance:'Внешность'}
@@ -522,7 +532,7 @@ function thumb(e){
     const [name,color]=e.spell?schoolIcons[e.spell.school]:[gearIcons[e.category],'#edc382']
     return `<span class="thumb glyph" style="color:${color};background:${color}15">${icon(name,21)}</span>`
   }
-  const art=e.type===3||e.job?sprite(classes.findIndex(c=>e.job?c.name===e.job:'class/'+c.id===e.key),true):
+  const art=e.type===3||e.job?sprite(classes.findIndex(c=>e.job?c.name===e.job:'class/'+c.id===e.key),'classes'):
     e.type===4?sprite(species.findIndex(r=>speciesKey(r)===e.key)):cover(e.type)
   return `<span class="thumb">${art}</span>`
 }

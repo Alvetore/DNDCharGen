@@ -1,5 +1,5 @@
 import {classes, backgrounds, spells, equipment, feats, specialOptions} from './catalog.js'
-import {species} from './species.js'
+import {species,originalPortraitStyle} from './species.js'
 import {articles} from './book-data.js'
 
 export const abilities = ['Сила','Ловкость','Телосложение','Интеллект','Мудрость','Харизма']
@@ -48,6 +48,7 @@ export function createHero(random=false){
     mode:'auto', scores:[...standard], scheme:'pair', plus2:-1, plus1:-1, choices:{}, picks:{},
     gear:0, goldBg:false, armor:'auto', shield:'auto', extra:'', custom:'', cart:[], extraGold:0,
     player:'', alignment:'', appearance:'', hook:'', reason:'', past:'', weakness:'', notes:'', portrait:'',
+    portraitStyle:random?pick(['male','female']):'female',portraitHidden:false,
     damage:0, temp:0, massiveDamage:false, spent:{}, resources:[], adjustments:{}, noBgPack:false,
     experience:0,inspiration:false,exhaustion:0,deathSuccesses:0,deathFails:0,conditions:[],
     attacks:[],attunements:[],coins:null,blocks:[],unmappedCards:[],...Object.fromEntries(Object.keys(physical).map(k=>[k,'']))
@@ -65,6 +66,8 @@ export function readHero(input){
     if(typeof val==='number' && Number.isSafeInteger(val) || typeof val==='boolean') h[key]=val
   }
   if(h.portrait && !/^data:image\/(?:jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(h.portrait)) throw Error('Некорректный формат портрета.')
+  if(!['male','female'].includes(input.portraitStyle))h.portraitStyle=originalPortraitStyle(h.race)
+  if(!h.portrait)h.portraitHidden=false
   if(!Array.isArray(input.scores) || input.scores.length!==6 || !input.scores.every(Number.isInteger)) throw Error('Проверьте характеристики в файле.')
   h.scores=input.scores.map(n=>clamp(n,1,30))
   if(Number.isFinite(input.extraGold)) h.extraGold=input.extraGold

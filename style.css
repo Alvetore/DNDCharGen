@@ -101,6 +101,7 @@ header{height:60px;background:#0e121cf7;border-bottom:1px solid #ffffff1a}
 .gallery{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:14px 0 0}
 .card{position:relative;display:block;aspect-ratio:1.18;overflow:hidden;padding:0;isolation:isolate;background:#252e41;border:1px solid #485263;border-radius:10px;box-shadow:0 3px 8px #0003}
 .art{position:absolute;inset:-1.6%;background:url(assets/portraits.webp) var(--x) var(--y)/500% 400% no-repeat;z-index:-2;transition:scale .3s ease}
+.art.alternate{background-image:url(assets/portraits-alt.webp)}
 .art.classes{background-image:url(assets/classes.webp);background-size:400% 400%}
 .card .art:not(.classes){background-size:510% 585%;background-position:var(--x) calc(var(--y)*.89 + 3%)}
 .card .classes{background-size:405% 480%;background-position:var(--x) calc(var(--y)*.94 + 1%)}
@@ -126,8 +127,20 @@ header{height:60px;background:#0e121cf7;border-bottom:1px solid #ffffff1a}
 .identity{position:relative;text-align:center;padding:16px 12px 0;isolation:isolate}
 .identity:before{content:"";position:absolute;inset:0 0 0;z-index:-2;background:linear-gradient(180deg,#0f16294a,#13192a77 32%,#151b27 77%),url(assets/valley.webp) 62% top/auto 220px no-repeat}
 .portrait{position:relative;width:84px;height:84px;isolation:isolate;border-radius:50%;border:2px solid #e8be79;box-shadow:0 0 0 4px #121723,0 0 0 5px #d5ad648c,0 4px 26px #05081166;margin:auto;flex:none;padding:0}
-.portrait .art{inset:0;border-radius:50%;background-size:510% 510%;background-position:var(--x) calc(var(--y)*.93 + 1%)}
-.portrait img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.portrait .art,.portraitSample .art{inset:0;border-radius:50%;background-size:510% 510%;background-position:var(--x) calc(var(--y)*.93 + 1%)}
+.portrait img,.portraitSample img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.speciesHeading{flex-wrap:wrap;gap:10px;container-type:inline-size}
+.portraitChoices{display:flex;align-items:stretch;gap:5px}
+.speciesHeading .portraitChoices{margin-left:auto;max-width:100%}
+.portraitChoices button{flex:auto;gap:7px;min-height:40px;padding:3px 11px 3px 5px;font-size:13px;color:var(--sub)}
+.portraitSample{position:relative;isolation:isolate;width:30px;height:30px;border-radius:50%;flex:none;box-shadow:0 0 0 1px #ffffff38}
+.portraitChoices [aria-pressed=true] .portraitSample{box-shadow:0 0 0 1px var(--gold)}
+@container (max-width:540px){
+  .speciesHeading .portraitChoices{width:100%}
+}
+@container (max-width:640px){
+  .speciesHeading .portraitChoices:has([data-value=custom]){width:100%}
+}
 .identity .portrait:before,.identity .portrait:after{content:"";position:absolute;width:60px;height:14px;top:calc(50% - 7px);right:calc(100% + 10px);background:linear-gradient(to right,transparent,#dfb573) left center/100% 1px no-repeat,linear-gradient(45deg,#f6d395,#ae8956) right center/11px 100% no-repeat;clip-path:polygon(0 45%,82% 45%,91% 12%,100% 50%,91% 89%,82% 55%,0 55%)}
 .identity .portrait:after{right:auto;left:calc(100% + 10px);transform:scaleX(-1)}
 .portrait em{position:absolute;bottom:-1px;right:-1px;width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:#151b27;border:1px solid #b48f58;color:var(--gold)}
@@ -222,7 +235,20 @@ li::marker{color:var(--gold)}
 .nameField .square{width:44px;min-height:44px}
 .editHero,.profile{gap:20px;margin:20px 4px}
 .editHero .portrait,.profile .portrait{width:82px;height:82px;margin:0}
-.editHero .plain{margin-top:8px;font-size:12px}
+.editHero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 20px;justify-items:start;container-type:inline-size}
+.editHero>.portrait{grid-row:span 2}
+.editHero .plain{min-height:34px;font-size:12px;color:#ffa3a3}
+@container (max-width:440px){
+  .editHero>.portrait{grid-row:1;width:68px;height:68px}
+  .editHero .portraitChoices{grid-area:2/1/3/-1;width:100%}
+  .editHero .row{gap:2px 9px}
+}
+@media(max-width:395px){
+  .portraitChoices button{font-size:12px;gap:4px;padding-inline:4px}
+  .portraitSample{width:24px;height:24px}
+  .editHero{column-gap:12px}
+  .editHero .small{padding-inline:7px;font-size:12px;gap:5px}
+}
 .profile h2,.sheet,.libraryItem,.resource{overflow-wrap:anywhere}
 .sheet section{margin-top:22px;border-top:1px solid var(--edge);padding-top:18px}
 .sheet section h3{margin-bottom:14px;font-size:20px}

@@ -1,3 +1,6 @@
+// The original atlas mixed both styles. Keep its exact portraits for older saves.
+export const originalPortraitStyle=race=>[1,4,9,11,12,15,19].includes(race)?'female':'male'
+
 export const species = [
   {
     name:'Человек', id:'human', sizes:true,

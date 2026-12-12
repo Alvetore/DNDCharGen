@@ -307,7 +307,7 @@ function showExport(){
     <div class="exportGrid">${button('lss','JSON для LongStoryShort','download','primary')}
       ${button('download','JSON Кузницы героев','file-json')}${button('print','Печать / Сохранить в PDF','printer')}${button('json','Посмотреть JSON Кузницы','file-text')}</div>
     <p>В разделе <a href="https://longstoryshort.app/characters/list/" target="_blank" rel="noopener noreferrer">Мои персонажи ${icon('external-link',14)}</a> нажмите «.json» → «Загрузить .json» и выберите скачанный файл.</p>
-    <p>Заклинания без карточек LSS попадут в лист текстом. Оба файла содержат заметки и загруженный портрет. Для резервной копии используйте JSON Кузницы.</p>`)
+    <p>Заклинания без карточек LSS попадут в лист текстом. Оба JSON содержат заметки${h.portrait?' и загруженное фото':''}.${h.portraitHidden?' Чтобы исключить фото из файла, нажмите «Удалить фото» в редакторе портрета.':''} Для резервной копии используйте JSON Кузницы.</p>`)
 }
 function roll(label,sides,modifier,count,test){
   const check=test&&d20Test(d,test.kind,test.key)
@@ -475,7 +475,11 @@ document.addEventListener('click',e=>{
     case 'portrait':return $('portrait').click()
     case 'cancelCrop':return crop.close()
     case 'saveCrop':return crop.close('save')
-    case 'resetPortrait':h.portrait='';break
+    case 'portraitStyle':
+      if(v!=='custom')h.portraitStyle=v
+      h.portraitHidden=!!h.portrait&&v!=='custom'
+      break
+    case 'resetPortrait':h.portrait='';h.portraitHidden=false;break
     case 'rename':h.name=randomName();break
     case 'level':h.level=clamp(h.level+i,1,20);break
     case 'bg':return changeBg(i)
@@ -572,6 +576,10 @@ document.addEventListener('click',e=>{
   }
   render()
   if(dialog) showEdit()
+  if(action==='portraitStyle'){
+    const root=dialog?modal:$('editor')
+    root.querySelector('[data-action=portraitStyle][aria-pressed=true]').focus({preventScroll:true})
+  }
 })
 document.addEventListener('input',e=>{
   const {text,search}=e.target.dataset
@@ -686,6 +694,7 @@ $('portrait').onchange=async e=>{
     const portrait=await cropPortrait(crop,bitmap).finally(()=>crop.replaceChildren())
     if(!portrait||!active())return
     h.portrait=portrait
+    h.portraitHidden=false
     render()
     if(inModal)showEdit()
   }catch{

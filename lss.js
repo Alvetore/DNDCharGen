@@ -1,5 +1,5 @@
 import {classes, backgrounds, equipment, spells, specialOptions} from './catalog.js'
-import {species} from './species.js'
+import {species,originalPortraitStyle} from './species.js'
 import {abilities, calculate, clamp, createHero, readHero, skillStat, skillLabel, skills, origins, codes, coinRates, physical, passiveSkills, packContents, trainingKeys, isDead} from './rules.js'
 import {cards} from './lss-cards.js'
 
@@ -750,9 +750,10 @@ export function fromLss(file,resolved={}){
     }
   }
   if(missing.length)return {missing}
+  if(!prior)h.portraitStyle=originalPortraitStyle(h.race)
   if(old&&(h.job!==file.forge24.job||h.bg!==file.forge24.bg||h.race!==file.forge24.race)){
-    const {job,race,bg,portrait}=h
-    h={...createHero(),job,race,bg,portrait}
+    const {job,race,bg,portrait,portraitStyle,portraitHidden}=h
+    h={...createHero(),job,race,bg,portrait,portraitStyle,portraitHidden}
     old=prior=null
   }
   h.name=string(sheet.name)||string(info.charName)||string(info.name)||string(file.name)||string(fields.characterName)||string(old?.name)
@@ -770,6 +771,7 @@ export function fromLss(file,resolved={}){
     const src=string(sheet.avatar?.[type])
     if(src&&src.length<399970&&/^(?:data:image\/(?:jpeg|webp);base64,)?[A-Za-z0-9+/=]+$/.test(src)){
       h.portrait=src.startsWith('data:')?src:'data:image/'+type+';base64,'+src
+      h.portraitHidden=false
       break
     }
   }
