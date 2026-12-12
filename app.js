@@ -1,5 +1,5 @@
 import {classes, backgrounds, equipment} from './catalog.js'
-import {createHero, calculate, readHero, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, shopPrice, d20Test} from './rules.js'
+import {createHero, calculate, readHero, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, shopPrice, d20Test, damageRoll, coinLabels, coinValue} from './rules.js'
 import * as view from './views.js'
 import {importFile, toLss} from './lss.js'
 import {book, ALL, SAVED, findEntries} from './book.js'
@@ -151,16 +151,17 @@ function start(){
   $('tools').innerHTML=(android?button('step','Лист персонажа','scroll-text','glass',8):'')+view.introActions()
   use(heroes.has(current)?current:heroes.keys().next().value)
 }
-function use(id,hero){
+function use(id,hero,step=0){
   current=id||crypto.randomUUID()
   h=hero||heroes.get(current)||createHero()
   ui.filter=h.race>=10?1:0
-  go(0)
+  go(step)
 }
 function render(){
   const scroll=$('results')?.scrollTop||0
   const side=$('steps').scrollLeft
   d=calculate(h)
+  if(h.coins&&d.coins!==h.coins)h.coins=null
   $('steps').innerHTML=view.stepNav(ui.step)
   $('steps').scrollLeft=side
   $('editor').innerHTML=view.editor(h,d,ui)
@@ -233,7 +234,9 @@ function update(key,value){
   }else if(field==='mode'){
     h.mode=value
     h.scores=value==='roll'?abilities.map(rollStat):value==='buy'?abilities.map(()=>8):value==='manual'?[...d.base]:[...standard]
-  }else if(field==='hp') h.damage=d.hp-clamp(value,0,d.hp)
+  }else if(field==='hp') setDamage(d.hp-value)
+  else if(field==='exhaustion') h.exhaustion=clamp(value,0,6)
+  else if(field==='experience') h.experience=clamp(value,0,999999999)
   else if(field==='goldBg'){h.noBgPack=value==='none';h.goldBg=value==='true'}
   else if(field==='level') h.level=clamp(value,1,20)
   else if(field==='plus1'||field==='plus2'){
@@ -254,10 +257,15 @@ function showResults(){
   if(el) el.innerHTML=ui.step===6?view.shopRows(d,ui):view.spellRows(activeGroup(),ui)
 }
 function showEdit(){show('Персонаж',view.editHero(h)+button('close','Готово','check','primary wide'))}
+function setDamage(amount){
+  const wasDown=h.damage===d.hp
+  h.damage=clamp(amount,0,d.hp)
+  if(wasDown&&h.damage<d.hp)h.deathSuccesses=h.deathFails=0
+}
 function changeResource(key,delta){
   if(key==='hp'){
     if(delta>0&&h.temp)h.temp--
-    else h.damage=clamp(h.damage+delta,0,d.hp)
+    else setDamage(h.damage+delta)
   }else{
     const res=d.resources.find(r=>r.key===key)
     h.spent[key]=clamp(res.max-res.left+delta,0,res.max)
@@ -295,6 +303,35 @@ document.addEventListener('click',e=>{
       if(v===current)use(heroes.keys().next().value)
       return show('Мои герои',view.library([...heroes].reverse(),current,!!android))
     case 'edit':return showEdit()
+    case 'playState':return show('Состояния и опыт',view.statusEditor(h))
+    case 'inspire':
+      h.inspiration=!h.inspiration
+      target.setAttribute('aria-pressed',h.inspiration)
+      return render()
+    case 'condition':{
+      const active=h.conditions.includes(v)
+      if(!active&&h.conditions.length>=40)return
+      h.conditions=active?h.conditions.filter(k=>k!==v):[...h.conditions,v]
+      target.setAttribute('aria-pressed',!active)
+      return render()
+    }
+    case 'death':{
+      if(!/^death(Successes|Fails)\.[0-3]$/.test(v))return
+      const [key,count]=v.split('.')
+      h[key]=Number(count)
+      for(const b of target.parentElement.children)b.setAttribute('aria-pressed',b===target)
+      return render()
+    }
+    case 'purse':return show('Монеты и настройка',view.purseEditor(h,d))
+    case 'attack':case 'cantrip':{
+      const a=action==='attack'?d.attacks[i]:d.cantrips[i]
+      return roll('Атака · '+a.name,20,0,1,{kind:action,key:i})
+    }
+    case 'damageRoll':case 'spellDamage':{
+      const a=action==='damageRoll'?d.attacks[i]:d.cantrips[i],parts=damageRoll(a.damage)
+      if(parts)return roll('Урон · '+a.name,parts.sides,parts.bonus,parts.count)
+      return
+    }
     case 'portrait':return $('portrait').click()
     case 'resetPortrait':h.portrait='';break
     case 'rename':h.name=randomName();break
@@ -355,7 +392,7 @@ document.addEventListener('click',e=>{
       return previewImport(Object.fromEntries(inputs.map(el=>[el.dataset.key,Number(el.value)])))
     }
     case 'confirmImport':
-      if(pendingHero){use(null,pendingHero);toast('Герой добавлен в библиотеку')}
+      if(pendingHero)acceptImport(pendingHero,8)
       return
     case 'reference':
       guide.innerHTML=view.reference()
@@ -409,11 +446,26 @@ document.addEventListener('change',e=>{
   if(!el.dataset.key||el.closest('#mapping'))return
   const key=el.dataset.key
   update(key,el.hasAttribute('data-number')?Number(el.value):el.value)
+  if(key==='experience'||key==='exhaustion'){el.value=h[key];return}
   if(modal.open)showEdit()
 })
 document.addEventListener('submit',e=>{
   e.preventDefault()
   const data=new FormData(e.target)
+  if(e.target.id==='purse'){
+    const coins=Object.fromEntries(Object.keys(coinLabels).map(k=>[k,Number(data.get(k))]))
+    const amount=Math.round((h.extraGold+coinValue(coins)-d.gold)*100)/100
+    if(Math.abs(amount)>99999){
+      $('purseError').textContent='Допустимая поправка к стартовому золоту — до 99 999 ЗМ.'
+      return
+    }
+    h.extraGold=amount
+    h.coins=coins
+    h.attunements=data.getAll('item').map((name,i)=>({name:name.trim(),checked:data.has('active'+i)}))
+    while(h.attunements.length&&!h.attunements.at(-1).name&&!h.attunements.at(-1).checked)h.attunements.pop()
+    modal.close()
+    return render()
+  }
   if(h.resources.length>=50)return show('Ресурсы','Уже добавлено 50 ресурсов.')
   h.resources.push({name:data.get('label').trim(),max:clamp(data.get('max'),1,999),short:data.get('reset')==='short'})
   modal.close()
@@ -421,14 +473,18 @@ document.addEventListener('submit',e=>{
 })
 let pendingFile='',pendingHero=null
 modal.addEventListener('close',()=>{if(!modal.open){pendingFile='';pendingHero=null}})
+function acceptImport(hero,step){
+  pendingHero=null
+  pendingFile=''
+  use(null,hero,step)
+  if(memoryOnly)show('Герой открыт без сохранения','<p>Хранилище недоступно или заполнено. Сохраните изменения в файл до закрытия страницы.</p>'+button('download','Скачать JSON','download','primary wide'))
+  else toast('Герой добавлен в библиотеку')
+}
 function previewImport(resolved){
   try{
     const result=importFile(pendingFile,resolved)
     if(result.native){
-      use(null,result.hero)
-      pendingFile=''
-      toast('Герой добавлен в библиотеку')
-      return
+      return acceptImport(result.hero)
     }
     if(result.missing.length){
       show('Сопоставление с LongStoryShort',`<p>Для этих названий нет точного совпадения. Выберите подходящие варианты из Кузницы.</p>
@@ -440,8 +496,9 @@ function previewImport(resolved){
     pendingHero=result.hero
     const hero=calculate(pendingHero)
     show('Импорт из LongStoryShort',`<h3>${esc(nameOf(pendingHero))}</h3>
-      <p>${hero.r.name} · ${hero.c.name} · ${pendingHero.level} ур. · ${hero.b.name}</p>
+      <p>${[hero.r.name,hero.c.name,hero.sub?.name,pendingHero.level+' ур.',hero.b.name].filter(Boolean).join(' · ')}</p>
       <p>КЗ ${hero.ac} · Хиты ${hero.hp-pendingHero.damage}/${hero.hp} · ${hero.gold} ЗМ</p>
+      ${view.importSummary(pendingHero,hero)}
       ${result.warnings.map(w=>`<p class="warning">${esc(w)}</p>`).join('')}
       <p>Создадим отдельную копию. Текущий герой останется в библиотеке.</p>
       ${button('confirmImport','Добавить героя','plus','primary wide')}${button('close','Отмена','','plain wide')}`)

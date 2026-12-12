@@ -1,0 +1,140 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {classes,equipment} from '../catalog.js'
+import {calculate,codes,createHero,d20Test,damageRoll,readHero,rest} from '../rules.js'
+import {fromLss,importFile,toLss} from '../lss.js'
+import {importSummary,sheet} from '../views.js'
+
+const field=value=>({value})
+const job=id=>classes.findIndex(c=>c.id===id)
+const item=name=>equipment.findIndex(e=>e.name===name)
+const stats=scores=>Object.fromEntries(codes.map((k,i)=>[k,{name:k,score:scores[i]}]))
+const load=hero=>readHero(JSON.parse(JSON.stringify(hero)))
+function external(){
+  return {
+    name:field('Тестовый герой'),
+    info:{charClass:field('Cleric'),charSubclass:field('Life Domain'),level:field(3),
+      race:field('Human'),background:field('Acolyte'),experience:field(900)},
+    stats:stats([13,10,14,10,16,12]),skills:{perception:{isProf:1},insight:{customPassive:17}},
+    prof:{'armor-label':field(true),'weapon-simple':field(true)},
+    vitality:{'hp-current':field(24),'hp-max':field(24),ac:field('10+[DEX]'),shield:{value:true,mod:'2'},speed:field('30')},
+    bonuses:[{target:'hp.max',value:3},{target:'ac',value:1},{target:'ac',value:9,disabled:true}],
+    weaponsList:[{id:'one',name:field('Булава'),ability:'str',isProf:true,dmg:field('1к6+[STR]')}],
+    text:{equipment:field('<p>Щит</p><p>Булава</p><p>Книга</p>')},
+    coins:{pp:field(1),gp:field(5),ep:field(1),sp:field(3),cp:field(1)},
+    attunementsList:[{id:'ring',value:'Перстень',checked:true}]
+  }
+}
+
+test('import from LSS prefers current character fields over a different embedded hero',()=>{
+  const file=toLss({...createHero(),level:8,cart:[item('Кинжал')]})
+  const data=external()
+  file.data=JSON.stringify(data)
+  const {hero}=importFile(JSON.stringify(file))
+  const h=load(hero), d=calculate(h)
+  assert.deepEqual([h.name,h.level,d.c.id,d.sub.name],['Тестовый герой',3,'cleric','Домен жизни'])
+  assert.deepEqual(d.scores,[13,10,14,10,16,12])
+  assert.deepEqual([d.ac,d.hp,d.hp-h.damage,d.gold],[13,27,24,15.81])
+  assert.deepEqual(d.passive,[15,17,10])
+  assert.equal(d.pack,'Щит\nБулава\nКнига')
+  assert.deepEqual(h.cart,[])
+  assert.deepEqual(d.attacks.map(a=>[a.name,a.attack,a.damage]),[['Булава',3,'1к6+1']])
+  assert.equal(d.training.shield,true)
+  assert.equal(d.training.martial,false)
+  assert.deepEqual(fromLss(toLss(h)).hero,h)
+})
+
+test('wrapped and standalone sheets keep repeated purchases, mastery and the correct balance',()=>{
+  const cart=['Длинный лук','Стрелы','Стрелы','Кинжал'].map(item)
+  const h=readHero({...createHero(),level:2,gear:1,goldBg:true,cart,choices:{mastery0:'Длинный лук'}})
+  const file=toLss(h),data=JSON.parse(file.data)
+  const old=fromLss(file).hero
+  assert.deepEqual(old.cart,cart)
+  assert.equal(calculate(old).attacks.find(a=>a.name==='Длинный лук').attack,7)
+  assert.equal((importSummary(old,calculate(old)).match(/Стрелы/g)||[]).length,2)
+  for(const f of [data,{data},{data:JSON.stringify(data)}]){
+    const saved=load(fromLss(f).hero),d=calculate(saved)
+    assert.equal(d.gold,calculate(h).gold)
+    assert.equal((d.pack.match(/Стрелы/g)||[]).length,2)
+    assert.equal(d.attacks.find(a=>a.name==='Длинный лук').mastered,true)
+    assert.deepEqual(d.scores,calculate(h).scores)
+  }
+  data.text.equipment=field('<p>Карта</p>')
+  const changed=fromLss({...file,data}).hero
+  assert.deepEqual(changed.cart,[])
+  assert.equal(calculate(changed).pack,'Карта')
+  assert.ok(calculate(changed).attacks.some(a=>a.name==='Длинный лук'))
+})
+
+test('alternate name, class id, embedded level and low scores survive background bonuses',()=>{
+  const data=external()
+  delete data.name
+  data.info.charName=field('Лира')
+  data.info.charClass={value:'Волшебница 5',id:'wizard'}
+  delete data.info.level
+  data.stats=stats([1,1,1,1,1,1])
+  const h=load(fromLss(data).hero)
+  assert.deepEqual([h.name,h.level,calculate(h).c.id],['Лира',5,'wizard'])
+  assert.deepEqual(calculate(h).scores,[1,1,1,1,1,1])
+  data.info.charClass={value:'',id:'srd-2024:wizard'}
+  data.level=4
+  assert.equal(fromLss(data).hero.job,job('wizard'))
+})
+
+test('passive skills, bonus layers, slots, spells, legacy attacks and session state survive reload',()=>{
+  const data=external()
+  Object.assign(data,{conditions:['prone'],exhaustion:2,inspiration:true,subInfo:{height:field('160 см')},
+    spellsInfo:{base:{code:'cha'},mod:{customModifier:'[CHA]+[PROF]+2'},save:{customModifier:'14'}},
+    spells:{'slots-1':{value:3,filled:2}},effects:[{id:'m',name:'Свет',disabled:true}]})
+  data.vitality.deathSuccesses=2
+  data.vitality['hp-current']=field(0)
+  data.skills.investigation={customModifier:'ceil([LVL]/2)+[PROF]'}
+  data.bonuses.push({target:'stat.dex.score',value:2},{target:'passive.perception',value:2},
+    {target:'skill.perception',expr:'[prof]'},{target:'ac',value:2,source:{kind:'attunement',refId:'ring'}},
+    {target:'ac',value:20,source:{kind:'effect',refId:'m'}},{target:'weapon.one.attack',value:1})
+  data.weaponsList.push({name:field('Вспышка'),mod:field('+6'),dmg:field('1к8 + 3 (огонь)'),notes:field('Раз за отдых')})
+  const h=load(fromLss(data).hero),d=calculate(h)
+  assert.deepEqual([d.ac,d.scores[1],d.speed,d.hp-h.damage],[16,12,20,0])
+  assert.deepEqual(d.passive,[19,17,14])
+  assert.deepEqual(d.attacks.map(a=>a.attack),[4,6])
+  assert.deepEqual([d.magic.sources[0].stat,d.magic.sources[0].attack,d.magic.sources[0].dc],[5,5,14])
+  assert.deepEqual([d.magic.slots[0],h.spent.slot0],[3,2])
+  assert.equal(d20Test(d,'attack',0,()=>10).total,10)
+  assert.equal(d20Test(d,'skill','Восприятие',()=>10).total,13)
+  assert.deepEqual([h.inspiration,h.height,h.conditions,h.experience,h.deathSuccesses],[true,'160 см',['prone'],900,2])
+  const again=fromLss(toLss(h)).hero
+  assert.deepEqual(calculate(again).passive,d.passive)
+  assert.deepEqual(calculate(again).speed,d.speed)
+  assert.deepEqual(again.attunements,h.attunements)
+  rest(h,d,true)
+  assert.deepEqual([h.exhaustion,h.damage,h.deathSuccesses],[1,0,0])
+})
+
+test('attacks and combat cantrips are linked and rollable, print retains values',()=>{
+  const h={...createHero(),job:job('wizard'),level:11,picks:{cantrip:['10511-fire-bolt']}}
+  const d=calculate(h),html=sheet(h,d),paper=sheet(h,d,true)
+  assert.equal(d.cantrips.find(a=>a.spell.en==='Fire Bolt').damage,'3к10')
+  for(const body of [html,paper]){
+    assert.match(body,/Пассивное Восприятие/)
+    assert.match(body,/Боевые заговоры/)
+    assert.match(body,/3к10/)
+    assert.match(body,/Кинжал/)
+    assert.doesNotMatch(body,/undefined|NaN/)
+  }
+  assert.match(html,/data-action="spellDamage"/)
+  assert.doesNotMatch(paper,/data-action="(?:attack|damageRoll|cantrip|spellDamage)"/)
+  assert.deepEqual(damageRoll('1к8 + 3 (огонь)'),{count:1,sides:8,bonus:3})
+  assert.deepEqual(damageRoll('2d6−2'),{count:2,sides:6,bonus:-2})
+  for(const text of ['50d500','100к6','2к8+1к4','1к8;alert()'])assert.equal(damageRoll(text),undefined)
+})
+
+test('untrusted formulas, text blocks, attack names and notes cannot run code',()=>{
+  const data=external()
+  data.vitality.ac=field('10+globalThis.alert(1)')
+  data.text.items=field('&lt;script&gt;')
+  data.weaponsList[0].name=field('<img onerror=alert()>')
+  data.weaponsList[0].notes=field('</div><script>alert()</script>')
+  const {hero,warnings}=fromLss(data),d=calculate(hero)
+  assert.match(warnings.join(' '),/Формулу/)
+  assert.doesNotMatch(sheet(hero,d)+importSummary(hero,d),/<script>|<img onerror/)
+})

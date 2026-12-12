@@ -1,10 +1,18 @@
 import {classes, backgrounds, spells, equipment, feats, specialOptions} from './catalog.js'
 import {species} from './species.js'
+import {articles} from './book-data.js'
 
 export const abilities = ['Сила','Ловкость','Телосложение','Интеллект','Мудрость','Харизма']
 export const short = ['Сил','Лов','Тел','Инт','Мдр','Хар']
 export const skillStat = {'Атлетика':0,'Акробатика':1,'Ловкость рук':1,'Скрытность':1,'История':3,'Природа':3,'Расследование':3,'Религия':3,'Тайная магия':3,'Восприятие':4,'Выживание':4,'Медицина':4,'Обращение с животными':4,'Проницательность':4,'Выступление':5,'Запугивание':5,'Обман':5,'Убеждение':5}
 export const skills = Object.keys(skillStat)
+export const passiveSkills=['Восприятие','Проницательность','Расследование']
+export const codes=['str','dex','con','int','wis','cha']
+export const coinRates={pp:1000,gp:100,ep:50,sp:10,cp:1}
+export const coinLabels={pp:'ПМ',gp:'ЗМ',ep:'ЭМ',sp:'СМ',cp:'ММ'}
+export const trainingKeys={light_armor:'armor-light',medium_armor:'armor-medium',heavy_armor:'armor-heavy',shield:'armor-label',simple:'weapon-simple',martial:'weapon-martial'}
+export const conditions={blinded:'Ослеплённый',charmed:'Очарованный',deafened:'Оглохший',frightened:'Испуганный',grappled:'Схваченный',incapacitated:'Недееспособный',invisible:'Невидимый',paralyzed:'Парализованный',petrified:'Окаменевший',poisoned:'Отравленный',prone:'Лежащий ничком',restrained:'Опутанный',stunned:'Ошеломлённый',unconscious:'Бессознательный'}
+export const physical={age:'Возраст',height:'Рост',weight:'Вес',eyes:'Глаза',skin:'Кожа',hair:'Волосы'}
 const languages = ['Эльфийский','Дварфийский','Великаний','Гномий','Гоблинский','Драконий','Орочий','Полуросликов','Всеобщий язык жестов','Бездны','Небесный','Глубинная речь','Инфернальный','Первичный','Сильван','Подземный']
 const instruments = 'Бандура|Барабан|Виола да гамба|Волынка|Дульцимер|Лира|Лютня|Рожок|Флейта|Флейта Пана|Цистра|Шалмей|Яртинг'.split('|')
 const tools = equipment.filter(i=>i.group==='artisan_tool').map(i=>i.name)
@@ -34,7 +42,9 @@ export function createHero(random=false){
     mode:'auto', scores:[...standard], scheme:'pair', plus2:-1, plus1:-1, choices:{}, picks:{},
     gear:0, goldBg:false, armor:'auto', shield:'auto', extra:'', custom:'', cart:[], extraGold:0,
     player:'', alignment:'', appearance:'', hook:'', reason:'', past:'', weakness:'', notes:'', portrait:'',
-    damage:0, temp:0, spent:{}, resources:[], adjustments:{}, noBgPack:false
+    damage:0, temp:0, spent:{}, resources:[], adjustments:{}, noBgPack:false,
+    experience:0,inspiration:false,exhaustion:0,deathSuccesses:0,deathFails:0,conditions:[],
+    attacks:[],attunements:[],coins:null,blocks:[],...Object.fromEntries(Object.keys(physical).map(k=>[k,'']))
   }
 }
 
@@ -52,10 +62,27 @@ export function readHero(input){
   if(!Array.isArray(input.scores) || input.scores.length!==6 || !input.scores.every(Number.isInteger)) throw Error('Проверьте характеристики в файле.')
   h.scores=input.scores.map(n=>clamp(n,1,30))
   if(Number.isFinite(input.extraGold)) h.extraGold=input.extraGold
+  h.experience=clamp(h.experience,0,999999999)
+  h.exhaustion=clamp(h.exhaustion,0,6)
+  for(const key of ['deathSuccesses','deathFails'])h[key]=clamp(h[key],0,3)
+  const rows=(key,max)=>Array.isArray(input[key])?input[key].slice(0,max).filter(v=>v&&typeof v==='object'):[]
+  const clean=(v,n=250)=>typeof v==='string'?v.slice(0,n):''
+  if(Array.isArray(input.conditions))h.conditions=[...new Set(input.conditions.map(v=>clean(v,80)).filter(Boolean))].slice(0,40)
+  h.attunements=rows('attunements',30).map(a=>({name:clean(a.name),checked:a.checked===true}))
+  h.blocks=rows('blocks',80).map(b=>({key:clean(b.key,80),title:clean(b.title),text:clean(b.text,30000)})).filter(b=>b.text)
+  h.attacks=rows('attacks',200).map(a=>({
+    name:clean(a.name),stat:Number.isInteger(a.stat)?clamp(a.stat,-1,5):-1,trained:a.trained===true,
+    bonus:clamp(a.bonus,-9999,9999),damage:clean(a.damage),type:clean(a.type),notes:clean(a.notes,6000)
+  })).filter(a=>a.name)
+  if(input.coins&&typeof input.coins==='object')h.coins=Object.fromEntries(Object.keys(coinRates).map(k=>[k,clamp(input.coins[k],0,99999999)]))
   const adj=input.adjustments
   if(adj && typeof adj==='object'){
-    for(const k of ['hp','ac','speed','initiative','dark']){
+    for(const k of ['hp','ac','speed','initiative','dark','pb','spellAttack','spellDC']){
       if(Number.isInteger(adj[k])&&adj[k]) h.adjustments[k]=clamp(adj[k],-9999,9999)
+    }
+    for(const [key,n] of Object.entries({scores:6,skills:skills.length,passive:3,saving:6,slots:9})){
+      if(Array.isArray(adj[key])&&adj[key].length===n&&adj[key].every(Number.isInteger))
+        h.adjustments[key]=adj[key].map(v=>clamp(v,-9999,9999))
     }
     for(const key of ['trained','expert','known','toolList','saves','mastery']){
       if(!Array.isArray(adj[key]))continue
@@ -63,6 +90,8 @@ export function readHero(input){
         ['trained','expert'].includes(key)?skills.includes(value):typeof value==='string'&&value.length<=150
       h.adjustments[key]=[...new Set(adj[key].filter(valid))].slice(0,100)
     }
+    if(Array.isArray(adj.training))h.adjustments.training=Object.keys(trainingKeys).filter(k=>adj.training.includes(k))
+    if(codes.includes(adj.spellStat))h.adjustments.spellStat=adj.spellStat
   }
   if(!['auto','standard','manual','buy','roll'].includes(h.mode)) h.mode='auto'
   if(h.mode==='standard' && String([...h.scores].sort((a,b)=>b-a))!==String(standard)) h.mode='auto'
@@ -230,6 +259,7 @@ function growth(h,c,b,r,priority,sub){
   if(h.level===20 && ['barbarian','monk'].includes(c.id)){
     for(const i of c.id==='monk'?[1,4]:[0,2]) scores[i]+=clamp(25-scores[i],0,4)
   }
+  if(h.adjustments.scores)scores.forEach((v,i)=>scores[i]=clamp(v+h.adjustments.scores[i],1,30))
   return {base,bonus,scores,advances,traits,saveProfs:[...new Set(saveProfs)],ironMind}
 }
 
@@ -243,28 +273,107 @@ function equipmentTraining(h,c,sub,traits){
     light_armor:/л[её]гк/i.test(c.armor)||light,
     medium_armor:/средн/i.test(c.armor)||valor||order&&c.id==='druid'||traits.includes('Знаток средних доспехов'),
     heavy_armor:/тяж[её]л/i.test(c.armor)||sub?.name==='Бронник'||order&&c.id==='cleric'||traits.includes('Знаток тяжёлых доспехов'),
-    shield:c.armor.includes('Щит')||valor||light,martial,job:c.id
+    shield:c.armor.includes('Щит')||valor||light,simple:true,martial,job:c.id
   }
+  if(h.adjustments.training)for(const key of Object.keys(trainingKeys))training[key]=h.adjustments.training.includes(key)
   return training
 }
 export function hasWeaponTraining(training,item){
-  return training.martial||item.group.includes('simple')||
+  if(item.group.includes('simple'))return training.simple!==false
+  return training.martial||
     ['monk','rogue'].includes(training.job)&&['Короткий меч','Скимитар','Одноручный арбалет'].includes(item.name)||
     training.job==='rogue'&&['Кнут','Рапира'].includes(item.name)
 }
 export const shopPrice=(item,discount)=>item.price==null?null:Math.round(item.price*(discount?80:100))/100
 
+// Keep imported denominations until a transaction actually changes the balance.
+export const coinValue=coins=>Object.entries(coinRates).reduce((sum,[k,rate])=>sum+rate*(coins[k]||0),0)/100
+export const packContents=pack=>pack.replace(/(?:,?\s*и\s+|, )?\d+\s*ЗМ\s*$/i,'').trim()
+function purse(coins,gold){
+  if(coins&&coinValue(coins)===gold)return coins
+  const total=Math.round(gold*100)
+  return {pp:0,gp:Math.trunc(total/100),ep:0,sp:Math.trunc(total%100/10),cp:total%10}
+}
+
+const itemName=s=>s.toLowerCase().replaceAll('ё','е').trim()
+function carriedItems(h,pack,bgPack){
+  return [pack,bgPack,h.extra,...h.cart.map(i=>equipment[i].name)].join(', ')
+    .replace(/кинжала|кинжалов/gi,'Кинжал').replace(/метательных копий/gi,'Метательное копьё').replace(/одноручных топора/gi,'Одноручный топор')
+    .split(/[,;\n()]| и /i).map(t=>itemName(t.replace(/^\s*(?:[•*-]\s*)?(?:\d+\s*[xх×]?\s*)?/i,'').replace(/(?:\s+[xх×]\s*\d+|\.)\s*$/i,'')))
+}
+const weapons=equipment.filter(e=>e.group.endsWith('_weapon')).map(item=>{
+  const [,text,fields]=articles['equipment/'+item.id]
+  const [die,type]=fields['Урон'].split(', ')
+  const range=text.match(/Нормальная дистанция [^.]+?— (\d+) футов, а максимальная — (\d+) футов/)
+  const properties=[fields['Свойства'],range&&range[1]+'/'+range[2]+' фт.'].filter(Boolean).join(' · ')
+  return {item,die,type,properties,mastery:fields['Мастерство'],name:itemName(item.name)}
+})
+const plus=n=>n>0?'+'+n:n<0?String(n):''
+function attackRows(h,d){
+  const rows=[]
+  function add(w,a){
+    const mod=d.mods[a.stat]??0
+    const attack=mod+(a.trained?d.pb:0)+a.bonus
+    const damage=a.damage.replace(/\[(str|dex|con|int|wis|cha|prof|lvl)\]/gi,(_,code)=>{
+      const k=code.toLowerCase()
+      return String(k==='prof'?d.pb:k==='lvl'?d.level:d.mods[codes.indexOf(k)])
+    }).replace(/\+\s*-/g,'-')
+    const heavy=w?.properties.includes('Тяжёлое')&&d.scores[w.item.group.startsWith('ranged')?1:0]<13
+    rows.push({...a,attack,damage,heavy,type:a.type||w?.type||'',item:w?.item,properties:w?.properties,mastery:w?.mastery,
+      mastered:!!w&&d.prof.mastery.includes(w.item.name)})
+  }
+  for(const a of h.attacks)add(weapons.find(w=>w.name===itemName(a.name)),a)
+  for(const w of weapons){
+    if(!d.carried.includes(w.name)||rows.some(a=>a.item===w.item))continue
+    const {item,properties}=w
+    const ranged=item.group.startsWith('ranged')
+    const monk=d.c.id==='monk'&&d.free&&!ranged&&(item.group.includes('simple')||properties.includes('Лёгкое'))
+    const stat=properties.includes('Фехтовальное')||monk?Number(d.mods[1]>d.mods[0]):Number(ranged)
+    const die=monk&&Number(w.die.slice(2))<Number(d.row['Боевые искусства'].slice(2))?d.row['Боевые искусства']:w.die
+    add(w,{name:item.name,stat,trained:hasWeaponTraining(d.training,item),
+      bonus:ranged&&d.activeStyles.includes('Стрельба')?2:0,
+      damage:die+plus(d.mods[stat]),type:w.type,notes:''})
+  }
+  return rows
+}
+
+// Damage on a hit or a failed save. Eldritch Blast gets extra attacks, not larger dice.
+const cantripDice={
+  'Acid Splash':6,'Starry Wisp':8,'Vicious Mockery':6,'Chill Touch':10,'Ray of Frost':8,
+  'Eldritch Blast':10,'Fire Bolt':10,'Toll the Dead':8,Thunderclap:6,'Mind Sliver':6,
+  'Sacred Flame':8,'Word of Radiance':6,'Produce Flame':8,'Thorn Whip':6,'Sorcerous Burst':8,
+  'Shocking Grasp':8,'Poison Spray':12,'True Strike':6
+}
+function combatCantrips(d){
+  const count=1+[5,11,17].filter(n=>d.level>=n).length
+  return d.magic.sources.flatMap(src=>{
+    const spells=[...src.fixed.map(g=>g.spell),...src.groups.flatMap(g=>g.selected)]
+    return spells.filter(s=>!s.level&&cantripDice[s.en]).map(spell=>{
+      const {en,info,name}=spell
+      const beams=en==='Eldritch Blast',strike=en==='True Strike'
+      const save=info.match(/Спасбросок (\S+)/)?.[1]
+      const damage=strike?'Оружие'+(count>1?' + '+(count-1)+'к6':''):(beams?1:count)+'к'+cantripDice[en]
+      const type=strike?'Обычный или Излучение':en==='Sorcerous Burst'?'На выбор':info.split(' · ')[2]
+      const notes=[beams&&count>1?'Лучей · '+count+' (отдельный бросок за каждый)':'',
+        en==='Toll the Dead'?'Если цель потеряла хиты · '+count+'к12':'',
+        en==='Sorcerous Burst'?'Дополнительные к8 — см. описание':''].filter(Boolean).join(' · ')
+      return {name,spell,stat:src.stat,attack:src.attack,dc:src.dc,save,damage,type,notes,source:src.label}
+    })
+  })
+}
+
 function inventory(h,c,b,r,mods,scores,styles,sub,traits){
   const training=equipmentTraining(h,c,sub,traits)
   const armor=[training.light_armor&&'Лёгкие доспехи',training.medium_armor&&'Средние доспехи',training.heavy_armor&&'Тяжёлые доспехи',training.shield&&'Щиты'].filter(Boolean).join(', ')||'Нет'
-  const arms=training.martial?'Простое и Воинское оружие':c.arms
+  const arms=training.martial?(training.simple?'Простое и Воинское оружие':'Воинское оружие'):
+    !training.simple?'Нет':h.adjustments.training&&!['monk','rogue'].includes(c.id)?'Простое оружие':c.arms
   const pack=h.gear===-1?h.custom:c.gear[h.gear]
   const bgPack=h.noBgPack?'':h.goldBg?'50 ЗМ':b.gear
   const goldOf=txt=>Number(txt.match(/(\d+)\s*ЗМ/i)?.[1]||0)
   const money=(h.gear===-1?0:goldOf(pack))+goldOf(bgPack)+h.extraGold
   const discount=traits.includes('Мастеровой')
   const gold=(Math.round(money*100)-h.cart.reduce((n,i)=>n+Math.round(shopPrice(equipment[i],discount)*100),0))/100
-  const carried=[pack,bgPack,h.extra,...h.cart.map(i=>equipment[i].name)].join(', ').split(/[,;\n]| и /).map(t=>t.trim().toLowerCase().replaceAll('ё','е'))
+  const carried=carriedItems(h,pack,bgPack)
   const worn=armors.find(a=>a.name===h.armor) || (h.armor==='auto' && armors.find(a=>carried.includes(a.name.toLowerCase().replaceAll('ё','е'))||a.base===16&&carried.includes('кольчуга')))
   const shield=h.shield==='yes'||h.shield==='auto'&&carried.includes('щит')
   const free=!worn&&!shield
@@ -279,7 +388,7 @@ function inventory(h,c,b,r,mods,scores,styles,sub,traits){
   const heavy=worn?.group==='heavy_armor'
   const noisy=heavy||['Стёганый доспех','Чешуйчатый доспех','Полулаты'].includes(worn?.name)
   const slow=worn?.strength>scores[0]&&!(sub?.name==='Бронник'&&h.choices.arcaneArmor==='yes')
-  return {ac,pack,bgPack,gold,discount,shield,worn,free,heavy,slow,noisy,untrained,armor,arms,training}
+  return {ac,pack,bgPack,carried,gold,discount,shield,worn,free,heavy,slow,noisy,untrained,armor,arms,training}
 }
 
 export const terrains=['Засушливая местность','Полярная местность','Умеренная местность','Тропическая местность']
@@ -531,7 +640,7 @@ export function calculate(h){
   h.extraGold=clamp(Math.round(h.extraGold*100),-9999900,9999900)/100
   h.temp=clamp(h.temp,0,9999)
   const sub=l>=3?c.sub[h.subclass]:null
-  const pb=2+Math.floor((l-1)/4)
+  const pb=2+Math.floor((l-1)/4)+(h.adjustments.pb||0)
   const row=Object.fromEntries(c.labels.filter(k=>!k.startsWith('Ячейки заклинаний на')).map((k,i)=>[k,c.levels[l-1][i]]))
   const priority=[...priorities[id]].map(Number)
   const stats=growth(h,c,b,r,priority,sub)
@@ -560,7 +669,7 @@ export function calculate(h){
   if(sub?.name==='Клятва славы'&&l>=7) speed+=10
   if(traits.includes('Быстрый')) speed+=10
   if(traits.includes('Дар скорости')) speed+=30
-  speed=Math.max(0,speed+(adj.speed||0))
+  speed=Math.max(0,speed+(adj.speed||0)-5*h.exhaustion)
   const prof=proficiencies(h,c,b,r,sub,traits,row,inv.training)
   for(const key of ['trained','expert','known','toolList','mastery']) if(adj[key])prof[key]=adj[key]
   const checks=mods.slice()
@@ -571,33 +680,57 @@ export function calculate(h){
     for(const s of ['Тайная магия',id==='cleric'?'Религия':'Природа']) skillBonus[s]+=Math.max(1,mods[4])
   }
   const saveProfs=adj.saves??stats.saveProfs
+  skills.forEach((k,i)=>skillBonus[k]+=adj.skills?.[i]||0)
+  const passive=passiveSkills.map((k,i)=>10+skillBonus[k]+(adj.passive?.[i]||0))
   const aura=id==='paladin'&&l>=6?Math.max(1,mods[5]):0
   const auraBonus=h.choices.aura==='off'?0:aura
-  const saves=mods.map((mod,i)=>mod+(saveProfs.includes(i)?pb:0)+auraBonus)
+  const saves=mods.map((mod,i)=>mod+(saveProfs.includes(i)?pb:0)+auraBonus+(adj.saving?.[i]||0))
   const initiative=mods[1]+(traits.includes('Бдительный')?pb:0)+(sub?.name==='Сумрачный охотник'?mods[4]:0)+
     (sub?.name==='Бретёр'?mods[5]:0)+(adj.initiative||0)
   const features=[...c.features,...(sub?.features||[])].filter(x=>x[0]<=l).sort((a,b)=>a[0]-b[0])
   const special=classChoices(h,c,sub,row)
   const magicData=magic(h,c,r,sub,row,traits,mods,pb,style,special,stats.advances)
+  if(adj.slots)magicData.slots=adj.slots.map((v,i)=>clamp((magicData.slots[i]||0)+v,0,99))
+  for(const src of magicData.sources){
+    if(src.key==='job'&&adj.spellStat){
+      src.stat=codes.indexOf(adj.spellStat)
+      src.attack=pb+mods[src.stat]
+    }
+    src.dc=8+src.attack+(src.key==='job'?adj.spellDC||0:0)
+    if(src.key==='job')src.attack+=adj.spellAttack||0
+  }
   const result={c,r,b,sub,level:l,row,pb,...stats,...inv,prof,special,skillBonus,checks,saveProfs,saves,aura,auraBonus,
-    initiative,features,magic:magicData,combatStyles,style,extraStyles,extraStyle,activeStyles,hp,speed,size,dark,mods}
+    initiative,features,magic:magicData,combatStyles,style,extraStyles,extraStyle,activeStyles,hp,speed,size,dark,mods,passive,
+    exhaustion:h.exhaustion,carry:scores[0]*15*(r.traits.some(t=>t.includes('Могучее телосложение'))?2:1),
+    jumpHigh:Math.max(0,3+mods[0]),jumpLong:scores[0]}
+  result.attacks=attackRows(h,result)
+  result.cantrips=combatCantrips(result)
+  result.coins=purse(h.coins,inv.gold)
   result.resources=counters(h,result)
   return result
+}
+
+export function damageRoll(text){
+  const parts=text.match(/^\s*(\d{1,2})[кd](\d{1,3})(?:\s*([+−-])\s*(\d{1,3}))?(?:\s*\([^()]*\))?\s*$/i)
+  if(!parts||+parts[1]<1||+parts[1]>50||+parts[2]<2||+parts[2]>100)return
+  return {count:+parts[1],sides:+parts[2],bonus:parts[4]?(parts[3]==='+'?1:-1)*Number(parts[4]):0}
 }
 
 // Only persistent effects known from the sheet apply. Keep the actual rolls visible.
 export function d20Test(d,kind,key,roll=dice){
   const {c,sub,level}=d
   const skill=kind==='skill',save=kind==='saveRoll',initiative=kind==='initiative'
-  const stat=skill?skillStat[key]:initiative?1:key
-  const modifier=skill?d.skillBonus[key]:save?d.saves[key]:initiative?d.initiative:d.checks[stat]
+  const attack=kind==='attack'?d.attacks[key]:kind==='cantrip'?d.cantrips[key]:null
+  const stat=attack?attack.stat:skill?skillStat[key]:initiative?1:key
+  const modifier=(attack?attack.attack:skill?d.skillBonus[key]:save?d.saves[key]:initiative?d.initiative:d.checks[stat])-2*d.exhaustion
   const barbarian=c.id==='barbarian'
   const advantage=initiative&&(barbarian&&level>=7||['Чемпион','Убийца'].includes(sub?.name))||
     skill&&key==='Атлетика'&&sub?.name==='Чемпион'||
     save&&(stat===1&&barbarian&&level>=2||stat>=3&&d.r.id==='gnome')
-  const disadvantage=d.untrained&&stat<=1||skill&&key==='Скрытность'&&d.noisy
+  const disadvantage=!!attack?.heavy||d.untrained&&stat>=0&&stat<=1||skill&&key==='Скрытность'&&d.noisy
   const mode=Number(advantage)-Number(disadvantage)
   const rolls=[roll(20)],notes=[]
+  if(d.exhaustion)notes.push('Истощение −'+2*d.exhaustion)
   if(mode){
     rolls.push(roll(20))
     notes.push(mode>0?'Преимущество':'Помеха')
@@ -613,7 +746,7 @@ export function d20Test(d,kind,key,roll=dice){
     notes.push('Надежный талант · к20 считается за 10')
   }
   let total=value+modifier
-  if(barbarian&&level>=18&&stat===0&&total<d.scores[0]){
+  if(!attack&&barbarian&&level>=18&&stat===0&&total<d.scores[0]){
     total=d.scores[0]
     notes.push('Неукротимая мощь · минимум равен Силе')
   }
@@ -621,7 +754,7 @@ export function d20Test(d,kind,key,roll=dice){
 }
 
 export function rest(h,d,long,recover=false){
-  if(long){h.spent={};h.damage=0;h.temp=0;return}
+  if(long){h.spent={};h.damage=h.temp=h.deathSuccesses=h.deathFails=0;h.exhaustion=Math.max(0,h.exhaustion-1);return}
   if(recover&&d.resources.some(r=>r.key==='sorceryRecovery'&&r.left)){
     const points=d.resources.find(r=>r.name==='Очки чародейства')
     if(points&&points.left<points.max){

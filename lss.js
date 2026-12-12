@@ -1,9 +1,8 @@
 import {classes, backgrounds, equipment, spells} from './catalog.js'
 import {species} from './species.js'
-import {abilities, calculate, clamp, createHero, readHero, skillStat, skills, origins, hasWeaponTraining} from './rules.js'
+import {abilities, calculate, clamp, createHero, readHero, skillStat, skills, origins, codes, coinRates, physical, passiveSkills, packContents, trainingKeys} from './rules.js'
 import {cards} from './lss-cards.js'
 
-const codes=['str','dex','con','int','wis','cha']
 const skillKeys={
   'Атлетика':'athletics','Акробатика':'acrobatics','Ловкость рук':'sleight of hand','Скрытность':'stealth',
   'История':'history','Природа':'nature','Расследование':'investigation','Религия':'religion','Тайная магия':'arcana',
@@ -17,7 +16,6 @@ const uid=prefix=>prefix+'-'+crypto.randomUUID()
 const norm=s=>String(s??'').toLowerCase().replaceAll('ё','е').replace(/[^a-zа-я0-9]/g,'')
 const byCard=new Map(spells.filter(s=>cards[s.id]).map(s=>[cards[s.id],s]))
 const byTitle=new Map(spells.flatMap(s=>[[norm(s.en),s],[norm(s.name),s]]))
-const coinRates={pp:1000,gp:100,ep:50,sp:10,cp:1}
 const combatFields={hp:'hp-max',ac:'ac',speed:'speed',initiative:'initiative',dark:'darkvision'}
 const bio={personality:'hook',flaws:'weakness',quests:'reason',background:'past',appearance:'appearance',features:'notes'}
 const slotKey=i=>'slots-'+(i+1)
@@ -66,7 +64,7 @@ function makeMagic(h,d,text){
   }))
   const spellsInfo={
     base:{name:'base',value:primary?abilities[primary.stat]:'',code:codes[primary?.stat??3]},
-    ...named({save:primary?primary.attack+8:'',mod:primary?.attack??''}),available:{classes:lists}
+    ...named({save:primary?primary.dc:'',mod:primary?.attack??''}),available:{classes:lists}
   }
   return {standard,pact,spellsInfo,cards:{mode:'cards',edition:'2024',prepared:[...prepared],book:[...book],granted:[],slotless:[]}}
 }
@@ -86,36 +84,12 @@ function makeResources(d,text){
   return resources
 }
 
-// Game dice for the equipment entries available in the shop.
-const damageDice={
-  'дробящ.':{'1к4':'Дубинка|Лёгкий молот|Праща','1к6':'Боевой посох|Булава','1к8':'Палица|Боевой молот|Цеп','2к6':'Молот'},
-  'колющ.':{'1':'Духовая трубка','1к4':'Кинжал|Дротик','1к6':'Копьё|Метательное копьё|Короткий лук|Короткий меч|Одноручный арбалет',
-    '1к8':'Лёгкий арбалет|Клевец|Моргенштерн|Рапира|Трезубец|Длинный лук','1к10':'Кавалерийское копьё|Пика|Пистоль|Тяжёлый арбалет','1к12':'Мушкет'},
-  'рубящ.':{'1к4':'Серп|Кнут','1к6':'Одноручный топор|Скимитар','1к8':'Боевой топор|Длинный меч','1к10':'Алебарда|Глефа','1к12':'Секира','2к6':'Двуручный меч'}
-}
-function attackRows(h,d){
-  const items=[d.pack,d.bgPack,h.extra,...h.cart.map(i=>equipment[i].name)].join(', ')
-    .replace(/кинжала|кинжалов/gi,'Кинжал').replace(/метательных копий/gi,'Метательное копьё').replace(/одноручных топора/gi,'Одноручный топор')
-    .split(/[,;\n()]| и /).map(t=>norm(t.replace(/^\s*\d+\s*/,'')))
-  const rows=[]
-  const signed=n=>n>=0?'+'+n:String(n)
-  for(const [type,table] of Object.entries(damageDice))for(const [die,names] of Object.entries(table)){
-    for(const name of names.split('|')){
-      if(!items.includes(norm(name)))continue
-      const item=equipment.find(x=>x.name===name),{group}=item
-      const ranged=group.startsWith('ranged'), simple=group.includes('simple')
-      const finesse=['Кинжал','Дротик','Рапира','Скимитар','Кнут','Короткий меч'].includes(name)
-      const light=['Скимитар','Короткий меч','Одноручный арбалет'].includes(name)
-      const monk=d.c.id==='monk'&&!ranged&&(light||simple)
-      const isProf=hasWeaponTraining(d.training,item)
-      const index=(finesse||monk&&d.free)?Number(d.mods[1]>d.mods[0]):Number(ranged)
-      const mod=d.mods[index],attack=mod+(isProf?d.pb:0)+(ranged&&d.activeStyles.includes('Стрельба')?2:0)
-      const damage=monk&&d.free&&Number(die.slice(2))<Number(d.row['Боевые искусства'].slice(2))?d.row['Боевые искусства']:die
-      rows.push({id:uid('weapon'),name:field(name),mod:field(signed(attack)),dmg:field(damage+(mod?signed(mod):'')),
-        ability:codes[index],isProf,dmgType:field(type)})
-    }
-  }
-  return rows
+function exportAttacks(d){
+  return d.attacks.map(a=>({
+    id:uid('weapon'),name:field(a.name),mod:field((a.attack>=0?'+':'')+a.attack),dmg:field(a.damage),
+    ability:codes[a.stat]||'none',isProf:a.trained,dmgType:field(a.type),notes:field(a.notes),
+    ...(a.bonus?{modBonus:field(a.bonus)}:{})
+  }))
 }
 
 export function toLss(input){
@@ -123,7 +97,7 @@ export function toLss(input){
   const h=readHero(input),d=calculate(h)
   const {c,r,b,prof}=d
   const info=named({charClass:c.name,charSubclass:d.sub?.name||'',level:h.level,background:b.name,
-    playerName:h.player,race:r.name,alignment:h.alignment,experience:''})
+    playerName:h.player,race:r.name,alignment:h.alignment,experience:h.experience||''})
   info.size=field(d.size==='Маленький'?'small':'medium')
   const stats={},saves={},skillData={},bonuses=[]
   function modifier(label,target,value){
@@ -133,6 +107,7 @@ export function toLss(input){
     stats[name]={name,score:d.scores[i]}
     saves[name]={name,isProf:d.saveProfs.includes(i)}
     modifier('Аура защиты','save.'+name,d.auraBonus)
+    modifier('Спасбросок','save.'+name,d.saves[i]-d.mods[i]-(saves[name].isProf?d.pb:0)-d.auraBonus)
   })
   for(const skill of skills){
     const name=skillKeys[skill]
@@ -140,49 +115,41 @@ export function toLss(input){
     skillData[name]={name,baseStat:codes[skillStat[skill]],...(isProf?{isProf}:{})}
     modifier('Умения класса · '+skill,'skill.'+name,d.skillBonus[skill]-d.mods[skillStat[skill]]-isProf*d.pb)
   }
+  passiveSkills.forEach((s,i)=>modifier('Пассивная проверка','passive.'+skillKeys[s],d.passive[i]-10-d.skillBonus[s]))
   // Starter packs include their starting gold. The actual balance goes into coins only.
-  const contents=pack=>pack.replace(/(?:,?\s*и\s+|, )?\d+\s*ЗМ\s*$/i,'').trim()
   const lines={
     prof:['Инструменты: '+prof.toolList.join(', '),'Языки: '+prof.known.join(', '),'Доспехи: '+d.armor,'Оружие: '+d.arms,
       prof.mastery.length?'Оружейное мастерство: '+prof.mastery.join(', '):''].filter(Boolean),
-    equipment:[h.gear===-1?d.pack:contents(d.pack),contents(d.bgPack),...h.cart.map(i=>equipment[i].name),h.extra].filter(Boolean),
+    equipment:[h.gear===-1?d.pack:packContents(d.pack),packContents(d.bgPack),...h.cart.map(i=>equipment[i].name),h.extra].filter(Boolean),
     traits:[...d.features.map(([level,name])=>level+' ур. · '+name),...d.activeStyles,...d.special.choices.map(g=>g.value)].filter(Boolean),
     allies:[r.options?.[h.line],r.details?.[h.line],...r.traits].filter(Boolean),feats:d.traits,
     attacks:[],items:[],ideals:[],bonds:[],'notes-1':[],'notes-2':[],
-    'notes-3':d.magic.sources.map(s=>s.label+' · '+abilities[s.stat]+' · Сл '+(8+s.attack)+' · атака '+(s.attack>=0?'+':'')+s.attack)
+    'notes-3':d.magic.sources.map(s=>s.label+' · '+abilities[s.stat]+' · Сл '+s.dc+' · атака '+(s.attack>=0?'+':'')+s.attack)
   }
   for(const [k,v] of Object.entries(bio))lines[k]=[h[v]]
+  for(const block of h.blocks)if(/^[a-z0-9-]+$/i.test(block.key))lines[block.key]=[block.text]
   const text=Object.fromEntries(Object.entries(lines).map(([key,values])=>[key,makeText(key,values)]))
   const magic=makeMagic(h,d,text)
   const coins={total:field(d.gold)}
-  let copper=Math.round(d.gold*100)
-  for(const [key,rate] of Object.entries(coinRates)){
-    const value=['pp','ep'].includes(key)?0:Math.trunc(copper/rate)
-    coins[key]=field(value)
-    copper-=value*rate
-  }
-  const training={'weapon-simple':field(true)}
-  if(d.training.martial)training['weapon-martial']=field(true)
-  for(const type of ['light','medium','heavy']){
-    if(d.training[type+'_armor']){
-      training['armor-'+type]=field(true)
-      training['armor-label']=field(true)
-    }
-  }
+  for(const [key,value] of Object.entries(d.coins))coins[key]=field(value)
+  const training={}
+  for(const [key,slot] of Object.entries(trainingKeys))if(d.training[key])training[slot]=field(true)
+  const shieldBonus=d.shield&&d.training.shield?2:0
   const inner={
     jsonType:'character',template:'default',name:field(h.name),info,
-    subInfo:named({age:'',height:'',weight:'',eyes:'',skin:'',hair:''}),
+    subInfo:named(Object.fromEntries(Object.keys(physical).map(k=>[k,h[k]]))),
     stats,saves,skills:skillData,proficiency:d.pb,prof:training,
     vitality:{'hp-max':field(d.hp),'hp-current':field(d.hp-h.damage),'hp-temp':field(h.temp),
       'hp-dice-current':field(d.resources.find(r=>r.key==='hitDice').left),'hp-dice-multi':{},
-      'hp-max-con-bonus':field(0),'hit-die':field('d'+c.die),speed:field(String(d.speed)),
-      ac:field(d.ac),initiative:field(d.initiative),shield:field(false),darkvision:field(d.dark),
-      isDying:false,deathFails:0,deathSuccesses:0},
+      'hp-max-con-bonus':field(0),'hit-die':field('d'+c.die),speed:field(String(d.speed+5*h.exhaustion)),
+      ac:field(d.ac-shieldBonus),initiative:field(d.initiative),shield:{value:d.shield,mod:String(shieldBonus)},darkvision:field(d.dark),
+      isDying:h.damage===d.hp,deathFails:h.deathFails,deathSuccesses:h.deathSuccesses},
     text,coins,resources:makeResources(d,text),spellsInfo:magic.spellsInfo,spells:magic.standard,spellsPact:magic.pact,
     ...(d.magic.sources.some(s=>s.key==='job')?{casterClass:field(c.name)}:{}),
-    bonuses,bonusesSkills:{},bonusesStats:{},weapons:{},weaponsList:attackRows(h,d),
-    attunementsList:[{id:uid('attunement'),checked:false,value:''}],conditions:[],wizardStep:'initial',
-    isDefault:true,inspiration:false,createdAt:new Date().toISOString()
+    bonuses,bonusesSkills:{},bonusesStats:{},weapons:{},weaponsList:exportAttacks(d),
+    attunementsList:h.attunements.map(a=>({id:uid('attunement'),checked:a.checked,value:a.name})),
+    conditions:h.conditions,exhaustion:h.exhaustion,wizardStep:'initial',
+    isDefault:true,inspiration:h.inspiration,createdAt:new Date().toISOString()
   }
   const disabledBlocks={_id:crypto.randomUUID().replaceAll('-','').slice(0,24)}
   for(const side of ['left','right'])for(const section of ['info','subinfo','notes'])disabledBlocks[section+'-'+side]=[]
@@ -201,11 +168,12 @@ function plain(block){
   }
   function visit(node,depth){
     if(depth>32||!node)return ''
-    if(node.type==='text')return typeof node.text==='string'?node.text:''
+    if(typeof node.text==='string')return node.text
     if(node.type==='hardBreak')return '\n'
     if(node.type==='resource')return ''
     const parts=Array.isArray(node.content)?node.content.map(n=>visit(n,depth+1)):[]
-    return parts.join('')+(['paragraph','heading'].includes(node.type)?'\n':'')
+    if(node.type==='formula'||node.type==='roller')return string(node.attrs?.formula)||string(node.attrs?.value)||parts.join('')
+    return parts.join('')+(['paragraph','heading','tableRow'].includes(node.type)||!node.type&&depth===1?'\n':'')
   }
   return visit(data,0).trim()
 }
@@ -214,11 +182,94 @@ const string=o=>typeof val(o)==='string'?val(o).trim():''
 function number(o){
   const raw=val(o)
   if(typeof raw==='number'&&Number.isFinite(raw))return raw
-  const m=string(raw).replace('−','-').match(/^[+-]?\d+(?:[.,]\d+)?/)
-  return m?Number(m[0].replace(',','.')):undefined
+  const m=string(raw).replace('−','-').match(/^([+-]?\d+(?:[.,]\d+)?)\s*(?:фт\.?|фут(?:ов|а)?|ур\.?|уровень)?$/i)
+  return m?Number(m[1].replace(',','.')):undefined
+}
+// Only parse a bounded arithmetic grammar. Never execute expressions from a file.
+function formula(value,vars){
+  if(number(value)!=null)return number(value)
+  const src=string(value).toLowerCase().replaceAll('−','-').replace(/\s/g,'')
+  if(!src||src.length>200)return
+  const tokens=src.match(/\[[a-z]+\]|\d+\.?\d*|[a-z]+|[-+*/(),]/g)
+  if(!tokens||tokens.join('')!==src)return
+  let pos=0
+  function atom(){
+    const t=tokens[pos++]
+    if(t==='-'||t==='+')return (t==='-'?-1:1)*atom()
+    if(t?.startsWith('['))return vars[t.slice(1,-1)]??NaN
+    if(t==='('){
+      const n=sum()
+      return tokens[pos++]===')'?n:NaN
+    }
+    if(['floor','ceil','round','min','max','abs'].includes(t)&&tokens[pos++]==='('){
+      const args=[sum()]
+      while(tokens[pos]===','){pos++;args.push(sum())}
+      return tokens[pos++]===')'?Math[t](...args):NaN
+    }
+    return Number(t)
+  }
+  function product(){
+    let n=atom()
+    while(tokens[pos]==='*'||tokens[pos]==='/')n=tokens[pos++]==='*'?n*atom():n/atom()
+    return n
+  }
+  function sum(){
+    let n=product()
+    while(tokens[pos]==='+'||tokens[pos]==='-')n+=tokens[pos++]==='+'?product():-product()
+    return n
+  }
+  const result=sum()
+  if(pos===tokens.length&&Number.isFinite(result)&&Math.abs(result)<1000000)return result
+}
+function sheetNumbers(sheet,level,warnings){
+  const vars={lvl:level,prof:number(sheet.proficiencyCustom)||number(sheet.proficiency)||2+Math.floor((level-1)/4)}
+  const resolve=value=>{
+    const n=formula(value,vars)
+    if(n==null&&string(value))warnings.push('Формулу «'+string(value).slice(0,80)+'» нужно сверить вручную.')
+    return n
+  }
+  const layers=new Map()
+  const all=[...list(sheet.bonuses),...codes.flatMap(k=>list(sheet.stats[k]?.bonuses))]
+  const ids=new Set()
+  for(const b of all){
+    if(!b||typeof b.target!=='string'||b.disabled||b.conditional?.default===false||b.id&&ids.has(b.id))continue
+    if(b.id)ids.add(b.id)
+    const {kind,refId}=b.source||{}
+    if(kind==='effect'&&!list(sheet.effects).some(e=>e?.id===refId&&!e.disabled))continue
+    if(kind==='attunement'&&!list(sheet.attunementsList).some(e=>e?.id===refId&&e.checked))continue
+    const op=b.mode||(b.kind==='override'?'set':'add')
+    if(!['add','set','multiply','upgrade','downgrade'].includes(op))continue
+    const order=number(b.priority)??(op==='set'?100:op==='add'?20:30)
+    if(!layers.has(b.target))layers.set(b.target,[])
+    layers.get(b.target).push({op,order,raw:b.value??b.expr})
+  }
+  function apply(target,base){
+    const stack=layers.get(target)
+    if(!stack)return base
+    for(const {op,raw} of stack.sort((a,b)=>a.order-b.order)){
+      const n=resolve(raw)
+      if(n==null)continue
+      if(op==='set')base=n
+      if(op==='add')base+=n
+      if(op==='multiply')base*=n
+      if(op==='upgrade')base=Math.max(n,base)
+      if(op==='downgrade')base=Math.min(n,base)
+    }
+    return Math.floor(base)
+  }
+  const scores=keysOfStats(sheet)
+  codes.forEach((k,i)=>vars[k]=Math.floor((scores[i]-10)/2))
+  const totals=codes.map((k,i)=>clamp(apply('stat.'+k+'.score',scores[i]),1,30))
+  codes.forEach((k,i)=>vars[k]=Math.floor((totals[i]-10)/2))
+  return {resolve,apply,totals,vars,layers}
 }
 const same=(a,b)=>a.length===b.length&&a.every(k=>b.includes(k))
-const keysOfStats=sheet=>codes.map(k=>number(sheet.stats?.[k]?.score))
+const keysOfStats=sheet=>codes.map(k=>number(sheet.stats?.[k]?.score??sheet.stats?.[k]))
+function sheetLevel(sheet,file){
+  if(sheet.info.level!=null&&val(sheet.info.level)!=='')return number(sheet.info.level)
+  const inTitle=string(sheet.info.charClass).match(/\s(\d{1,2})\s*(?:ур\.?)?$/i)
+  return number(sheet.level)??number(inTitle?.[1])??number(file.level)??number(file.forge24?.level)??1
+}
 const getText=(sheet,key)=>plain(sheet.text?.[key])
 const splitList=s=>s.split(/[,;\n]/).map(x=>x.trim()).filter(x=>x&&norm(x)!=='нет')
 const list=s=>Array.isArray(s)?s:[]
@@ -226,12 +277,12 @@ const fail=message=>{throw new Error(message)}
 export function decodeSheet(file){
   if(!file||typeof file!=='object'||Array.isArray(file))fail('Ожидался файл персонажа JSON.')
   if(file.jsonType&&file.jsonType!=='character')fail('Этот файл LongStoryShort не является персонажем.')
-  const inner=typeof file.data==='string'?JSON.parse(file.data):file.data??file
+  const inner=typeof file.data==='string'?JSON.parse(file.data.replace(/^\uFEFF/,'')):file.data??file
   if(!inner?.info||typeof inner.info!=='object'||Array.isArray(inner.info)||!inner.stats||inner.jsonType&&inner.jsonType!=='character')
     fail('Выберите JSON персонажа из Кузницы героев или LongStoryShort.')
   if(keysOfStats(inner).some(n=>!Number.isInteger(n)||n<1||n>30))
     fail('В листе нужны шесть значений характеристик от 1 до 30.')
-  const level=inner.info.level==null?1:number(inner.info.level)
+  const level=sheetLevel(inner,file)
   if(!Number.isInteger(level)||level<1||level>20)fail('Поддерживаются уровни с 1-го по 20-й.')
   return inner
 }
@@ -245,15 +296,18 @@ const aliases={
 const matches=[
   ['job','Класс','charClass',classes],['race','Вид','race',species],['bg','Предыстория','background',backgrounds]
 ]
-function matchIndex(key,items,raw){
+function matchIndex(key,items,raw,id){
   const cleaned=raw.replace(/\s*[\[(].*$/,'').replace(/\s+\d+\s*(?:ур\.?)?$/i,'')
   const value=norm(aliases[key]?.[norm(raw)]||aliases[key]?.[norm(cleaned)]||cleaned)
-  return items.findIndex(x=>norm(x.name)===value||x.id&&norm(x.id.replace(/^\d+-/,''))===value)
+  const byName=items.findIndex(x=>norm(x.name)===value||x.id&&norm(x.id.replace(/^\d+-/,''))===value)
+  return byName>=0||!id?byName:items.findIndex(x=>x.id&&norm(x.id.replace(/^\d+-/,''))===norm(id.split(':').pop()))
 }
+const subNames={lifedomain:'Домен жизни',champion:'Чемпион',thief:'Вор',collegeoflore:'Коллегия знаний',pathoftheberserker:'Путь берсерка',evoker:'Воплотитель',circleoftheland:'Круг земли',warrioroftheopenhand:'Воин открытой ладони',oathofdevotion:'Клятва преданности',hunter:'Охотник',draconicsorcery:'Драконье чародейство',fiendpatron:'Исчадие'}
 
 function inferScores(h,totals,warnings){
   // LSS stores final scores. Work backwards through the background, ASIs and capstone.
   h.mode='manual'
+  delete h.adjustments.scores
   const b=backgrounds[h.bg]
   const order=[...b.stats].sort((a,b)=>totals[b]-totals[a])
   if(!order.includes(h.plus2))h.plus2=order[0]
@@ -271,20 +325,25 @@ function inferScores(h,totals,warnings){
     }
   }
   h.scores=base.map((n,i)=>clamp(n>20?n:n-bonus[i],1,30))
-  if(calculate(h).scores.some((n,i)=>n!==totals[i]))warnings.push('Проверьте итоговые характеристики. Бонусы выбранных правил не совпали с листом.')
+  const diff=calculate(h).scores.map((n,i)=>totals[i]-n)
+  if(diff.some(Boolean)){
+    h.adjustments.scores=diff
+    warnings.push('Итоговые характеристики сохранены с поправками. Сверьте бонусы предыстории и черт.')
+  }
 }
 
-function readProf(h,sheet){
+const skillEntry=(sheet,skill)=>sheet.skills?.[skillKeys[skill]]??sheet.skills?.[skillKeys[skill].replaceAll(' ','-')]
+function readProf(h,sheet,{apply,layers}){
   const refs=getText(sheet,'prof').split('\n')
   for(const [key,title] of [['known','Языки'],['toolList','Инструменты'],['mastery','Оружейное мастерство']]){
     const line=refs.find(t=>t.toLowerCase().startsWith(title.toLowerCase()+':'))
     if(line!==undefined) h.adjustments[key]=splitList(line.slice(title.length+1))
   }
-  if(sheet.skills&&Object.keys(sheet.skills).length){
+  if(Object.keys(sheet.skills||{}).length||list(sheet.bonuses).some(b=>b?.target?.startsWith?.('prof.skill.'))){
     const trained=[],expert=[]
     for(const skill of skills){
-      const entry=sheet.skills[skillKeys[skill]]??sheet.skills[skillKeys[skill].replaceAll(' ','-')]
-      const rank=Number(entry?.isProf)||0
+      const entry=skillEntry(sheet,skill)
+      const rank=apply('prof.skill.'+skillKeys[skill],Number(entry?.isProf)||0)
       if(rank>=1)trained.push(skill)
       if(rank>=2)expert.push(skill)
     }
@@ -301,10 +360,19 @@ function readProf(h,sheet){
     Object.assign(h.adjustments,{trained,expert})
   }
   if(sheet.saves&&Object.keys(sheet.saves).length)
-    h.adjustments.saves=codes.flatMap((k,i)=>Number(sheet.saves[k]?.isProf)?[i]:[])
+    h.adjustments.saves=codes.flatMap((k,i)=>apply('prof.save.'+k,Number(sheet.saves[k]?.isProf)||0)?[i]:[])
   const natural=calculate({...h,adjustments:{}})
+  if(sheet.prof||Object.values(trainingKeys).some(k=>layers.has('prof.'+k))){
+    const training=Object.keys(trainingKeys).filter(key=>{
+      const field=trainingKeys[key]
+      const base=sheet.prof?val(sheet.prof[field])===true:natural.training[key]
+      return apply('prof.'+field,Number(base))>0
+    })
+    if(training.length===Object.keys(trainingKeys).filter(k=>natural.training[k]).length&&training.every(k=>natural.training[k]))delete h.adjustments.training
+    else h.adjustments.training=training
+  }
   for(const [k,v] of Object.entries(h.adjustments)){
-    if(!Array.isArray(v))continue
+    if(!Array.isArray(v)||!(k in natural.prof||k==='saves'))continue
     const base=k==='saves'?natural.saveProfs:natural.prof[k]
     if(same(v,base))delete h.adjustments[k]
   }
@@ -315,7 +383,7 @@ function spellList(file,sheet){
   for(const key of ['prepared','granted','slotless','book']){
     for(const item of list(file.spells?.[key])){
       const id=typeof item==='string'?item:item?._id||item?.id
-      const spell=byCard.get(id)||byTitle.get(norm(string(item?.name)))
+      const spell=byCard.get(id)||byTitle.get(norm(id))||byTitle.get(norm(string(item?.name)))
       if(spell)(key==='book'?book:prepared).add(spell)
       else if(typeof id==='string'||string(item?.name))unknown.push((string(item?.name)||id).slice(0,100))
     }
@@ -363,7 +431,7 @@ function readSpells(h,file,sheet,prior,notes,warnings){
   }
 }
 
-function readCounters(h,sheet){
+function readCounters(h,sheet,{resolve}){
   const d=calculate(h)
   function setSpent(key,n,max){
     const amount=clamp(n,0,max)
@@ -383,7 +451,8 @@ function readCounters(h,sheet){
   const natural=d.resources.filter(r=>!r.key.startsWith('custom')&&!r.key.startsWith('slot')&&r.key!=='hitDice')
   h.resources=[]
   for(const r of Object.values(sheet.resources)){
-    const name=string(r?.name),max=number(r?.resolvedMax)??number(r?.maxExpr)??number(r?.max)
+    if(!r||r.isDeleted)continue
+    const name=string(r.name),max=resolve(r.maxExpr)??number(r.max)??number(r.resolvedMax)
     if(!name||!max||max<1)continue
     const index=natural.findIndex(x=>norm(x.name)===norm(name))
     const existing=index>=0?natural.splice(index,1)[0]:null
@@ -400,16 +469,135 @@ function money(sheet){
   return values.reduce((sum,[n,rate])=>sum+Math.round((n||0)*rate),0)/100
 }
 function importItems(h,sheet,old){
-  const equipment=getText(sheet,'equipment')
-  if(!old||equipment!==getText(old,'equipment')){
+  const equipment=getText(sheet,'equipment')||plain(sheet.equipment)
+  if((!old||equipment!==getText(old,'equipment'))&&(!old||sheet.text?.equipment!=null||sheet.equipment!=null)){
     h.gear=-1
     h.custom=equipment
     h.cart=[]
     h.extra=''
     h.noBgPack=true
+    h.armor='auto'
+    h.shield='auto'
+  }
+  const shield=sheet.vitality?.shield
+  if(!old||shield?.value!==old.vitality.shield.value&&shield?.mod!=null){
+    if(val(shield)===true)h.shield='yes'
+    else if(val(shield)===false)h.shield='no'
   }
   const gp=money(sheet)
-  if(gp!==undefined)h.extraGold+=gp-calculate(h).gold
+  if(gp!==undefined){
+    h.extraGold+=gp-calculate(h).gold
+    const coins=Object.fromEntries(Object.keys(coinRates).map(k=>[k,number(sheet.coins[k])||0]))
+    if(Object.keys(coinRates).some(k=>coins[k]!==calculate(h).coins[k]))h.coins=coins
+  }
+}
+
+function readNumbers(h,sheet,old,math){
+  const {resolve,apply,layers,vars}=math
+  const v=sheet.vitality||{},adj=h.adjustments
+  const naturalPB=2+Math.floor((h.level-1)/4)
+  if(sheet.proficiencyCustom||!old||number(sheet.proficiency)!==old.proficiency){
+    if(vars.prof!==naturalPB)adj.pb=vars.prof-naturalPB
+    else delete adj.pb
+  }
+  const stat=string(sheet.spellsInfo?.base?.code)
+  if(codes.includes(stat)&&(!old||stat!==old.spellsInfo.base.code)){
+    delete adj.spellStat
+    const src=calculate(h).magic.sources.find(s=>s.key==='job')
+    if(src&&codes[src.stat]!==stat)adj.spellStat=stat
+  }
+  const reset=['skills','passive','saving','spellDC','spellAttack','slots']
+  // Exports assign fresh ids. Compare numeric effects without these transient identifiers.
+  const signature=s=>JSON.stringify([s.skills,s.saves,list(s.bonuses).map(b=>[b?.target,b?.expr,b?.value,b?.mode,b?.disabled,b?.priority]),
+    s.spellsInfo,s.spells,s.spellsPact,s.effects,list(s.attunementsList).map(a=>a?.checked)])
+  if(old&&signature(sheet)===signature(old))reset.length=0
+  for(const key of reset)delete adj[key]
+  const current=calculate(h)
+  function diff(key,values){
+    if(values.some(Boolean))adj[key]=values
+  }
+  if(reset.length){
+    diff('skills',skills.map(k=>{
+      const e=skillEntry(sheet,k),code=skillKeys[k],i=skillStat[k]
+      const base=current.mods[i]+(current.prof.expert.includes(k)?2:current.prof.trained.includes(k)?1:0)*current.pb
+      const target='skill.'+code
+      const raw=resolve(e?.bonusExpr)??((layers.has(target)?base:current.skillBonus[k])+(number(e?.bonus)||0))
+      const score=resolve(e?.customModifier)??apply(target,apply('stat.'+codes[i]+'.check',apply('check.all',raw)))
+      return score-current.skillBonus[k]
+    }))
+    diff('passive',passiveSkills.map(k=>{
+      const base=10+current.skillBonus[k]+(adj.skills?.[skills.indexOf(k)]||0)
+      return (number(skillEntry(sheet,k)?.customPassive)??apply('passive.'+skillKeys[k],base))-base
+    }))
+    diff('saving',codes.map((k,i)=>{
+      const e=sheet.saves?.[k]
+      const base=current.mods[i]+(current.saveProfs.includes(i)?current.pb:0)
+      const raw=resolve(e?.bonusExpr)??((layers.has('save.'+k)||layers.has('save.all')?base:current.saves[i])+(number(e?.bonus)||0))
+      const total=resolve(e?.customModifier)??apply('save.'+k,apply('save.all',raw))
+      return total-current.saves[i]
+    }))
+    const src=current.magic.sources.find(s=>s.key==='job')
+    if(src){
+      for(const [key,field,base] of [['spellAttack','mod',src.attack],['spellDC','save',src.dc]]){
+        const n=apply(key,resolve(sheet.spellsInfo?.[field]?.customModifier)??base)
+        if(n!==base)adj[key]=n-base
+      }
+    }
+    const pact=current.c.id==='warlock'
+    diff('slots',Array.from({length:9},(_,i)=>{
+      const natural=current.magic.slots[i]||0
+      if(pact&&!natural)return 0
+      const n=number((pact?sheet.spellsPact:sheet.spells)?.[slotKey(pact?0:i)])
+      const key=(pact?'pactSlot.':'spellSlot.')+(i+1)
+      return apply(key,n??(layers.has(key)?0:natural))-natural
+    }))
+  }
+  for(const [key,field] of Object.entries(combatFields)){
+    const target=({hp:'hp.max',speed:'speed.walk'})[key]||key
+    let n=resolve(v[field])
+    if(n==null&&!layers.has(target))continue
+    const explicit=n!=null
+    n??=current[key]
+    if(key==='hp')n+=number(v['hp-max-bonus'])||0
+    if(key==='ac'&&explicit&&v.shield?.value)n+=apply('shield',resolve(v.shield.mod)??2)
+    n=apply(target,n)
+    if(key==='speed'&&explicit)n=Math.max(0,n-5*h.exhaustion)
+    const delta=Math.round(n-current[key]+(adj[key]||0))
+    if(delta)adj[key]=delta
+    else delete adj[key]
+  }
+  const maxHp=calculate(h).hp
+  h.damage=maxHp-(number(v['hp-current'])??(old?maxHp-h.damage:maxHp))
+  h.temp=number(v['hp-temp'])??h.temp
+}
+
+function readAttacks(h,sheet,old,{apply,resolve}){
+  const rows=list(sheet.weaponsList)
+  if(old&&!rows.length&&!Array.isArray(sheet.weaponsList))return
+  const prior=h.attacks
+  const d=calculate(h)
+  h.attacks=[]
+  for(const w of rows){
+    const name=string(w?.name)
+    if(!name)continue
+    const stat=codes.indexOf(string(w.ability).toLowerCase())
+    const trained=!!val(w.isProf),perStat='stat.'+codes[stat]
+    const base=(d.mods[stat]??0)+(trained?d.pb:0)
+    const bonus=number(w.modBonus)??number(w.modCustom)
+    const attack=apply('weapon.'+w.id+'.attack',apply(perStat+'.attack',apply('attack.all',
+      bonus!=null?base+bonus:resolve(w.mod)??base)))
+    const extra=apply('weapon.'+w.id+'.damage',apply(perStat+'.damage',apply('damage.weapon',0)))
+    const damage=string(w.dmg)+(extra?(extra>0?'+':'')+extra:'')
+    const type=string(w.dmgType),notes=string(w.notes)
+    const prev=old?.weaponsList.find(a=>string(a.name)===name)
+    if(prev&&d.attacks.some(a=>a.name===name)&&attack===number(prev.mod)&&damage===string(prev.dmg)&&notes===string(prev.notes)&&
+      string(prev.ability)===w.ability&&prev.isProf===trained&&norm(string(prev.dmgType)).startsWith(norm(type))){
+      const custom=prior.find(a=>a.name===name)
+      if(custom)h.attacks.push(custom)
+      continue
+    }
+    h.attacks.push({name,stat,trained,bonus:attack-base,damage,type,notes})
+  }
 }
 
 function readNotes(h,sheet,old,fields,notes,warnings){
@@ -427,21 +615,28 @@ function readNotes(h,sheet,old,fields,notes,warnings){
     if(text&&h[prop]&&h[prop]!==text)notes.push(text)
     else h[prop]||=text
   }
-  for(const key of ['traits','allies','feats','items','attacks','bonds','notes-3']){
-    const text=getText(sheet,key)
-    if(text&&(!old||text!==getText(old,key)))notes.push(text)
+  const labels={traits:'Умения',allies:'Союзники и организации',feats:'Черты',items:'Сокровища и предметы',
+    attacks:'Атаки и заклинания',weapons:'Оружие',bonds:'Привязанности',attunement:'Настройка',prof:'Владения и языки'}
+  const used=new Set([...Object.keys(bio),'notes-1','notes-2','ideals','equipment','spellbook'])
+  for(const [key,block] of Object.entries(sheet.text||{})){
+    if(used.has(key)||key.startsWith('spells-level-'))continue
+    const text=plain(block)
+    if(old&&text===getText(old,key))continue
+    h.blocks=h.blocks.filter(b=>b.key!==key)
+    const title=string(block?.customLabel)||labels[key]||key.replace(/^notes-/,'Заметки ')
+    if(text)h.blocks.push({key,title,text})
   }
-  const attacks=data=>list(data?.weaponsList).map(w=>[w?.name,w?.mod,w?.dmg,w?.dmgType,w?.notes].map(string).filter(Boolean).join(' ')).filter(Boolean)
-  const previous=new Set(attacks(old))
-  const changed=attacks(sheet).filter(line=>!previous.has(line))
-  if(changed.length)notes.push('Атаки LSS: '+changed.join(', '))
-  const items=list(sheet.attunementsList).map(string).filter(Boolean)
-  if(items.length)notes.push('Настройка на предметы: '+items.join(', '))
-  const custom=list(sheet.bonuses).filter(b=>!old?.bonuses.some(x=>x.target===b?.target&&x.label===b.label&&x.expr===b.expr))
+  if(Array.isArray(sheet.effects)){
+    h.blocks=h.blocks.filter(b=>b.key!=='effects')
+    const text=sheet.effects.filter(e=>string(e?.name)).map(e=>[string(e.name),e.disabled?'выключен':'активен',string(e.description)].filter(Boolean).join(' · ')).join('\n')
+    if(text)h.blocks.push({key:'effects',title:'Эффекты LSS',text})
+  }
+  if(Array.isArray(sheet.attunementsList))h.attunements=sheet.attunementsList.filter(a=>string(a)||a?.checked).map(a=>({name:string(a),checked:!!a.checked}))
+  const custom=list(sheet.bonuses).filter(b=>b&&typeof b.target==='string'&&!old?.bonuses.some(x=>x.target===b.target&&x.label===b.label&&x.expr===b.expr))
   if(custom.length){
-    const modifiers=custom.map(b=>[b?.label,b?.target,b?.expr].map(string).filter(Boolean).join(' ')).filter(Boolean)
-    if(modifiers.length)notes.push('Модификаторы LSS: '+modifiers.join(', '))
-    warnings.push('Проверьте пользовательские модификаторы. Формулы из файла не вычисляются.')
+    const text=custom.map(b=>[string(b.label)||string(b.source?.label),b.target,string(b.mode),number(b.value)??string(b.expr),b.disabled?'выключен':''].join(' ')).join('\n')
+    h.blocks.push({key:'modifiers',title:'Модификаторы LSS',text})
+    warnings.push('Модификаторы LSS перенесены на момент импорта. Проверьте временные эффекты и особые условия.')
   }
 }
 
@@ -454,12 +649,12 @@ export function fromLss(file,resolved={}){
       prior=toLss(h)
     }catch{h=createHero()}
   }
-  const old=prior&&JSON.parse(prior.data)
+  let old=prior&&JSON.parse(prior.data)
   const fields=file.dndBratislavaBuilder?.fields??{}
   const warnings=[],notes=[],missing=[]
   for(const [key,label,field,items] of matches){
-    const raw=string(info[field])
-    const selected=resolved[key]??matchIndex(key,items,raw)
+    const raw=string(info[field])||string(info[field]?.id)||string(fields[field])||string(old?.info[field])
+    const selected=resolved[key]??matchIndex(key,items,raw,string(info[field]?.id))
     if(!Number.isInteger(selected)||selected<0||selected>=items.length){
       missing.push({key,label,raw,items})
     }else{
@@ -468,13 +663,34 @@ export function fromLss(file,resolved={}){
     }
   }
   if(missing.length)return {missing}
-  h.name=string(sheet.name)
-  h.level=number(info.level)??1
+  if(old&&(h.job!==file.forge24.job||h.bg!==file.forge24.bg||h.race!==file.forge24.race)){
+    const {job,race,bg,portrait}=h
+    h={...createHero(),job,race,bg,portrait}
+    old=prior=null
+  }
+  h.name=string(sheet.name)||string(info.charName)||string(info.name)||string(file.name)||string(fields.characterName)||string(old?.name)
+  h.level=sheetLevel(sheet,file)
+  if(info.level==null||val(info.level)==='')warnings.push('Нет отдельного поля уровня LSS. Проверьте уровень перед добавлением.')
+  if(!h.name)warnings.push('В файле нет имени персонажа. Его можно задать в разделе «Личность».')
   h.player=string(info.playerName)
+  h.experience=number(info.experience)??0
+  for(const k of Object.keys(physical))h[k]=string(sheet.subInfo?.[k])
+  h.inspiration=val(sheet.inspiration)===true
+  h.exhaustion=clamp(number(sheet.exhaustion),0,6)
+  for(const k of ['deathFails','deathSuccesses'])h[k]=clamp(number(sheet.vitality?.[k]),0,3)
+  h.conditions=list(sheet.conditions).map(string).filter(Boolean)
+  for(const type of ['webp','jpeg']){
+    const src=string(sheet.avatar?.[type])
+    if(src&&src.length<399970&&/^(?:data:image\/(?:jpeg|webp);base64,)?[A-Za-z0-9+/=]+$/.test(src)){
+      h.portrait=src.startsWith('data:')?src:'data:image/'+type+';base64,'+src
+      break
+    }
+  }
   h.alignment=string(info.alignment)
   if(!old||string(info.size)!==string(old.info.size))h.size=string(info.size)==='small'?'Маленький':'Средний'
-  const sub=string(info.charSubclass)
-  const subIndex=classes[h.job].sub.findIndex(x=>norm(x.name)===norm(sub))
+  const sub=string(info.charSubclass)||string(info.charSubclass?.id)
+  const subkeys=[sub,string(info.charSubclass?.id)].filter(Boolean).map(s=>norm(s.split(':').pop().replace(new RegExp('^'+classes[h.job].id+'-','i'),'')))
+  const subIndex=classes[h.job].sub.findIndex(x=>subkeys.some(k=>norm(x.name)===k||x.name===subNames[k]))
   if(subIndex<0&&(sub||h.level>=3)){
     h.subclass=0
     warnings.push('Проверьте подкласс. Включён первый вариант выбранного класса.')
@@ -482,11 +698,24 @@ export function fromLss(file,resolved={}){
   }
   if(subIndex>=0)h.subclass=subIndex
   const r=species[h.race]
-  const lineage=string(fields.subrace)||getText(sheet,'allies').split('\n')[0]||string(info.race)
+  const lineage=string(info.subrace)||string(fields.subrace)||getText(sheet,'allies').split('\n')[0]||string(info.race)
   const index=r.options?.findIndex(x=>norm(lineage).includes(norm(x.split(' · ')[0])))
   if(index>=0)h.line=index
   else if(!prior&&r.id==='elf'&&/\(л\)/i.test(string(info.race)))h.line=1
   else if(!prior&&r.options)warnings.push('В листе не найден вариант происхождения. Проверьте раздел «Вид».')
+  if(string(info.subrace)&&!(index>=0))notes.push('Происхождение LSS: '+string(info.subrace))
+  if(string(sheet.living))notes.push('Образ жизни: '+string(sheet.living))
+  for(const res of Object.values(sheet.resources||{})){
+    if(!res||res.isDeleted||!string(res.name))continue
+    if(string(res.notes)&&res.notes!=='+1 за Короткий отдых')notes.push(string(res.name)+' — '+string(res.notes))
+  }
+  for(const [key,ref] of Object.entries(sheet.spellsInfo?.charges||{})){
+    const res=sheet.resources?.[ref]
+    if(res&&!res.isDeleted&&string(res.name))notes.push((byCard.get(key)?.name||key)+' — ресурс «'+string(res.name)+'»')
+  }
+  for(const [key,code] of Object.entries(sheet.spellsInfo?.abilities||{})){
+    if(codes.includes(code))notes.push((byCard.get(key)?.name||key)+' — '+abilities[codes.indexOf(code)])
+  }
   if(!prior){
     const featLines=getText(sheet,'feats').split('\n')
     const origin=origins.find(o=>o!==backgrounds[h.bg].feat&&featLines.some(t=>t.startsWith(o)))
@@ -502,31 +731,25 @@ export function fromLss(file,resolved={}){
     }
     if(h.level>=4)warnings.push('Базовые характеристики восстановлены из итоговых. Сверьте черты по уровням.')
   }
-  const scores=keysOfStats(sheet)
+  const math=sheetNumbers(sheet,h.level,warnings)
+  const scores=math.totals
   if(!prior||calculate(h).scores.some((x,i)=>x!==scores[i]))inferScores(h,scores,warnings)
   readNotes(h,sheet,old,fields,notes,warnings)
-  if(!old||JSON.stringify([sheet.skills,sheet.saves,getText(sheet,'prof')])!==JSON.stringify([old.skills,old.saves,getText(old,'prof')]))
-    readProf(h,sheet)
+  if(!old||JSON.stringify([sheet.skills,sheet.saves,sheet.prof,getText(sheet,'prof')])!==JSON.stringify([old.skills,old.saves,old.prof,getText(old,'prof')])||list(sheet.bonuses).some(b=>b?.target?.startsWith?.('prof.')))
+    readProf(h,sheet,math)
   importItems(h,sheet,old)
-  const current=calculate(h)
-  for(const [key,field] of Object.entries(combatFields)){
-    const n=number(sheet.vitality?.[field])
-    if(n===undefined||n===current[key])continue
-    const delta=Math.round(n-current[key]+(h.adjustments[key]||0))
-    if(delta)h.adjustments[key]=delta
-    else delete h.adjustments[key]
-  }
-  const maxHp=calculate(h).hp
-  h.damage=maxHp-(number(sheet.vitality?.['hp-current'])??maxHp)
-  h.temp=number(sheet.vitality?.['hp-temp'])??0
+  readNumbers(h,sheet,old,math)
+  readAttacks(h,sheet,old,math)
   readSpells(h,file,sheet,prior,notes,warnings)
-  readCounters(h,sheet)
+  readCounters(h,sheet,math)
   if(Object.keys(h.adjustments).length)warnings.push('Отличия от авторасчёта сохранены в поправках LSS. Их можно сбросить на листе.')
   if(!prior)warnings.push('Перенесены данные листа. Проверьте классовые выборы и способности из дополнений.')
   h.notes=unique([h.notes,...notes].filter(Boolean)).join('\n\n')
-  if(Object.entries(h).some(([k,v])=>k!=='portrait'&&typeof v==='string'&&v.length>6000)||h.resources.length>50)
+  if(Object.entries(h).some(([k,v])=>k!=='portrait'&&typeof v==='string'&&v.length>6000)||h.resources.length>50||
+    h.blocks.length>80||h.blocks.some(b=>b.text.length>30000)||h.attacks.length>200||h.attunements.length>30||h.conditions.length>40||
+    h.attacks.some(a=>a.name.length>250||a.damage.length>250||a.notes.length>6000))
     warnings.push('Объём текста или ресурсов превышает лимит Кузницы. Часть данных будет обрезана. Сохраните исходный файл.')
-  return {hero:readHero(h),warnings,missing:[]}
+  return {hero:readHero(h),warnings:unique(warnings),missing:[]}
 }
 
 export function importFile(raw,resolved){

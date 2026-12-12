@@ -224,6 +224,59 @@ li::marker{color:var(--gold)}
 .sheet section{margin-top:22px;border-top:1px solid var(--edge);padding-top:18px}
 .sheet section h3{margin-bottom:14px;font-size:20px}
 .sheet .attributes{grid-template-columns:repeat(6,1fr);margin:18px 0}
+.sheet{container-type:inline-size}
+.combat b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.prof span,.playState .icon{vertical-align:middle}
+.prof .icon,.playState .icon,.attackName .readLink{color:var(--gold)}
+.passive{display:grid;grid-template-columns:1.3fr 1fr 1fr;margin-top:18px;background:#0e142166;border:1px solid var(--edge);border-radius:11px}
+.passive>div{display:flex;align-items:center;gap:7px;padding:10px 12px;color:var(--sub);font-size:12px}
+.passive>div+div{border-left:1px solid var(--edge)}
+.passive>div:first-child{color:var(--gold);background:#edbd700b}
+.passive b{font-size:20px;margin-left:auto}
+.playState{font-size:13px;color:var(--sub);gap:10px}
+.playState small,.attackRow small,.spellLine small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+.attackList>.between{margin-bottom:14px;flex-wrap:wrap}
+.attackList h4{margin:12px 0}
+.sheet .attackList h3{margin:0}
+.attackHead,.attackRow{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(72px,.65fr) minmax(106px,1fr);gap:8px 12px}
+.attackHead{color:var(--muted);font-size:12px;margin-bottom:7px}
+.attackRow{border-top:1px solid var(--line);padding:14px 0}
+.attackRow:last-child{padding-bottom:0}
+.attackName{font-weight:750}
+.attackName small{font-weight:500}
+.attackNotes{grid-column:1/-1;color:var(--sub);font-size:13px}
+.attackNotes span{display:block;margin-top:3px}
+.attackNotes .mastered{color:#8cd6bf}
+button.rollValue{gap:6px;color:var(--gold);padding:8px 11px;min-height:38px;max-width:100%;font-variant-numeric:tabular-nums}
+button.rollValue svg{width:16px}
+.spellLine{padding:7px 0}
+.spellLine+.spellLine{border-top:1px solid var(--line)}
+.previewScores,.moneyFields{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+.previewScores{margin:14px 0;text-align:center;color:var(--sub);font-size:12px}
+.previewScores span{background:var(--page);border-radius:7px;padding:7px 0}
+.previewScores b{display:block;font-size:17px;color:var(--gold)}
+.moneyFields{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.moneyFields input{padding:6px;margin-top:5px}
+.attune{margin-top:9px}
+.attune input[type=checkbox]{width:21px;min-height:21px;flex:none;accent-color:var(--gold)}
+#purseError{color:#ffa3a3}
+#modal h2,#modal h3,#modal .stack{overflow-wrap:anywhere}
+#modal .stack .fields,#modal .stack .tabs{margin:4px 0}
+@container (max-width:610px){
+  .passive{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .passive>div:first-child{grid-column:1/-1;border-bottom:1px solid var(--edge)}
+  .passive>div:nth-child(2){border:0}
+  .passive>div{padding:7px 10px}
+  .sheet .attributes{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@container (max-width:395px){
+  .passive>div{font-size:11px;padding:6px 7px;gap:4px}
+  .passive>div:not(:first-child) svg,.rollValue svg{display:none}
+  .attackHead,.attackRow{grid-template-columns:minmax(0,1fr) 52px minmax(76px,.75fr);gap:7px}
+  button.rollValue{min-width:45px;padding:7px}
+  .attackRow small,.attackNotes{font-size:11px}
+  .combat b{font-size:15px}
+}
 .resource{padding:8px 0;border-bottom:1px solid var(--line)}
 .resource+.row{margin-top:15px}
 .counter{margin-left:auto;display:flex;gap:7px;align-items:center;text-align:center}
@@ -518,6 +571,7 @@ details.expanded{margin-top:18px;border:0}
   .libraryItem{gap:7px}
 }
 @media(max-width:380px){
+  .moneyFields{grid-template-columns:repeat(3,minmax(0,1fr))}
   .brand{font-size:15px}.brand img{width:30px}
   .bar,#actions,#nav{gap:6px}
   #tools .glass{font-size:0;padding:6px}
@@ -534,7 +588,10 @@ details.expanded{margin-top:18px;border:0}
   #paper{display:block}
   #paper *{box-shadow:none!important;text-shadow:none!important;color:#111;print-color-adjust:exact}
   #paper button{background:white;border-color:#aaa}
-  .sheet{display:block}
+  .sheet{display:block;container-type:normal}
+  .passive,.passive>div:first-child{background:none}
+  .attackRow,.passive,.playState,.spellLine{break-inside:avoid}
+  .attackHead{break-after:avoid}
   .sheet section,.sheet .source{margin-top:10px;padding-top:10px}
   h2,h3,h4,.source>.between{break-after:avoid}
   .resource,.info,.skills>*,li,.combat,.attributes,.profile{break-inside:avoid}
