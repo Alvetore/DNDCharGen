@@ -1,7 +1,7 @@
 import {classes, backgrounds, equipment} from './catalog.js'
 import {book, sections, sectionOrder, sectionCounts, filters, categories, gearCategory, ALL, SAVED, speciesKey, featKey, featLabel} from './book.js'
 import {species} from './species.js'
-import {abilities, short, skills, skillStat, skillLabel, sign, armors, standard, origins, cost, points, shopPrice, passiveSkills, coinLabels, conditions, physical, damageRoll, packContents, codes, proficiencyOptions} from './rules.js'
+import {abilities, short, skills, skillStat, skillLabel, sign, armors, standard, origins, cost, points, shopPrice, passiveSkills, coinLabels, conditions, physical, damageRoll, packContents, codes, proficiencyOptions, isDead} from './rules.js'
 import {proficiencyText} from './lss.js'
 
 export const steps=['Вид','Класс','Предыстория','Характеристики','Владения','Заклинания','Снаряжение','Личность','Лист персонажа']
@@ -43,11 +43,11 @@ export function sheetNav(h,d){
   const targets=[['top','Обзор','user'],['attacks','Атаки','swords'],['skills','Навыки','award'],
     ...(d.magic.sources.length?[['magic','Заклинания','sparkles']]:[]),['inventory','Снаряжение','backpack'],['features','Умения','stars'],
     ['origin','Вид','scan-face'],['notes','Заметки','feather']]
-  const hp=d.hp-h.damage
+  const hp=d.hp-h.damage,dead=isDead(h,d)
   const health=`<div class="quickHp">
-    ${ib('spend','minus','Потратить хит','hp',hp||h.temp?'':'disabled')}
-    ${button('jump',hp+'/'+d.hp+(h.temp?' +'+h.temp:''),'heart','plain','resources','title="Хиты и ресурсы" aria-description="Перейти к хитам и ресурсам"')}
-    ${ib('restore','plus','Восстановить хит','hp',hp===d.hp?'disabled':'')}
+    ${ib('spend','minus','Потратить хит','hp',!dead&&(hp||h.temp)?'':'disabled')}
+    ${button('jump',hp+'/'+d.hp+(h.temp?' +'+h.temp:''),'heart','plain','resources','title="Урон, лечение и ресурсы" aria-description="Ввести урон или лечение"')}
+    ${ib('restore','plus','Восстановить хит','hp',dead||hp===d.hp?'disabled':'')}
   </div>`
   return health+'<div id="jumpLinks">'+targets.map(([key,label,ico])=>button('jump',label,ico,'plain',key)).join('')+'</div>'
 }
@@ -261,13 +261,29 @@ const notices=(h,d)=>[
   h.mode==='buy'&&points(h.scores)<27&&'Остались очки характеристик — '+(27-points(h.scores))+'.'
 ].filter(Boolean).map(warn).join('')+gearWarnings(d)
 const resets={short:'Короткий отдых',long:'Долгий отдых',one:'+1 за Короткий отдых',manual:'Вручную'}
+function hitPoints(h,d,paper){
+  const hp=d.hp-h.damage,dead=isDead(h,d)
+  const state=dead?(h.massiveDamage?'Мгновенная смерть от урона':'Смерть'):
+    hp?'':h.deathSuccesses===3?'Стабилизирован · 0 хитов':
+    'Без сознания · Успехи '+h.deathSuccesses+'/3 · Провалы '+h.deathFails+'/3'
+  if(paper)return info('Хиты',hp+' / '+d.hp)+info('Временные хиты',h.temp)+(state?info('Состояние',state):'')
+  return fieldset(`<label class="field"><span>Хиты из ${d.hp}</span><input type="number" data-key="hp" data-number value="${hp}" min="0" max="${d.hp}"></label>
+    <label class="field"><span>Временные хиты</span><input type="number" data-key="temp" data-number value="${h.temp}" min="0" max="9999"></label>`)+
+    (state?`<div class="hpState">${state}${dead?' · Лечение недоступно':''}</div>`:'')+
+    (dead?'':`<div class="hpChange">
+      <input id="hpAmount" inputmode="numeric" autocomplete="off" placeholder="Сумма" aria-label="Количество урона или лечения" required>
+      ${button('applyHp','Урон','minus','harm','damage')}
+      ${button('applyHp','Лечение','plus','heal','healing',hp===d.hp?'disabled':'')}
+    </div>${hp?'':'<label class="hpCritical"><input id="hpCritical" type="checkbox">Критическое попадание · 2 провала</label>'}`)+
+    '<div id="hpResult" role="status"></div>'
+}
 function counters(h,d,paper){
   const recover=d.resources.some(r=>r.key==='sorceryRecovery'&&r.left)&&d.resources.some(r=>r.name==='Очки чародейства'&&r.left<r.max)
   const stepper=(key,value,max)=>`<div class="counter">${paper?'':ib('spend','minus','Потратить',key,!value?'disabled':'')}<b>${value} / ${max}</b>${paper?'':ib('restore','plus','Вернуть',key,value===max?'disabled':'')}</div>`
   return `<section data-part="resources">${title('Хиты и ресурсы',paper?'':ib('resource','plus','Добавить ресурс'),'h3')}
-    ${paper?info('Хиты',d.hp-h.damage+' / '+d.hp)+info('Временные хиты',h.temp):fieldset(`<label class="field"><span>Хиты из ${d.hp}</span><input type="number" data-key="hp" data-number value="${d.hp-h.damage}" min="0" max="${d.hp}"></label><label class="field"><span>Временные хиты</span><input type="number" data-key="temp" data-number value="${h.temp}" min="0" max="9999"></label>`)}
+    ${hitPoints(h,d,paper)}
     ${d.resources.map(r=>`<div class="between resource"><div>${esc(r.name)}<small>${resets[r.reset]}</small></div>${stepper(r.key,r.left,r.max)}${!paper&&r.key.startsWith('custom')?ib('dropResource','trash-2','Удалить ресурс',r.key.slice(6)):''}</div>`).join('')}
-    ${paper?'':`<div class="row wrapRow">${button('rest','Короткий отдых','sun','small','short')}${button('rest','Долгий отдых','moon','small','long')}
+    ${paper||isDead(h,d)?'':`<div class="row wrapRow">${button('rest','Короткий отдых','sun','small','short')}${button('rest','Долгий отдых','moon','small','long')}
       ${recover?button('rest','Короткий отдых с Чародейским восстановлением','sparkles','small','recover'):''}</div>`}
   </section>`
 }

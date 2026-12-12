@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {classes,equipment} from '../catalog.js'
-import {calculate,codes,createHero,d20Test,damageRoll,readHero,rest} from '../rules.js'
+import {calculate,codes,createHero,d20Test,damageRoll,readHero,rest,changeHitPoints,setHitPoints,isDead} from '../rules.js'
 import {fromLss,importFile,toLss} from '../lss.js'
 import {importSummary,sheet} from '../views.js'
 
@@ -10,6 +10,78 @@ const job=id=>classes.findIndex(c=>c.id===id)
 const item=name=>equipment.findIndex(e=>e.name===name)
 const stats=scores=>Object.fromEntries(codes.map((k,i)=>[k,{name:k,score:scores[i]}]))
 const load=hero=>readHero(JSON.parse(JSON.stringify(hero)))
+
+test('damage spends temporary HP first, healing never restores them or exceeds maximum',()=>{
+  const h={...createHero(),temp:5,damage:2},d=calculate(h)
+  for(const delta of [0,NaN,Infinity,-1.5,'7',Number.MAX_SAFE_INTEGER+1]){
+    assert.equal(changeHitPoints(h,d,delta),false)
+    assert.deepEqual([h.damage,h.temp],[2,5])
+  }
+  changeHitPoints(h,d,10)
+  assert.deepEqual([h.damage,h.temp],[0,5])
+  changeHitPoints(h,d,-7)
+  assert.deepEqual([h.damage,h.temp],[2,0])
+  h.temp=6
+  changeHitPoints(h,d,-3)
+  assert.deepEqual([h.damage,h.temp],[2,3])
+  const file=toLss(h)
+  delete file.forge24
+  const copy=fromLss(file).hero
+  assert.deepEqual([copy.damage,copy.temp],[2,3])
+  changeHitPoints(h,d,1)
+  assert.deepEqual([h.damage,h.temp],[1,3])
+  setHitPoints(h,d,4)
+  assert.deepEqual([d.hp-h.damage,h.temp],[4,3])
+})
+
+test('only damage taken while already down causes failures, getting up clears saves',()=>{
+  const h=createHero(),d=calculate(h)
+  changeHitPoints(h,d,-d.hp,true)
+  assert.deepEqual([h.damage,h.deathFails],[d.hp,0])
+  assert.equal(JSON.parse(toLss(h).data).vitality.isDying,true)
+  h.deathSuccesses=1
+  h.temp=4
+  changeHitPoints(h,d,-1,true)
+  assert.deepEqual([h.deathFails,h.deathSuccesses,h.temp],[2,1,3])
+  changeHitPoints(h,d,2)
+  assert.deepEqual([h.deathFails,h.deathSuccesses,d.hp-h.damage,h.temp],[0,0,2,3])
+  setHitPoints(h,d,0)
+  h.deathSuccesses=3
+  h.deathFails=2
+  changeHitPoints(h,d,-1)
+  assert.deepEqual([h.deathSuccesses,h.deathFails],[0,1])
+  changeHitPoints(h,d,-2,true)
+  assert.equal(h.deathFails,3)
+  assert.ok(isDead(h,d))
+  assert.equal(changeHitPoints(h,d,10),false)
+  setHitPoints(h,d,1)
+  assert.equal(h.deathFails,0)
+})
+
+test('massive damage uses the excess after absorption and survives saving and reloading',()=>{
+  const h={...createHero(),temp:5},d=calculate(h)
+  setHitPoints(h,d,6)
+  const lethal=5+6+d.hp
+  const survivor=load(h)
+  changeHitPoints(survivor,d,-(lethal-1))
+  assert.equal(survivor.damage,d.hp)
+  assert.ok(!isDead(survivor,d))
+  changeHitPoints(survivor,d,-d.hp)
+  assert.ok(isDead(survivor,d))
+  changeHitPoints(h,d,-lethal)
+  assert.deepEqual([h.damage,h.temp,h.deathFails],[d.hp,0,0])
+  const file=toLss(h)
+  assert.equal(JSON.parse(file.data).vitality.isDying,false)
+  for(const copy of [load(h),fromLss(file).hero]){
+    assert.ok(isDead(copy,d))
+    rest(copy,d,true)
+    assert.equal(changeHitPoints(copy,d,1),false)
+    assert.equal(copy.damage,d.hp)
+    setHitPoints(copy,d,2)
+    assert.ok(!isDead(copy,d))
+  }
+})
+
 function external(){
   return {
     name:field('Тестовый герой'),

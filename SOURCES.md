@@ -21,6 +21,10 @@ This work includes material from the System Reference Document 5.2.1 (“SRD 5.2
 
 Тесты для всех подклассов проверяют целостность расчётов. Для проверки конкретных правил используются отдельные примеры с известным результатом. Полнота автоматизации всех сочетаний черт, особых умений и состояний не гарантируется.
 
+## Урон и лечение
+
+Правила для [хитов](https://next.dnd.su/glossary/hit-points), [временных хитов](https://next.dnd.su/glossary/temporary-hit-points), [спасбросков от смерти](https://next.dnd.su/glossary/death-saving-throw) и [смерти](https://next.dnd.su/glossary/dead) сверены с сохранённым глоссарием next.dnd.su. Ограничение лечения максимумом хитов и порог мгновенной смерти проверены по [правилам D&D 2024](https://www.dndbeyond.com/sources/dnd/free-rules/playing-the-game#Healing).
+
 ## Совместимость с LongStoryShort
 
 Названия навыков на листе, в конструкторе и справочнике соответствуют [листу Long Story Short](https://longstoryshort.app/characters/builder/) для редакции 2024 года с [переводом SRD](https://longstoryshort.app/doc/character-sheet/translations/). Для совместимости со старыми героями в файлах Кузницы используются исходные названия из каталога next.dnd.su.

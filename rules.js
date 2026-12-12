@@ -48,7 +48,7 @@ export function createHero(random=false){
     mode:'auto', scores:[...standard], scheme:'pair', plus2:-1, plus1:-1, choices:{}, picks:{},
     gear:0, goldBg:false, armor:'auto', shield:'auto', extra:'', custom:'', cart:[], extraGold:0,
     player:'', alignment:'', appearance:'', hook:'', reason:'', past:'', weakness:'', notes:'', portrait:'',
-    damage:0, temp:0, spent:{}, resources:[], adjustments:{}, noBgPack:false,
+    damage:0, temp:0, massiveDamage:false, spent:{}, resources:[], adjustments:{}, noBgPack:false,
     experience:0,inspiration:false,exhaustion:0,deathSuccesses:0,deathFails:0,conditions:[],
     attacks:[],attunements:[],coins:null,blocks:[],unmappedCards:[],...Object.fromEntries(Object.keys(physical).map(k=>[k,'']))
   }
@@ -693,6 +693,7 @@ export function calculate(h){
   const baseHp=Math.max(1,c.die+mods[2])+(l-1)*Math.max(1,c.die/2+1+mods[2])
   const hp=Math.max(1,baseHp+l*(healthBonus+Number(draconic))+(traits.includes('Дар стойкости')?40:0)+(adj.hp||0))
   h.damage=clamp(h.damage,0,hp)
+  if(h.damage<hp)h.massiveDamage=false
   let speed=r.speed||(r.id==='elf'&&h.line===1?35:30)
   if(inv.slow) speed-=10
   if(id==='monk'&&inv.free) speed+=parseInt(row['Движение без доспехов'])||0
@@ -784,7 +785,44 @@ export function d20Test(d,kind,key,roll=dice){
   return {rolls,modifier,total,notes}
 }
 
+export const isDead=(h,d)=>h.exhaustion>=6||h.damage===d.hp&&(h.massiveDamage||h.deathFails>=3)
+
+// An absolute correction can also record a return to life. It never spends temporary HP.
+export function setHitPoints(h,d,value){
+  const hp=clamp(value,0,d.hp)
+  if((h.damage===d.hp)!==(hp===0))h.deathSuccesses=h.deathFails=0
+  if(hp>0)h.massiveDamage=false
+  h.damage=d.hp-hp
+}
+
+// One damage event or one heal, after any situational modifiers. A critical hit
+// at zero changes the number of failed saves, not the amount entered by the player.
+export function changeHitPoints(h,d,delta,critical=false){
+  if(!Number.isSafeInteger(delta)||!delta||isDead(h,d))return false
+  const hp=d.hp-h.damage
+  if(delta>0){
+    if(!h.damage)return false
+    setHitPoints(h,d,hp+Math.min(delta,h.damage))
+  }else{
+    const damage=-delta
+    const absorbed=Math.min(damage,h.temp)
+    h.temp-=absorbed
+    if(hp>0){
+      const remaining=hp-(damage-absorbed)
+      setHitPoints(h,d,remaining)
+      h.massiveDamage=remaining<=-d.hp
+    }else{
+      // Temporary HP absorb HP loss but do not prevent taking damage at 0 HP.
+      if(h.deathSuccesses===3)h.deathSuccesses=h.deathFails=0
+      if(damage>=d.hp)h.massiveDamage=true
+      else h.deathFails=Math.min(3,h.deathFails+(critical?2:1))
+    }
+  }
+  return true
+}
+
 export function rest(h,d,long,recover=false){
+  if(isDead(h,d))return
   if(long){
     h.spent=Object.fromEntries(d.resources.filter(r=>r.reset==='manual'&&h.spent[r.key]).map(r=>[r.key,h.spent[r.key]]))
     h.damage=h.temp=h.deathSuccesses=h.deathFails=0

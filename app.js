@@ -1,5 +1,5 @@
 import {classes, backgrounds, equipment} from './catalog.js'
-import {createHero, calculate, readHero, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, shopPrice, d20Test, damageRoll, coinLabels, coinValue, proficiencyOptions, skillLabel} from './rules.js'
+import {createHero, calculate, readHero, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, shopPrice, d20Test, damageRoll, coinLabels, coinValue, proficiencyOptions, skillLabel, setHitPoints, changeHitPoints} from './rules.js'
 import * as view from './views.js'
 import {importFile, toLss} from './lss.js'
 import {book, ALL, SAVED, findEntries} from './book.js'
@@ -278,7 +278,8 @@ function jumpToPart(key){
   const part=[...$('editor').querySelectorAll('[data-part]')].find(el=>el.dataset.part===key)
   if(!part)return
   part.tabIndex=-1
-  part.focus({preventScroll:true})
+  const focus=key==='resources'?$('hpAmount')||part:part
+  focus.focus({preventScroll:true})
   if(key==='top')window.scrollTo(0,0)
   else part.scrollIntoView({block:'start'})
 }
@@ -346,7 +347,7 @@ function update(key,value){
   }else if(field==='mode'){
     h.mode=value
     h.scores=value==='roll'?abilities.map(rollStat):value==='buy'?abilities.map(()=>8):value==='manual'?[...d.base]:[...standard]
-  }else if(field==='hp') setDamage(d.hp-value)
+  }else if(field==='hp') setHitPoints(h,d,value)
   else if(field==='temp') h.temp=clamp(value,0,9999)
   else if(field==='exhaustion') h.exhaustion=clamp(value,0,6)
   else if(field==='experience') h.experience=clamp(value,0,999999999)
@@ -370,19 +371,29 @@ function showResults(){
   if(el) el.innerHTML=ui.step===6?view.shopRows(d,ui):view.spellRows(activeGroup(),ui)
 }
 function showEdit(){show('Персонаж',view.editHero(h)+button('close','Готово','check','primary wide'))}
-function setDamage(amount){
-  const wasDown=h.damage===d.hp
-  h.damage=clamp(amount,0,d.hp)
-  if(wasDown&&h.damage<d.hp)h.deathSuccesses=h.deathFails=0
+function applyHealth(delta,critical=false){
+  const {damage,temp,deathSuccesses,deathFails,massiveDamage}=h
+  if(!changeHitPoints(h,d,delta,critical))return
+  const failures=h.deathFails-(deathSuccesses===3?0:deathFails)
+  const changes=[
+    temp!==h.temp&&'Временные '+sign(h.temp-temp),
+    damage!==h.damage&&'Хиты '+sign(damage-h.damage),
+    failures>0&&'Провалы '+sign(failures),
+    h.massiveDamage&&'Мгновенная смерть'
+  ].filter(Boolean)
+  render()
+  // The next render discards this undo action along with the old sheet.
+  const result=$('hpResult')
+  result.innerHTML='<span>'+esc(changes.join(' · '))+'</span><button type="button" class="plain">Отменить</button>'
+  result.querySelector('button').onclick=()=>{
+    Object.assign(h,{damage,temp,deathSuccesses,deathFails,massiveDamage})
+    render()
+  }
 }
 function changeResource(key,delta){
-  if(key==='hp'){
-    if(delta>0&&h.temp)h.temp--
-    else setDamage(h.damage+delta)
-  }else{
-    const res=d.resources.find(r=>r.key===key)
-    h.spent[key]=clamp(res.max-res.left+delta,0,res.max)
-  }
+  if(key==='hp')return applyHealth(-delta)
+  const res=d.resources.find(r=>r.key===key)
+  h.spent[key]=clamp(res.max-res.left+delta,0,res.max)
   render()
 }
 document.addEventListener('click',e=>{
@@ -487,6 +498,13 @@ document.addEventListener('click',e=>{
     case 'buy':if(equipment[i].price!=null&&shopPrice(equipment[i],d.discount)<=d.gold&&h.cart.length<500)h.cart.push(i);break
     case 'removeItem':h.cart.splice(h.cart.indexOf(i),1);break
     case 'rest':rest(h,d,v==='long',v==='recover');toast('Ресурсы восстановлены после отдыха');break
+    case 'applyHp':{
+      const input=$('hpAmount'),amount=Number(input.value)
+      const valid=/^\d+$/.test(input.value)&&Number.isSafeInteger(amount)&&amount>0
+      input.setCustomValidity(valid?'':'Введите целое число больше нуля.')
+      if(!input.reportValidity())return
+      return applyHealth(v==='damage'?-amount:amount,$('hpCritical')?.checked)
+    }
     case 'spend':case 'restore':return changeResource(v,action==='spend'?1:-1)
     case 'resource':
       return show('Новый ресурс',`<form id="addResource"><label class="field">Название<input name="label" required maxlength="60" pattern=".*\\S.*"></label><label class="field">Максимум<input name="max" type="number" value="1" min="1" max="999" required></label><label class="field">Восстановление<select name="reset"><option value="long">Долгий отдых</option><option value="short">Короткий отдых</option></select></label><button class="primary wide">Добавить</button></form>`)

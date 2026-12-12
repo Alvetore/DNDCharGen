@@ -1,6 +1,6 @@
 import {classes, backgrounds, equipment, spells, specialOptions} from './catalog.js'
 import {species} from './species.js'
-import {abilities, calculate, clamp, createHero, readHero, skillStat, skillLabel, skills, origins, codes, coinRates, physical, passiveSkills, packContents, trainingKeys} from './rules.js'
+import {abilities, calculate, clamp, createHero, readHero, skillStat, skillLabel, skills, origins, codes, coinRates, physical, passiveSkills, packContents, trainingKeys, isDead} from './rules.js'
 import {cards} from './lss-cards.js'
 
 const skillKeys={
@@ -147,7 +147,7 @@ export function toLss(input){
       'hp-dice-current':field(d.resources.find(r=>r.key==='hitDice').left),'hp-dice-multi':{},
       'hp-max-con-bonus':field(0),'hit-die':field('d'+c.die),speed:field(String(d.speed+5*h.exhaustion)),
       ac:field(d.ac-shieldBonus),initiative:field(d.initiative),shield:{value:d.shield,mod:String(shieldBonus)},darkvision:field(d.dark),
-      isDying:h.damage===d.hp,deathFails:h.deathFails,deathSuccesses:h.deathSuccesses},
+      isDying:h.damage===d.hp&&!isDead(h,d)&&h.deathSuccesses<3,deathFails:h.deathFails,deathSuccesses:h.deathSuccesses},
     text,coins,resources:makeResources(d,text),spellsInfo:magic.spellsInfo,spells:magic.standard,spellsPact:magic.pact,
     ...(d.magic.sources.some(s=>s.key==='job')?{casterClass:field(c.name)}:{}),
     bonuses,bonusesSkills:{},bonusesStats:{},weapons:{},weaponsList:exportAttacks(d),

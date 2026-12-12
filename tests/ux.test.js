@@ -30,6 +30,12 @@ test('quick health controls respect full, zero and temporary hit points',()=>{
   h.temp=2
   assert.ok(!disabled('spend'))
   assert.ok(sheetNav(h,d).includes('0/'+d.hp+' +2'))
+  assert.match(sheet(h,d),/id="hpAmount".*inputmode="numeric"/)
+  assert.match(sheet(h,d),/id="hpCritical"/)
+  h.damage=0
+  assert.doesNotMatch(sheet(h,d),/id="hpCritical"/)
+  assert.match(sheet(h,d),/data-action="applyHp"[^>]+data-value="healing"[^>]+disabled/)
+  assert.doesNotMatch(sheet(h,d,true),/hpAmount|hpCritical|applyHp|hpResult/)
 })
 
 test('the library opens each hero directly in either mode',()=>{
