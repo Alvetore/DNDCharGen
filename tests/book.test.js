@@ -6,7 +6,7 @@ import {book,sections,sectionCounts,filters,ALL,SAVED,findEntries} from '../book
 import {articles} from '../book-data.js'
 import {classes,spells,backgrounds,feats,equipment} from '../catalog.js'
 import {species} from '../species.js'
-import {article,referenceHome,referenceRows,editor} from '../views.js'
+import {article,referenceHome,referenceRows,editor,sheet} from '../views.js'
 import {calculate,createHero} from '../rules.js'
 
 test('all catalog cards have a local preview, full reading and correct source',()=>{
@@ -54,6 +54,39 @@ test('reader offers level links, compact facts and original rules at first open'
   const thief=book.get('class/rogue@Вор')
   assert.equal(article(thief.key).split(thief.brief).length,2)
   assert.match(article('spells/10514-fireball'),/Сотворение.*Длительность.*8к6.*1к6/s)
+})
+
+test('origin feats and backgrounds are separate on the sheet, in print and in the builder',()=>{
+  const h={...createHero(),bg:backgrounds.findIndex(b=>b.name==='Преступник'),race:species.findIndex(r=>r.id==='human'),origin:'Везучий'}
+  const d=calculate(h)
+  for(const html of [editor(h,d,{step:8}),editor(h,d,{step:2})]){
+    assert.match(html,/<strong>Черта происхождения<\/strong> <button [^>]*data-value="feats\/310-alert"/)
+    assert.doesNotMatch(html,/<strong>Предыстория<\/strong> <button [^>]*data-value="feats\//)
+  }
+  for(const paper of [true,false]){
+    const origin=sheet(h,d,paper).split('data-part="origin"')[1].split('</section>')[0]
+    assert.match(origin,/<strong>Предыстория<\/strong> <button [^>]*data-value="backgrounds\/894-criminal"[^>]*>Преступник/)
+    assert.equal(origin.match(/<strong>Черта происхождения<\/strong>/g).length,2)
+    assert.match(origin,/Бдительный.*Везучий/s)
+  }
+  h.bg=backgrounds.findIndex(b=>b.feat==='Аберрантная метка')
+  assert.match(editor(h,calculate(h),{step:2}),/<strong>Драконья метка<\/strong>/)
+  assert.match(article('backgrounds/894-criminal'),/<dt>Черта происхождения<\/dt><dd><button [^>]*>Бдительный/)
+})
+
+test('rule text has readable sections, sentence breaks and highlighted values',()=>{
+  const sneak=article('class/rogue#feature.sneak-attack').split('</summary>')[1]
+  assert.ok(sneak.match(/<p>/g).length>=4)
+  assert.match(sneak,/<p>Если в пределах /)
+  assert.match(sneak,/<b>1к6<\/b>/)
+  const alert=article('feats/310-alert')
+  assert.match(alert,/<h4>Владение Инициативой\.<\/h4>/)
+  assert.match(alert,/<h4>Обмен Инициативой\.<\/h4>/)
+  assert.match(article('spells/10514-fireball'),/<b>8к6<\/b>/)
+  assert.match(article('class/rogue'),/<dt>Кость хитов<\/dt>/)
+  assert.match(article('species/aasimar'),/<li><strong>Скорость:<\/strong>/)
+  assert.match(article('class/rogue@Вор'),/<h3>Уровень 3: Быстрые руки<\/h3>/)
+  assert.match(article('equipment/4-dagger'),/<h4>Фехтовальное\.<\/h4>/)
 })
 
 test('guide covers every article and searches across sections with exact titles first',()=>{

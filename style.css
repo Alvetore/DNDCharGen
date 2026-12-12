@@ -500,10 +500,21 @@ details.expanded{margin:0;border:0}
 .expanded summary{gap:8px;min-height:38px;padding:4px 0;color:var(--gold);font:700 14px Manrope,Arial,sans-serif}
 .expanded summary:after{content:"";height:1px;background:var(--edge);flex:1}
 .expanded summary:hover{color:#ffdc9c}
-.expanded h4{margin-top:14px;color:var(--gold)}
-.expanded strong{color:var(--text)}
-.expanded ul{padding-left:20px;margin-block:6px}
-.expanded p,.expanded li{font-size:14px;line-height:1.6;color:#d4dbe8;margin:0 0 8px}
+.expanded h3{margin:19px 0 8px;padding:10px 0 0;border-top:1px solid var(--edge);font-size:19px;color:var(--gold)}
+.expanded h4{margin:14px 0 4px;color:#f6d69e;font-size:15px;line-height:1.4}
+.expanded summary+:is(h3,h4){margin-top:2px;border:0;padding:0}
+.expanded strong{color:var(--text);font-weight:750}
+.readerBody b{color:#95e0ce;font-weight:750;font-variant-numeric:tabular-nums}
+.expanded ul{padding-left:20px;margin:6px 0 12px}
+.expanded li::marker{color:var(--gold)}
+.expanded p,.expanded li{font-size:15px;font-weight:450;line-height:1.58;color:#dce1ea;margin:0 0 10px}
+.expanded li{margin-bottom:5px}
+.expanded .ruleKind{color:var(--muted);font-size:13px;font-weight:600;margin-bottom:6px}
+.expanded dl.ruleFacts{display:block;padding:4px 12px}
+.expanded .ruleFacts>div{display:grid;grid-template-columns:30% minmax(0,1fr);gap:10px;padding-block:6px}
+.expanded .ruleFacts>div+div{border-top:1px solid var(--line)}
+.expanded .ruleFacts dd{margin:0;font-size:14px;font-weight:500}
+.expanded .ruleFacts dt{font-size:13px;line-height:1.45}
 .expanded>:last-child{margin-bottom:0}
 .tableScroll{overflow:auto;max-height:48dvh;margin:4px 0 12px;border-radius:8px;border:1px solid var(--line);scrollbar-color:#485165 transparent}
 .tableScroll table{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%;overflow-wrap:normal}
@@ -546,8 +557,13 @@ details.expanded{margin:0;border:0}
   .readerBar{padding-block:7px;gap:4px}
   .readerBar .thumb{display:none}
   #articleName{font-size:19px}
-  .readerBody{padding-block:11px}
-  .readerBody .brief{font-size:14px;padding-left:9px;margin-bottom:10px}
+  .readerBody{padding-block:9px}
+  .readerBody .brief{font-size:14px;padding-left:9px;margin-bottom:8px}
+  .expanded summary{min-height:34px}
+  .expanded p,.expanded li{font-size:14px;line-height:1.52;margin-bottom:7px}
+  .expanded h4{margin-top:10px;font-size:14px}
+  .expanded h3{font-size:17px}
+  .expanded .ruleFacts>div{grid-template-columns:1fr;gap:2px}
   .readerBody dl{padding:8px 10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px;margin-bottom:4px}
   .readerBody dl>div:nth-child(odd):last-child{grid-column:1/-1}
   .readerBody dl>div{min-width:0}

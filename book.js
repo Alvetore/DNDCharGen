@@ -15,6 +15,7 @@ export const featKey=name=>{
   const feat=feats.find(f=>f.name===name.split(' (')[0])
   return feat&&'feats/'+feat.id
 }
+export const featLabel=name=>kinds[book.get(featKey(name))?.kind]||'Черта'
 function add(type,key,name,detail,source=key,related=[]){
   const [brief,full,fields={}]=articles[key]
   const entry={type,key,name,detail,source,brief,full,fields,related}
@@ -63,7 +64,7 @@ for(const r of species){
   const related=(r.spells||[]).flat().map(en=>spells.find(s=>s.en===en)).filter(Boolean).map(s=>'spells/'+s.id)
   add(4,speciesKey(r),r.name,r.id?'Вид':'Вид · адаптация 5e14',r.id?speciesKey(r):null,related)
 }
-for(const b of backgrounds)add(5,'backgrounds/'+b.id,b.name,'Предыстория · '+b.feat,undefined,[featKey(b.feat)])
+for(const b of backgrounds)add(5,'backgrounds/'+b.id,b.name,'Предыстория · '+featLabel(b.feat)+' — '+b.feat,undefined,[featKey(b.feat)])
 
 export const sectionCounts=sections.map((_,i)=>[...book.values()].filter(e=>e.type===i).length)
 const classFilter=['job','Все классы',classes.map(c=>c.name)]

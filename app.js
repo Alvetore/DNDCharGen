@@ -103,7 +103,7 @@ function readArticle(key,previous){
       jump.setAttribute('aria-label',title)
     }
   }
-  const child=previous&&[...reader.querySelectorAll('.related button')].find(el=>el.dataset.value===previous.child)
+  const child=previous&&[...reader.querySelectorAll('[data-action=read]')].find(el=>el.dataset.value===previous.child)
   const focus=child||$('articleName')
   focus.focus({preventScroll:true})
   if(previous)readerPanes().forEach((el,i)=>el.scrollTo(...previous.scroll[i]))

@@ -1,5 +1,5 @@
 import {classes, backgrounds, equipment} from './catalog.js'
-import {book, sections, sectionOrder, sectionCounts, filters, categories, gearCategory, ALL, SAVED, speciesKey, featKey} from './book.js'
+import {book, sections, sectionOrder, sectionCounts, filters, categories, gearCategory, ALL, SAVED, speciesKey, featKey, featLabel} from './book.js'
 import {species} from './species.js'
 import {abilities, short, skills, skillStat, sign, armors, standard, origins, cost, points, shopPrice, passiveSkills, coinLabels, conditions, physical, damageRoll, packContents, codes, proficiencyOptions} from './rules.js'
 import {proficiencyText} from './lss.js'
@@ -119,12 +119,13 @@ const featLink=name=>{
   const key=featKey(name)
   return key?link(key,name):esc(name)
 }
+const featInfo=name=>`<div class="info"><strong>${featLabel(name)}</strong> ${featLink(name)}</div>`
 function bgStep(h,d){
   const b=d.b
   return title('Предыстория',select('world','',b.source==='EFA'?'EFA':'PH24',[['PH24','Фаэрун'],['EFA','Эберрон']]))+
     `<p>Выберите, чем герой занимался до начала приключений.</p><div class="bgList">${backgrounds.map((x,i)=>x.source!==b.source?'':button('bg',x.name,h.bg===i?'check':'',h.bg===i?'picked':'',i)).join('')}</div>`+
     line+title(b.name,link('backgrounds/'+b.id,'Подробнее'),'h3')+info('Характеристики',b.stats.map(i=>abilities[i]).join(', '))+
-    info('Навыки',b.skills.join(', '))+info('Инструменты',b.tool)+`<div class="info"><strong>Черта</strong> ${featLink(b.feat)}</div>`+
+    info('Навыки',b.skills.join(', '))+info('Инструменты',b.tool)+featInfo(b.feat)+
     info('Снаряжение',b.gear+' или 50 ЗМ')
 }
 function statsStep(h,d){
@@ -391,9 +392,11 @@ export function sheet(h,d,paper=false){
         </section>
         <section><h3>Владения</h3>${info('Языки',prof.known.join(', '))}${info('Инструменты',prof.toolList.join(', '))}${info('Доспехи',d.armor)}${info('Оружие',d.arms)}
     ${prof.mastery.length?`<div class="info"><strong>Оружейное мастерство</strong> ${prof.mastery.map(equipmentLink).join(', ')}</div>`:''}${d.style?`<div class="info"><strong>Боевой стиль</strong> ${d.activeStyles.map(featLink).join(', ')}</div>`:''}${orderNames[d.c.id]?info('Орден',orderNames[d.c.id][h.order]):''}</section>
-        <section data-part="origin"><h3>Вид и происхождение</h3>${info('Размер',d.size)}${d.dark?info('Тёмное зрение',d.dark+' фт.'):''}
+        <section data-part="origin"><h3>Вид и происхождение</h3>
+    <div class="info"><strong>Предыстория</strong> ${link('backgrounds/'+d.b.id)}</div>${d.traits.map(featInfo).join('')}
+    ${info('Размер',d.size)}${d.dark?info('Тёмное зрение',d.dark+' фт.'):''}
     ${info('Грузоподъёмность',d.carry+' фнт.')}${info('Прыжки с разбега','В высоту '+d.jumpHigh+' фт. · в длину '+d.jumpLong+' фт.')}
-    ${lore(d,h)}${d.traits.map((t,i)=>`<div class="info"><strong>${i?'Черта':'Предыстория'}</strong> ${featLink(t)}</div>`).join('')}</section>
+    ${lore(d,h)}</section>
       </div>
       <div class="sheetDuo">
         <div class="sheetColumn">
@@ -522,8 +525,46 @@ export function noResults(type,query,emptySaved){
     <p>Попробуйте другое название${type===ALL?'':' или измените фильтры'}.</p>
     ${type!==ALL&&query?button('refType','Искать во всех разделах','search','',ALL):button('refReset','Сбросить поиск','rotate-ccw')}</div>`
 }
+// Retain the wording from the offline book. Add structure only at existing
+// line or sentence boundaries, never inside a measurement or dice expression.
+const ruleMeasure=/(^|[^\p{L}\d])(\d*к(?:100|20|12|10|8|6|4|3|2)(?: ?[+−-] ?\d+)?|Сл \d+|\d+(?:[-–]\d+)? (?:фут(?:а|ах|ов)?|минут(?:а|у|ы)?|час(?:а|ов)?|раунд(?:а|ов)?))(?![\p{L}\d])/gu
+const ruleTrigger=/(^|[^\p{L}])((?:один )?раз (?:за|в) ход|бонусным действием|реакцией|при (?:успехе|провале)|спасбросок (?:Силы|Ловкости|Телосложения|Интеллекта|Мудрости|Харизмы))(?!\p{L})/giu
+const inlineRule=text=>esc(text).replace(ruleMeasure,'$1<b>$2</b>').replace(ruleTrigger,'$1<strong>$2</strong>')
+const labeledRule=text=>inlineRule(text).replace(/^([А-ЯЁ][А-Яа-яЁё -]{1,30}:) /,'<strong>$1</strong> ')
+const sentences=typeof Intl.Segmenter==='function'?new Intl.Segmenter('ru',{granularity:'sentence'}):null
+function ruleProse(text){
+  if(text.length<210)return '<p>'+labeledRule(text)+'</p>'
+  const parts=sentences?Array.from(sentences.segment(text),s=>s.segment.trim()):text.split(/(?<=[.!?])\s+(?=[А-ЯЁ])/u)
+  const blocks=[]
+  let block=''
+  for(const sentence of parts){
+    const transition=/^(Если|Когда|При (?:успехе|провале)|Вместо этого|Например|Один раз|Каждый раз|На \d+|После этого) /.test(sentence)
+    if(block&&(block.length+sentence.length>245||transition&&block.length>65)){
+      blocks.push(block)
+      block=''
+    }
+    block+=(block?' ':'')+sentence
+  }
+  blocks.push(block)
+  return blocks.map(s=>'<p>'+labeledRule(s)+'</p>').join('')
+}
+const statTitles=new Set(['Основная характеристика','Кость хитов','Хиты за уровень','Владение спасбросками',
+  'Владение навыками','Владение оружием','Владение инструментами','Тренированность с доспехами'])
+function ruleLine(line){
+  if(/^Уровень \d+:|^Ключевые атрибуты |^Получая первый уровень |^как мультиклассовый персонаж$/.test(line))
+    return '<h3>'+esc(line)+'</h3>'
+  if(/^(?:Черта |Универсальная черта)/.test(line)&&!line.endsWith('.'))
+    return '<p class="ruleKind">'+esc(line)+'</p>'
+  if(/^[А-ЯЁ][^:.!?;]{1,63}$/.test(line))return '<h4>'+inlineRule(line)+'</h4>'
+  const lead=line.match(/^([А-ЯЁ][^.!?;,]{1,51}\.) (.+)$/)
+  if(lead&&!/^(?:Вы|Выберите|Ваш[аиое]?|Это|У|К|Когда|Если|Этот|Цель|Оно|Она|Он|Существо|Заклинание) /.test(lead[1])&&
+     (lead[1].split(' ').length<=4||lead[1].startsWith('Используя ячейку')))
+    return '<h4>'+inlineRule(lead[1])+'</h4>'+ruleProse(lead[2])
+  return ruleProse(line)
+}
+const listItem=/^(?:[•-] |(?:или )?\([АБВ]\) )/
 function paragraphs(text,level){
-  const lines=text.split('\n')
+  const lines=text.replace(/^(Снаряжение: Выберите А или Б:) (\(А\) .*?) (или \(Б\) )/gm,'$1\n$2\n$3').split('\n')
   let result=''
   for(let i=0;i<lines.length;i++){
     const line=lines[i]
@@ -543,12 +584,19 @@ function paragraphs(text,level){
       }
       i--
       result+=`<div class="tableScroll" tabindex="0" role="region" aria-label="Таблица правил"><table${progression?' class="progression"':''}>${rows}</table></div>`
-    }else if(line.startsWith('• ')){
+    }else if(statTitles.has(line)&&lines[i+1]){
+      let facts=''
+      while(statTitles.has(lines[i])&&lines[i+1]){
+        facts+=`<div><dt>${esc(lines[i])}</dt><dd>${inlineRule(lines[i+1])}</dd></div>`
+        i+=2
+      }
+      result+='<dl class="ruleFacts">'+facts+'</dl>'
+      i--
+    }else if(listItem.test(line)){
       const list=[line]
-      while(lines[i+1]?.startsWith('• '))list.push(lines[++i])
-      result+='<ul>'+list.map(s=>'<li>'+esc(s.slice(2))+'</li>').join('')+'</ul>'
-    }else if(/^Уровень \d+:/.test(line))result+='<h4>'+esc(line)+'</h4>'
-    else result+='<p>'+esc(line).replace(/^([^.!?]{2,45}\. )/,'<strong>$1</strong>')+'</p>'
+      while(listItem.test(lines[i+1]))list.push(lines[++i])
+      result+='<ul>'+list.map(s=>'<li>'+labeledRule(s.replace(/^[•-] /,''))+'</li>').join('')+'</ul>'
+    }else result+=ruleLine(line)
   }
   return result
 }
@@ -574,12 +622,13 @@ export function article(key,back=false,saved=false,level){
   const fields=Object.entries(e.fields)
   const source=e.source&&('https://next.dnd.su/'+e.source+(/^(spells|feats|equipment|backgrounds)\//.test(e.source)?'/':''))
   const lines=e.full.split('\n')
-  const detail=e.category&&lines.length>1&&lines[0].length<70?lines.shift():e.detail
+  const detail=e.type===5?'Предыстория':e.category&&lines.length>1&&lines[0].length<70?lines.shift():e.detail
   // Only fold exact duplicates into the summary. Keep different units and qualifiers.
   if(lines[0]===e.brief)lines.shift()
   const repeated=new Set(fields.map(([k,v])=>(k==='Цена'?'Стоимость':k)+': '+v))
   const text=lines.filter(line=>!repeated.has(line)).join('\n')
-  const keys=[...new Set(e.related)]
+  const feat=e.type===5&&e.fields['Черта']
+  const keys=[...new Set(e.related)].filter(k=>!feat||k!==featKey(feat))
   const sidebar=keys.length>1
   const related=keys.length?`<div class="related" tabindex="-1">${relatedLinks(keys)}</div>`:''
   return `<div class="readerBar row">
@@ -588,8 +637,10 @@ export function article(key,back=false,saved=false,level){
     ${bookmark(e,saved)}${ib('closeReader','x','Закрыть описание')}</div>
     <div class="readerPages${sidebar?' withLinks':''}">
       <div class="readerBody">
-        <p class="brief">${esc(e.brief)}</p>
-        ${fields.length?`<dl>${fields.map(([name,value])=>`<div><dt>${esc(name)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`:''}
+        <p class="brief">${inlineRule(e.brief)}</p>
+        ${fields.length?`<dl>${fields.map(([name,value])=>feat&&name==='Черта'?
+          `<div><dt>${featLabel(value)}</dt><dd>${featLink(value)}</dd></div>`:
+          `<div><dt>${esc(name)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`:''}
         ${sidebar?'':related}
         ${text?`<details class="expanded" open><summary><span>Полное описание</span>${icon('chevron-down')}</summary>
           ${paragraphs(text,level)}
