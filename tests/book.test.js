@@ -2,11 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
-import {book,sections} from '../book.js'
+import {book,sections,sectionCounts,filters,ALL,SAVED,findEntries} from '../book.js'
 import {articles} from '../book-data.js'
 import {classes,spells,backgrounds,feats,equipment} from '../catalog.js'
 import {species} from '../species.js'
-import {article,referenceRows,editor} from '../views.js'
+import {article,referenceHome,referenceRows,editor} from '../views.js'
 import {calculate,createHero} from '../rules.js'
 
 test('all catalog cards have a local preview, full reading and correct source',()=>{
@@ -30,11 +30,58 @@ test('all catalog cards have a local preview, full reading and correct source',(
     for(const item of list)assert.ok([...book.values()].some(e=>e.name===item.name),item.name)
   }
   for(const s of spells)assert.equal(Object.keys(book.get('spells/'+s.id).fields).length,4)
-  for(let i=0;i<sections.length;i++)assert.match(referenceRows(i,''),/data-action="read"/)
-  assert.match(referenceRows(0,'Fireball'),/Огненный шар/)
+  for(let i=0;i<sections.length;i++)assert.match(referenceRows(findEntries(i,''),new Set()),/data-action="read"/)
+  assert.match(referenceRows(findEntries(0,'Fireball'),new Set()),/Огненный шар/)
   assert.match(article('spells/10514-fireball'),/8к6.*1к6/s)
   assert.match(article('class/paladin#feature.aura-of-protection'),/модификатору Харизмы/)
   assert.match(article('class/wizard'),/<table>.*<td>20<\/td>/s)
+})
+
+test('guide covers every article and searches across sections with exact titles first',()=>{
+  assert.equal(sectionCounts.reduce((a,b)=>a+b),book.size)
+  const home=referenceHome(['class/wizard'])
+  assert.equal(home.match(/data-action="refType"/g).length,sections.length)
+  for(const name of sections)assert.ok(home.includes(name))
+  assert.match(home,/Недавно открывали.*Волшебник/s)
+  for(const term of [' FireBALL ', 'огненный   ШАР', 'шар огн волшебник']){
+    assert.equal(findEntries(ALL,term)[0].key,'spells/10514-fireball')
+  }
+  assert.equal(findEntries(ALL,'воин')[0].key,'class/fighter')
+  assert.equal(findEntries(ALL,'аура защиты')[0].key,'class/paladin#feature.aura-of-protection')
+  assert.equal(findEntries(0,'Звездный светлячок')[0].name,'Звёздный светлячок')
+  assert.deepEqual(findEntries(ALL,'щит').filter(e=>e.name==='Щит').map(e=>e.type),[0,2])
+  assert.deepEqual(findEntries(3,'Fireball'),[])
+  assert.doesNotMatch(referenceRows(findEntries(ALL,''),new Set()),/undefined|NaN|<script/)
+})
+
+test('guide filters combine and each filter covers the complete section',()=>{
+  const hits=findEntries(0,'',{level:'0',job:'Волшебник',school:'Воплощение'})
+  assert.ok(hits.length)
+  assert.equal(findEntries(0,'',{level:0}).length,spells.filter(s=>!s.level).length)
+  for(const {spell:s} of hits)assert.ok(!s.level&&s.school==='Воплощение'&&s.classes.includes('Волшебник'))
+  for(const [type,groups] of Object.entries(filters)){
+    for(const [key,,values] of groups){
+      const covered=new Set()
+      for(const value of values){
+        const selected=findEntries(Number(type),'',{[key]:String(Array.isArray(value)?value[0]:value)})
+        assert.ok(selected.length,key+' '+value)
+        selected.forEach(e=>covered.add(e.key))
+      }
+      assert.equal(covered.size,sectionCounts[type],key)
+    }
+  }
+  assert.equal(findEntries(7,'Аура защиты',{job:'Воин'}).length,0)
+  assert.equal(findEntries(6,'Берсерк',{job:'Варвар'})[0].name,'Путь берсерка')
+})
+
+test('bookmarks limit results and mark articles in the list and the reader',()=>{
+  const saved=new Set(['class/wizard','spells/10514-fireball'])
+  assert.equal(findEntries(SAVED,'',{},saved).length,2)
+  const results=findEntries(SAVED,'шар',{},saved)
+  assert.deepEqual(results.map(e=>e.key),['spells/10514-fireball'])
+  assert.match(referenceRows(results,saved),/aria-pressed="true"/)
+  assert.match(article('class/wizard',false,true),/Убрать из закладок/)
+  assert.deepEqual(findEntries(SAVED,'',{},new Set()),[])
 })
 
 test('sheet and class choices resolve across all subclasses without external navigation',()=>{

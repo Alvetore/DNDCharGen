@@ -2,20 +2,41 @@ import {classes, backgrounds, equipment} from './catalog.js'
 import {createHero, calculate, readHero, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, shopPrice, d20Test} from './rules.js'
 import * as view from './views.js'
 import {importFile, toLss} from './lss.js'
+import {book, ALL, SAVED, findEntries} from './book.js'
 
 const $=id=>document.getElementById(id)
 const {icon, button, ib, esc, nameOf}=view
 const android=location.origin==='https://appassets.androidplatform.net'&&window.ForgeAndroid
 const modal=$('modal')
+const guide=$('guide')
 const reader=$('reader')
+const prefix='forge24.v1.'
+function storedKeys(name){
+  try{
+    const keys=JSON.parse(localStorage.getItem(prefix+name))
+    if(Array.isArray(keys))return [...new Set(keys.filter(k=>book.has(k)))]
+  }catch{}
+  return []
+}
+const saved=new Set(storedKeys('bookmarks'))
+let recent=storedKeys('recent').slice(0,3)
 const trail=[]
-reader.addEventListener('close',()=>{trail.length=0})
+reader.addEventListener('close',()=>{
+  trail.length=0
+  if(guide.open&&$('recent')){
+    const focused=$('recent').contains(document.activeElement)&&document.activeElement.dataset.value
+    $('recent').innerHTML=view.recentArticles(recent)
+    if(focused) [...$('recent').querySelectorAll('button')].find(b=>b.dataset.value===focused)?.focus({preventScroll:true})
+  }
+})
 function readArticle(key,previous){
+  recent=[key,...recent.filter(k=>k!==key)].slice(0,3)
+  try{localStorage.setItem(prefix+'recent',JSON.stringify(recent))}catch{}
   if(reader.open&&!previous){
     trail.push({key:reader.dataset.key,scroll:reader.scrollTop,expanded:reader.querySelector('details').open,child:key})
   }
   reader.dataset.key=key
-  reader.innerHTML=view.article(key,trail.length>0)
+  reader.innerHTML=view.article(key,trail.length>0,saved.has(key))
   if(!reader.open)reader.showModal()
   reader.querySelector('details').open=!!previous?.expanded
   const child=previous&&[...reader.querySelectorAll('.related button')].find(el=>el.dataset.value===previous.child)
@@ -23,10 +44,83 @@ function readArticle(key,previous){
   focus.focus({preventScroll:true})
   reader.scrollTop=previous?.scroll||0
 }
-const prefix='forge24.v1.'
+let refType=ALL
+const batch=48
+let matches=[],shown=0
+function moreEntries(count=batch){
+  const rows=matches.slice(shown,shown+count)
+  shown+=rows.length
+  $('refResults').insertAdjacentHTML('beforeend',view.referenceRows(rows,saved)+
+    (shown<matches.length?button('refMore','Показать ещё','chevron-down','wide'):''))
+}
+function updateGuide(count=batch){
+  const query=$('refQuery').value.trim()
+  const home=refType===ALL&&!query
+  const results=$('refResults')
+  guide.classList.toggle('home',home)
+  $('guideTitle').innerHTML=view.guideTitle(refType,home)
+  guide.querySelector('[data-action=clearRef]').hidden=!$('refQuery').value
+  const filter={}
+  for(const select of $('refFilters').querySelectorAll('select')){
+    filter[select.dataset.refFilter]=select.value
+    select.classList.toggle('filtered',!!select.value)
+  }
+  matches=home?[]:findEntries(refType,query,filter,saved)
+  $('refCount').textContent=view.articleCount(home?book.size:matches.length)
+  results.scrollTop=0
+  results.innerHTML=''
+  shown=0
+  if(home)results.innerHTML=view.referenceHome(recent)
+  else if(matches.length)moreEntries(count)
+  else results.innerHTML=view.noResults(refType,query,refType===SAVED&&!saved.size)
+}
+function section(type,clear=false){
+  refType=type
+  const input=$('refQuery')
+  if(clear)input.value=''
+  input.placeholder=type===ALL?'Поиск по всем разделам':type===SAVED?'Поиск в закладках':'Поиск в разделе'
+  input.setAttribute('aria-label',input.placeholder)
+  $('refFilters').innerHTML=view.referenceFilters(type)
+  guide.querySelector('[data-action=refSaved]').hidden=type===SAVED
+  updateGuide()
+  if(guide.open){
+    const focus=matchMedia('(pointer:fine)').matches?input:$('refSection')||guide.querySelector('[data-action=refSaved]')
+    focus.focus({preventScroll:true})
+  }
+}
+function toggleBookmark(key){
+  const adding=!saved.has(key)
+  if(adding)saved.add(key)
+  else saved.delete(key)
+  try{localStorage.setItem(prefix+'bookmarks',JSON.stringify([...saved]))}
+  catch{alert('Изменения закладок доступны до закрытия страницы. Хранилище недоступно.')}
+  for(const btn of document.querySelectorAll('[data-action=bookmark]')){
+    if(btn.dataset.value!==key)continue
+    btn.setAttribute('aria-pressed',adding)
+    btn.title=view.bookmarkTitle(book.get(key),adding)
+    btn.setAttribute('aria-label',btn.title)
+  }
+  if(guide.open&&refType===SAVED){
+    const scroll=$('refResults').scrollTop
+    updateGuide(Math.max(batch,shown))
+    $('refResults').scrollTop=scroll
+    if(!reader.open)$('refSection').focus({preventScroll:true})
+  }
+}
+guide.addEventListener('keydown',e=>{
+  if(e.target.id!=='refQuery'||e.isComposing)return
+  if(e.key==='Enter'||e.key==='ArrowDown'){
+    const first=$('refResults').querySelector('[data-action=read]')
+    if(!first||guide.classList.contains('home'))return
+    e.preventDefault()
+    first.focus()
+    if(e.key==='Enter')first.click()
+  }
+})
+guide.addEventListener('close',()=>{if(!guide.open)guide.replaceChildren()})
 const heroes=new Map()
 let current, h, d, timer, memoryOnly=false
-const ui={step:0,filter:0,query:'',queryFilter:'',group:'',refType:0}
+const ui={step:0,filter:0,query:'',queryFilter:'',group:''}
 
 function toast(msg){
   $('toast').textContent=msg
@@ -263,14 +357,29 @@ document.addEventListener('click',e=>{
     case 'confirmImport':
       if(pendingHero){use(null,pendingHero);toast('Герой добавлен в библиотеку')}
       return
-    case 'reference':ui.refType=0;return show('Справочник',view.reference(),true)
-    case 'refType':
-      ui.refType=i
-      modal.querySelectorAll('[data-action=refType]').forEach(t=>t.classList.toggle('picked',t===target))
-      modal.querySelector('input').value=''
-      $('refResults').innerHTML=view.referenceRows(i,'')
-      $('refResults').scrollTop=0
+    case 'reference':
+      guide.innerHTML=view.reference()
+      section(ALL,true)
+      guide.showModal()
+      if(matchMedia('(pointer:fine)').matches)$('refQuery').focus()
       return
+    case 'closeGuide':return guide.close()
+    case 'refHome':return section(ALL,true)
+    case 'refSaved':return section(SAVED,true)
+    case 'refType':return section(i)
+    case 'refReset':return section(refType,true)
+    case 'clearRef':
+      $('refQuery').value=''
+      $('refQuery').focus()
+      return updateGuide()
+    case 'bookmark':return toggleBookmark(v)
+    case 'refMore':{
+      const last=target.previousElementSibling
+      target.remove()
+      moreEntries()
+      last.nextElementSibling.querySelector('button').focus({preventScroll:true})
+      return
+    }
     case 'about':
       return show('О проекте',`<p>Независимый конструктор персонажей для D&D 5e24. Персонажи и портреты хранятся локально.</p><p>Перевод полных описаний — команда <a href="https://next.dnd.su/" target="_blank" rel="noopener">DnD.su</a>. У каждой переведённой статьи есть ссылка на источник. Дополнительные материалы и варианты 5e14 согласуйте с мастером.</p><p>${android?'Справочник входит в приложение. Перед удалением приложения сохраните героев в JSON.':'Когда внизу страницы появится «Доступно офлайн», можно открыть этот же адрес без интернета в том же браузере.'} Внешним ссылкам нужна сеть.</p><p>Расчёты охватывают базовые правила одного класса. Особые условия черт и ситуативные эффекты проверяйте по описанию.</p><p>Includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd">dndbeyond.com/srd</a>. Licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><a href="https://github.com/Alvetore/DNDCharGen/blob/main/SOURCES.md">Все источники и лицензии</a>`)
     default:return
@@ -290,11 +399,13 @@ document.addEventListener('input',e=>{
     save()
     if(text==='name')$('summary').innerHTML=view.summary(h,d,ui.step)
   }
-  if(search==='ref')$('refResults').innerHTML=view.referenceRows(ui.refType,e.target.value)
+  if(search==='ref')updateGuide()
   if(search==='query'){ui.query=e.target.value;showResults()}
 })
 document.addEventListener('change',e=>{
   const el=e.target
+  if(el.id==='refSection')return section(Number(el.value))
+  if(el.dataset.refFilter)return updateGuide()
   if(!el.dataset.key||el.closest('#mapping'))return
   const key=el.dataset.key
   update(key,el.hasAttribute('data-number')?Number(el.value):el.value)
@@ -392,6 +503,9 @@ if(android){
       const previous=trail.pop()
       if(previous)readArticle(previous.key,previous)
       else reader.close()
+    }else if(guide.open){
+      if(guide.classList.contains('home'))guide.close()
+      else section(ALL,true)
     }else if(modal.open)modal.close()
     else if(ui.step!==0)go(0)
     else return false

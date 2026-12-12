@@ -3,6 +3,9 @@ import {species} from './species.js'
 import {articles} from './book-data.js'
 
 export const sections=['Заклинания','Черты','Снаряжение','Классы','Виды','Предыстории','Подклассы','Умения']
+export const sectionOrder=[0,3,4,2,1,7,6,5]
+export const categories={weapon:'Оружие',armor:'Доспехи',tool:'Инструменты',item_pack:'Наборы',equipment:'Предметы',spellcasting_focus:'Фокусировки',ammunition:'Боеприпасы'}
+export const gearCategory=group=>group==='shield'?'armor':Object.keys(categories).find(key=>group.includes(key))
 const kinds={origin:'Черта происхождения',general:'Универсальная черта',dragonmark:'Драконья метка',epic_boon:'Эпический дар',fighting_style:'Боевой стиль'}
 const paths={warlock:'invocations',fighter:'maneuvers',sorcerer:'metamagic'}
 const choices={warlock:'Таинственные воззвания',fighter:'Приёмы',sorcerer:'Метамагия'}
@@ -22,18 +25,22 @@ for(const s of spells){
   const entry=add(0,'spells/'+s.id,s.name,[s.en,s.level?s.level+' ур.':'Заговор',s.school].join(' · '))
   entry.spell=s
 }
-for(const f of feats)add(1,'feats/'+f.id,f.name,kinds[f.kind]+' · '+f.level+' ур.')
-for(const e of equipment)add(2,'equipment/'+e.id,e.name,e.price==null?'По договорённости':e.price+' ЗМ')
+for(const f of feats)add(1,'feats/'+f.id,f.name,kinds[f.kind]+' · '+f.level+' ур.').kind=f.kind
+for(const e of equipment)add(2,'equipment/'+e.id,e.name,e.price==null?'По договорённости':e.price+' ЗМ').category=gearCategory(e.group)
 for(const c of classes){
   const path='class/'+c.id
   const root=add(3,path,c.name,'Класс · '+c.primary)
   for(const branch of [c,...c.sub]){
     const sub=branch!==c
     const parent=sub?add(6,path+'@'+branch.name,branch.name,'Подкласс · '+c.name,path+'#'+branch.features[0][2]):root
-    if(sub)root.related.push(parent.key)
+    if(sub){
+      parent.job=c.name
+      root.related.push(parent.key)
+    }
     for(const [level,name,id] of branch.features){
       const key=path+'#'+id
       const feature=add(7,key,name,branch.name+' · '+level+' ур.')
+      feature.job=c.name
       parent.related.push(key)
       if(sub&&name.includes('аклинания')){
         feature.related=branch.gifts.filter(([,id])=>book.has('spells/'+id)).map(([,id])=>'spells/'+id)
@@ -43,10 +50,11 @@ for(const c of classes){
   if(paths[c.id]){
     const group=path+'/'+paths[c.id]
     const list=add(7,group,choices[c.id],c.name)
+    list.job=c.name
     root.related.unshift(group)
     for(const [name,level] of specialOptions[c.id]){
       const key=group+'@'+name
-      add(7,key,name,list.name+' · '+c.name+(level?' · от '+level+' ур.':''),group)
+      add(7,key,name,list.name+' · '+c.name+(level?' · от '+level+' ур.':''),group).job=c.name
       list.related.push(key)
     }
   }
@@ -56,3 +64,39 @@ for(const r of species){
   add(4,speciesKey(r),r.name,r.id?'Вид':'Вид · адаптация 5e14',r.id?speciesKey(r):null,related)
 }
 for(const b of backgrounds)add(5,'backgrounds/'+b.id,b.name,'Предыстория · '+b.feat,undefined,[featKey(b.feat)])
+
+export const sectionCounts=sections.map((_,i)=>[...book.values()].filter(e=>e.type===i).length)
+const classFilter=['job','Все классы',classes.map(c=>c.name)]
+export const filters={
+  0:[
+    ['level','Все уровни',[[0,'Заговоры'],...Array.from({length:9},(_,i)=>[i+1,(i+1)+' ур.'])]],
+    ['job','Все классы',[...new Set(spells.flatMap(s=>s.classes))].sort()],
+    ['school','Все школы',[...new Set(spells.map(s=>s.school))].sort()]
+  ],
+  1:[['kind','Все черты',Object.entries(kinds)]],
+  2:[['category','Все категории',Object.entries(categories)]],
+  6:[classFilter],7:[classFilter]
+}
+const normalize=s=>s.toLowerCase().replaceAll('ё','е').replace(/[-_./\s]+/g,' ').trim()
+const index=[...book.values()].map(e=>({
+  entry:e,
+  names:[e.name,e.spell?.en].filter(Boolean).map(normalize),
+  text:normalize([e.name,e.detail,e.key,e.job,categories[e.category],...(e.spell?.classes||[])].join(' '))
+}))
+export const ALL=-1, SAVED=-2
+export function findEntries(type,q,filter={},saved=new Set()){
+  const query=normalize(q), terms=query.split(' ')
+  const hits=[]
+  for(const {entry:e,names,text} of index){
+    if(type===SAVED?!saved.has(e.key):type!==ALL&&e.type!==type)continue
+    if(filter.job&&!(e.spell?e.spell.classes.includes(filter.job):e.job===filter.job))continue
+    if(filter.level!=null&&filter.level!==''&&e.spell?.level!==Number(filter.level))continue
+    if(filter.school&&e.spell?.school!==filter.school)continue
+    if(filter.kind&&e.kind!==filter.kind||filter.category&&e.category!==filter.category)continue
+    if(query&&!terms.every(t=>text.includes(t)))continue
+    const rank=!query||names.includes(query)?0:names.some(n=>n.startsWith(query))?1:
+      names.some(n=>n.includes(query))?2:3
+    hits.push({e,rank})
+  }
+  return hits.sort((a,b)=>a.rank-b.rank).map(hit=>hit.e)
+}

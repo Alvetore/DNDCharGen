@@ -4,6 +4,7 @@ import {classes,backgrounds,spells,equipment} from '../catalog.js'
 import {species} from '../species.js'
 import {createHero,readHero,calculate,points,rest,standard,rollStat,terrains} from '../rules.js'
 import {editor,summary,sheet,referenceRows,library} from '../views.js'
+import {findEntries} from '../book.js'
 
 function hero(job,overrides={}){
   return {...createHero(),job:classes.findIndex(c=>c.id===job),bg:11,race:3,...overrides}
@@ -121,5 +122,6 @@ test('JSON import round trip, validation, and escaping',()=>{
   for(const bad of [{job:42},{race:-1},{bg:'3'},{level:21},{scores:null},{portrait:'javascript:alert()'}]) assert.throws(()=>readHero({...h,...bad}))
   const pages=Array.from({length:9},(_,step)=>editor(h,d,{step,filter:0,query:'',queryFilter:''}))
   for(const html of [...pages,summary(h,d,0),sheet(h,d,true),library([['test',h]],'test')]) assert.doesNotMatch(html,/<script>|<img onerror|<svg onload|NaN|undefined/)
-  assert.match(referenceRows(0,'Fireball'),/Огненный шар/)
+  assert.match(referenceRows(findEntries(0,'Fireball'),new Set()),/Огненный шар/)
+  assert.doesNotMatch(referenceRows(findEntries(0,'<img onerror=alert(1)>'),new Set()),/<img/)
 })

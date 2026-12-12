@@ -1,5 +1,5 @@
 import {classes, backgrounds, equipment} from './catalog.js'
-import {book, sections, speciesKey, featKey} from './book.js'
+import {book, sections, sectionOrder, sectionCounts, filters, categories, gearCategory, ALL, SAVED, speciesKey, featKey} from './book.js'
 import {species} from './species.js'
 import {abilities, short, skills, skillStat, sign, armors, standard, origins, cost, points, shopPrice} from './rules.js'
 
@@ -170,11 +170,10 @@ function spellStep(h,d,ui){
       `<div id="results" class="scrollList">${spellRows(active,ui)}</div>`:'')
 }
 
-const categories={weapon:'Оружие',armor:'Доспехи',tool:'Инструменты',item_pack:'Наборы',equipment:'Предметы',spellcasting_focus:'Фокусировки',ammunition:'Боеприпасы'}
 export function shopRows(d,ui){
   return equipment.map((item,i)=>{
     const price=shopPrice(item,d.discount)
-    if(!contains(item.name,ui.query)||ui.queryFilter&&!(item.group==='shield'?'armor':item.group).includes(ui.queryFilter)) return ''
+    if(!contains(item.name,ui.query)||ui.queryFilter&&gearCategory(item.group)!==ui.queryFilter) return ''
     return `<div class="pickRow">${link('equipment/'+item.id,item.name)}<span>${price!=null?price+' ЗМ '+ib('buy','plus','Добавить '+item.name,i,price>d.gold?'disabled':''):'По договорённости'}</span></div>`
   }).join('')||'<p>Совпадений нет.</p>'
 }
@@ -268,13 +267,93 @@ export function library(heroes,current,android=false){
     <button class="plain" data-action="load" data-value="${id}"><div class="portrait">${portrait(h)}</div><span>${esc(nameOf(h))} ${id===current?icon('check'):''}<small>${species[h.race].name} · ${classes[h.job].name} · ${h.level} ур.</small></span></button>
     ${ib('copy','copy','Создать копию',id)}${ib('delete','trash-2','Удалить',id)}</div>`).join('')}`
 }
-export function referenceRows(type,q){
-  const found=[...book.values()].filter(e=>e.type===type&&contains([e.name,e.detail,e.key,...(e.spell?.classes||[])].join(' '),q))
-  return found.map(e=>`<div class="refRow">${link(e.key)}
-    ${e.spell?spellInfo(e.spell)+`<small>${e.spell.classes.join(', ')}</small>`:`<small>${esc(e.detail)}</small>`}</div>`).join('')||'<p>Совпадений нет.</p>'
-}
 export function reference(){
-  return `<div class="tabs">${sections.map((n,i)=>button('refType',n,'','small'+(i?'':' picked'),i)).join('')}</div>${searchBar('Поиск по справочнику',[],'','','ref')}<div class="scrollList" id="refResults">${referenceRows(0,'')}</div>`
+  return `<div class="row guideBar">
+      <div id="guideTitle" class="row"></div>
+      ${button('refSaved','Закладки','bookmark')}
+      ${ib('closeGuide','x','Закрыть справочник')}
+    </div>
+    <div class="guideSearch row">${icon('search',21)}
+      <input id="refQuery" type="search" data-search="ref" enterkeyhint="search" autocomplete="off" spellcheck="false">
+      <small id="refCount" role="status"></small>
+      ${ib('clearRef','x','Очистить поиск')}
+    </div>
+    <div id="refFilters"></div>
+    <div id="refResults"></div>`
+}
+export function guideTitle(type,home){
+  if(home)return icon('book-open',26)+'<h2>Справочник</h2>'
+  const label=type===SAVED?'Закладки':sections[type]||'Все разделы'
+  return ib('refHome','arrow-left','К оглавлению')+`<h2 class="guideScope">${label}${icon('chevron-down')}
+    <select aria-label="Раздел справочника" id="refSection">
+      ${option(ALL,'Все разделы',type)}${sectionOrder.map(i=>option(i,sections[i],type)).join('')}${option(SAVED,'Закладки',type)}
+    </select></h2>`
+}
+export function referenceFilters(type){
+  return (filters[type]||[]).map(([key,title,values])=>`<span class="select">
+    <select data-ref-filter="${key}" aria-label="${title}">
+      ${option('',title,'')}${values.map(v=>Array.isArray(v)?option(...v):option(v,v)).join('')}
+    </select>${icon('chevron-down',15)}</span>`).join('')
+}
+const plurals=new Intl.PluralRules('ru')
+export const articleCount=n=>n.toLocaleString('ru')+' '+({one:'статья',few:'статьи',many:'статей'})[plurals.select(n)]
+function cover(type){
+  const pos=sectionOrder.indexOf(type)
+  return `<span class="cover" aria-hidden="true" style="--x:${pos%4*100/3}%;--y:${pos<4?0:100}%"></span>`
+}
+export function referenceHome(recent){
+  return `<div class="sectionGrid">${sectionOrder.map(i=>`<button data-action="refType" data-value="${i}">
+    ${cover(i)}<span>${sections[i]}<small>${articleCount(sectionCounts[i])}</small></span>${icon('chevron-right')}
+  </button>`).join('')}</div>
+  <div id="recent">${recentArticles(recent)}</div>`
+}
+const schoolIcons={
+  Воплощение:['flame','#ffa379'],Призыв:['orbit','#bda2ff'],Очарование:['heart','#ff99b8'],
+  Ограждение:['shield','#8ac3ff'],Преобразование:['refresh-cw','#8fdbb5'],
+  Некромантия:['skull','#c0d98a'],Иллюзия:['moon-star','#9bafff'],Прорицание:['eye','#ffda8b']
+}
+const gearIcons={weapon:'swords',armor:'shield',tool:'hammer',item_pack:'backpack',equipment:'package-open',spellcasting_focus:'wand-sparkles',ammunition:'bow-arrow'}
+function thumb(e){
+  if(e.spell||e.category){
+    const [name,color]=e.spell?schoolIcons[e.spell.school]:[gearIcons[e.category],'#edc382']
+    return `<span class="thumb glyph" style="color:${color};background:${color}15">${icon(name,21)}</span>`
+  }
+  const art=e.type===3||e.job?sprite(classes.findIndex(c=>e.job?c.name===e.job:'class/'+c.id===e.key),true):
+    e.type===4?sprite(species.findIndex(r=>speciesKey(r)===e.key)):cover(e.type)
+  return `<span class="thumb">${art}</span>`
+}
+export function recentArticles(keys){
+  if(!keys.length)return ''
+  return `<h3>${icon('clock',16)} Недавно открывали</h3><div>${keys.map(key=>{
+    const e=book.get(key)
+    return `<button class="plain" data-action="read" data-value="${esc(key)}" aria-haspopup="dialog">
+      ${thumb(e)}<span>${esc(e.name)}<small>${sections[e.type]}</small></span></button>`
+  }).join('')}</div>`
+}
+export const bookmarkTitle=(e,saved)=>(saved?'Убрать из закладок':'Добавить в закладки')+' — '+e.name
+function bookmark(e,saved){
+  return ib('bookmark','bookmark',bookmarkTitle(e,saved),e.key,`aria-pressed="${saved}"`)
+}
+export function referenceRows(entries,saved){
+  return entries.map(e=>{
+    const s=e.spell
+    const casting=s&&e.fields['Сотворение']
+    const detail=s?[s.level?s.level+' ур.':'Заговор',s.school,casting.length>26?s.info.split(' · ')[0]:casting].join(' · '):
+      e.category?categories[e.category]+' · '+e.detail:e.detail
+    return `<div class="refRow row">
+      <button class="plain" data-action="read" data-value="${esc(e.key)}" aria-haspopup="dialog">
+        ${thumb(e)}<span>${esc(e.name)}<small>${esc(detail)}</small></span>
+        ${s?`<span class="spellRange">${esc(e.fields['Дистанция'])}</span>`:''}${icon('chevron-right',17)}
+      </button>${bookmark(e,saved.has(e.key))}
+    </div>`
+  }).join('')
+}
+export function noResults(type,query,emptySaved){
+  if(emptySaved)return `<div class="noResults">${icon('bookmark',30)}<h3>Здесь появятся закладки</h3>
+    <p>Нажмите на значок закладки в списке или в описании статьи.</p>${button('refHome','К разделам','arrow-left')}</div>`
+  return `<div class="noResults">${icon('search',30)}<h3>Ничего не найдено</h3>
+    <p>Попробуйте другое название${type===ALL?'':' или измените фильтры'}.</p>
+    ${type!==ALL&&query?button('refType','Искать во всех разделах','search','',ALL):button('refReset','Сбросить поиск','rotate-ccw')}</div>`
 }
 function paragraphs(text){
   const lines=text.split('\n')
@@ -299,13 +378,13 @@ function paragraphs(text){
   }
   return result
 }
-export function article(key,back=false){
+export function article(key,back=false,saved=false){
   const e=book.get(key)
   const fields=Object.entries(e.fields)
   const source=e.source&&('https://next.dnd.su/'+e.source+(/^(spells|feats|equipment|backgrounds)\//.test(e.source)?'/':''))
   return `<div class="between readerBar">
     ${back?button('readBack','Назад','arrow-left','small plain'):`<span>${icon('book-open',17)} ${sections[e.type]}</span>`}
-    ${ib('closeReader','x','Закрыть описание')}</div>
+    <div class="row">${bookmark(e,saved)}${ib('closeReader','x','Закрыть описание')}</div></div>
     <div class="readerBody">
       <h2 id="articleName" tabindex="-1">${esc(e.name)}</h2>
       <small>${esc(e.detail)}</small>
