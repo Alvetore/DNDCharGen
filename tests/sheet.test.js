@@ -66,6 +66,49 @@ test('wrapped and standalone sheets keep repeated purchases, mastery and the cor
   assert.ok(calculate(changed).attacks.some(a=>a.name==='Длинный лук'))
 })
 
+test('LSS attack headings fill editable mastery slots and mark only the named attacks',()=>{
+  const paragraph=(...parts)=>({type:'paragraph',content:parts.map(text=>({type:'text',text}))})
+  const data={
+    info:{charClass:field('Rogue'),level:field(2),race:field('Human'),background:field('Criminal')},
+    stats:stats([10,16,14,12,12,10]),
+    text:{
+      equipment:field('Кинжал, Короткий лук, Короткий меч'),
+      attacks:field({data:{type:'doc',content:[
+        {...paragraph('Мастерство Булава: пример.'),attrs:{removed:true}},
+        paragraph('Мастерство ','Кинжал',': Быстрое.'),
+        paragraph('Для сравнения упомянуто мастерство Короткий лук: это обычный текст.'),
+        paragraph('Мастерство кинжал: Быстрое.'),
+        paragraph('Мастерство Короткий меч: Отвлекающее.')
+      ]}})
+    }
+  }
+  for(const file of [data,{data:JSON.stringify(data)}]){
+    const h=load(fromLss(file).hero),d=calculate(h)
+    assert.deepEqual(d.prof.mastery,['Кинжал','Короткий меч'])
+    assert.deepEqual([h.choices.mastery0,h.choices.mastery1],d.prof.mastery)
+    assert.equal(h.adjustments.mastery,undefined)
+    assert.deepEqual(d.attacks.filter(a=>a.mastered).map(a=>a.name),d.prof.mastery)
+    assert.equal(d.attacks.find(a=>a.name==='Короткий лук').mastered,false)
+    assert.match(importSummary(h,d),/Оружейное мастерство.*Кинжал, Короткий меч/)
+    assert.deepEqual(fromLss(toLss(h)).hero,h)
+    h.choices.mastery0='Рапира'
+    assert.deepEqual(calculate(h).prof.mastery,['Рапира','Короткий меч'])
+    assert.deepEqual(calculate(fromLss(JSON.parse(toLss(h).data)).hero).prof.mastery,['Рапира','Короткий меч'])
+  }
+})
+
+test('an explicit mastery list takes precedence, but new attack headings override a stale snapshot',()=>{
+  const file=toLss({...createHero(),job:job('rogue'),level:2})
+  const data=JSON.parse(file.data)
+  data.text.attacks=field('<p>Мастерство Кинжал: Быстрое.</p><p>Мастерство Короткий меч: Отвлекающее.</p>')
+  const {hero}=fromLss({...file,data})
+  assert.deepEqual(calculate(hero).prof.mastery,['Кинжал','Короткий меч'])
+  data.text.prof=field('Оружейное мастерство: рапира, короткий лук')
+  const updated=fromLss({...file,data}).hero
+  assert.deepEqual([updated.choices.mastery0,updated.choices.mastery1],['Рапира','Короткий лук'])
+  assert.equal(updated.adjustments.mastery,undefined)
+})
+
 test('alternate name, class id, embedded level and low scores survive background bonuses',()=>{
   const data=external()
   delete data.name

@@ -321,6 +321,7 @@ export function importSummary(h,d){
   return `<div class="importSummary"><div class="previewScores">${short.map((k,i)=>`<span>${k}<b>${d.scores[i]}</b></span>`).join('')}</div>
     ${info('Снаряжение',[h.gear===-1?d.pack:packContents(d.pack),packContents(d.bgPack),...h.cart.map(i=>equipment[i].name),h.extra].filter(Boolean).join(', ')||'—')}
     ${info('Атаки',d.attacks.map(a=>a.name+' '+sign(a.attack-2*d.exhaustion)+' · '+a.damage).join(', ')||'—')}
+    ${d.prof.mastery.length?info('Оружейное мастерство',d.prof.mastery.join(', ')):''}
     ${d.exhaustion?info('Истощение',d.exhaustion+' · учтён штраф −'+2*d.exhaustion+' к броскам атаки'):''}</div>`
 }
 function spellLine(s){

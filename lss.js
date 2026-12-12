@@ -122,8 +122,7 @@ export function toLss(input){
   passiveSkills.forEach((s,i)=>modifier('Пассивная проверка','passive.'+skillKeys[s],d.passive[i]-10-d.skillBonus[s]))
   // Starter packs include their starting gold. The actual balance goes into coins only.
   const lines={
-    prof:['Инструменты: '+prof.toolList.join(', '),'Языки: '+prof.known.join(', '),'Доспехи: '+d.armor,'Оружие: '+d.arms,
-      prof.mastery.length?'Оружейное мастерство: '+prof.mastery.join(', '):''].filter(Boolean),
+    prof:['Инструменты: '+prof.toolList.join(', '),'Языки: '+prof.known.join(', '),'Доспехи: '+d.armor,'Оружие: '+d.arms],
     equipment:[h.gear===-1?d.pack:packContents(d.pack),packContents(d.bgPack),...h.cart.map(i=>equipment[i].name),h.extra].filter(Boolean),
     traits:[...d.features.map(([level,name])=>level+' ур. · '+name),...d.activeStyles,...d.special.choices.map(g=>g.value)].filter(Boolean),
     allies:[r.options?.[h.line],r.details?.[h.line],...r.traits].filter(Boolean),feats:d.traits,
@@ -132,6 +131,15 @@ export function toLss(input){
   }
   for(const [k,v] of Object.entries(bio))lines[k]=[h[v]]
   for(const block of h.blocks)if(/^[a-z0-9-]+$/i.test(block.key))lines[block.key]=[block.text]
+  // Imported prose can still mention the old selections after an edit in the builder.
+  if(prof.mastery.length){
+    const row='Оружейное мастерство: '+prof.mastery.join(', ')
+    const refs=lines.prof.join('\n').split('\n')
+    const index=refs.findIndex(t=>/^\s*Оружейное мастерство\s*(?::|$)/i.test(t))
+    if(index>=0)refs.splice(index,refs[index].includes(':')?1:2,row)
+    else refs.push(row)
+    lines.prof=refs
+  }
   const text=Object.fromEntries(Object.entries(lines).map(([key,values])=>[key,makeText(key,values)]))
   const magic=makeMagic(h,d,text)
   const coins={total:field(d.gold)}
@@ -341,13 +349,46 @@ function inferScores(h,totals,warnings){
 }
 
 const skillEntry=(sheet,skill)=>sheet.skills?.[skillKeys[skill]]??sheet.skills?.[skillKeys[skill].replaceAll(' ','-')]
+function proficiencyList(refs,title){
+  const index=refs.findIndex(t=>norm(t.split(':',1)[0])===norm(title))
+  if(index<0)return
+  const line=refs[index].includes(':')?refs[index].slice(refs[index].indexOf(':')+1):refs[index+1]
+  if(line!=null)return splitList(line)
+}
+
+const weaponNames=new Map(equipment.filter(e=>e.group.endsWith('_weapon')).map(e=>[norm(e.name),e.name]))
+function masterySources(sheet){
+  const refs=getText(sheet,'prof').split('\n').map(s=>s.trim())
+  const names=proficiencyList(refs,'Оружейное мастерство')
+  const headings=[]
+  for(const line of getText(sheet,'attacks').split('\n')){
+    const match=line.match(/^\s*(?:Оружейное\s+)?Мастерство\s+([^:]{1,100}):/i)
+    const weapon=match&&weaponNames.get(norm(match[1]))
+    if(weapon)headings.push(weapon)
+  }
+  return {listed:names&&unique(names.map(name=>weaponNames.get(norm(name))||name)),headings:unique(headings)}
+}
+function readMastery(h,sheet,old){
+  const {listed,headings}=masterySources(sheet)
+  const prev=old&&masterySources(old)
+  const listChanged=listed&&JSON.stringify(listed)!==JSON.stringify(prev?.listed)
+  const attacksChanged=headings.length&&JSON.stringify(headings)!==JSON.stringify(prev?.headings)
+  if(!listChanged&&!attacksChanged)return
+  const names=listChanged?listed:headings
+  // Store legal selections in the builder. Keep an override only for a nonstandard list.
+  delete h.adjustments.mastery
+  const slots=calculate(h).prof.groups.filter(g=>g.key.startsWith('mastery'))
+  const allowed=slots[0]?.options||[]
+  const picks=names.filter(name=>allowed.includes(name))
+  slots.forEach((g,i)=>{if(picks[i])h.choices[g.key]=picks[i]})
+  if(picks.length!==names.length||picks.length!==slots.length)h.adjustments.mastery=names
+}
+
 function readProf(h,sheet,{apply,layers},choices){
   const refs=getText(sheet,'prof').split('\n').map(s=>s.trim())
-  for(const [key,title] of [['known','Языки'],['toolList','Инструменты'],['mastery','Оружейное мастерство']]){
-    const index=refs.findIndex(t=>t.toLowerCase().startsWith(title.toLowerCase()+':')||norm(t)===norm(title))
-    if(index<0)continue
-    const line=refs[index].includes(':')?refs[index].slice(refs[index].indexOf(':')+1):refs[index+1]
-    if(line!=null)h.adjustments[key]=splitList(line).map(x=>key==='toolList'&&norm(x)==='каллиграфическиепринадлежности'?'Инструменты каллиграфа':x)
+  for(const [key,title] of [['known','Языки'],['toolList','Инструменты']]){
+    const values=proficiencyList(refs,title)
+    if(values)h.adjustments[key]=values.map(x=>key==='toolList'&&norm(x)==='каллиграфическиепринадлежности'?'Инструменты каллиграфа':x)
   }
   const langs=h.adjustments.known??list(choices?.languages?.languages).map(string)
   langs.filter(s=>s!=='Общий').slice(0,4).forEach((s,i)=>h.choices['lang'+i]=s)
@@ -780,6 +821,7 @@ export function fromLss(file,resolved={}){
   readNotes(h,sheet,old,fields,notes,warnings)
   if(!old||JSON.stringify([sheet.skills,sheet.saves,sheet.prof,getText(sheet,'prof')])!==JSON.stringify([old.skills,old.saves,old.prof,getText(old,'prof')])||list(sheet.bonuses).some(b=>b?.target?.startsWith?.('prof.')))
     readProf(h,sheet,math,file.wizard?.choices)
+  readMastery(h,sheet,old)
   importItems(h,sheet,old)
   readNumbers(h,sheet,old,math)
   readAttacks(h,sheet,old,math)
