@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {classes,spells} from '../catalog.js'
-import {createHero,calculate,readHero} from '../rules.js'
+import {createHero,calculate,readHero,rest,d20Test} from '../rules.js'
 import {sheet,select} from '../views.js'
 import {cards} from '../lss-cards.js'
 import {toLss,fromLss,importFile} from '../lss.js'
@@ -116,6 +116,92 @@ test('imports standalone, object and string sheets, old HTML, proficiencies, bal
     assert.match(sheet(h,d),/Поправки LongStoryShort/)
     assert.equal(calculate({...h,adjustments:{}}).initiative,2)
   }
+})
+
+const doc=(...content)=>field({data:{type:'doc',content}})
+const line=text=>({type:'paragraph',content:[{type:'text',text}]})
+const spoiler=(title,...content)=>({type:'spoiler',content:[
+  {type:'spoilerSummary',content:[{type:'text',text:title}]},{type:'spoilerContent',content}
+]})
+function pactSheet(){
+  const file=external()
+  file.data={
+    name:field('Ива'),info:{charClass:field('warlock'),level:field(2),race:field('human'),background:field('Послушник')},
+    stats:file.data.stats,exhaustion:1,
+    vitality:{'hp-current':field(8),'hp-max':field(13),ac:field(14)},
+    bonuses:[
+      {target:'speed.walk',mode:'set',value:30},{target:'hp.max',expr:'[CON]*[LVL]'},
+      ...['religion','insight','investigation','perception','deception'].map(s=>({target:'prof.skill.'+s,mode:'upgrade',value:1}))
+    ],
+    text:{
+      feats:doc(spoiler('Бдительный')),
+      prof:doc(spoiler('Языки',line('Общий, Инфернальный, Гномий')),spoiler('Инструменты',line('Каллиграфические принадлежности'))),
+      traits:doc({...spoiler('Доспех теней'),attrs:{removed:true}},spoiler('Воззвания',
+        spoiler('Договор Цепи',line('Описание')),spoiler('Маска тысячи лиц'),spoiler('Мучительный Взрыв'))),
+      equipment:doc(line('Проклёпанная кожа (12 + Лов)'),{type:'resource',attrs:{id:'supplies'}},spoiler('Рюкзак',line('Мел')))
+    },
+    resources:{
+      supplies:{location:'equipment',name:'Припасы',maxExpr:'7',current:3},
+      charge:{name:'Исцеляющее слово [Healing Word]',max:1,current:0,isLongRest:true},
+      'resource:class:magical-cunning':{name:'Магическая хитрость',max:1,current:0,isLongRest:true}
+    },
+    spellsInfo:{charges:{[cards['10539-healing-word']]:'charge'}},
+    spellsPact:{'slots-1':{},'level-1-slot-0':{isChecked:true}},
+    weaponsList:[{name:field('Мистический снаряд'),ability:'cha',isProf:true,dmg:field('1к10+[cha]')}]
+  }
+  file.wizard={choices:{'srd-2024:human':{skills:['perception']},'srd-2024:warlock':{skills:['deception','investigation']}}}
+  file.spells={prepared:[cards['10494-eldritch-blast'],cards['10508-find-familiar']],
+    granted:[{id:'698197eda5dc6923c7029220'},{id:cards['10539-healing-word']}]}
+  return file
+}
+
+test('nested LSS sections preserve languages, actual skill choices and active invocations',()=>{
+  const file=pactSheet()
+  file.data=JSON.stringify(file.data)
+  const {hero:h}=importFile(JSON.stringify(file))
+  const d=calculate(h)
+  assert.deepEqual(d.prof.known,['Общий','Инфернальный','Гномий'])
+  assert.deepEqual(d.prof.toolList,['Инструменты каллиграфа'])
+  assert.deepEqual([h.choices.race0,h.choices.class0,h.choices.class1],['Восприятие','Обман','Расследование'])
+  assert.deepEqual(d.special.choices.map(g=>g.value),['Договор цепи','Маска многих лиц','Мучительный взрыв'])
+  assert.deepEqual(d.magic.sources[0].fixed.map(g=>g.spell.en),['Find Familiar','Disguise Self'])
+  assert.ok(h.picks.miCantrip0.includes('10676-thaumaturgy'))
+  assert.equal(d.worn.name,'Проклёпанный кожаный доспех')
+  assert.match(d.pack,/Припасы\nРюкзак\nМел/)
+  assert.deepEqual([d.ac,d.speed,d.hp,d.hp-h.damage],[14,25,15,8])
+  assert.deepEqual(h.adjustments,{})
+  assert.equal(d.attacks[0].linkedSpell.en,'Eldritch Blast')
+  assert.equal(d.attacks[0].damage,'1к10+3')
+  assert.equal(d20Test(d,'attack',0,()=>10).total,13)
+  assert.equal(d.cantrips.length,0)
+  assert.doesNotMatch(sheet(h,d),/Доспех теней|undefined|NaN/)
+})
+
+test('charged spells and class counters merge while consumables stay spent on rest',()=>{
+  const h=fromLss(pactSheet()).hero
+  const d=calculate(h)
+  assert.equal(d.resources.length,5)
+  assert.deepEqual(d.resources.map(r=>r.left),[2,0,1,0,3])
+  assert.equal(d.resources.at(-1).reset,'manual')
+  assert.deepEqual(fromLss(toLss(h)).hero,h)
+  rest(h,d,false)
+  assert.deepEqual(calculate(h).resources.map(r=>r.left),[2,0,2,0,3])
+  rest(h,calculate(h),true)
+  assert.equal(calculate(h).speed,30)
+  assert.deepEqual(calculate(readHero(h)).resources.map(r=>r.left),[2,1,2,1,3])
+})
+
+test('unknown card IDs survive export, remote portraits stay offline and are disclosed',()=>{
+  const file=pactSheet(),id='abcdef0123456789abcdef01'
+  file.data.avatar={webp:'https://example.invalid/avatar.webp'}
+  file.spells.prepared.push(id)
+  const {hero,warnings}=fromLss(file)
+  assert.equal(hero.portrait,'')
+  assert.match(warnings.join(' '),/портрет/)
+  assert.ok(hero.notes.includes(id))
+  assert.ok(toLss(readHero(hero)).spells.prepared.includes(id))
+  assert.deepEqual(fromLss(toLss(hero)).hero,hero)
+  assert.deepEqual(readHero({...hero,unmappedCards:[{list:'prepared',id:'<img>'},{list:'invalid',id}]}).unmappedCards,[])
 })
 
 test('manual matching, escaping, validation and native JSON compatibility',()=>{

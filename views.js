@@ -247,7 +247,7 @@ const notices=(h,d)=>[
   d.gold<0&&'Покупки превышают доступное золото.',
   h.mode==='buy'&&points(h.scores)<27&&'Остались очки характеристик — '+(27-points(h.scores))+'.'
 ].filter(Boolean).map(warn).join('')+gearWarnings(d)
-const resets={short:'Короткий отдых',long:'Долгий отдых',one:'+1 за Короткий отдых'}
+const resets={short:'Короткий отдых',long:'Долгий отдых',one:'+1 за Короткий отдых',manual:'Вручную'}
 function counters(h,d,paper){
   const recover=d.resources.some(r=>r.key==='sorceryRecovery'&&r.left)&&d.resources.some(r=>r.name==='Очки чародейства'&&r.left<r.max)
   const stepper=(key,value,max)=>`<div class="counter">${paper?'':ib('spend','minus','Потратить',key,!value?'disabled':'')}<b>${value} / ${max}</b>${paper?'':ib('restore','plus','Вернуть',key,value===max?'disabled':'')}</div>`
@@ -260,7 +260,8 @@ function counters(h,d,paper){
 }
 function attacks(d,paper){
   function row(a,i){
-    const key=a.spell?'spells/'+a.spell.id:a.item?'equipment/'+a.item.id:null
+    const spell=a.spell||a.linkedSpell
+    const key=spell?'spells/'+spell.id:a.item?'equipment/'+a.item.id:null
     const label=key?link(key,a.name):esc(a.name)
     const stat=a.stat<0?'':short[a.stat]
     const bonus=sign(a.attack-2*d.exhaustion)
@@ -319,7 +320,8 @@ const packing=(h,d)=>(h.gear===-1?(d.pack?packInfo('Свой набор',d.pack)
 export function importSummary(h,d){
   return `<div class="importSummary"><div class="previewScores">${short.map((k,i)=>`<span>${k}<b>${d.scores[i]}</b></span>`).join('')}</div>
     ${info('Снаряжение',[h.gear===-1?d.pack:packContents(d.pack),packContents(d.bgPack),...h.cart.map(i=>equipment[i].name),h.extra].filter(Boolean).join(', ')||'—')}
-    ${info('Атаки',d.attacks.map(a=>a.name+' '+sign(a.attack)+' · '+a.damage).join(', ')||'—')}</div>`
+    ${info('Атаки',d.attacks.map(a=>a.name+' '+sign(a.attack-2*d.exhaustion)+' · '+a.damage).join(', ')||'—')}
+    ${d.exhaustion?info('Истощение',d.exhaustion+' · учтён штраф −'+2*d.exhaustion+' к броскам атаки'):''}</div>`
 }
 function spellLine(s){
   const f=book.get('spells/'+s.id).fields

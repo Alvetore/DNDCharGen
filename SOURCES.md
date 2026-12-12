@@ -23,6 +23,8 @@ This work includes material from the System Reference Document 5.2.1 (“SRD 5.2
 
 ## Совместимость с LongStoryShort
 
+Идентификаторы заклинаний проверены по [открытому списку SRD 2024 в LongStoryShort](https://longstoryshort.app/datasets/srd-spell-slugs-2024.json). Импорт принимает оба идентификатора Thaumaturgy из мастера создания и гримуара.
+
 Поля листа сопоставлены с [открытой формой персонажа](https://longstoryshort.app/characters/builder/), [документацией импорта](https://longstoryshort.app/doc/developers/characters/), [схемой JSON](https://longstoryshort.app/schema/v1/character.json) и [описанием бонусов](https://longstoryshort.app/doc/character-sheet/bonuses/). Для проверки формата использован [пример файла API](https://longstoryshort.app/examples/character-api-demo.json).
 
 Структура экспорта JSON v2 для редакции 2024 сверена с [My Character Builder](https://mycharacterbuilder.com/). Таблица [lss-cards.js](lss-cards.js) сопоставляет 349 заклинаний каталога next.dnd.su с идентификаторами карточек LongStoryShort из общедоступного справочника конструктора. Для остальных заклинаний экспортируется название. Импорт старого формата проверен на [открытых листах барда в LongStoryShort](https://longstoryshort.app/characters/elf-bard/). Формат стороннего сервиса может измениться.

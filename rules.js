@@ -44,7 +44,7 @@ export function createHero(random=false){
     player:'', alignment:'', appearance:'', hook:'', reason:'', past:'', weakness:'', notes:'', portrait:'',
     damage:0, temp:0, spent:{}, resources:[], adjustments:{}, noBgPack:false,
     experience:0,inspiration:false,exhaustion:0,deathSuccesses:0,deathFails:0,conditions:[],
-    attacks:[],attunements:[],coins:null,blocks:[],...Object.fromEntries(Object.keys(physical).map(k=>[k,'']))
+    attacks:[],attunements:[],coins:null,blocks:[],unmappedCards:[],...Object.fromEntries(Object.keys(physical).map(k=>[k,'']))
   }
 }
 
@@ -70,6 +70,8 @@ export function readHero(input){
   if(Array.isArray(input.conditions))h.conditions=[...new Set(input.conditions.map(v=>clean(v,80)).filter(Boolean))].slice(0,40)
   h.attunements=rows('attunements',30).map(a=>({name:clean(a.name),checked:a.checked===true}))
   h.blocks=rows('blocks',80).map(b=>({key:clean(b.key,80),title:clean(b.title),text:clean(b.text,30000)})).filter(b=>b.text)
+  h.unmappedCards=rows('unmappedCards',500).filter(c=>['prepared','book'].includes(c.list)&&typeof c.id==='string'&&/^[a-f0-9]{24}$/i.test(c.id))
+    .map(({list,id})=>({list,id}))
   h.attacks=rows('attacks',200).map(a=>({
     name:clean(a.name),stat:Number.isInteger(a.stat)?clamp(a.stat,-1,5):-1,trained:a.trained===true,
     bonus:clamp(a.bonus,-9999,9999),damage:clean(a.damage),type:clean(a.type),notes:clean(a.notes,6000)
@@ -97,7 +99,9 @@ export function readHero(input){
   if(h.mode==='standard' && String([...h.scores].sort((a,b)=>b-a))!==String(standard)) h.mode='auto'
   if(h.mode==='buy' && (h.scores.some(n=>n<8||n>15)||points(h.scores)>27)) h.mode='auto'
   if(Array.isArray(input.cart)) h.cart=input.cart.filter(i=>Number.isInteger(i)&&equipment[i]?.price!=null).slice(0,500)
-  if(Array.isArray(input.resources)) h.resources=input.resources.slice(0,50).filter(r=>r && typeof r.name==='string' && Number.isSafeInteger(r.max)).map(r=>({name:r.name.slice(0,60),max:clamp(r.max,1,999),short:r.short===true}))
+  if(Array.isArray(input.resources)) h.resources=input.resources.slice(0,50).filter(r=>r && typeof r.name==='string' && Number.isSafeInteger(r.max)).map(r=>({
+    name:r.name.slice(0,60),max:clamp(r.max,1,999),short:r.short===true,...(r.manual===true?{manual:true}:{})
+  }))
   for(const field of ['picks','spent','choices']){
     for(const [k,v] of Object.entries(input[field]||{}).slice(0,300)){
       if(!/^[a-zA-Z0-9_-]{1,60}$/.test(k)||Object.hasOwn(Object.prototype,k)) continue
@@ -300,6 +304,7 @@ function carriedItems(h,pack,bgPack){
   return [pack,bgPack,h.extra,...h.cart.map(i=>equipment[i].name)].join(', ')
     .replace(/кинжала|кинжалов/gi,'Кинжал').replace(/метательных копий/gi,'Метательное копьё').replace(/одноручных топора/gi,'Одноручный топор')
     .split(/[,;\n()]| и /i).map(t=>itemName(t.replace(/^\s*(?:[•*-]\s*)?(?:\d+\s*[xх×]?\s*)?/i,'').replace(/(?:\s+[xх×]\s*\d+|\.)\s*$/i,'')))
+    .map(name=>name==='проклепанная кожа'?'проклепанный кожаный доспех':name)
 }
 const weapons=equipment.filter(e=>e.group.endsWith('_weapon')).map(item=>{
   const [,text,fields]=articles['equipment/'+item.id]
@@ -344,11 +349,23 @@ const cantripDice={
   'Sacred Flame':8,'Word of Radiance':6,'Produce Flame':8,'Thorn Whip':6,'Sorcerous Burst':8,
   'Shocking Grasp':8,'Poison Spray':12,'True Strike':6
 }
+const attackAliases=new Map([['мистический снаряд','eldritch blast'],['трустрайк','true strike']])
 function combatCantrips(d){
   const count=1+[5,11,17].filter(n=>d.level>=n).length
   return d.magic.sources.flatMap(src=>{
     const spells=[...src.fixed.map(g=>g.spell),...src.groups.flatMap(g=>g.selected)]
-    return spells.filter(s=>!s.level&&cantripDice[s.en]).map(spell=>{
+    return spells.filter(s=>!s.level&&cantripDice[s.en]).filter(spell=>{
+      // An explicit attack may include a weapon or a chosen invocation's damage.
+      // Keep that formula and link it to the spell instead of offering a second roll.
+      if(spell.info.includes('Спасбросок '))return true
+      const attack=d.attacks.find(a=>{
+        if(a.item||a.stat!==src.stat||!a.damage)return false
+        const name=itemName(a.name.replace(/[\[(].*$/,''))
+        return name===itemName(spell.name)||(attackAliases.get(name)||name)===itemName(spell.en)
+      })
+      if(attack)attack.linkedSpell=spell
+      return !attack
+    }).map(spell=>{
       const {en,info,name}=spell
       const beams=en==='Eldritch Blast',strike=en==='True Strike'
       const save=info.match(/Спасбросок (\S+)/)?.[1]
@@ -464,6 +481,7 @@ function magic(h,c,r,sub,row,traits,mods,pb,style,special,advances){
     if(id==='paladin'&&l>=5) gift(src,byName('Find Steed'),1)
     if(id==='warlock'&&l>=9) gift(src,byName('Contact Other Plane'),1)
     if(special.choices.some(x=>x.value==='Договор цепи'))gift(src,byName('Find Familiar'))
+    if(special.choices.some(x=>x.value==='Маска многих лиц'))gift(src,byName('Disguise Self'))
     if(id==='bard'&&l>=20) ['Power Word Heal','Power Word Kill'].forEach(s=>gift(src,byName(s)))
     if(sub){
       const start=sub.name==='Круг земли'?terrains.indexOf(special.choices[0].value)*6:0
@@ -628,7 +646,7 @@ function counters(h,d){
       else add(spell.name,1,'long',g.key)
     }
   }
-  h.resources.forEach((res,i)=>add(res.name,res.max,res.short?'short':'long','custom'+i))
+  h.resources.forEach((res,i)=>add(res.name,res.max,res.manual?'manual':res.short?'short':'long','custom'+i))
   return list
 }
 
@@ -754,7 +772,12 @@ export function d20Test(d,kind,key,roll=dice){
 }
 
 export function rest(h,d,long,recover=false){
-  if(long){h.spent={};h.damage=h.temp=h.deathSuccesses=h.deathFails=0;h.exhaustion=Math.max(0,h.exhaustion-1);return}
+  if(long){
+    h.spent=Object.fromEntries(d.resources.filter(r=>r.reset==='manual'&&h.spent[r.key]).map(r=>[r.key,h.spent[r.key]]))
+    h.damage=h.temp=h.deathSuccesses=h.deathFails=0
+    h.exhaustion=Math.max(0,h.exhaustion-1)
+    return
+  }
   if(recover&&d.resources.some(r=>r.key==='sorceryRecovery'&&r.left)){
     const points=d.resources.find(r=>r.name==='Очки чародейства')
     if(points&&points.left<points.max){
