@@ -21,12 +21,57 @@ function storedKeys(name){
 const saved=new Set(storedKeys('bookmarks'))
 let recent=storedKeys('recent').slice(0,3)
 const trail=[]
+// Brief, non-interactive preview. A tap or click always opens the full reader.
+const peek=$('peek')
+let previewTimer
+function hidePreview(){
+  clearTimeout(previewTimer)
+  if(peek.hidePopover&&!peek.hidden){
+    peek.hidePopover()
+    peek.hidden=true
+  }
+}
+function previewLink(e){
+  if(!peek.showPopover||e.pointerType==='touch')return
+  const link=e.target.closest('[data-action=read]')
+  if(!link||link.closest('#reader')||link.contains(e.relatedTarget))return
+  if(e.type==='focusin'&&!link.matches(':focus-visible'))return
+  hidePreview()
+  previewTimer=setTimeout(()=>{
+    if(!link.isConnected||reader.open)return
+    peek.innerHTML=view.previewArticle(link.dataset.value)
+    peek.hidden=false
+    peek.showPopover()
+    const r=link.getBoundingClientRect(),gap=10
+    const below=r.bottom+gap
+    peek.style.left=Math.max(gap,Math.min(innerWidth-peek.offsetWidth-gap,r.left))+'px'
+    peek.style.top=(below+peek.offsetHeight<innerHeight?below:Math.max(gap,r.top-peek.offsetHeight-gap))+'px'
+  },300)
+}
+document.addEventListener('pointerover',previewLink)
+document.addEventListener('focusin',previewLink)
+document.addEventListener('pointerout',e=>{
+  const link=e.target.closest('[data-action=read]')
+  if(link&&!link.contains(e.relatedTarget))hidePreview()
+})
+document.addEventListener('focusout',hidePreview)
+document.addEventListener('scroll',hidePreview,true)
+document.addEventListener('pointerdown',hidePreview)
+document.addEventListener('keydown',e=>{
+  hidePreview()
+  if(e.key!=='/'||e.ctrlKey||e.altKey||e.metaKey||e.isComposing||e.target.matches('input,textarea,select,[contenteditable]')||modal.open||reader.open)return
+  e.preventDefault()
+  if(!guide.open)$('nav').querySelector('[data-action=reference]').click()
+  $('refQuery').focus()
+})
 reader.addEventListener('close',()=>{
   trail.length=0
   if(guide.open&&$('recent')){
-    const focused=$('recent').contains(document.activeElement)&&document.activeElement.dataset.value
+    const group=document.activeElement.closest('#recent,#favorites')
+    const focused=group&&document.activeElement.dataset.value
+    $('favorites').innerHTML=view.favoriteArticles(saved)
     $('recent').innerHTML=view.recentArticles(recent)
-    if(focused) [...$('recent').querySelectorAll('button')].find(b=>b.dataset.value===focused)?.focus({preventScroll:true})
+    if(focused) [...group.querySelectorAll('button')].find(b=>b.dataset.value===focused)?.focus({preventScroll:true})
   }
 })
 function readArticle(key,previous){
@@ -70,7 +115,7 @@ function updateGuide(count=batch){
   results.scrollTop=0
   results.innerHTML=''
   shown=0
-  if(home)results.innerHTML=view.referenceHome(recent)
+  if(home)results.innerHTML=view.referenceHome(recent,saved)
   else if(matches.length)moreEntries(count)
   else results.innerHTML=view.noResults(refType,query,refType===SAVED&&!saved.size)
 }
@@ -120,7 +165,7 @@ guide.addEventListener('keydown',e=>{
 guide.addEventListener('close',()=>{if(!guide.open)guide.replaceChildren()})
 const heroes=new Map()
 let current, h, d, timer, memoryOnly=false
-const ui={step:0,filter:0,query:'',queryFilter:'',group:''}
+const ui={step:0,builderStep:0,filter:0,query:'',queryFilter:'',group:''}
 
 function toast(msg){
   $('toast').textContent=msg
@@ -148,24 +193,29 @@ function start(){
   }catch{memoryOnly=true}
   $('nav').innerHTML=view.topNav()
   $('actions').innerHTML=view.topActions()
-  $('tools').innerHTML=(android?button('step','Лист персонажа','scroll-text','glass',8):'')+view.introActions()
-  use(heroes.has(current)?current:heroes.keys().next().value)
+  let resume=false
+  try{resume=heroes.has(current)&&sessionStorage.getItem(prefix+'sheet')===current}catch{}
+  use(heroes.has(current)?current:heroes.keys().next().value,null,resume?8:0)
 }
 function use(id,hero,step=0){
   current=id||crypto.randomUUID()
   h=hero||heroes.get(current)||createHero()
+  ui.builderStep=0
   ui.filter=h.race>=10?1:0
   go(step)
 }
 function render(){
+  hidePreview()
   const scroll=$('results')?.scrollTop||0
-  const side=$('steps').scrollLeft
+  const side=($('jumpLinks')||$('steps')).scrollLeft
   d=calculate(h)
   if(h.coins&&d.coins!==h.coins)h.coins=null
-  $('steps').innerHTML=view.stepNav(ui.step)
-  $('steps').scrollLeft=side
+  const playing=ui.step===8
+  $('steps').innerHTML=playing?view.sheetNav(h,d):view.stepNav(ui.step)
+  const strip=$('jumpLinks')||$('steps')
+  strip.scrollLeft=side
   $('editor').innerHTML=view.editor(h,d,ui)
-  $('summary').innerHTML=view.summary(h,d,ui.step)
+  $('summary').innerHTML=playing?'':view.summary(h,d)
   if($('results')) $('results').scrollTop=scroll
   save()
 }
@@ -173,12 +223,37 @@ function clearSearch(){ui.query='';ui.queryFilter=''}
 function go(step){
   modal.close()
   ui.step=step
+  const playing=step===8
+  if(!playing)ui.builderStep=step
+  try{
+    if(playing)sessionStorage.setItem(prefix+'sheet',current)
+    else sessionStorage.removeItem(prefix+'sheet')
+  }catch{}
+  document.querySelector('main').classList.toggle('playing',playing)
+  document.querySelector('.intro h1').textContent=playing?'Лист персонажа':'Создание персонажа'
+  $('steps').setAttribute('aria-label',playing?'Разделы листа':'Этапы создания')
+  $('tools').innerHTML=view.introActions(playing)
+  for(const btn of $('nav').querySelectorAll('button')){
+    const active=btn.dataset.action===(playing?'step':'builder')
+    btn.classList.toggle('active',active)
+    if(active)btn.setAttribute('aria-current','page')
+    else btn.removeAttribute('aria-current')
+  }
   ui.group=''
   clearSearch()
   render()
   window.scrollTo(0,0)
   const active=$('steps').querySelector('[aria-current]')
-  if($('steps').scrollWidth>$('steps').clientWidth) $('steps').scrollLeft=active.offsetLeft-$('steps').offsetLeft-24
+  if(active)$('steps').scrollLeft=active.offsetLeft-16
+  else $('jumpLinks').scrollLeft=0
+}
+function jumpToPart(key){
+  const part=[...$('editor').querySelectorAll('[data-part]')].find(el=>el.dataset.part===key)
+  if(!part)return
+  part.tabIndex=-1
+  part.focus({preventScroll:true})
+  if(key==='top')window.scrollTo(0,0)
+  else part.scrollIntoView({block:'start'})
 }
 function show(title,body,wide=false){
   modal.className=wide?'big':''
@@ -235,6 +310,7 @@ function update(key,value){
     h.mode=value
     h.scores=value==='roll'?abilities.map(rollStat):value==='buy'?abilities.map(()=>8):value==='manual'?[...d.base]:[...standard]
   }else if(field==='hp') setDamage(d.hp-value)
+  else if(field==='temp') h.temp=clamp(value,0,9999)
   else if(field==='exhaustion') h.exhaustion=clamp(value,0,6)
   else if(field==='experience') h.experience=clamp(value,0,999999999)
   else if(field==='goldBg'){h.noBgPack=value==='none';h.goldBg=value==='true'}
@@ -285,6 +361,8 @@ document.addEventListener('click',e=>{
       return readArticle(previous.key,previous)
     }
     case 'step':return go(i)
+    case 'builder':return go(ui.builderStep)
+    case 'jump':return jumpToPart(v)
     case 'home':return go(0)
     case 'reloadSite':
       if(memoryOnly)return show('Сохраните героя','<p>Перед обновлением скачайте JSON. Изменения не сохранились в браузере.</p>'+button('download','Скачать JSON','download','primary wide'))
@@ -293,7 +371,8 @@ document.addEventListener('click',e=>{
     case 'new':use(null,{...createHero(),name:''});showEdit();return
     case 'random':use(null,createHero(true));toast('Новый герой добавлен в библиотеку');return
     case 'library':return show('Мои герои',view.library([...heroes].reverse(),current,!!android))
-    case 'load':return use(v)
+    case 'load':return use(v,null,8)
+    case 'buildHero':return use(v)
     case 'copy':{
       const hero=structuredClone(heroes.get(v))
       hero.name=nameOf(hero)+' · копия'
@@ -433,11 +512,14 @@ document.addEventListener('input',e=>{
     h[text]=e.target.value
     if(text==='custom'||text==='extra'){
       d=calculate(h)
-      $('summary').innerHTML=view.summary(h,d,ui.step)
+      $('summary').innerHTML=view.summary(h,d)
       $('armorResult').innerHTML=view.armorResult(d)
     }
     save()
-    if(text==='name')$('summary').innerHTML=view.summary(h,d,ui.step)
+    if(text==='name'){
+      if(ui.step===8)$('editor').querySelector('.hero-name span').textContent=nameOf(h)
+      else $('summary').innerHTML=view.summary(h,d)
+    }
   }
   if(search==='ref')updateGuide()
   if(search==='query'){ui.query=e.target.value;showResults()}
@@ -582,7 +664,7 @@ if(android){
       if(guide.classList.contains('home'))guide.close()
       else section(ALL,true)
     }else if(modal.open)modal.close()
-    else if(ui.step!==0)go(0)
+    else if(ui.step!==0)go(ui.step===8?ui.builderStep:0)
     else return false
     return true
   }

@@ -1,0 +1,55 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {book} from '../book.js'
+import {classes} from '../catalog.js'
+import {calculate,createHero} from '../rules.js'
+import {editor,esc,library,previewArticle,referenceHome,sheet,sheetNav} from '../views.js'
+
+test('every sheet shortcut has a destination, including for non-casters',()=>{
+  for(const id of ['wizard','fighter']){
+    const h={...createHero(),race:0,job:classes.findIndex(c=>c.id===id),level:1,bg:0}
+    const d=calculate(h),nav=sheetNav(h,d),html=editor(h,d,{step:8})
+    const targets=[...nav.matchAll(/data-action="jump"[^>]+data-value="(\w+)"/g)].map(m=>m[1])
+    assert.deepEqual(targets,['resources','top','attacks','skills',...(id==='wizard'?['magic']:[]),'inventory','features','origin','notes'])
+    for(const key of targets)assert.equal(html.split('data-part="'+key+'"').length,2,key)
+    assert.equal(html.match(/data-action="initiative"/g).length,1)
+    assert.equal(html.match(/data-action="saveRoll"/g).length,6)
+    assert.match(html,/data-action="inspire"[^>]*aria-pressed="false"/)
+    assert.doesNotMatch(sheet(h,d,true),/data-action="(?:jump|initiative|inspire|edit)"|quickHp/)
+  }
+})
+
+test('quick health controls respect full, zero and temporary hit points',()=>{
+  const h=createHero(),d=calculate(h)
+  const disabled=action=>new RegExp('data-action="'+action+'"[^>]*disabled').test(sheetNav(h,d))
+  assert.ok(disabled('restore'))
+  assert.ok(!disabled('spend'))
+  h.damage=d.hp
+  assert.ok(!disabled('restore'))
+  assert.ok(disabled('spend'))
+  h.temp=2
+  assert.ok(!disabled('spend'))
+  assert.ok(sheetNav(h,d).includes('0/'+d.hp+' +2'))
+})
+
+test('the library opens each hero directly in either mode',()=>{
+  const html=library([['hero-1',createHero()],['hero-2',createHero()]],'hero-2')
+  for(const id of ['hero-1','hero-2']){
+    for(const action of ['load','buildHero']){
+      assert.match(html,new RegExp('data-action="'+action+'"[^>]*data-value="'+id+'"'))
+    }
+  }
+})
+
+test('the guide home shows the newest three bookmarks and recents with offline previews',()=>{
+  const saved=new Set(['class/wizard','class/fighter','class/rogue','class/paladin'])
+  const recent=['spells/10514-fireball']
+  const html=referenceHome(recent,saved)
+  const links=[...html.matchAll(/data-action="read" data-value="([^"]+)"/g)].map(m=>m[1])
+  assert.deepEqual(links,['class/paladin','class/rogue','class/fighter',...recent])
+  for(const key of links){
+    const preview=previewArticle(key)
+    assert.ok(preview.includes(esc(book.get(key).brief)))
+    assert.doesNotMatch(preview,/<a |<button|<details|undefined/)
+  }
+})

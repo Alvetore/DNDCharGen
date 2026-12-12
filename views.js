@@ -30,13 +30,26 @@ const title=(name,right='',tag='h2')=>`<div class="between"><${tag}>${esc(name)}
 const line='<div class="divider"><i></i></div>'
 const badges=list=>`<div class="tags">${list.map(s=>`<span>${esc(s)}</span>`).join('')}</div>`
 const lore=(d,h)=>`<ul>${[d.r.details?.[h.line],...d.r.traits].filter(Boolean).map(s=>`<li>${esc(s)}</li>`).join('')}</ul>`
-export const topNav=()=>button('home','Конструктор','hammer','active')+button('library','Мои герои','users-round')+button('reference','Справочник','book-open')
+export const topNav=()=>button('builder','Конструктор','hammer','','','title="Конструктор"')+button('step','Лист','scroll-text','',8,'title="Лист персонажа"')+button('library','Мои герои','users-round','','','title="Мои герои"')+button('reference','Справочник','book-open','','','title="Справочник (/)" aria-keyshortcuts="/"')
 export const topActions=()=>ib('dice','dices','Бросить кости')+'<i></i>'+ `
   <a class="support" href="https://boosty.to/alvetor" target="_blank" rel="noopener noreferrer"
      aria-label="Поддержать проект на Boosty" title="Поддержать проект на Boosty · откроется в новой вкладке">
     <img src="./assets/support.svg" alt="" width="22" height="22"><span>Поддержать</span>
   </a>`+button('new','Новый герой','plus','primary')
-export const introActions=()=>button('random','Случайный герой','shuffle','glass')+button('export','Экспорт','download','glass')
+export const introActions=playing=>(playing?button('print','Печать / PDF','printer','glass'):
+  button('random','Случайный герой','shuffle','glass')+button('import','Импорт JSON','upload','glass'))+button('export','Экспорт','download','glass')
+export function sheetNav(h,d){
+  const targets=[['top','Обзор','user'],['attacks','Атаки','swords'],['skills','Навыки','award'],
+    ...(d.magic.sources.length?[['magic','Заклинания','sparkles']]:[]),['inventory','Снаряжение','backpack'],['features','Умения','stars'],
+    ['origin','Вид','scan-face'],['notes','Заметки','feather']]
+  const hp=d.hp-h.damage
+  const health=`<div class="quickHp">
+    ${ib('spend','minus','Потратить хит','hp',hp||h.temp?'':'disabled')}
+    ${button('jump',hp+'/'+d.hp+(h.temp?' +'+h.temp:''),'heart','plain','resources','title="Хиты и ресурсы" aria-description="Перейти к хитам и ресурсам"')}
+    ${ib('restore','plus','Восстановить хит','hp',hp===d.hp?'disabled':'')}
+  </div>`
+  return health+'<div id="jumpLinks">'+targets.map(([key,label,ico])=>button('jump',label,ico,'plain',key)).join('')+'</div>'
+}
 export const stepNav=active=>`<div class="kicker">Этапы создания</div>${steps.map((s,i)=>`${i===8?'<hr>':''}<button data-action="step" data-value="${i}" ${i===active?'aria-current="step"':''}>${icon(icons[i],20)}${s}${i===active?icon('chevron-right',17):''}</button>`).join('')}`
 
 function sprite(i,job=false){
@@ -46,18 +59,26 @@ function sprite(i,job=false){
 const portrait=h=>h.portrait?`<img src="${esc(h.portrait)}" alt="">`:sprite(h.race)
 export const nameOf=h=>h.name.trim()||'Без имени'
 export const levelControl=h=>`<div class="level">${ib('level','minus','Понизить уровень',-1,h.level===1?'disabled':'')}<label><span>${h.level} уровень</span><select data-key="level" data-number aria-label="Уровень">${Array.from({length:20},(_,i)=>option(i+1,i+1,h.level)).join('')}</select></label>${ib('level','plus','Повысить уровень',1,h.level===20?'disabled':'')}</div>`
-const combat=(d,h)=>`<div class="combat">${[['shield','КЗ',d.ac],['heart','Хиты',h?d.hp-h.damage+' / '+d.hp:d.hp],['zap','Иниц.',sign(d.initiative)],['footprints','Скорость',d.speed+' фт.']].map(([ico,txt,value])=>`<div>${icon(ico,20)}<b>${value}</b><small>${txt}</small></div>`).join('')}</div>`
+function combat(d,h,interactive=false){
+  const stats=[['shield','КЗ',d.ac],['heart','Хиты',d.hp-h.damage+' / '+d.hp],['zap','Инициатива',sign(d.initiative)],['footprints','Скорость',d.speed+' фт.']]
+  return '<div class="combat">'+stats.map(([ico,txt,value],i)=>{
+    const body=icon(ico,18)+'<b>'+value+'</b><small>'+(i===2&&!interactive?'Иниц.':txt)+'</small>'
+    if(interactive&&i===2)return '<button class="plain" data-action="initiative" aria-label="Бросить инициативу">'+body+'</button>'
+    if(interactive&&i===1)return '<button class="plain" data-action="jump" data-value="resources" aria-label="Перейти к хитам">'+body+'</button>'
+    return '<div>'+body+'</div>'
+  }).join('')+'</div>'
+}
 const attributes=d=>`<div class="attributes">${short.map((k,i)=>`<button data-action="test" data-value="${i}" title="Проверка — ${abilities[i]}"><small>${k}</small><b>${d.scores[i]}</b><span>${sign(d.mods[i])}</span></button>`).join('')}</div>`
-export function summary(h,d,step){
+export function summary(h,d){
   return `<div class="identity"><button class="portrait" data-action="edit" aria-label="Изменить портрет и имя">${portrait(h)}<em>${icon('image-plus',16)}</em></button>
     <button class="plain hero-name" data-action="edit"><span>${esc(nameOf(h))}</span>${icon('pencil',15)}</button>
     <p>${d.r.name}<i></i>${d.c.name}</p>${levelControl(h)}</div>
     ${line}${combat(d,h)}<div class="sideStats">${attributes(d)}
     <div class="between prof"><span>${icon('eye',16)} Пассивное Восприятие</span><b>${d.passive[0]}</b></div>
     <div class="between prof"><span>Бонус владения</span><b>${sign(d.pb)}</b></div>
-    ${step===8?button('export','Экспорт листа','download','primary wide'):button('step','Лист персонажа','scroll-text','primary wide',8)}</div>`
+    ${button('step','Лист персонажа','scroll-text','primary wide',8)}</div>`
 }
-const card=(x,i,current,job=false)=>`<button type="button" class="card ${x.name.length>12?'long':''}" aria-pressed="${i===current}" data-action="${job?'job':'race'}" data-value="${i}">${sprite(i,job)}<strong>${x.name}</strong>${i===current?`<i>${icon('check',14)}</i>`:''}</button>`
+const card=(x,i,current,job=false)=>`<button type="button" class="card ${x.name.length>12?'long':''}" aria-pressed="${i===current}" data-action="${job?'job':'race'}" data-value="${i}">${sprite(i,job)}<strong>${x.name.replace("Драконо","Драконо<wbr>")}</strong>${i===current?`<i>${icon('check',14)}</i>`:''}</button>`
 function raceStep(h,d,ui){
   const r=d.r
   const filter=select('filter','',ui.filter,[[0,'Книга игрока'],[1,'Все виды'],[2,'Дополнения']],true)
@@ -141,7 +162,7 @@ function profStep(h,d){
   const p=d.prof
   return title('Владения')+adjustmentPanel(h)+'<p>Предыстория и вид дают постоянные навыки. Остальные владения можно заменить в списках ниже.</p>'+
     badges(p.fixed)+fieldset(p.groups.map(g=>select('choices.'+g.key,g.label,g.value,g.options)).join(''),'two')+
-    details('Все навыки',skillList(d))
+    details('Все навыки',skillList(d),true)
 }
 function skillList(d){
   return `<div class="skills">${skills.map(s=>`<button class="plain" data-action="skill" data-value="${s}"><span class="dot ${d.prof.expert.includes(s)?'double':d.prof.trained.includes(s)?'trained':''}"></span>${s}<small>${short[skillStat[s]]}</small><b>${sign(d.skillBonus[s])}</b></button>`).join('')}</div>`
@@ -230,11 +251,10 @@ const resets={short:'Короткий отдых',long:'Долгий отдых'
 function counters(h,d,paper){
   const recover=d.resources.some(r=>r.key==='sorceryRecovery'&&r.left)&&d.resources.some(r=>r.name==='Очки чародейства'&&r.left<r.max)
   const stepper=(key,value,max)=>`<div class="counter">${paper?'':ib('spend','minus','Потратить',key,!value?'disabled':'')}<b>${value} / ${max}</b>${paper?'':ib('restore','plus','Вернуть',key,value===max?'disabled':'')}</div>`
-  return `<section>${title('Хиты и ресурсы','','h3')}
-    <div class="between resource"><strong>Хиты</strong>${stepper('hp',d.hp-h.damage,d.hp)}</div>
-    ${paper?info('Временные хиты',h.temp):fieldset(`<label class="field"><span>Текущие хиты</span><input type="number" data-key="hp" data-number value="${d.hp-h.damage}" min="0" max="${d.hp}"></label><label class="field"><span>Временные хиты</span><input type="number" data-key="temp" data-number value="${h.temp}" min="0" max="9999"></label>`)}
+  return `<section data-part="resources">${title('Хиты и ресурсы',paper?'':ib('resource','plus','Добавить ресурс'),'h3')}
+    ${paper?info('Хиты',d.hp-h.damage+' / '+d.hp)+info('Временные хиты',h.temp):fieldset(`<label class="field"><span>Хиты из ${d.hp}</span><input type="number" data-key="hp" data-number value="${d.hp-h.damage}" min="0" max="${d.hp}"></label><label class="field"><span>Временные хиты</span><input type="number" data-key="temp" data-number value="${h.temp}" min="0" max="9999"></label>`)}
     ${d.resources.map(r=>`<div class="between resource"><div>${esc(r.name)}<small>${resets[r.reset]}</small></div>${stepper(r.key,r.left,r.max)}${!paper&&r.key.startsWith('custom')?ib('dropResource','trash-2','Удалить ресурс',r.key.slice(6)):''}</div>`).join('')}
-    ${paper?'':`<div class="row wrapRow">${button('resource','Свой ресурс','plus','small')}${button('rest','Короткий отдых','sun','small','short')}${button('rest','Долгий отдых','moon','small','long')}
+    ${paper?'':`<div class="row wrapRow">${button('rest','Короткий отдых','sun','small','short')}${button('rest','Долгий отдых','moon','small','long')}
       ${recover?button('rest','Короткий отдых с Чародейским восстановлением','sparkles','small','recover'):''}</div>`}
   </section>`
 }
@@ -248,7 +268,8 @@ function attacks(d,paper){
     const damage=!paper&&damageRoll(a.damage)?button(a.spell?'spellDamage':'damageRoll',a.damage,'dice-5','rollValue',i,`aria-description="Бросок урона — ${esc(a.name)}"`):esc(a.damage||'—')
     const subtitle=[stat,a.spell?a.source:a.trained?'Владение':'Без владения'].filter(Boolean).join(' · ')
     const mastery=a.mastery?`<span class="${a.mastered?'mastered':''}">${a.mastered?icon('badge-check',14)+' Мастерство · ':'Мастерство не выбрано · '}${esc(a.mastery)}</span>`:''
-    const notes=esc(a.properties)+mastery+(a.heavy?'<span>Помеха · не хватает характеристики для тяжёлого оружия</span>':'')+(a.notes?info('',a.notes):'')
+    const notes=[esc(a.properties),mastery,a.heavy&&'<span>Помеха · не хватает характеристики для тяжёлого оружия</span>']
+      .filter(Boolean).join(' · ')+(a.notes?info('',a.notes):'')
     return `<div class="attackRow">
       <div class="attackName">${label}<small>${esc(subtitle)}</small></div>
       <div>${hit}${a.save?'<small>'+esc(a.save)+'</small>':''}</div>
@@ -257,8 +278,8 @@ function attacks(d,paper){
     </div>`
   }
   const header='<div class="attackHead"><span>Название</span><span>Атака / Сл</span><span>Урон и вид</span></div>'
-  return `<section class="attackList">
-    <div class="between"><h3>Оружие и атаки</h3>${paper?'':button('step','Снаряжение','backpack','small',6)}</div>
+  return `<section class="attackList" data-part="attacks">
+    <div class="between"><h3>Оружие и атаки</h3>${paper?'':ib('step','backpack','Изменить снаряжение',6)}</div>
     ${d.attacks.length?header+d.attacks.map(row).join(''):'<p>В снаряжении нет записанных атак.</p>'}
     ${d.cantrips.length?'<h4>Боевые заговоры</h4>'+header+d.cantrips.map(row).join(''):''}
   </section>`
@@ -278,10 +299,10 @@ export function statusEditor(h){
   </div>`
 }
 function session(h,paper){
-  const state=[h.inspiration?'Есть вдохновение':'Без вдохновения','Истощение '+h.exhaustion,...h.conditions.map(conditionName)]
+  const state=[...(paper?[h.inspiration?'Есть вдохновение':'Без вдохновения']:[]),'Истощение '+h.exhaustion,...h.conditions.map(conditionName)]
   return `<div class="playState between wrapRow">
-    <div>${icon('sparkles',16)} ${esc(state.join(' · '))}<small>Спасброски от смерти · успехи ${h.deathSuccesses}/3 · провалы ${h.deathFails}/3</small></div>
-    ${paper?'':button('playState','Состояния','settings-2','small')}
+    ${paper?'':button('inspire','Вдохновение','sparkles','small','',`aria-pressed="${h.inspiration}"`)+button('playState','Состояния','settings-2','small')}
+    <div>${esc(state.join(' · '))}<small>Спасброски от смерти · успехи ${h.deathSuccesses}/3 · провалы ${h.deathFails}/3</small></div>
   </div>`
 }
 export function purseEditor(h,d){
@@ -315,48 +336,81 @@ function sheetMagic(d){
 }
 export function sheet(h,d,paper=false){
   const prof=d.prof
+  const warnings=notices(h,d)
+  const sections=`${h.blocks.length?'<section><h3>Записи из Long Story Short</h3>'+h.blocks.map(b=>info(b.title,b.text)).join('')+'</section>':''}
+    ${Object.keys({...bio,...physical}).some(k=>h[k])?'<section><h3>Личность</h3>'+Object.entries({...bio,...physical}).filter(([k])=>h[k]).map(([k,v])=>info(v,h[k])).join('')+'</section>':''}`.trim()
   return `<div class="sheet">
-    ${paper?'':title('Лист персонажа',button('print','Печать / PDF','printer','small'))}
-    <div class="profile"><div class="portrait">${portrait(h)}</div><div><h2>${esc(nameOf(h))}</h2>
-      <p>${[link(speciesKey(d.r)),esc(d.r.options?.[h.line]),link('class/'+d.c.id,d.c.name+' '+h.level+' ур.'),d.sub&&link('class/'+d.c.id+'@'+d.sub.name),link('backgrounds/'+d.b.id)].filter(Boolean).join(' · ')}</p>
-      ${info('Бонус владения',sign(d.pb)+' · '+h.experience+' опыта')}</div></div>
-    ${combat(d,h)}
-    <div class="passive">${passiveSkills.map((s,i)=>`<div>${icon(['eye','brain','search'][i],19)}<span>${i?s:'Пассивное Восприятие'}</span><b>${d.passive[i]}</b></div>`).join('')}</div>
-    ${attributes(d)}${session(h,paper)}
-    ${paper?'':button('initiative','Бросить Инициативу','dices','wide small')}
-    ${attacks(d,paper)}
-    ${notices(h,d)}${paper?'':adjustmentPanel(h)}
-    <section><h3>Спасброски</h3><small>✓ Владение спасброском</small>${d.aura?(paper?info('Аура защиты',sign(d.auraBonus)):
-      select('choices.aura','Аура защиты',d.auraBonus?'on':'off',[['on','Активна · +'+d.aura+' ко всем спасброскам'],['off','Неактивна · Недееспособный']])):''}
-    <div class="tabs">${abilities.map((n,i)=>button('saveRoll',(d.saveProfs.includes(i)?'✓ ':'')+short[i]+' '+sign(d.saves[i]),'','small',i)).join('')}</div></section>
-    <section><h3>Навыки</h3><small>● Владение · ◉ Экспертность</small>${skillList(d)}</section>
-    ${counters(h,d,paper)}
-    <section><h3>Владения</h3>${info('Языки',prof.known.join(', '))}${info('Инструменты',prof.toolList.join(', '))}${info('Доспехи',d.armor)}${info('Оружие',d.arms)}
+    <div class="sheetTop" data-part="top">
+      <div class="profile">
+        ${paper?'<div class="portrait">'+portrait(h)+'</div>':'<button class="portrait" data-action="edit" aria-label="Изменить портрет и имя">'+portrait(h)+'</button>'}
+        <div><h2>${paper?esc(nameOf(h)):`<button class="plain hero-name" data-action="edit" title="Изменить имя, портрет и уровень"><span>${esc(nameOf(h))}</span>${icon('pencil',15)}</button>`}</h2>
+          <p>${[link(speciesKey(d.r)),esc(d.r.options?.[h.line]),link('class/'+d.c.id,d.c.name+' '+h.level+' ур.'),d.sub&&link('class/'+d.c.id+'@'+d.sub.name),link('backgrounds/'+d.b.id)].filter(Boolean).join(' · ')}</p>
+          ${info('Бонус владения',sign(d.pb)+' · '+h.experience+' опыта')}
+        </div>
+      </div>
+      ${combat(d,h,!paper)}
+      <div class="passive">${passiveSkills.map((s,i)=>`<div>${icon(['eye','brain','search'][i],19)}<span>${i?s:'Пассивное Восприятие'}</span><b>${d.passive[i]}</b></div>`).join('')}</div>
+    </div>
+    <div class="sheetColumns">
+      <div class="sheetColumn">
+        <section data-part="checks">
+          <h3>Характеристики</h3>${attributes(d)}
+          <div class="between"><h3>Спасброски</h3><small class="saveKey">Владение</small></div>
+          ${d.aura?(paper?info('Аура защиты',sign(d.auraBonus)):
+            select('choices.aura','Аура защиты',d.auraBonus?'on':'off',[['on','Активна · +'+d.aura+' ко всем спасброскам'],['off','Неактивна · Недееспособный']])):''}
+          <div class="tabs">${abilities.map((n,i)=>{
+            const trained=d.saveProfs.includes(i)
+            const description='Спасбросок · '+n+(trained?' · Владение':'')
+            return button('saveRoll',short[i]+' '+sign(d.saves[i]),'',trained?'small trainedSave':'small',i,`title="${description}" aria-description="${description}"`)
+          }).join('')}</div>
+        </section>
+        <section data-part="skills">
+          <div class="between"><h3>Навыки</h3><small>● Владение · ◉ Экспертность</small></div>
+          ${skillList(d)}
+        </section>
+        <section><h3>Владения</h3>${info('Языки',prof.known.join(', '))}${info('Инструменты',prof.toolList.join(', '))}${info('Доспехи',d.armor)}${info('Оружие',d.arms)}
     ${prof.mastery.length?`<div class="info"><strong>Оружейное мастерство</strong> ${prof.mastery.map(equipmentLink).join(', ')}</div>`:''}${d.style?`<div class="info"><strong>Боевой стиль</strong> ${d.activeStyles.map(featLink).join(', ')}</div>`:''}${orderNames[d.c.id]?info('Орден',orderNames[d.c.id][h.order]):''}</section>
-    <section><h3>Снаряжение · ${d.gold} ЗМ</h3><div class="info"><strong>Надето</strong> ${d.worn?equipmentLink(d.worn.name):'Без доспеха'}${d.shield?', '+equipmentLink('Щит'):''}</div>
-    ${packing(h,d)}
-    <div class="between wrapRow">${info('Монеты',coinSummary(d))}${paper?'':button('purse','Управлять','coins','small')}</div>
-    ${info('Настройка на магические предметы',h.attunements.map(a=>(a.checked?'✓ ':'○ ')+a.name).join(', ')||'—')}</section>
-    <section><h3>Вид и происхождение</h3>${info('Размер',d.size)}${d.dark?info('Тёмное зрение',d.dark+' фт.'):''}
+        <section data-part="origin"><h3>Вид и происхождение</h3>${info('Размер',d.size)}${d.dark?info('Тёмное зрение',d.dark+' фт.'):''}
     ${info('Грузоподъёмность',d.carry+' фнт.')}${info('Прыжки с разбега','В высоту '+d.jumpHigh+' фт. · в длину '+d.jumpLong+' фт.')}
     ${lore(d,h)}${d.traits.map((t,i)=>`<div class="info"><strong>${i?'Черта':'Предыстория'}</strong> ${featLink(t)}</div>`).join('')}</section>
-    <section><h3>Классовые умения</h3>${rows(d)}${specialLinks(d)}${classFeatures(d)}${h.notes?info('Особенности',h.notes):''}</section>
-    ${d.magic.sources.length?'<section><h3>Заклинания</h3>'+sheetMagic(d)+'</section>':''}
-    ${h.blocks.length?'<section><h3>Записи из Long Story Short</h3>'+h.blocks.map(b=>info(b.title,b.text)).join('')+'</section>':''}
-    ${Object.keys({...bio,...physical}).some(k=>h[k])?'<section><h3>Личность</h3>'+Object.entries({...bio,...physical}).filter(([k])=>h[k]).map(([k,v])=>info(v,h[k])).join('')+'</section>':''}
+      </div>
+      <div class="sheetDuo">
+        <div class="sheetColumn">
+          ${attacks(d,paper)}
+          ${d.magic.sources.length?'<section data-part="magic">'+title('Заклинания',paper?'':ib('step','pencil','Изменить заклинания',5),'h3')+sheetMagic(d)+'</section>':''}
+          <section data-part="features">${title('Классовые умения',paper?'':ib('step','pencil','Изменить класс',1),'h3')}${rows(d)}${specialLinks(d)}${classFeatures(d)}${h.notes?info('Особенности',h.notes):''}</section>
+        </div>
+        <div class="sheetColumn">
+          ${counters(h,d,paper)}
+          <section class="conditions">${session(h,paper)}</section>
+          ${warnings?'<section class="notices">'+warnings+'</section>':''}
+          ${paper?'':adjustmentPanel(h)}
+          <section data-part="inventory"><div class="between"><h3>Снаряжение</h3>${paper?d.gold+' ЗМ':button('purse',d.gold+' ЗМ','coins','small')}</div><div class="info"><strong>Надето</strong> ${d.worn?equipmentLink(d.worn.name):'Без доспеха'}${d.shield?', '+equipmentLink('Щит'):''}</div>
+            ${packing(h,d)}
+            ${info('Монеты',coinSummary(d))}
+            ${info('Настройка на магические предметы',h.attunements.map(a=>(a.checked?'✓ ':'○ ')+a.name).join(', ')||'—')}
+          </section>
+          <div data-part="notes">
+            ${sections||paper?sections:'<section><h3>Заметки</h3><p>Здесь появятся сведения о личности и истории героя.</p></section>'}
+            ${paper?'':button('step','Изменить личность','feather','small',7)}
+          </div>
+        </div>
+      </div>
+    </div>
   </div>`
 }
 export function editor(h,d,ui){
   const i=ui.step
-  return [raceStep,classStep,bgStep,statsStep,profStep,spellStep,gearStep,personalStep,sheet][i](h,d,i===8?false:ui)+
-    `<div class="between bottom">${i?button('step','Назад','arrow-left','',i-1):button('import','Импорт JSON','upload','plain')}${i===8?button('export','Экспорт','download','primary'):button('step','Далее · '+steps[i+1],'arrow-right','primary next',i+1)}</div>`
+  if(i===8)return sheet(h,d)
+  return [raceStep,classStep,bgStep,statsStep,profStep,spellStep,gearStep,personalStep][i](h,d,ui)+
+    `<div class="between bottom">${i?button('step','Назад','arrow-left','',i-1):button('import','Импорт JSON','upload','plain')}${button('step','Далее · '+steps[i+1],'arrow-right','primary next',i+1)}</div>`
 }
 export function library(heroes,current,android=false){
-  return `<p>${android?'Герои хранятся в приложении. Для переноса из браузера используйте экспорт JSON.':'Герои сохраняются в этом браузере.'} Импорт принимает JSON Кузницы и LongStoryShort до 5 МБ.</p>
+  return `<p>${android?'Герои хранятся на устройстве.':'Герои хранятся в этом браузере.'} Имя открывает лист, карандаш — конструктор.</p>
     <div class="row wrapRow">${button('import','Импорт JSON','upload')}${button('new','Новый герой','plus','primary')}</div>
     ${heroes.map(([id,h])=>`<div class="libraryItem">
     <button class="plain" data-action="load" data-value="${id}"><div class="portrait">${portrait(h)}</div><span>${esc(nameOf(h))} ${id===current?icon('check'):''}<small>${species[h.race].name} · ${classes[h.job].name} · ${h.level} ур.</small></span></button>
-    ${ib('copy','copy','Создать копию',id)}${ib('delete','trash-2','Удалить',id)}</div>`).join('')}`
+    ${ib('buildHero','pencil','Открыть в конструкторе',id)}${ib('copy','copy','Создать копию',id)}${ib('delete','trash-2','Удалить',id)}</div>`).join('')}`
 }
 export function reference(){
   return `<div class="row guideBar">
@@ -392,11 +446,11 @@ function cover(type){
   const pos=sectionOrder.indexOf(type)
   return `<span class="cover" aria-hidden="true" style="--x:${pos%4*100/3}%;--y:${pos<4?0:100}%"></span>`
 }
-export function referenceHome(recent){
+export function referenceHome(recent,saved=new Set()){
   return `<div class="sectionGrid">${sectionOrder.map(i=>`<button data-action="refType" data-value="${i}">
     ${cover(i)}<span>${sections[i]}<small>${articleCount(sectionCounts[i])}</small></span>${icon('chevron-right')}
   </button>`).join('')}</div>
-  <div id="recent">${recentArticles(recent)}</div>`
+  <div id="favorites">${favoriteArticles(saved)}</div><div id="recent">${recentArticles(recent)}</div>`
 }
 const schoolIcons={
   Воплощение:['flame','#ffa379'],Призыв:['orbit','#bda2ff'],Очарование:['heart','#ff99b8'],
@@ -413,9 +467,10 @@ function thumb(e){
     e.type===4?sprite(species.findIndex(r=>speciesKey(r)===e.key)):cover(e.type)
   return `<span class="thumb">${art}</span>`
 }
-export function recentArticles(keys){
+export const favoriteArticles=saved=>recentArticles([...saved].reverse().slice(0,3),'Закладки','bookmark')
+export function recentArticles(keys,title='Недавно открывали',ico='clock'){
   if(!keys.length)return ''
-  return `<h3>${icon('clock',16)} Недавно открывали</h3><div>${keys.map(key=>{
+  return `<h3>${icon(ico,16)} ${esc(title)}</h3><div>${keys.map(key=>{
     const e=book.get(key)
     return `<button class="plain" data-action="read" data-value="${esc(key)}" aria-haspopup="dialog">
       ${thumb(e)}<span>${esc(e.name)}<small>${sections[e.type]}</small></span></button>`
@@ -468,6 +523,10 @@ function paragraphs(text){
     else result+='<p>'+esc(line).replace(/^([^.!?]{2,45}\. )/,'<strong>$1</strong>')+'</p>'
   }
   return result
+}
+export function previewArticle(key){
+  const e=book.get(key)
+  return `<strong>${esc(e.name)}</strong><small>${esc(e.detail)}</small><p>${esc(e.brief)}</p>`
 }
 export function article(key,back=false,saved=false){
   const e=book.get(key)
