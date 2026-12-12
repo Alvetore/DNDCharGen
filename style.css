@@ -349,6 +349,36 @@ dialog h2{font-size:22px}
   .modalFoot{position:static}
   .libraryActions{position:static}
 }
+/* Portrait framing */
+#crop{--inset:16px;width:min(470px,96vw);max-width:100vw;max-height:98dvh;border-color:#404c60}
+.cropLayout{display:grid;grid-template-columns:minmax(0,1fr);padding:var(--inset);gap:12px}
+.cropStage{display:grid;place-items:center;grid-template-columns:minmax(0,1fr);background:#0b0f18;border-radius:10px;overflow:hidden;touch-action:none;user-select:none;outline-offset:2px}
+.cropImage{position:relative;max-width:100%;overflow:hidden;background:#151b27;cursor:crosshair}
+.cropImage canvas{display:block;max-width:100%;max-height:clamp(150px,calc(98dvh - 294px),400px)}
+.cropRing{position:absolute;border-radius:50%;box-shadow:0 0 0 100vmax #04091499,inset 0 0 0 2px var(--gold),inset 0 0 0 3px #0006;cursor:grab}
+.cropStage:active,.cropStage:active .cropRing{cursor:grabbing}
+.cropOptions{display:grid;align-content:center;gap:14px;min-width:0}
+#cropHint{text-align:center;color:var(--sub);font-size:13px;line-height:1.4;margin:0}
+.cropAdjust{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:20px;padding:4px 5px}
+.cropAdjust .portrait{width:76px;height:76px}
+.cropAdjust output{color:var(--gold);font-variant-numeric:tabular-nums;font-weight:700}
+#cropZoom{display:block;margin:0;accent-color:var(--gold);cursor:pointer;padding:0}
+.cropActions{border-top:1px solid var(--line);padding-top:12px;gap:8px}
+.cropActions .plain{margin-right:auto;min-height:42px;color:var(--sub);font-size:13px}
+.cropActions button{padding-inline:12px}
+@media(max-width:395px),(max-height:540px){
+  #crop{--inset:11px;width:min(470px,100vw)}
+  .cropImage canvas{max-height:clamp(150px,calc(98dvh - 260px),400px)}
+  .cropOptions{gap:10px}
+  .cropAdjust{gap:15px}
+  .cropAdjust .portrait{width:64px;height:64px}
+  .cropActions button{font-size:13px;gap:5px;padding-inline:8px}
+}
+@media(max-height:540px) and (min-width:520px){
+  #crop{width:min(720px,98vw)}
+  .cropLayout{grid-template-columns:minmax(0,1fr) minmax(268px,44%)}
+  .cropImage canvas{max-height:calc(98dvh - 85px)}
+}
 /* Offline reference */
 body:has(dialog[open]){overflow:hidden}
 #guide{

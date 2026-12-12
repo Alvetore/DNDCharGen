@@ -242,6 +242,24 @@ function gearStep(h,d,ui){
     `<div class="scrollList" id="results">${shopRows(d,ui)}</div>`+
     textField(h,'extra','Личные вещи и покупки вне лавки','Семейная реликвия, карта…',true)
 }
+export function portraitCrop(){
+  return `<div class="between modalBar"><h2 id="cropTitle">Область портрета</h2>${ib('cancelCrop','x','Закрыть без сохранения')}</div>
+    <div class="cropLayout">
+      <div class="cropStage" tabindex="0" role="group" aria-label="Область портрета. Перемещайте круг стрелками" aria-describedby="cropHint">
+        <div class="cropImage"><canvas aria-hidden="true"></canvas><div class="cropRing"></div></div>
+      </div>
+      <div class="cropOptions">
+        <p id="cropHint">Нажмите на фото или перетащите круг.</p>
+        <div class="cropAdjust">
+          <canvas class="portrait" width="360" height="360" role="img" aria-label="Портрет на листе"></canvas>
+          <div><div class="between"><label for="cropZoom">Масштаб</label><output for="cropZoom"></output></div>
+            <input id="cropZoom" type="range" min="100" max="600" value="100">
+          </div>
+        </div>
+        <div class="row cropActions">${button('resetCrop','Сбросить','','plain')}${button('cancelCrop','Отмена')}${button('saveCrop','Сохранить','check','primary')}</div>
+      </div>
+    </div>`
+}
 export function editHero(h){
   return `<div class="editHero"><div class="portrait">${portrait(h)}</div><div>${button('portrait','Загрузить портрет','image-plus','small')}${h.portrait?button('resetPortrait','Вернуть исходный','','plain'):''}</div></div>`+
     fieldset(textField(h,'name','Имя персонажа','Без имени')+ib('rename','dices','Случайное имя'),'nameField')+levelControl(h)

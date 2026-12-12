@@ -13,7 +13,7 @@ def webAssets = tasks.register('bundleForge', Sync) {
     from('..') {
         include 'index.html', 'style.css', 'assets/*'
         include 'app.js', 'book.js', 'book-data.js', 'catalog.js', 'lss.js',
-                'lss-cards.js', 'rules.js', 'species.js', 'views.js'
+                'lss-cards.js', 'portrait.js', 'rules.js', 'species.js', 'views.js'
     }
     into layout.buildDirectory.dir('generated/forge')
 }
@@ -26,8 +26,8 @@ android {
         applicationId = 'io.github.alvetore.dndchargen'
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
-        versionName = '1.6.0'
+        versionCode = 13
+        versionName = '1.7.0'
     }
 
     compileOptions {

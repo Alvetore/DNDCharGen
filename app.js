@@ -2,12 +2,14 @@ import {classes, backgrounds, equipment} from './catalog.js'
 import {createHero, calculate, readHero, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, shopPrice, d20Test, damageRoll, coinLabels, coinValue, proficiencyOptions, skillLabel, setHitPoints, changeHitPoints} from './rules.js'
 import * as view from './views.js'
 import {importFile, toLss} from './lss.js'
+import {cropPortrait} from './portrait.js'
 import {book, ALL, SAVED, findEntries} from './book.js'
 
 const $=id=>document.getElementById(id)
 const {icon, button, ib, esc, nameOf}=view
 const android=location.origin==='https://appassets.androidplatform.net'&&window.ForgeAndroid
 const modal=$('modal')
+const crop=$('crop')
 const guide=$('guide')
 const reader=$('reader')
 const prefix='forge24.v1.'
@@ -59,7 +61,7 @@ document.addEventListener('scroll',hidePreview,true)
 document.addEventListener('pointerdown',hidePreview)
 document.addEventListener('keydown',e=>{
   hidePreview()
-  if(e.key!=='/'||e.ctrlKey||e.altKey||e.metaKey||e.isComposing||e.target.matches('input,textarea,select,[contenteditable]')||modal.open||reader.open)return
+  if(e.key!=='/'||e.ctrlKey||e.altKey||e.metaKey||e.isComposing||e.target.matches('input,textarea,select,[contenteditable]')||modal.open||reader.open||crop.open)return
   e.preventDefault()
   if(!guide.open)$('nav').querySelector('[data-action=reference]').click()
   $('refQuery').focus()
@@ -471,6 +473,8 @@ document.addEventListener('click',e=>{
       return
     }
     case 'portrait':return $('portrait').click()
+    case 'cancelCrop':return crop.close()
+    case 'saveCrop':return crop.close('save')
     case 'resetPortrait':h.portrait='';break
     case 'rename':h.name=randomName();break
     case 'level':h.level=clamp(h.level+i,1,20);break
@@ -667,21 +671,30 @@ $('import').onchange=async e=>{
   }catch{show('Не удалось импортировать','<p>Выберите доступный для чтения файл JSON размером до 5 МБ.</p>')}
 }
 $('portrait').onchange=async e=>{
-  const file=e.target.files[0], owner=current
+  const file=e.target.files[0], owner=h, inModal=modal.open
   e.target.value=''
-  if(!file)return
+  const upload=(inModal?modal:$('editor')).querySelector('[data-action=portrait]')
+  if(!file||!upload||upload.disabled||crop.open)return
+  const active=()=>owner===h&&inModal===modal.open&&upload.isConnected
+  upload.disabled=true
+  let bitmap
   try{
     if(file.size>12000000||!['image/png','image/jpeg','image/webp'].includes(file.type)) throw Error()
-    const bitmap=await createImageBitmap(file)
-    const canvas=document.createElement('canvas'),side=Math.min(bitmap.width,bitmap.height)
-    canvas.height=canvas.width=360
-    canvas.getContext('2d').drawImage(bitmap,(bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,360,360)
-    bitmap.close()
-    if(current!==owner)return
-    h.portrait=canvas.toDataURL('image/jpeg',.9)
+    bitmap=await createImageBitmap(file)
+    if(!active()||crop.open)return
+    crop.innerHTML=view.portraitCrop()
+    const portrait=await cropPortrait(crop,bitmap).finally(()=>crop.replaceChildren())
+    if(!portrait||!active())return
+    h.portrait=portrait
     render()
-    if(modal.open)showEdit()
-  }catch{show('Ошибка портрета','Выберите PNG, JPEG или WebP до 12 МБ.')}
+    if(inModal)showEdit()
+  }catch{
+    if(active())show('Ошибка портрета','Выберите PNG, JPEG или WebP до 12 МБ.')
+  }finally{
+    bitmap?.close()
+    upload.disabled=false
+    if(active())upload.focus({preventScroll:true})
+  }
 }
 function preparePaper(){$('paper').innerHTML=view.sheet(h,d,true)}
 window.addEventListener('beforeprint',preparePaper)
@@ -719,7 +732,8 @@ async function prepareOffline(){
 if(android){
   $('offline').innerHTML=icon('check',15)+'Работает без интернета'
   window.forgeBack=()=>{
-    if(reader.open){
+    if(crop.open)crop.close()
+    else if(reader.open){
       const previous=trail.pop()
       if(previous)readArticle(previous.key,previous)
       else reader.close()

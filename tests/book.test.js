@@ -223,6 +223,7 @@ test('offline cache covers local assets, serves bookmarks and leaves other sites
     return response
   }
   assert.equal(await get(scope+'index.html?from=bookmark'),'index.html')
+  assert.equal(await get(scope+'portrait.js'),'portrait.js')
   assert.equal(await get(scope+'book-data.js'),'book-data.js')
   assert.equal(get(scope+'unknown.json'),undefined)
   assert.equal(get('https://next.dnd.su/'),undefined)
