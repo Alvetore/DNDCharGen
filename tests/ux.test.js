@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {book} from '../book.js'
 import {classes} from '../catalog.js'
 import {calculate,createHero} from '../rules.js'
-import {editor,esc,library,previewArticle,referenceHome,sheet,sheetNav} from '../views.js'
+import {editor,esc,library,previewArticle,referenceHome,sheet,sheetNav,statusEditor,diceControls,importSummary} from '../views.js'
 
 test('every sheet shortcut has a destination, including for non-casters',()=>{
   for(const id of ['wizard','fighter']){
@@ -41,9 +41,25 @@ test('the library opens each hero directly in either mode',()=>{
   }
 })
 
+test('play dialogs show all dice, conditions and proficiency data directly',()=>{
+  const dice=diceControls(3,-2)
+  assert.deepEqual([...dice.matchAll(/data-action="roll"[^>]+data-value="(\d+)"/g)].map(m=>Number(m[1])),[4,6,8,10,12,20,100])
+  assert.match(dice,/id="count"[^>]*value="3"/)
+  assert.match(dice,/id="mod"[^>]*value="-2"/)
+  const h={...createHero(),conditions:['blinded','<img>'],adjustments:{known:['Общий','Тайный'],toolList:['Лира']}}
+  const status=statusEditor(h)
+  assert.match(status,/data-value="blinded" aria-pressed="true"/)
+  assert.doesNotMatch(status,/<img>|<details/)
+  assert.equal(status.match(/data-action="condition"/g).length,15)
+  assert.equal(status.match(/data-action="death"/g).length,8)
+  assert.match(importSummary(h,calculate(h)),/Языки.*Общий, Тайный.*Инструменты.*Лира.*Снаряжение/s)
+})
+
 test('the guide home shows the newest three bookmarks and recents with offline previews',()=>{
   const saved=new Set(['class/wizard','class/fighter','class/rogue','class/paladin'])
   const recent=['spells/10514-fireball']
+  assert.match(previewArticle(recent[0]),/Действие · 150 футов · Мгновенная/)
+  assert.match(previewArticle('equipment/4-dagger'),/1к4, Колющий · Быстрое/)
   const html=referenceHome(recent,saved)
   const links=[...html.matchAll(/data-action="read" data-value="([^"]+)"/g)].map(m=>m[1])
   assert.deepEqual(links,['class/paladin','class/rogue','class/fighter',...recent])

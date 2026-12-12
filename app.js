@@ -74,20 +74,47 @@ reader.addEventListener('close',()=>{
     if(focused) [...group.querySelectorAll('button')].find(b=>b.dataset.value===focused)?.focus({preventScroll:true})
   }
 })
+const readerPanes=()=>[...reader.querySelectorAll('.readerPages,.readerBody,.related,.tableScroll')]
 function readArticle(key,previous){
   recent=[key,...recent.filter(k=>k!==key)].slice(0,3)
   try{localStorage.setItem(prefix+'recent',JSON.stringify(recent))}catch{}
   if(reader.open&&!previous){
-    trail.push({key:reader.dataset.key,scroll:reader.scrollTop,expanded:reader.querySelector('details').open,child:key})
+    const scroll=readerPanes().map(el=>[el.scrollLeft,el.scrollTop])
+    trail.push({key:reader.dataset.key,scroll,expanded:reader.querySelector('details')?.open,child:key})
   }
   reader.dataset.key=key
-  reader.innerHTML=view.article(key,trail.length>0,saved.has(key))
+  reader.innerHTML=view.article(key,trail.length>0,saved.has(key),key==='class/'+d.c.id?h.level:undefined)
   if(!reader.open)reader.showModal()
-  reader.querySelector('details').open=!!previous?.expanded
+  if(previous?.expanded===false)reader.querySelector('details').open=false
+  const jump=reader.querySelector('[data-action=readRelated]')
+  if(jump){
+    const pages=reader.querySelector('.readerPages')
+    const links=pages.querySelector('.related')
+    const label=jump.textContent
+    // At narrow widths the list follows the text in the same scroll pane.
+    pages.onscroll=()=>{
+      const end=pages.scrollHeight-pages.clientHeight
+      const atList=pages.scrollTop>0&&(pages.scrollTop>=end-1||links.getBoundingClientRect().top<=pages.getBoundingClientRect().top+1)
+      const action=atList?'readStart':'readRelated'
+      if(action===jump.dataset.action)return
+      jump.dataset.action=action
+      const title=atList?'К описанию':label
+      jump.querySelector('span').textContent=title
+      jump.setAttribute('aria-label',title)
+    }
+  }
   const child=previous&&[...reader.querySelectorAll('.related button')].find(el=>el.dataset.value===previous.child)
   const focus=child||$('articleName')
   focus.focus({preventScroll:true})
-  reader.scrollTop=previous?.scroll||0
+  if(previous)readerPanes().forEach((el,i)=>el.scrollTo(...previous.scroll[i]))
+  else{
+    const row=reader.querySelector('tr[aria-current]')
+    if(row){
+      const pane=row.closest('.tableScroll')
+      if(row.getBoundingClientRect().bottom>pane.getBoundingClientRect().bottom)
+        pane.scrollTop=row.getBoundingClientRect().top-pane.getBoundingClientRect().top-pane.clientHeight/2
+    }
+  }
 }
 let refType=ALL
 const batch=48
@@ -255,11 +282,10 @@ function jumpToPart(key){
   if(key==='top')window.scrollTo(0,0)
   else part.scrollIntoView({block:'start'})
 }
-function show(title,body,wide=false){
-  modal.className=wide?'big':''
-  modal.innerHTML=`<div class="between"><h2 id="modalName">${esc(title)}</h2>${ib('close','x','Закрыть')}</div>${body}`
+function show(title,body){
+  modal.innerHTML=`<div class="between modalBar"><h2 id="modalName">${esc(title)}</h2>${ib('close','x','Закрыть')}</div><div class="modalBody">${body}</div>`
   if(!modal.open) modal.showModal()
-  modal.scrollTop=0
+  else modal.querySelector('[data-action=close]').focus({preventScroll:true})
 }
 function download(lss=false){
   const json=JSON.stringify(lss?toLss(h):h,null,2)
@@ -275,9 +301,9 @@ function download(lss=false){
 }
 function showExport(){
   show('Экспорт героя',`<p>${esc(nameOf(h))} · ${d.c.name} · ${h.level} ур.</p>
-    ${button('lss','JSON для LongStoryShort','download','primary wide')}
+    <div class="exportGrid">${button('lss','JSON для LongStoryShort','download','primary')}
+      ${button('download','JSON Кузницы героев','file-json')}${button('print','Печать / Сохранить в PDF','printer')}${button('json','Посмотреть JSON Кузницы','file-text')}</div>
     <p>В разделе <a href="https://longstoryshort.app/characters/list/" target="_blank" rel="noopener noreferrer">Мои персонажи ${icon('external-link',14)}</a> нажмите «.json» → «Загрузить .json» и выберите скачанный файл.</p>
-    <div class="stack">${button('download','JSON Кузницы героев','file-json')}${button('print','Печать / Сохранить в PDF','printer')}${button('json','Посмотреть JSON Кузницы','file-text')}</div>
     <p>Заклинания без карточек LSS попадут в лист текстом. Оба файла содержат заметки и загруженный портрет. Для резервной копии используйте JSON Кузницы.</p>`)
 }
 function roll(label,sides,modifier,count,test){
@@ -285,10 +311,16 @@ function roll(label,sides,modifier,count,test){
   const values=check?check.rolls:Array.from({length:count},()=>dice(sides))
   const bonus=check?check.modifier:modifier
   const result=check?check.total:values.reduce((a,b)=>a+b,modifier)
-  show(label,`<div class="diceResult"><b>${result}</b>${values.length}к${sides} ${bonus?sign(bonus):''} · ${values.join(check?' / ':' + ')}</div>
-    ${check?check.notes.map(note=>`<p>${esc(note)}</p>`).join(''):''}
-    ${button('reroll','Бросить ещё','dices','primary wide')}${button('dice','Другие кости','','plain wide')}`)
-  $('modal').querySelector('[data-action=reroll]').onclick=()=>roll(label,sides,modifier,count,test)
+  const attack=test?.kind==='attack'?d.attacks[test.key]:test?.kind==='cantrip'?d.cantrips[test.key]:null
+  const damage=attack&&damageRoll(attack.damage)
+  show(label,`<div class="diceResult row" role="status"><b>${result}</b><div>${values.length}к${sides} ${bonus?sign(bonus):''} · ${values.join(check?' / ':' + ')}
+    ${check?.notes.length?`<small>${esc(check.notes.join(' · '))}</small>`:''}</div></div>
+    <div class="rollActions row">${button('reroll','Бросить ещё','dices','primary')}
+    ${damage?button(test.kind==='attack'?'damageRoll':'spellDamage','Урон · '+attack.damage,'dice-5','',test.key):''}</div>
+    <h4>Другие кости</h4>${test?view.diceControls():view.diceControls(count,clamp(modifier,-99,99))}`)
+  const reroll=modal.querySelector('[data-action=reroll]')
+  reroll.onclick=()=>roll(label,sides,modifier,count,test)
+  reroll.focus({preventScroll:true})
 }
 function activeGroup(){
   return d.magic.groups.find(g=>g.key===ui.group)||d.magic.groups[0]
@@ -360,6 +392,14 @@ document.addEventListener('click',e=>{
   const dialog=modal.open
   switch(action){
     case 'read':return readArticle(v)
+    case 'readStart':
+      reader.querySelector('.readerPages').scrollTop=0
+      return $('articleName').focus({preventScroll:true})
+    case 'readRelated':{
+      const links=reader.querySelector('.related')
+      links.scrollIntoView({block:'start'})
+      return links.querySelector('button').focus({preventScroll:true})
+    }
     case 'closeReader':return reader.close()
     case 'readBack':{
       const previous=trail.pop()
@@ -460,7 +500,7 @@ document.addEventListener('click',e=>{
       return roll(label[action],20,0,1,{kind:action,key:action==='skill'?v:i})
     }
     case 'dice':
-      return show('Бросок костей',`<div class="fields"><label class="field">Количество<input id="count" type="number" min="1" max="50" value="1"></label><label class="field">Модификатор<input id="mod" type="number" min="-99" max="99" value="0"></label></div><div class="tabs">${[4,6,8,10,12,20,100].map(n=>button('roll','к'+n,'',n===20?'primary':'',n)).join('')}</div>`)
+      return show('Бросок костей',view.diceControls())
     case 'roll':return roll('Бросок костей',i,clamp($('mod').value,-99,99),clamp($('count').value,1,50))
     case 'export':return showExport()
     case 'lss':download(true);return modal.close()
@@ -591,7 +631,7 @@ function previewImport(resolved){
       ${view.importSummary(pendingHero,hero)}
       ${result.warnings.map(w=>`<p class="warning">${esc(w)}</p>`).join('')}
       <p>Создадим отдельную копию. Текущий герой останется в библиотеке.</p>
-      ${button('confirmImport','Добавить героя','plus','primary wide')}${button('close','Отмена','','plain wide')}`)
+      <div class="modalFoot row">${button('confirmImport','Добавить героя','plus','primary')}${button('close','Отмена','','plain')}</div>`)
   }catch(err){
     pendingFile=''
     pendingHero=null

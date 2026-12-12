@@ -297,18 +297,24 @@ function attacks(d,paper){
   </section>`
 }
 const conditionName=k=>Object.hasOwn(conditions,k)?conditions[k]:k
+export function diceControls(count=1,modifier=0){
+  return `<div class="fields">
+    <label class="field">Количество<input id="count" type="number" min="1" max="50" value="${count}"></label>
+    <label class="field">Модификатор<input id="mod" type="number" min="-99" max="99" value="${modifier}"></label>
+    </div><div class="diceTypes">${[4,6,8,10,12,20,100].map(n=>button('roll','к'+n,'',n===20?'primary':'',n)).join('')}</div>`
+}
 export function statusEditor(h){
   const marks=(key,title)=>`<div class="between"><strong>${title}</strong><div class="row">${[0,1,2,3].map(n=>button('death',String(n),'','small',key+'.'+n,`aria-pressed="${h[key]===n}"`)).join('')}</div></div>`
-  return `<div class="stack">
+  return `<div class="statusGrid"><div class="stack">
     ${button('inspire','Героическое вдохновение','sparkles','','',`aria-pressed="${h.inspiration}"`)}
     <div class="fields">
     <label class="field">Опыт<input type="number" data-number data-key="experience" min="0" max="999999999" value="${h.experience}"></label>
     ${select('exhaustion','Истощение',h.exhaustion,[[0,'Нет'],1,2,3,4,5,[6,'6 · смерть']],true)}</div>
     <h4>Спасброски от смерти</h4>${marks('deathSuccesses','Успехи')}${marks('deathFails','Провалы')}
-    <h4>Состояния</h4><div class="tabs">${[...new Set([...Object.keys(conditions),...h.conditions])].map(k=>button('condition',conditionName(k),'','small',k,`aria-pressed="${h.conditions.includes(k)}"`)).join('')}</div>
-    <small>Состояния отмечаются вручную. Истощение снижает скорость и результаты тестов к20.</small>
-    ${button('close','Готово','check','primary')}
-  </div>`
+    </div><div class="stack"><h4>Состояния</h4>
+    <div class="conditionGrid">${[...new Set([...Object.keys(conditions),...h.conditions])].map(k=>button('condition',conditionName(k),'','small',k,`aria-pressed="${h.conditions.includes(k)}"`)).join('')}</div>
+    </div></div><div class="modalFoot row"><small>Отмечайте состояния вручную. За уровень истощения −2 к тестам к20 и −5 футов скорости.</small>
+    ${button('close','Готово','check','primary')}</div>`
 }
 function session(h,paper){
   const state=[...(paper?[h.inspiration?'Есть вдохновение':'Без вдохновения']:[]),'Истощение '+h.exhaustion,...h.conditions.map(conditionName)]
@@ -321,7 +327,7 @@ export function purseEditor(h,d){
   return `<form id="purse"><div class="moneyFields">${Object.entries(coinLabels).map(([k,n])=>`<label class="field">${n}<input name="${k}" type="number" min="0" max="9999999" required value="${Math.max(0,d.coins[k])}"></label>`).join('')}</div>
     <h4>Настройка на магические предметы</h4>
     ${Array.from({length:Math.max(3,h.attunements.length)},(_,i)=>`<div class="row attune"><input type="checkbox" name="active${i}" aria-label="Настроен · ${i+1}" ${h.attunements[i]?.checked?'checked':''}><input aria-label="Предмет ${i+1}" name="item" maxlength="250" placeholder="Предмет ${i+1}" value="${esc(h.attunements[i]?.name)}"></div>`).join('')}
-    <div id="purseError" role="alert"></div><button class="wide primary" type="submit">${icon('check')} Сохранить</button></form>`
+    <div class="modalFoot"><div id="purseError" role="alert"></div><button class="wide primary" type="submit">${icon('check')} Сохранить</button></div></form>`
 }
 export const coinSummary=d=>Object.entries(coinLabels).map(([k,n])=>d.coins[k]+' '+n).join(' · ')
 const packing=(h,d)=>(h.gear===-1?(d.pack?packInfo('Свой набор',d.pack):''):packContents(d.pack)?packInfo('Класс',packContents(d.pack)):'')+
@@ -330,9 +336,10 @@ const packing=(h,d)=>(h.gear===-1?(d.pack?packInfo('Свой набор',d.pack)
   (h.extra?info('Личные вещи',h.extra):'')
 export function importSummary(h,d){
   return `<div class="importSummary"><div class="previewScores">${short.map((k,i)=>`<span>${k}<b>${d.scores[i]}</b></span>`).join('')}</div>
-    ${info('Снаряжение',[h.gear===-1?d.pack:packContents(d.pack),packContents(d.bgPack),...h.cart.map(i=>equipment[i].name),h.extra].filter(Boolean).join(', ')||'—')}
     ${info('Атаки',d.attacks.map(a=>a.name+' '+sign(a.attack-2*d.exhaustion)+' · '+a.damage).join(', ')||'—')}
     ${d.prof.mastery.length?info('Оружейное мастерство',d.prof.mastery.join(', ')):''}
+    ${info('Языки',d.prof.known.join(', ')||'—')}${info('Инструменты',d.prof.toolList.join(', ')||'—')}
+    ${info('Снаряжение',[h.gear===-1?d.pack:packContents(d.pack),packContents(d.bgPack),...h.cart.map(i=>equipment[i].name),h.extra].filter(Boolean).join(', ')||'—')}
     ${d.exhaustion?info('Истощение',d.exhaustion+' · учтён штраф −'+2*d.exhaustion+' к броскам атаки'):''}</div>`
 }
 function spellLine(s){
@@ -420,8 +427,8 @@ export function editor(h,d,ui){
     `<div class="between bottom">${i?button('step','Назад','arrow-left','',i-1):button('import','Импорт JSON','upload','plain')}${button('step','Далее · '+steps[i+1],'arrow-right','primary next',i+1)}</div>`
 }
 export function library(heroes,current,android=false){
-  return `<p>${android?'Герои хранятся на устройстве.':'Герои хранятся в этом браузере.'} Имя открывает лист, карандаш — конструктор.</p>
-    <div class="row wrapRow">${button('import','Импорт JSON','upload')}${button('new','Новый герой','plus','primary')}</div>
+  return `<div class="row libraryActions">${button('import','Импорт JSON','upload')}${button('new','Новый герой','plus','primary')}</div>
+    <p>${android?'На устройстве':'В этом браузере'} · ${heroes.length}. Имя открывает лист, карандаш — конструктор.</p>
     ${heroes.map(([id,h])=>`<div class="libraryItem">
     <button class="plain" data-action="load" data-value="${id}"><div class="portrait">${portrait(h)}</div><span>${esc(nameOf(h))} ${id===current?icon('check'):''}<small>${species[h.race].name} · ${classes[h.job].name} · ${h.level} ур.</small></span></button>
     ${ib('buildHero','pencil','Открыть в конструкторе',id)}${ib('copy','copy','Создать копию',id)}${ib('delete','trash-2','Удалить',id)}</div>`).join('')}`
@@ -494,11 +501,11 @@ export const bookmarkTitle=(e,saved)=>(saved?'Убрать из закладок
 function bookmark(e,saved){
   return ib('bookmark','bookmark',bookmarkTitle(e,saved),e.key,`aria-pressed="${saved}"`)
 }
+const shortCasting=e=>e.fields['Сотворение'].length>26?e.spell.info.split(' · ')[0]:e.fields['Сотворение']
 export function referenceRows(entries,saved){
   return entries.map(e=>{
     const s=e.spell
-    const casting=s&&e.fields['Сотворение']
-    const detail=s?[s.level?s.level+' ур.':'Заговор',s.school,casting.length>26?s.info.split(' · ')[0]:casting].join(' · '):
+    const detail=s?[s.level?s.level+' ур.':'Заговор',s.school,shortCasting(e)].join(' · '):
       e.category?categories[e.category]+' · '+e.detail:e.detail
     return `<div class="refRow row">
       <button class="plain" data-action="read" data-value="${esc(e.key)}" aria-haspopup="dialog">
@@ -515,20 +522,27 @@ export function noResults(type,query,emptySaved){
     <p>Попробуйте другое название${type===ALL?'':' или измените фильтры'}.</p>
     ${type!==ALL&&query?button('refType','Искать во всех разделах','search','',ALL):button('refReset','Сбросить поиск','rotate-ccw')}</div>`
 }
-function paragraphs(text){
+function paragraphs(text,level){
   const lines=text.split('\n')
   let result=''
   for(let i=0;i<lines.length;i++){
     const line=lines[i]
     if(line.includes('\t')){
-      let rows=''
-      const start=i
+      const headings=line.split('\t')
+      const progression=headings[0]==='Ур.'
+      const slots=headings.indexOf('Ячейки 1')
+      const labels=slots<0?headings:headings.slice(0,slots)
+      const head=labels.map(s=>`<th scope="col"${slots<0?'':' rowspan="2"'}>${esc(s)}</th>`).join('')
+      const spellSlots=slots<0?'':`<th colspan="${headings.length-slots}" scope="colgroup">Ячейки заклинаний</th></tr><tr>${headings.slice(slots).map(s=>'<th scope="col">'+esc(s.slice(7))+'</th>').join('')}`
+      let rows=`<thead><tr>${head}${spellSlots}</tr></thead>`
+      i++
       for(;i<lines.length&&lines[i].includes('\t');i++){
-        const cell=start===i?'th':'td'
-        rows+='<tr>'+lines[i].split('\t').map(s=>`<${cell}>${esc(s)}</${cell}>`).join('')+'</tr>'
+        const cells=lines[i].split('\t')
+        const current=progression&&Number(cells[0])===level
+        rows+=`<tr${current?' aria-current="true"':''}>`+cells.map(s=>`<td>${esc(s)}</td>`).join('')+'</tr>'
       }
       i--
-      result+='<div class="tableScroll" tabindex="0" role="region" aria-label="Таблица правил"><table>'+rows+'</table></div>'
+      result+=`<div class="tableScroll" tabindex="0" role="region" aria-label="Таблица правил"><table${progression?' class="progression"':''}>${rows}</table></div>`
     }else if(line.startsWith('• ')){
       const list=[line]
       while(lines[i+1]?.startsWith('• '))list.push(lines[++i])
@@ -540,25 +554,52 @@ function paragraphs(text){
 }
 export function previewArticle(key){
   const e=book.get(key)
-  return `<strong>${esc(e.name)}</strong><small>${esc(e.detail)}</small><p>${esc(e.brief)}</p>`
+  const quick=e.spell?[shortCasting(e),e.fields['Дистанция'],e.fields['Длительность']]:
+    [e.fields['Урон'],e.fields['Мастерство'],e.fields['Класс защиты']].filter(Boolean)
+  return `<strong>${esc(e.name)}</strong><small>${esc(e.detail)}</small>${quick.length?' <div>'+esc(quick.join(' · '))+'</div>':''}<p>${esc(e.brief)}</p>`
 }
-export function article(key,back=false,saved=false){
+function relatedLinks(keys){
+  let group=''
+  return keys.map(key=>{
+    const item=book.get(key)
+    const title=sections[item.type]
+    const heading=title===group?'':`<h4>${title}</h4>`
+    group=title
+    const level=item.spell?(item.spell.level?item.spell.level+' ур.':'Заговор'):item.detail.match(/\d+ ур\.$/)?.[0]
+    return heading+`<button class="plain" data-action="read" data-value="${esc(key)}" aria-haspopup="dialog"><span>${esc(item.name)}</span>${level?' <small>'+esc(level)+'</small>':icon('chevron-right',15)}</button>`
+  }).join('')
+}
+export function article(key,back=false,saved=false,level){
   const e=book.get(key)
   const fields=Object.entries(e.fields)
   const source=e.source&&('https://next.dnd.su/'+e.source+(/^(spells|feats|equipment|backgrounds)\//.test(e.source)?'/':''))
-  return `<div class="between readerBar">
-    ${back?button('readBack','Назад','arrow-left','small plain'):`<span>${icon('book-open',17)} ${sections[e.type]}</span>`}
-    <div class="row">${bookmark(e,saved)}${ib('closeReader','x','Закрыть описание')}</div></div>
-    <div class="readerBody">
-      <h2 id="articleName" tabindex="-1">${esc(e.name)}</h2>
-      <small>${esc(e.detail)}</small>
-      <p class="brief">${esc(e.brief)}</p>
-      ${fields.length?`<dl>${fields.map(([name,value])=>`<div><dt>${esc(name)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`:''}
-      <details class="expanded"><summary><span>Полное описание</span>${icon('chevron-down')}</summary>
-        ${paragraphs(e.full)}
-        ${e.spell?info('Классы',e.spell.classes.join(', ')):''}
-      </details>
-      ${e.related.length?`<div class="related"><h4>См. также</h4>${[...new Set(e.related)].map(k=>link(k)).join('')}</div>`:''}
+  const lines=e.full.split('\n')
+  const detail=e.category&&lines.length>1&&lines[0].length<70?lines.shift():e.detail
+  // Only fold exact duplicates into the summary. Keep different units and qualifiers.
+  if(lines[0]===e.brief)lines.shift()
+  const repeated=new Set(fields.map(([k,v])=>(k==='Цена'?'Стоимость':k)+': '+v))
+  const text=lines.filter(line=>!repeated.has(line)).join('\n')
+  const keys=[...new Set(e.related)]
+  const sidebar=keys.length>1
+  const related=keys.length?`<div class="related" tabindex="-1">${relatedLinks(keys)}</div>`:''
+  return `<div class="readerBar row">
+    ${back?ib('readBack','arrow-left','Назад'):thumb(e)}
+    <div class="articleTitle"><h2 id="articleName" tabindex="-1">${esc(e.name)}</h2><small>${esc(detail)}</small></div>
+    ${bookmark(e,saved)}${ib('closeReader','x','Закрыть описание')}</div>
+    <div class="readerPages${sidebar?' withLinks':''}">
+      <div class="readerBody">
+        <p class="brief">${esc(e.brief)}</p>
+        ${fields.length?`<dl>${fields.map(([name,value])=>`<div><dt>${esc(name)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`:''}
+        ${sidebar?'':related}
+        ${text?`<details class="expanded" open><summary><span>Полное описание</span>${icon('chevron-down')}</summary>
+          ${paragraphs(text,level)}
+          ${e.spell?info('Классы',e.spell.classes.join(', ')):''}
+        </details>`:''}
+      </div>
+      ${sidebar?related:''}
     </div>
-    <div class="readerFoot">${source?`<small>Перевод — команда DnD.su</small><a target="_blank" rel="noopener noreferrer" href="${esc(source)}">На next.dnd.su ${icon('external-link',15)}</a>`:'<small>Кузница героев · адаптация 5e14</small>'}</div>`
+    <div class="readerFoot">
+      ${sidebar?button('readRelated',e.type===3||e.type===6?'Умения':'К списку','list-checks','plain'):''}
+      ${source?`<small>Перевод — команда DnD.su</small><a target="_blank" rel="noopener noreferrer" href="${esc(source)}"><span>На next.dnd.su</span>${icon('external-link',15)}</a>`:'<small>Кузница героев · адаптация 5e14</small>'}
+    </div>`
 }

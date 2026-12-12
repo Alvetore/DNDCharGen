@@ -14,7 +14,11 @@ test('all catalog cards have a local preview, full reading and correct source',(
   for(const [key,e] of book){
     const html=article(key)
     assert.ok(e.brief&&e.full&&e.brief!==e.full,key)
-    assert.match(html,/<details class="expanded"><summary><span>Полное описание/)
+    if(html.includes('<details'))assert.match(html,/<details class="expanded" open><summary><span>Полное описание/)
+    else{
+      assert.equal(e.category,'ammunition')
+      for(const value of Object.values(e.fields))assert.ok(html.includes(value))
+    }
     assert.doesNotMatch(html,/<script|<iframe|undefined|NaN|onclick=/,key)
     for(const k of e.related)assert.ok(book.has(k),key+' → '+k)
     if(key.startsWith('species/@')){
@@ -34,7 +38,22 @@ test('all catalog cards have a local preview, full reading and correct source',(
   assert.match(referenceRows(findEntries(0,'Fireball'),new Set()),/Огненный шар/)
   assert.match(article('spells/10514-fireball'),/8к6.*1к6/s)
   assert.match(article('class/paladin#feature.aura-of-protection'),/модификатору Харизмы/)
-  assert.match(article('class/wizard'),/<table>.*<td>20<\/td>/s)
+  assert.match(article('class/wizard'),/<table class="progression">.*<td>20<\/td>/s)
+})
+
+test('reader offers level links, compact facts and original rules at first open',()=>{
+  const wizard=article('class/wizard',false,false,10)
+  assert.match(wizard,/<tr aria-current="true"><td>10<\/td>/)
+  assert.match(wizard,/<th colspan="9" scope="colgroup">Ячейки заклинаний/)
+  assert.match(wizard,/data-action="readRelated"/)
+  assert.match(wizard,/class="related".*1 ур\..*Подклассы/s)
+  for(const key of book.get('class/wizard').related)assert.ok(wizard.includes('data-value="'+key+'"'))
+  const item=article('equipment/4-dagger')
+  assert.equal(item.split('1к4, Колющий').length,2)
+  assert.match(item,/Мастерство: Быстрое\./)
+  const thief=book.get('class/rogue@Вор')
+  assert.equal(article(thief.key).split(thief.brief).length,2)
+  assert.match(article('spells/10514-fireball'),/Сотворение.*Длительность.*8к6.*1к6/s)
 })
 
 test('guide covers every article and searches across sections with exact titles first',()=>{
