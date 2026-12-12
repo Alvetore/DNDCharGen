@@ -261,8 +261,8 @@ export function editor(h,d,ui){
   return [raceStep,classStep,bgStep,statsStep,profStep,spellStep,gearStep,personalStep,sheet][i](h,d,i===8?false:ui)+
     `<div class="between bottom">${i?button('step','Назад','arrow-left','',i-1):button('import','Импорт JSON','upload','plain')}${i===8?button('export','Экспорт','download','primary'):button('step','Далее · '+steps[i+1],'arrow-right','primary next',i+1)}</div>`
 }
-export function library(heroes,current){
-  return `<p>Герои сохраняются в этом браузере. Импорт принимает JSON Кузницы и LongStoryShort до 5 МБ.</p>
+export function library(heroes,current,android=false){
+  return `<p>${android?'Герои хранятся в приложении. Для переноса из браузера используйте экспорт JSON.':'Герои сохраняются в этом браузере.'} Импорт принимает JSON Кузницы и LongStoryShort до 5 МБ.</p>
     <div class="row wrapRow">${button('import','Импорт JSON','upload')}${button('new','Новый герой','plus','primary')}</div>
     ${heroes.map(([id,h])=>`<div class="libraryItem">
     <button class="plain" data-action="load" data-value="${id}"><div class="portrait">${portrait(h)}</div><span>${esc(nameOf(h))} ${id===current?icon('check'):''}<small>${species[h.race].name} · ${classes[h.job].name} · ${h.level} ур.</small></span></button>

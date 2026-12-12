@@ -5,6 +5,7 @@ import {importFile, toLss} from './lss.js'
 
 const $=id=>document.getElementById(id)
 const {icon, button, ib, esc, nameOf}=view
+const android=location.origin==='https://appassets.androidplatform.net'&&window.ForgeAndroid
 const modal=$('modal')
 const reader=$('reader')
 const trail=[]
@@ -40,7 +41,7 @@ function save(){
     localStorage.setItem(prefix+'active',current)
     memoryOnly=false
   } catch {memoryOnly=true}
-  $('status').innerHTML=memoryOnly?icon('cloud-off',16)+'Не сохранено · скачайте JSON':icon('cloud-check',17)+'Сохранено в браузере'
+  $('status').innerHTML=memoryOnly?icon('cloud-off',16)+'Не сохранено · скачайте JSON':icon('cloud-check',17)+(android?'Сохранено на устройстве':'Сохранено в браузере')
 }
 function start(){
   try{
@@ -53,7 +54,7 @@ function start(){
   }catch{memoryOnly=true}
   $('nav').innerHTML=view.topNav()
   $('actions').innerHTML=view.topActions()
-  $('tools').innerHTML=view.introActions()
+  $('tools').innerHTML=(android?button('step','Лист персонажа','scroll-text','glass',8):'')+view.introActions()
   use(heroes.has(current)?current:heroes.keys().next().value)
 }
 function use(id,hero){
@@ -91,11 +92,14 @@ function show(title,body,wide=false){
   modal.scrollTop=0
 }
 function download(lss=false){
-  const blob=new Blob([JSON.stringify(lss?toLss(h):h,null,2)],{type:'application/json'})
+  const json=JSON.stringify(lss?toLss(h):h,null,2)
+  const name=nameOf(h).replace(/[\\/:*?"<>|]/g,'-')+(lss?' — Long Story Short.json':'.json')
+  if(android)return android.postMessage(JSON.stringify({action:'export',name,json}))
+  const blob=new Blob([json],{type:'application/json'})
   const url=URL.createObjectURL(blob)
   const a=document.createElement('a')
   a.href=url
-  a.download=nameOf(h).replace(/[\\/:*?"<>|]/g,'-')+(lss?' — Long Story Short.json':'.json')
+  a.download=name
   a.click()
   setTimeout(()=>URL.revokeObjectURL(url),2000)
 }
@@ -183,19 +187,19 @@ document.addEventListener('click',e=>{
     case 'close':return modal.close()
     case 'new':use(null,{...createHero(),name:''});showEdit();return
     case 'random':use(null,createHero(true));toast('Новый герой добавлен в библиотеку');return
-    case 'library':return show('Мои герои',view.library([...heroes].reverse(),current))
+    case 'library':return show('Мои герои',view.library([...heroes].reverse(),current,!!android))
     case 'load':return use(v)
     case 'copy':{
       const hero=structuredClone(heroes.get(v))
       hero.name=nameOf(hero)+' · копия'
       return use(null,hero)
     }
-    case 'delete':return show('Удалить героя?',`<p>«${esc(nameOf(heroes.get(v)))}» будет удалён из этого браузера.</p><div class="row">${button('confirmDelete','Удалить','trash-2','danger',v)}${button('library','Отмена')}</div>`)
+    case 'delete':return show('Удалить героя?',`<p>«${esc(nameOf(heroes.get(v)))}» будет удалён из библиотеки.</p><div class="row">${button('confirmDelete','Удалить','trash-2','danger',v)}${button('library','Отмена')}</div>`)
     case 'confirmDelete':
       try{localStorage.removeItem(prefix+v)}catch{show('Ошибка','Не удалось удалить сохранение.');return}
       heroes.delete(v)
       if(v===current)use(heroes.keys().next().value)
-      return show('Мои герои',view.library([...heroes].reverse(),current))
+      return show('Мои герои',view.library([...heroes].reverse(),current,!!android))
     case 'edit':return showEdit()
     case 'portrait':return $('portrait').click()
     case 'resetPortrait':h.portrait='';break
@@ -245,7 +249,11 @@ document.addEventListener('click',e=>{
     case 'resetAdjustments':h.adjustments={};break
     case 'download':download();return modal.close()
     case 'json':return show('JSON персонажа',`<textarea readonly rows="14">${esc(JSON.stringify(h,null,2))}</textarea>${button('download','Скачать JSON','download','primary wide')}`)
-    case 'print':modal.close();window.print();return
+    case 'print':
+      modal.close()
+      if(!android)return window.print()
+      preparePaper()
+      return requestAnimationFrame(()=>android.postMessage('print'))
     case 'import':return $('import').click()
     case 'resolveImport':{
       const inputs=[...modal.querySelectorAll('#mapping select')]
@@ -264,7 +272,7 @@ document.addEventListener('click',e=>{
       $('refResults').scrollTop=0
       return
     case 'about':
-      return show('О проекте',`<p>Независимый конструктор персонажей для D&D 5e24. Персонажи и портреты хранятся только в этом браузере.</p><p>Перевод полных описаний — команда <a href="https://next.dnd.su/" target="_blank" rel="noopener">DnD.su</a>. У каждой переведённой статьи есть ссылка на источник. Дополнительные материалы и варианты 5e14 согласуйте с мастером.</p><p>Когда внизу страницы появится «Доступно офлайн», можно открыть этот же адрес без интернета в том же браузере. Внешним ссылкам нужна сеть.</p><p>Расчёты охватывают базовые правила одного класса. Особые условия черт и ситуативные эффекты проверяйте по описанию.</p><p>Includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd">dndbeyond.com/srd</a>. Licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><a href="https://github.com/Alvetore/DNDCharGen/blob/main/SOURCES.md">Все источники и лицензии</a>`)
+      return show('О проекте',`<p>Независимый конструктор персонажей для D&D 5e24. Персонажи и портреты хранятся локально.</p><p>Перевод полных описаний — команда <a href="https://next.dnd.su/" target="_blank" rel="noopener">DnD.su</a>. У каждой переведённой статьи есть ссылка на источник. Дополнительные материалы и варианты 5e14 согласуйте с мастером.</p><p>${android?'Справочник входит в приложение. Перед удалением приложения сохраните героев в JSON.':'Когда внизу страницы появится «Доступно офлайн», можно открыть этот же адрес без интернета в том же браузере.'} Внешним ссылкам нужна сеть.</p><p>Расчёты охватывают базовые правила одного класса. Особые условия черт и ситуативные эффекты проверяйте по описанию.</p><p>Includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd">dndbeyond.com/srd</a>. Licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><a href="https://github.com/Alvetore/DNDCharGen/blob/main/SOURCES.md">Все источники и лицензии</a>`)
     default:return
   }
   render()
@@ -359,7 +367,8 @@ $('portrait').onchange=async e=>{
     if(modal.open)showEdit()
   }catch{show('Ошибка портрета','Выберите PNG, JPEG или WebP до 12 МБ.')}
 }
-window.addEventListener('beforeprint',()=>{$('paper').innerHTML=view.sheet(h,d,true)})
+function preparePaper(){$('paper').innerHTML=view.sheet(h,d,true)}
+window.addEventListener('beforeprint',preparePaper)
 window.addEventListener('afterprint',()=>{$('paper').innerHTML=''})
 start()
 async function prepareOffline(){
@@ -376,4 +385,16 @@ async function prepareOffline(){
     status.innerHTML=icon('check',15)+'Доступно офлайн'
   }catch{status.textContent='Офлайн-версия недоступна'}
 }
-prepareOffline()
+if(android){
+  $('offline').innerHTML=icon('check',15)+'Работает без интернета'
+  window.forgeBack=()=>{
+    if(reader.open){
+      const previous=trail.pop()
+      if(previous)readArticle(previous.key,previous)
+      else reader.close()
+    }else if(modal.open)modal.close()
+    else if(ui.step!==0)go(0)
+    else return false
+    return true
+  }
+}else prepareOffline()

@@ -1,0 +1,45 @@
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.13.0'
+    }
+}
+apply plugin: 'com.android.application'
+
+def webAssets = tasks.register('bundleForge', Sync) {
+    from('..') {
+        include 'index.html', 'style.css', 'assets/*'
+        include 'app.js', 'book.js', 'book-data.js', 'catalog.js', 'lss.js',
+                'lss-cards.js', 'rules.js', 'species.js', 'views.js'
+    }
+    into layout.buildDirectory.dir('generated/forge')
+}
+
+android {
+    namespace = 'io.github.alvetore.dndchargen'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = 'io.github.alvetore.dndchargen'
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 1
+        versionName = '1.0.0'
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/forge'))
+}
+preBuild.dependsOn(webAssets)
+
+dependencies {
+    implementation 'androidx.activity:activity:1.11.0'
+    implementation 'androidx.webkit:webkit:1.14.0'
+}

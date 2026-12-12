@@ -1,7 +1,7 @@
 // Bump the revision when publishing changed app files. The previous worker
 // keeps its complete version until all tabs using it have closed.
 const prefix='forge24:'+self.registration.scope+':'
-const version=prefix+'2026-12-12.1'
+const version=prefix+'2026-12-12.2'
 const root=new URL(self.registration.scope)
 const files=[
   './','style.css','app.js','views.js','book.js','book-data.js','catalog.js',
