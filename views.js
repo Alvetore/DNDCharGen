@@ -1,7 +1,7 @@
 import {classes, backgrounds, equipment} from './catalog.js'
 import {book, sections, sectionOrder, sectionCounts, filters, categories, gearCategory, ALL, SAVED, speciesKey, featKey, featLabel} from './book.js'
 import {species} from './species.js'
-import {abilities, short, skills, skillStat, sign, armors, standard, origins, cost, points, shopPrice, passiveSkills, coinLabels, conditions, physical, damageRoll, packContents, codes, proficiencyOptions} from './rules.js'
+import {abilities, short, skills, skillStat, skillLabel, sign, armors, standard, origins, cost, points, shopPrice, passiveSkills, coinLabels, conditions, physical, damageRoll, packContents, codes, proficiencyOptions} from './rules.js'
 import {proficiencyText} from './lss.js'
 
 export const steps=['Вид','Класс','Предыстория','Характеристики','Владения','Заклинания','Снаряжение','Личность','Лист персонажа']
@@ -125,7 +125,7 @@ function bgStep(h,d){
   return title('Предыстория',select('world','',b.source==='EFA'?'EFA':'PH24',[['PH24','Фаэрун'],['EFA','Эберрон']]))+
     `<p>Выберите, чем герой занимался до начала приключений.</p><div class="bgList">${backgrounds.map((x,i)=>x.source!==b.source?'':button('bg',x.name,h.bg===i?'check':'',h.bg===i?'picked':'',i)).join('')}</div>`+
     line+title(b.name,link('backgrounds/'+b.id,'Подробнее'),'h3')+info('Характеристики',b.stats.map(i=>abilities[i]).join(', '))+
-    info('Навыки',b.skills.join(', '))+info('Инструменты',b.tool)+featInfo(b.feat)+
+    info('Навыки',b.skills.map(skillLabel).join(', '))+info('Инструменты',b.tool)+featInfo(b.feat)+
     info('Снаряжение',b.gear+' или 50 ЗМ')
 }
 function statsStep(h,d){
@@ -154,8 +154,9 @@ function adjustmentPanel(h){
     Array.isArray(value)?value.map((x,i)=>{
       if(key==='saves')return abilities[x]
       if(key==='training')return ({light_armor:'Лёгкие',medium_armor:'Средние',heavy_armor:'Тяжёлые',shield:'Щиты',simple:'Простое оружие',martial:'Воинское оружие'})[x]
+      if(key==='trained'||key==='expert')return skillLabel(x)
       if(typeof x!=='number')return x
-      return x?(({skills,passive:passiveSkills,scores:short,saving:short})[key]?.[i]||i+1+' ур.')+' '+sign(x):''
+      return x?skillLabel(({skills,passive:passiveSkills,scores:short,saving:short})[key]?.[i]||i+1+' ур.')+' '+sign(x):''
     }).filter(Boolean).join(', ')||'—':key==='spellStat'?abilities[codes.indexOf(value)]:sign(value))).join('')+
     '<p>Перечисленные владения взяты из файла и заменяют выбор Кузницы. Числа прибавлены к расчёту.</p>'+
     button('resetAdjustments','Вернуть авторасчёт','rotate-ccw','small'))
@@ -172,12 +173,12 @@ function importedList(h,key,label){
 function profStep(h,d){
   const p=d.prof
   return title('Владения')+adjustmentPanel(h)+'<p>Предыстория и вид дают постоянные навыки. Остальные владения можно заменить в списках ниже.</p>'+
-    badges(p.fixed)+fieldset(p.groups.map(g=>select('choices.'+g.key,g.label,g.value,g.options)).join('')+
+    badges(p.fixed.map(skillLabel))+fieldset(p.groups.map(g=>select('choices.'+g.key,g.label,g.value,g.options.map(s=>[s,skillLabel(s)]))).join('')+
       importedList(h,'known','Язык')+importedList(h,'toolList','Инструмент'),'two')+
     details('Все навыки',skillList(d),true)
 }
 function skillList(d){
-  return `<div class="skills">${skills.map(s=>`<button class="plain" data-action="skill" data-value="${s}"><span class="dot ${d.prof.expert.includes(s)?'double':d.prof.trained.includes(s)?'trained':''}"></span>${s}<small>${short[skillStat[s]]}</small><b>${sign(d.skillBonus[s])}</b></button>`).join('')}</div>`
+  return `<div class="skills">${skills.map(s=>`<button class="plain" data-action="skill" data-value="${s}"><span class="dot ${d.prof.expert.includes(s)?'double':d.prof.trained.includes(s)?'trained':''}"></span>${skillLabel(s)}<small>${short[skillStat[s]]}</small><b>${sign(d.skillBonus[s])}</b></button>`).join('')}</div>`
 }
 export function searchBar(placeholder,options=[],value='',filter='',key='query'){
   return `<div class="fields search"><label>${icon('search')}<input type="search" data-search="${key}" placeholder="${placeholder}" aria-label="${placeholder}" value="${esc(value)}"></label>${options.length?select(key+'Filter','',filter,options):''}</div>`
@@ -371,7 +372,7 @@ export function sheet(h,d,paper=false){
         </div>
       </div>
       ${combat(d,h,!paper)}
-      <div class="passive">${passiveSkills.map((s,i)=>`<div>${icon(['eye','brain','search'][i],19)}<span>${i?s:'Пассивное Восприятие'}</span><b>${d.passive[i]}</b></div>`).join('')}</div>
+      <div class="passive">${passiveSkills.map((s,i)=>`<div>${icon(['eye','brain','search'][i],19)}<span>${i?skillLabel(s):'Пассивное Восприятие'}</span><b>${d.passive[i]}</b></div>`).join('')}</div>
     </div>
     <div class="sheetColumns">
       <div class="sheetColumn">

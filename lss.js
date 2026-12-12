@@ -1,6 +1,6 @@
 import {classes, backgrounds, equipment, spells, specialOptions} from './catalog.js'
 import {species} from './species.js'
-import {abilities, calculate, clamp, createHero, readHero, skillStat, skills, origins, codes, coinRates, physical, passiveSkills, packContents, trainingKeys} from './rules.js'
+import {abilities, calculate, clamp, createHero, readHero, skillStat, skillLabel, skills, origins, codes, coinRates, physical, passiveSkills, packContents, trainingKeys} from './rules.js'
 import {cards} from './lss-cards.js'
 
 const skillKeys={
@@ -117,7 +117,7 @@ export function toLss(input){
     const name=skillKeys[skill]
     const isProf=prof.expert.includes(skill)?2:prof.trained.includes(skill)?1:0
     skillData[name]={name,baseStat:codes[skillStat[skill]],...(isProf?{isProf}:{})}
-    modifier('Умения класса · '+skill,'skill.'+name,d.skillBonus[skill]-d.mods[skillStat[skill]]-isProf*d.pb)
+    modifier('Умения класса · '+skillLabel(skill),'skill.'+name,d.skillBonus[skill]-d.mods[skillStat[skill]]-isProf*d.pb)
   }
   passiveSkills.forEach((s,i)=>modifier('Пассивная проверка','passive.'+skillKeys[s],d.passive[i]-10-d.skillBonus[s]))
   // Starter packs include their starting gold. The actual balance goes into coins only.

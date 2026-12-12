@@ -1,5 +1,5 @@
 import {classes, backgrounds, equipment} from './catalog.js'
-import {createHero, calculate, readHero, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, shopPrice, d20Test, damageRoll, coinLabels, coinValue, proficiencyOptions} from './rules.js'
+import {createHero, calculate, readHero, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, shopPrice, d20Test, damageRoll, coinLabels, coinValue, proficiencyOptions, skillLabel} from './rules.js'
 import * as view from './views.js'
 import {importFile, toLss} from './lss.js'
 import {book, ALL, SAVED, findEntries} from './book.js'
@@ -496,7 +496,7 @@ document.addEventListener('click',e=>{
       delete h.spent['custom'+h.resources.length]
       break
     case 'test':case 'skill':case 'saveRoll':case 'initiative':{
-      const label={test:abilities[i],skill:v,saveRoll:'Спасбросок · '+abilities[i],initiative:'Инициатива'}
+      const label={test:abilities[i],skill:skillLabel(v),saveRoll:'Спасбросок · '+abilities[i],initiative:'Инициатива'}
       return roll(label[action],20,0,1,{kind:action,key:action==='skill'?v:i})
     }
     case 'dice':
@@ -545,7 +545,7 @@ document.addEventListener('click',e=>{
       return
     }
     case 'about':
-      return show('О проекте',`<p>Независимый конструктор персонажей для D&D 5e24. Персонажи и портреты хранятся локально.</p><p>Перевод полных описаний — команда <a href="https://next.dnd.su/" target="_blank" rel="noopener">DnD.su</a>. У каждой переведённой статьи есть ссылка на источник. Дополнительные материалы и варианты 5e14 согласуйте с мастером.</p><p>${android?'Справочник входит в приложение. Перед удалением приложения сохраните героев в JSON.':'Когда внизу страницы появится «Доступно офлайн», можно открыть этот же адрес без интернета в том же браузере.'} Внешним ссылкам нужна сеть.</p><p>Расчёты охватывают базовые правила одного класса. Особые условия черт и ситуативные эффекты проверяйте по описанию.</p><p>Includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd">dndbeyond.com/srd</a>. Licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><a href="https://github.com/Alvetore/DNDCharGen/blob/main/SOURCES.md">Все источники и лицензии</a>`)
+      return show('О проекте',`<p>Независимый конструктор персонажей для D&D 5e24. Персонажи и портреты хранятся локально.</p><p>Перевод полных описаний — команда <a href="https://next.dnd.su/" target="_blank" rel="noopener">DnD.su</a>. Названия навыков соответствуют листу Long Story Short (SRD). У каждой переведённой статьи есть ссылка на источник. Дополнительные материалы и варианты 5e14 согласуйте с мастером.</p><p>${android?'Справочник входит в приложение. Перед удалением приложения сохраните героев в JSON.':'Когда внизу страницы появится «Доступно офлайн», можно открыть этот же адрес без интернета в том же браузере.'} Внешним ссылкам нужна сеть.</p><p>Расчёты охватывают базовые правила одного класса. Особые условия черт и ситуативные эффекты проверяйте по описанию.</p><p>Includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd">dndbeyond.com/srd</a>. Licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><a href="https://github.com/Alvetore/DNDCharGen/blob/main/SOURCES.md">Все источники и лицензии</a>`)
     default:return
   }
   render()

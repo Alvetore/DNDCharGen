@@ -9,6 +9,16 @@ import {species} from '../species.js'
 import {article,referenceHome,referenceRows,editor,sheet} from '../views.js'
 import {calculate,createHero} from '../rules.js'
 
+test('offline references use sheet skill names and preserve unrelated magic terminology',()=>{
+  for(const [key,e] of book){
+    assert.doesNotMatch(e.brief+' '+e.full,/Расследовани|Тайная [Мм]агия|Обращени[ею] с животными/,key)
+  }
+  assert.match(article('spells/10582-minor-illusion'),/Интеллекта \(Анализ\)/)
+  assert.match(article('feats/337-keen-mind'),/Религия или Магия/)
+  assert.match(article('backgrounds/896-farmer'),/Уход за животными/)
+  assert.match(article('class/wizard'),/Изучая тайную магию/)
+})
+
 test('all catalog cards have a local preview, full reading and correct source',()=>{
   assert.equal(book.size,Object.keys(articles).length)
   for(const [key,e] of book){

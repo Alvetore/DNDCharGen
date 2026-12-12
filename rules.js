@@ -7,6 +7,11 @@ export const short = ['Сил','Лов','Тел','Инт','Мдр','Хар']
 export const skillStat = {'Атлетика':0,'Акробатика':1,'Ловкость рук':1,'Скрытность':1,'История':3,'Природа':3,'Расследование':3,'Религия':3,'Тайная магия':3,'Восприятие':4,'Выживание':4,'Медицина':4,'Обращение с животными':4,'Проницательность':4,'Выступление':5,'Запугивание':5,'Обман':5,'Убеждение':5}
 export const skills = Object.keys(skillStat)
 export const passiveSkills=['Восприятие','Проницательность','Расследование']
+// Keep catalog and saved skill keys stable. Only labels follow the LSS sheet.
+const skillLabels=new Map([
+  ['Расследование','Анализ'],['Тайная магия','Магия'],['Обращение с животными','Уход за животными']
+])
+export const skillLabel=key=>skillLabels.get(key)??key
 export const codes=['str','dex','con','int','wis','cha']
 export const coinRates={pp:1000,gp:100,ep:50,sp:10,cp:1}
 export const coinLabels={pp:'ПМ',gp:'ЗМ',ep:'ЭМ',sp:'СМ',cp:'ММ'}

@@ -23,6 +23,14 @@ This work includes material from the System Reference Document 5.2.1 (“SRD 5.2
 
 ## Совместимость с LongStoryShort
 
+Названия навыков на листе, в конструкторе и справочнике соответствуют [листу Long Story Short](https://longstoryshort.app/characters/builder/) для редакции 2024 года с [переводом SRD](https://longstoryshort.app/doc/character-sheet/translations/). Для совместимости со старыми героями в файлах Кузницы используются исходные названия из каталога next.dnd.su.
+
+| Long Story Short и Кузница | next.dnd.su | Ключ JSON LSS |
+|---|---|---|
+| Анализ | Расследование | `investigation` |
+| Магия | Тайная магия | `arcana` |
+| Уход за животными | Обращение с животными | `animal handling` |
+
 Идентификаторы заклинаний проверены по [открытому списку SRD 2024 в LongStoryShort](https://longstoryshort.app/datasets/srd-spell-slugs-2024.json). Импорт принимает оба идентификатора Thaumaturgy из мастера создания и гримуара.
 
 Поля листа сопоставлены с [открытой формой персонажа](https://longstoryshort.app/characters/builder/), [документацией импорта](https://longstoryshort.app/doc/developers/characters/), [схемой JSON](https://longstoryshort.app/schema/v1/character.json) и [описанием бонусов](https://longstoryshort.app/doc/character-sheet/bonuses/). Для проверки формата использован [пример файла API](https://longstoryshort.app/examples/character-api-demo.json).

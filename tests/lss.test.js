@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {classes,spells} from '../catalog.js'
-import {createHero,calculate,readHero,rest,d20Test} from '../rules.js'
+import {classes,spells,backgrounds} from '../catalog.js'
+import {createHero,calculate,readHero,rest,d20Test,skills} from '../rules.js'
 import {editor,sheet,select} from '../views.js'
 import {cards} from '../lss-cards.js'
 import {toLss,fromLss,importFile} from '../lss.js'
@@ -289,6 +289,35 @@ test('edits in LSS take precedence over the optional local snapshot',()=>{
   assert.ok(d.prof.expert.includes('История'))
   assert.equal(d.pack,'Новый рюкзак')
   assert.equal(d.bgPack,'')
+})
+
+test('LSS skill labels preserve old saved choices, expertise, adjustments and roll keys',()=>{
+  const keys=['Расследование','Тайная магия','Обращение с животными']
+  const labels=['Анализ','Магия','Уход за животными']
+  const h=readHero(makeHero('bard',{
+    bg:backgrounds.findIndex(b=>b.name==='Писарь'),level:2,
+    choices:{class0:keys[1],class1:keys[2],expert0:keys[0]},
+    adjustments:{trained:keys,expert:[keys[0]],skills:skills.map(s=>keys.includes(s)?1:0),passive:[0,0,2]}
+  }))
+  const d=calculate(h),form=editor(h,d,{step:4})
+  assert.match(editor(h,d,{step:2}),/Восприятие, Анализ/)
+  assert.match(form,/<span>Анализ<\/span>/)
+  assert.match(form,/Анализ \+1, Магия \+1, Уход за животными \+1/)
+  assert.match(form,/Анализ \+2/)
+  const data=JSON.parse(toLss(h).data)
+  for(const [i,code] of ['investigation','arcana','animal handling'].entries()){
+    const key=keys[i],label=labels[i]
+    assert.ok(form.includes('value="'+key+'" selected >'+label+'</option>'))
+    assert.equal(data.skills[code].isProf,i===0?2:1)
+    assert.equal(data.bonuses.find(b=>b.target==='skill.'+code).label,'Умения класса · '+label)
+    assert.equal(d20Test(d,'skill',key,()=>12).total,12+d.skillBonus[key])
+  }
+  for(const html of [sheet(h,d),sheet(h,d,true)]){
+    assert.ok(html.includes('<span>Анализ</span><b>'+d.passive[2]+'</b>'))
+    for(const label of labels)assert.ok(html.includes('</span>'+label+'<small>'))
+    assert.doesNotMatch(html.replace(/<[^>]+>/g,''),/Расследование|Тайная магия|Обращение с животными/)
+  }
+  assert.deepEqual(calculate(fromLss(data).hero).skillBonus,d.skillBonus)
 })
 
 test('all classes and levels round-trip with and without local settings',()=>{
