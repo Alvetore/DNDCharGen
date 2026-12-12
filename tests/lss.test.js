@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {classes,spells} from '../catalog.js'
 import {createHero,calculate,readHero,rest,d20Test} from '../rules.js'
-import {sheet,select} from '../views.js'
+import {editor,sheet,select} from '../views.js'
 import {cards} from '../lss-cards.js'
 import {toLss,fromLss,importFile} from '../lss.js'
 
@@ -175,6 +175,47 @@ test('nested LSS sections preserve languages, actual skill choices and active in
   assert.equal(d20Test(d,'attack',0,()=>10).total,13)
   assert.equal(d.cantrips.length,0)
   assert.doesNotMatch(sheet(h,d),/Доспех теней|undefined|NaN/)
+})
+
+test('imported proficiency lists replace automatic slots even on older saves',()=>{
+  const file=external()
+  file.data.info={charClass:field('Плут'),level:field(2),race:field('Человек'),background:field('Преступник')}
+  file.data.text.prof=field('Языки: Общий, Сильван, Орочий\nИнструменты: Воровские инструменты')
+  const {hero}=fromLss(file)
+  assert.equal(hero.choices.lang2,undefined)
+  assert.equal(hero.choices.swap0,undefined)
+  Object.assign(hero.choices,{lang0:'Эльфийский',lang1:'Дварфийский',lang2:'Великаний',swap0:'Бандура'})
+  const h=readHero(hero),d=calculate(h)
+  assert.deepEqual(d.prof.known,['Общий','Сильван','Орочий'])
+  assert.deepEqual(d.prof.toolList,['Воровские инструменты'])
+  assert.ok(!d.prof.groups.some(g=>/^(lang|swap)/.test(g.key)))
+  const form=editor(h,d,{step:4})
+  for(const name of [...d.prof.known,...d.prof.toolList])assert.ok(form.includes('value="'+name+'" selected'))
+  assert.doesNotMatch(form,/Замена инструмента|value="(Бандура|Великаний|Эльфийский|Дварфийский)" selected/)
+  assert.deepEqual(fromLss(toLss(h)).hero,h)
+  h.adjustments={}
+  const normal=calculate(h).prof
+  assert.equal(normal.groups.filter(g=>g.key.startsWith('lang')).length,3)
+  assert.ok(normal.groups.some(g=>g.key==='swap0'))
+})
+
+test('edited lists survive reload and standalone LSS export without losing other notes',()=>{
+  const file=external()
+  file.data.text.prof=field('Языки\nОбщий, Диалект долины\nИнструменты: Лютня\nЗаметка: гильдия')
+  const {hero}=fromLss(file)
+  assert.deepEqual(hero.adjustments.known,['Общий','Диалект долины'])
+  hero.adjustments.known.push('Гномий')
+  hero.adjustments.toolList=[]
+  const h=readHero(hero),d=calculate(h)
+  assert.doesNotMatch(editor(h,d,{step:4}),/Инструмент барда/)
+  assert.doesNotMatch(sheet(h,d),/Инструменты: Лютня/)
+  const saved=toLss(h)
+  assert.deepEqual(fromLss(saved).hero,h)
+  delete saved.forge24
+  const copy=fromLss(saved).hero
+  assert.deepEqual(calculate(copy).prof.known,['Общий','Диалект долины','Гномий'])
+  assert.deepEqual(calculate(copy).prof.toolList,[])
+  assert.match(copy.blocks.find(b=>b.key==='prof').text,/Заметка: гильдия/)
 })
 
 test('charged spells and class counters merge while consumables stay spent on rest',()=>{

@@ -1,5 +1,5 @@
 import {classes, backgrounds, equipment} from './catalog.js'
-import {createHero, calculate, readHero, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, shopPrice, d20Test, damageRoll, coinLabels, coinValue} from './rules.js'
+import {createHero, calculate, readHero, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, shopPrice, d20Test, damageRoll, coinLabels, coinValue, proficiencyOptions} from './rules.js'
 import * as view from './views.js'
 import {importFile, toLss} from './lss.js'
 import {book, ALL, SAVED, findEntries} from './book.js'
@@ -299,7 +299,12 @@ function update(key,value){
   if(field==='world') return changeBg(backgrounds.findIndex(x=>x.source===value))
   if(field==='queryFilter'){ui.queryFilter=value;return showResults()}
   if(field==='choices') h.choices[index]=value
-  else if(field==='scores'){
+  else if(Object.hasOwn(proficiencyOptions,field)){
+    const list=h.adjustments[field],i=Number(index)
+    if(!list||!Number.isInteger(i)||i<0||i>list.length||i>=100)return
+    if(value==='')list.splice(i,1)
+    else if(proficiencyOptions[field].includes(value)&&!list.includes(value))list[i]=value
+  }else if(field==='scores'){
     if(h.mode==='standard'||h.mode==='roll'){
       const other=h.scores.indexOf(value)
       if(other<0)return

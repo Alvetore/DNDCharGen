@@ -19,6 +19,7 @@ const tools = equipment.filter(i=>i.group==='artisan_tool').map(i=>i.name)
 const crafterTools = tools.filter(name=>['гончара','каменщика','кожевника','кузнеца','плотника','резчика по дереву','ремонтника','ткача'].some(kind=>name==='Инструменты '+kind))
 const games = ['Кости','Игральные карты','Драконьи шахматы','Ставка трёх драконов']
 const allTools = equipment.filter(i=>['artisan_tool','toolkit'].includes(i.group) && !['Игровой набор','Музыкальный инструмент'].includes(i.name)).map(i=>i.name)
+export const proficiencyOptions={known:['Общий',...languages,'Воровской жаргон','Друидический'],toolList:allTools}
 export const armors = equipment.filter(i=>i.group.endsWith('_armor'))
 export const origins = feats.filter(f=>f.kind==='origin' && parseInt(f.id)<=319).map(f=>f.name)
 export const styles = feats.filter(f=>f.kind==='fighting_style').map(f=>f.name)
@@ -116,7 +117,7 @@ export function readHero(input){
 
 // Each slot belongs to one source. Preserve existing choices while excluding duplicates.
 function proficiencies(h,c,b,r,sub,traits,row,training){
-  const groups=[], fixed=[...b.skills], known=['Общий'], granted=[]
+  const groups=[], fixed=[...b.skills], granted=[]
   const prof=[...fixed]
   function add(label,key,allowed,count=1,list=prof){
     for(let i=0;i<count;i++){
@@ -159,7 +160,8 @@ function proficiencies(h,c,b,r,sub,traits,row,training){
   if(school==='Убийца') granted.push('Набор для грима','Инструменты отравителя')
   if(traits.includes('Шеф-повар')) granted.push('Инструменты повара')
   if(traits.includes('Отравитель')&&!granted.includes('Инструменты отравителя')) granted.push('Инструменты отравителя')
-  add('Одарённый','skilled',[...skills,...allTools.filter(t=>t!==b.tool&&!granted.includes(t))],traits.filter(t=>t==='Одарённый').length*3)
+  const skillTools=allTools.filter(t=>t!==b.tool&&!granted.includes(t)&&(!h.adjustments.toolList||h.adjustments.toolList.includes(t)))
+  add('Одарённый','skilled',[...skills,...skillTools],traits.filter(t=>t==='Одарённый').length*3)
   if(traits.includes('Эксперт в навыке'))add('Эксперт в навыке','extraSkill',skills)
   for(const [name,key,options] of [
     ['Острый ум','keen',skills.filter(s=>skillStat[s]===3)],
@@ -179,31 +181,37 @@ function proficiencies(h,c,b,r,sub,traits,row,training){
     trained.push(...skills.filter(s=>!trained.includes(s)))
     add('Дар умелости · Экспертность','expertBoon',trained,1,expert)
   }
-  if(id==='rogue') known.push('Воровской жаргон')
-  if(id==='druid'||school==='Коллегия луны') known.push('Друидический')
-  add('Язык','lang',languages,2+(id==='ranger'&&l>=2?2:id==='rogue'?1:0),known)
-  const toolList=prof.filter(s=>!skills.includes(s))
-  toolList.push(...granted)
-  if(b.tool==='Игровой набор') add('Игровой набор','game',games,1,toolList)
-  else if(b.tool==='Музыкальный инструмент') add('Инструмент предыстории','perform',instruments,1,toolList)
-  else if(b.tool.includes('емесленны')) add('Ремесло','craft',tools,1,toolList)
-  else if(toolList.includes(b.tool)) add('Замена инструмента','swap',allTools,1,toolList)
-  else toolList.push(b.tool)
-  if(id==='bard') add('Инструмент барда','bard',instruments,3,toolList)
-  if(id==='monk') add('Инструмент монаха','monk',[...tools,...instruments],1,toolList)
-  if(id==='artificer') add('Инструмент артефактора','art',tools,1,toolList)
-  if(school==='Мастер боя'||school==='Домен знаний')add(school,'subCraft',tools,1,toolList)
-  if(id==='artificer'&&sub){
-    const extra={Алхимик:['Инструменты алхимика','Набор травника'],Артиллерист:['Инструменты резчика по дереву'],
-      'Боевой кузнец':['Инструменты кузнеца'],Бронник:['Инструменты кузнеца'],Картограф:['Инструменты каллиграфа','Инструменты картографа'],Реаниматор:['Инструменты алхимика']}
-    for(const name of extra[school]||[]){
-      if(toolList.includes(name))add('Инструменты специализации','specialTool'+toolList.length,tools,1,toolList)
-      else toolList.push(name)
-    }
+  // An explicit LSS list owns the whole category, including when it is empty.
+  const known=h.adjustments.known??['Общий']
+  if(!h.adjustments.known){
+    if(id==='rogue') known.push('Воровской жаргон')
+    if(id==='druid'||school==='Коллегия луны') known.push('Друидический')
+    add('Язык','lang',languages,2+(id==='ranger'&&l>=2?2:id==='rogue'?1:0),known)
   }
-  if(r.id==='warforged') add('Специализация','wf',allTools,1,toolList)
-  if(traits.includes('Музыкант')) add('Музыкант','music',instruments,3,toolList)
-  if(traits.includes('Мастеровой')) add('Мастеровой','crafter',crafterTools,3,toolList)
+  const toolList=h.adjustments.toolList??prof.filter(s=>!skills.includes(s))
+  if(!h.adjustments.toolList){
+    toolList.push(...granted)
+    if(b.tool==='Игровой набор') add('Игровой набор','game',games,1,toolList)
+    else if(b.tool==='Музыкальный инструмент') add('Инструмент предыстории','perform',instruments,1,toolList)
+    else if(b.tool.includes('емесленны')) add('Ремесло','craft',tools,1,toolList)
+    else if(toolList.includes(b.tool)) add('Замена инструмента','swap',allTools,1,toolList)
+    else toolList.push(b.tool)
+    if(id==='bard') add('Инструмент барда','bard',instruments,3,toolList)
+    if(id==='monk') add('Инструмент монаха','monk',[...tools,...instruments],1,toolList)
+    if(id==='artificer') add('Инструмент артефактора','art',tools,1,toolList)
+    if(school==='Мастер боя'||school==='Домен знаний')add(school,'subCraft',tools,1,toolList)
+    if(id==='artificer'&&sub){
+      const extra={Алхимик:['Инструменты алхимика','Набор травника'],Артиллерист:['Инструменты резчика по дереву'],
+        'Боевой кузнец':['Инструменты кузнеца'],Бронник:['Инструменты кузнеца'],Картограф:['Инструменты каллиграфа','Инструменты картографа'],Реаниматор:['Инструменты алхимика']}
+      for(const name of extra[school]||[]){
+        if(toolList.includes(name))add('Инструменты специализации','specialTool'+toolList.length,tools,1,toolList)
+        else toolList.push(name)
+      }
+    }
+    if(r.id==='warforged') add('Специализация','wf',allTools,1,toolList)
+    if(traits.includes('Музыкант')) add('Музыкант','music',instruments,3,toolList)
+    if(traits.includes('Мастеровой')) add('Мастеровой','crafter',crafterTools,3,toolList)
+  }
   const mastery=[]
   const types=equipment.filter(i=>i.group.endsWith('_weapon')&&hasWeaponTraining(training,i))
   const count=Number(row['Оружейное мастерство'])||(['rogue','paladin','ranger'].includes(id)?2:0)
@@ -689,7 +697,7 @@ export function calculate(h){
   if(traits.includes('Дар скорости')) speed+=30
   speed=Math.max(0,speed+(adj.speed||0)-5*h.exhaustion)
   const prof=proficiencies(h,c,b,r,sub,traits,row,inv.training)
-  for(const key of ['trained','expert','known','toolList','mastery']) if(adj[key])prof[key]=adj[key]
+  for(const key of ['trained','expert','mastery']) if(adj[key])prof[key]=adj[key]
   const checks=mods.slice()
   if(sub?.name==='Странник фей')checks[5]+=Math.max(1,mods[4])
   const skillBonus=Object.fromEntries(skills.map(s=>[s,checks[skillStat[s]]+(prof.expert.includes(s)?2*pb:prof.trained.includes(s)?pb:id==='bard'&&l>=2?Math.floor(pb/2):0)]))

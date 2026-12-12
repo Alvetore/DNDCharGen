@@ -1,7 +1,8 @@
 import {classes, backgrounds, equipment} from './catalog.js'
 import {book, sections, sectionOrder, sectionCounts, filters, categories, gearCategory, ALL, SAVED, speciesKey, featKey} from './book.js'
 import {species} from './species.js'
-import {abilities, short, skills, skillStat, sign, armors, standard, origins, cost, points, shopPrice, passiveSkills, coinLabels, conditions, physical, damageRoll, packContents, codes} from './rules.js'
+import {abilities, short, skills, skillStat, sign, armors, standard, origins, cost, points, shopPrice, passiveSkills, coinLabels, conditions, physical, damageRoll, packContents, codes, proficiencyOptions} from './rules.js'
+import {proficiencyText} from './lss.js'
 
 export const steps=['Вид','Класс','Предыстория','Характеристики','Владения','Заклинания','Снаряжение','Личность','Лист персонажа']
 const icons=['scan-face','swords','scroll-text','chart-no-axes-column','award','sparkles','backpack','feather','file-text']
@@ -158,10 +159,20 @@ function adjustmentPanel(h){
     '<p>Перечисленные владения взяты из файла и заменяют выбор Кузницы. Числа прибавлены к расчёту.</p>'+
     button('resetAdjustments','Вернуть авторасчёт','rotate-ccw','small'))
 }
+function importedList(h,key,label){
+  const values=h.adjustments[key]
+  if(!values)return ''
+  const available=proficiencyOptions[key].filter(name=>!values.includes(name))
+  const fields=values.map((name,i)=>select(key+'.'+i,label+' '+(i+1),name,[name,...available,['','Убрать из списка']]))
+  if(available.length&&values.length<100)fields.push(select(key+'.'+values.length,'Добавить '+label.toLowerCase(),'',[
+    ['','Выберите из списка',true],...available]))
+  return fields.join('')
+}
 function profStep(h,d){
   const p=d.prof
   return title('Владения')+adjustmentPanel(h)+'<p>Предыстория и вид дают постоянные навыки. Остальные владения можно заменить в списках ниже.</p>'+
-    badges(p.fixed)+fieldset(p.groups.map(g=>select('choices.'+g.key,g.label,g.value,g.options)).join(''),'two')+
+    badges(p.fixed)+fieldset(p.groups.map(g=>select('choices.'+g.key,g.label,g.value,g.options)).join('')+
+      importedList(h,'known','Язык')+importedList(h,'toolList','Инструмент'),'two')+
     details('Все навыки',skillList(d),true)
 }
 function skillList(d){
@@ -340,7 +351,7 @@ function sheetMagic(d){
 export function sheet(h,d,paper=false){
   const prof=d.prof
   const warnings=notices(h,d)
-  const sections=`${h.blocks.length?'<section><h3>Записи из Long Story Short</h3>'+h.blocks.map(b=>info(b.title,b.text)).join('')+'</section>':''}
+  const sections=`${h.blocks.length?'<section><h3>Записи из Long Story Short</h3>'+h.blocks.map(b=>info(b.title,b.key==='prof'?proficiencyText(b.text,prof):b.text)).join('')+'</section>':''}
     ${Object.keys({...bio,...physical}).some(k=>h[k])?'<section><h3>Личность</h3>'+Object.entries({...bio,...physical}).filter(([k])=>h[k]).map(([k,v])=>info(v,h[k])).join('')+'</section>':''}`.trim()
   return `<div class="sheet">
     <div class="sheetTop" data-part="top">
