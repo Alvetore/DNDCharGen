@@ -1,6 +1,6 @@
 import {orc,ogl} from './pf2-licenses.js'
 import {attributes,short,peoples,skills,versatileHeritages,backgrounds,classes,general,armor,kit} from './pf2-data.js'
-import {heritageOptions,skillOptions,skillNote,moves,canAct,check,degrees,recoveryDC,limit} from './pf2.js'
+import {senseChoices,heritageOptions,skillOptions,skillNote,moves,canAct,check,degrees,recoveryDC,limit} from './pf2.js'
 import {pfGuide} from './pf2-book.js'
 import {esc,icon,button,ib,select,info,link,textField,editHero,nameOf,portrait,portraitChoices,standardPortrait,sprite,stepNav as nav} from './views.js'
 import {sign} from './rules.js'
@@ -11,12 +11,12 @@ const grid=body=>`<div class="fields two">${body}</div>`
 const list=map=>Object.entries(map).map(([k,x])=>[k,x.name||x[0]])
 const pfLink=(id,label)=>link('pf/'+id,label)
 const featureKeys=new Map([...pfGuide.book.values()].filter(e=>[5,8,9].includes(e.type)).map(e=>[e.name,e.key]))
-function feature(name,text){
-  const key=featureKeys.get(name.split(' · ')[0])
+function feature(name,text,id){
+  const key=typeof id==='string'?'pf/'+id:featureKeys.get(name.split(' · ')[0])
   return key?`<div class="info">${link(key,name)} ${esc(text)}</div>`:info(name,text)
 }
-const lines=items=>items.map(([name,text])=>feature(name,text)).join('')
-const equipmentLinks=(h,d)=>`<div class="row wrapRow pfLinks">${pfLink('gear/'+h.kit)}${d.heritage.natural?pfLink(h.heritage,d.a.name):pfLink('gear/'+h.armor)}${h.shield?pfLink('gear/shield'):''}</div>`
+const lines=items=>items.map(([name,text,id])=>feature(name,text,id)).join('')
+const equipmentLinks=(h,d)=>`<div class="row wrapRow pfLinks">${pfLink('gear/'+h.kit)}${d.natural?pfLink(d.natural,d.a.name):pfLink('gear/'+h.armor)}${h.shield?pfLink('gear/shield'):''}</div>`
 const tag=text=>`<span>${esc(text)}</span>`
 const tags=items=>`<div class="tags">${items.filter(Boolean).map(tag).join('')}</div>`
 const choice=(h,key,map,title)=>select(key,title,h[key],list(map))+feature(map[h[key]][0],map[h[key]][1])
@@ -48,9 +48,49 @@ export function filterFolk(root){
   }
   root.querySelector('#pfCount').textContent=count?'Найдено · '+count:'Ничего не найдено'
 }
+export function filterFeats(root){
+  const q=fold(root.querySelector('[data-search=pfFeats]').value)
+  const results=root.querySelector('.pfFeatResults')
+  results.hidden=!q
+  if(!q)return
+  let count=0
+  for(const row of results.querySelectorAll('[data-feat]')){
+    const f=pfGuide.book.get('pf/'+row.dataset.feat)
+    row.hidden=!fold(f.name+' '+f.en+' '+f.brief).includes(q)
+    if(!row.hidden)count++
+  }
+  results.querySelector('small').textContent=count?'Найдено · '+count:'По этой фразе черт не найдено'
+}
+function ancestryChoice(h,d){
+  const {feat,feats,blocked}=d
+  const sorted=list(feats).sort((a,b)=>a[1].localeCompare(b[1],'ru'))
+  const unavailable=Object.entries(blocked)
+  const search=`<input type="search" data-search="pfFeats" aria-label="Поиск черты народа" placeholder="Поиск черты · Рус / Eng">
+    <div class="pfFeatResults" hidden><small role="status"></small>
+      ${[...sorted.map(([k])=>k),...Object.keys(blocked)].map(k=>{
+        const f=feats[k]||blocked[k].feat
+        return `<div data-feat="${k}">${pfLink(k)}${blocked[k]?'':button('pfFeat',h.ancestryFeat===k?'Выбрано':'Выбрать','','small',k)}
+          <small>${esc(blocked[k]?'Требуется · '+blocked[k].reason:f.brief)}</small></div>`
+      }).join('')}
+    </div>`
+  return `<div class="pfFeatSelect">${select('ancestryFeat','Черта народа',h.ancestryFeat,sorted)}
+    <div>${search}</div></div>
+    ${feature(feat.name,feat.brief,h.ancestryFeat)}
+    ${feat.req?info('Требования',feat.req):''}
+    ${feat.access?info('Доступ',feat.access+' · согласуйте с ведущим'):''}
+    ${feat.training?select('folkSkill','Навык от черты',h.folkSkill,feat.training):''}
+    ${feat.lore?.length>1?select('folkLore','Знание от черты',h.folkLore,feat.lore):''}
+    ${h.ancestryFeat==='obsession'?textField(h,'lore','Тема Знания'):''}
+    ${h.elfHeritage?select('elfHeritage','Родословная предка',h.elfHeritage,list(peoples.elf.heritages))+feature(peoples.elf.heritages[h.elfHeritage].name,peoples.elf.heritages[h.elfHeritage].brief,h.elfHeritage):''}
+    ${h.featChoice?select('featChoice','Выбор от черты',h.featChoice,feat.id===5302?senseChoices:['Плавание','Лазание']):''}
+    ${h.bonusGeneral?choice(h,'bonusGeneral',Object.fromEntries(Object.entries(general).filter(([k])=>h.heritage!=='versatile'||h.general!==k)),'Дополнительная общая черта'):''}
+    ${h.bonusClass?choice(h,'bonusClass',Object.fromEntries(Object.entries(d.c.feats).filter(([k,v])=>!v[2]&&k!==h.classFeat)),'Дополнительная черта класса'):''}
+    ${unavailable.length?`<details class="pfBlocked"><summary>Недоступны · ${unavailable.length} — требования</summary>
+      ${unavailable.map(([k,x])=>feature(x.feat.name,x.reason,k)).join('')}</details>`:''}`
+}
 const moveLabels=d=>[d.speed+' фт.',d.swim&&'Плавание '+d.swim+' фт.',d.climb&&'Лазание '+d.climb+' фт.']
 function folk(h,d){
-  const {r,heritage,feat}=d
+  const {r,heritage}=d
   const options=heritageOptions(h.ancestry)
   const groups=[[r.name,r.heritages],['Универсальные',versatileHeritages]]
   const heritageField=`<label class="field"><span>Родословная</span><span class="select"><select data-key="heritage" aria-label="Родословная">${groups.map(([label,map])=>
@@ -66,7 +106,7 @@ function folk(h,d){
     ${tags([r.rarity,h.size,d.folkHP+' ПЗ народа',...moveLabels(d),d.vision==='Обычное'?'Обычное зрение':d.vision,d.languages])}
     ${r.trait?`<p class="muted">${esc(r.trait)}</p>`:''}
     ${grid(textField(h,'name','Имя героя','Без имени')+heritageField)}
-    ${feature(heritage.name,heritage.brief)}
+    ${feature(heritage.name,heritage.brief,h.heritage)}
     ${r.sizes.length>1?select('size','Размер',h.size,r.sizes):''}
     ${h.adaptation?select('adaptation','Приспособление',h.adaptation,h.heritage==='h372'?[['climb','Лазание'],['swim','Плавание']]:[['land','С выходом на сушу'],['aquatic','Водное']]):''}
     ${h.heritage==='h374'?select('mighty','Стандартные повышения',Number(h.mighty),[[0,'Кобольд'],[1,'Великое падение']],true):''}
@@ -74,11 +114,7 @@ function folk(h,d){
     ${heritage.loreCount?textField(h,'loreOne','Знание от родословной'):''}
     ${heritage.loreCount===2?textField(h,'loreTwo','Второе Знание'):''}
     ${h.heritage==='versatile'?choice(h,'general',general,'Общая черта'):''}
-    ${select('ancestryFeat','Черта народа',h.ancestryFeat,list(d.feats))}
-    ${feature(feat.name,feat.brief)}
-    ${feat.training?select('folkSkill','Навык от черты',h.folkSkill,feat.training):''}
-    ${feat.lore?.length>1?select('folkLore','Знание от черты',h.folkLore,feat.lore):''}
-    ${h.ancestryFeat==='obsession'?textField(h,'lore','Тема Знания'):''}`
+    ${ancestryChoice(h,d)}`
 }
 function background(h,d){
   const b=d.b
@@ -125,20 +161,20 @@ function feats(h,d){
   const skill=(key,title,items)=>select(key,title,h[key],items)+feature(h[key],skillNote(h[key]))
   return `<div class="between"><h2>Черты</h2>${level(h)}</div>
     <p>Учитываются обучение и уровень. При смене навыков недоступную черту заменяет первая подходящая.</p>
-    ${info('От народа',d.feat.name)}${info('От происхождения',d.b.feat)}
+    ${ancestryChoice(h,d)}${info('От происхождения',d.b.feat)}
     ${cls('classFeat','1-й уровень · Черта класса',([,x])=>!x[2])}
     ${rogue(h)?skill('skillFeat','1-й уровень · Черта навыка',options):''}
-    ${h.level===2?cls('secondFeat','2-й уровень · Черта класса',([k])=>k!==h.classFeat)+
+    ${h.level===2?cls('secondFeat','2-й уровень · Черта класса',([k])=>k!==h.classFeat&&k!==h.bonusClass)+
       skill('secondSkill','2-й уровень · Черта навыка',options.filter(k=>!rogue(h)||k!==h.skillFeat))+
       (rogue(h)?button('step','Выбрать навык эксперта','award','small',4):''):'<p>На 2-м уровне откроются ещё одна черта класса и черта навыка.</p>'}`
 }
-const trainingGear=(h,d)=>tags([d.gold.toLocaleString('ru')+' зм осталось','Нагрузка '+d.bulk+' / '+(5+d.mods[0]+Number(h.heritage==='h407')),d.speed+' фт.','КБ '+d.ac])
+const trainingGear=(h,d)=>tags([d.gold.toLocaleString('ru')+' зм осталось','Нагрузка '+d.bulk+' / '+(5+d.mods[0]+Number(h.heritage==='h407')+2*Number(d.feat.id===8046)),d.speed+' фт.','КБ '+d.ac])
 const weapon=(h,d)=>d.w.name+' · 1к'+d.w.die+(d.dmg?sign(d.dmg):'')+(h.sneak?' + 1к6':'')
 function gear(h,d){
   const options=map=>Object.entries(map).filter(([,x])=>!rogue(h)||!x.medium).map(([k,x])=>[k,x.name+' · '+(x.price/100).toLocaleString('ru')+' зм'])
   return `<h2>Снаряжение</h2><p>Стартовый бюджет 15 зм. Авторасчёт учитывает выбранные предметы из базового набора.</p>
     ${trainingGear(h,d)}
-    ${grid(select('kit','Основная атака',h.kit,options(kit))+(d.heritage.natural?info('Врождённая защита',d.a.name+(rogue(h)?' · нет обучения':'') ):select('armor','Доспех',h.armor,options(armor))))}
+    ${grid(select('kit','Основная атака',h.kit,options(kit))+(d.natural?info('Врождённая защита',d.a.name+(rogue(h)?' · нет обучения':'') ):select('armor','Доспех',h.armor,options(armor))))}
     ${select('shield','Щит',Number(h.shield),[[0,'Без щита'],[1,'Стальной щит · 2 зм']],true)}
     ${equipmentLinks(h,d)}${info('Удар '+sign(d.baseAttack),weapon(h,d))}${info(d.a.name,'Бонус +'+d.a.bonus+(d.a.cap<99?' · Предел ЛОВ +'+d.a.cap:'')+(d.penalty?' · Штраф проверок −'+d.penalty:''))}
     ${textField(h,'equipment','Остальные предметы и монеты','Ручная запись вне авторасчёта',true)}`
@@ -218,7 +254,7 @@ function checks(h,d,paper){
   return `<section data-part="skills"><div class="between"><h3>Проверки</h3>${paper?'':ib('step','pencil','Выбрать навыки',4)}</div>
     ${stats(d)}${paper?'':`<p class="muted">Нажмите для броска · СЛ <span id="pfDC">${h.dc}</span></p>`}
     <div class="pfChecks">${d.checks.map(({key,rank,bonus,attr},i)=>
-      `<div class="pfCheckLine"><button class="plain" data-action="pfCheck" data-value="${i}"><span>${esc(key)} ${attr!==undefined?'<small>'+short[attr]+'</small>':''}</span><small>${['—','Обучен','Эксперт'][rank]}</small><b>${sign(bonus)}</b></button>${paper?'':ib('read','book-open','Правила · '+key,'pf/'+(i===0?'perception':i<4?'save':'skill/'+key.split(' · ')[0]))}</div>`).join('')}</div></section>`
+      `<div class="pfCheckLine"><button class="plain" data-action="pfCheck" data-value="${i}"><span>${esc(key)} ${attr!==undefined?'<small>'+short[attr]+'</small>':''}</span><small>${['—','Обучен','Эксперт'][rank]}</small><b>${sign(bonus)}</b></button>${paper?'':ib('read','book-open','Правила · '+key,'pf/'+(i===0||key.startsWith('Инициатива')?'perception':i<4?'save':'skill/'+key.split(' · ')[0]))}</div>`).join('')}</div></section>`
 }
 export function sheet(h,d,paper=false){
   const edit=(title,n)=>`<div class="between"><h3>${title}</h3>${paper?'':ib('step','pencil','Изменить · '+title,n)}</div>`

@@ -750,7 +750,7 @@ export function article(key,back=false,saved=false,level){
           `<div><dt>${featLabel(value)}</dt><dd>${featLink(value)}</dd></div>`:
           `<div><dt>${esc(name)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`:''}
         ${sidebar?'':related}
-        ${text?`<details class="expanded" open><summary><span>Полное описание</span>${icon('chevron-down')}</summary>
+        ${text?`<details class="expanded" open><summary><span>${e.pf&&e.type===8&&e.group==='Народ'?'Подробности и источник':'Полное описание'}</span>${icon('chevron-down')}</summary>
           ${paragraphs(text,level)}
           ${e.spell?info('Классы',e.spell.classes.join(', ')):''}
         </details>`:''}

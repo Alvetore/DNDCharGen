@@ -1,3 +1,5 @@
+import {ancestryFeats} from './pf2-feats.js'
+
 // Pathfinder ancestries, heritages and first-level feats. IDs link to Archives of Nethys.
 export const senses=['Обычное','Сумеречное зрение','Ночное зрение']
 export const peoples={
@@ -462,4 +464,17 @@ export const versatileHeritages={
   talos:{id:233,en:"Talos",name:"Талос",brief:"Сопротивление электричеству в половину уровня, минимум 1.",full:"Врождённый арканный заговор обнаружения металла доступен без ограничения. Можно выбирать черты потомков гениев.",feats:{
       feat4327:{id:4327,en:"Reflective Defense",name:"Отражённый свет",brief:"Раз в 10 минут реакцией направьте блик в глаза видимому нападающему в 30 футах.",full:"Нужно тусклое или яркое освещение. При провале Рефлекса против СЛ класса цель ослеплена бликом до конца вашего следующего хода."}
     }},
+}
+
+// Keep the original save keys and hand-written effects. Shared feats have one
+// guide entry even when two different ancestry lists grant access to them.
+export const folkFeats={}
+for(const row of ancestryFeats){
+  const {owners,level,id}=row
+  const first=peoples[owners[0]]||versatileHeritages[owners[0]]
+  const key=Object.keys(first?.feats||{}).find(k=>first.feats[k].id===id)||'feat'+id
+  const feat=folkFeats[key]={...row,...first?.feats[key]}
+  if(level===1){
+    for(const owner of owners)(peoples[owner]||versatileHeritages[owner]).feats[key]=feat
+  }
 }

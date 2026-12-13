@@ -160,3 +160,12 @@
   .systemSwitch svg{width:13px}
   #guideTitle h2{font-size:14px}
 }
+.pfFeatSelect{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));align-items:start;gap:8px;margin:12px 0 6px}
+.pfFeatSelect>div{min-width:0;padding-top:21px}
+.pfFeatSelect input{width:100%;min-width:0}
+.pfFeatResults{max-height:min(38vh,320px);overflow:auto;padding:6px 0}
+.pfFeatResults [data-feat]:not([hidden]){display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px;padding-block:6px;border-bottom:1px solid var(--line)}
+.pfFeatResults [data-feat] small{grid-column:1/-1}
+.pfBlocked{margin-block:8px;font-size:14px}
+.pfBlocked summary{cursor:pointer;padding:7px 0}
+@media(max-width:530px){.pfFeatSelect>div{padding-top:0}}

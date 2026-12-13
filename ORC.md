@@ -24,6 +24,16 @@ Pathfinder Impossible Magic © 2026 Paizo Inc., Authors: Kate Baker, Minty Belmo
 
 Pathfinder Core Rulebook (Second Edition) © 2019, Paizo Inc.; Authors: Logan Bonner, Jason Bulmahn, Stephen Radney-MacFarland, and Mark Seifter. Pathfinder Rage of Elements © 2023, Paizo Inc.; Authors: Logan Bonner, Jason Bulmahn, James Case, Jessica Catalan, Andrew D. Geels, Sen H.H.S., Patrick Hurley, Jason Keeley, Luis Loza, Mark Moreland, Jonathan Morgantini, AJ Neuro, Jessica Redekop, Solomon St. John, Michael Sayre, Mark Seifter, Shahreena Shahrani, Shay Snow, Levi Steadman, Mari Tokuda, Ruvaid Virk, Andrew White, and Linda Zayas-Palmer.
 
+War of Immortals © 2024, Paizo Inc.; Authors: James Case, Liane Merciel, and Michael Sayre. Additional writing by Jessica Catalan, Matt Chapmond, Steven Hammond, Steven T. Helt, Brent Holtsberry, Jason Keeley, Michelle Y. Kim, Luis Loza, Erik Mona, AJ Neuro, Joaquin Kyle “Makapatag” Saavedra, Tony Saunders, Andrew Stoeckle, Greg A. Vaughan, and Ruvaid Virk.
+
+Pathfinder Lost Omens Shining Kingdoms © 2025, Authors: Dan Cascone, Caryn DiMarco, Sen H.H.S., Laura Lynn Horst, Michelle Y. Kim, Stephanie Lundeen, Derry Luttrell, Matt Morris, Collette Quach, Gina Susanna, Esther Wallace, and Andrew White.
+
+Pathfinder Adventure Path #202: Severed at the Root © 2024, Paizo Inc.; Authors: Jessica Catalan, with John Compton and Alexi Greer.
+
+Pathfinder Adventure Path #207: The Resurrection Flood © 2024, Paizo Inc.; Authors: Brian Duckwitz, with John Compton and Michelle Y. Kim.
+
+Pathfinder Adventure Path #210: Whispers in the Dirt © 2025, Paizo Inc.; Authors: Jason Bulmahn, with James Jacobs, Michelle Y. Kim, Grady Wang, Scott D. Young.
+
 Reserved Material: All trademarks, trade dress, artwork, characters and proper names, except to the extent included in Licensed Material. This notice covers only the PF2e mechanics under ORC. Legacy game content identified in OGL.md is separately licensed. Software, unrelated D&D content and interface assets are not offered under the ORC License.
 
 Expressly Designated Licensed Material: None in addition to the material licensed under the ORC License.

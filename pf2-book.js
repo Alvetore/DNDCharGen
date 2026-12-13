@@ -1,3 +1,4 @@
+import {folkFeats} from './pf2-folk.js'
 import {peoples,versatileHeritages,senses,classes,backgrounds,armor,kit,general,skills,skillFeats,short,attributes} from './pf2-data.js'
 import {rules,actions,conditions,skillNotes,spells} from './pf2-reference.js'
 
@@ -37,6 +38,7 @@ for(const [path,ids] of Object.entries(pages)){
 }
 const key=id=>'pf/'+id
 function add(type,id,name,en,detail,brief,full,links='',fields={},extras={}){
+  if(type===8&&!extras.audience)extras.audience=['Без привязки к народу']
   const related=(Array.isArray(links)?links:links.split(' ')).filter(Boolean).map(key)
   const source=chapter+(['rank','boosts','health'].includes(id)?'introduction':chapters[type])
   book.set(key(id),{key:key(id),pf:true,type,name,en,detail,brief,full,related,fields,source,original:originals.get(id)||originals.get(en),...extras})
@@ -54,35 +56,61 @@ for(const [name,[en,brief,example,links]] of Object.entries(skillNotes)){
 }
 const universal='Универсальная'
 const ancestryURL=r=>'https://pf2.ru/ancestries/'+encodeURIComponent(r.en.toLowerCase())
-function addFolkOption(id,x,heritage,r,owner){
+function addHeritage(id,x,r,owner){
   const folk=r?.name||universal
-  const path=heritage?'Heritages':'Feats'
-  const source=r?ancestryURL(r)+'?tab='+(heritage?'heritages':'feats'):'https://pf2.ru/heritages/'+(owner||id)
-  const related=owner?[owner]:['boosts','rank',...Object.keys(x.feats),...(x.kin?['folk/'+x.kin]:[])]
+  const source=r?ancestryURL(r)+'?tab=heritages':'https://pf2.ru/heritages/'+id
+  const related=owner?[owner]:['boosts','rank',...(x.kin?['folk/'+x.kin]:[])]
   if(x.links)related.push(...x.links.split(' '))
   if(x.trained)related.push(...x.trained.map(k=>'skill/'+k))
   if(x.lore)related.push('skill/Знание')
-  const group=heritage?folk:'Народ'
-  const label=owner&&!r?versatileHeritages[owner].name:folk
-  add(heritage?5:8,id,x.name,x.en,label+(heritage?'':' · 1 ур.'),x.brief,x.full,related,
-    {[owner&&!r?'Родословная':'Народ']:label,'Выбор':heritage?'Родословная':'Черта народа'},
-    {art:r?.art,folk,group,level:1,source,original:'https://2e.aonprd.com/'+path+'.aspx?ID='+x.id})
+  add(5,id,x.name,x.en,folk,x.brief,x.full,related,{'Народ':folk,'Выбор':'Родословная'},
+    {art:r?.art,folk,group:folk,source,original:'https://2e.aonprd.com/Heritages.aspx?ID='+x.id})
 }
 for(const [id,r] of Object.entries(peoples)){
   const boosts=r.boosts?r.boosts.map(i=>'+'+short[i]).join(', ')+(r.flaw==null?'':', −'+short[r.flaw])+' и одно свободное повышение':'Два разных свободных повышения'
-  const heritages=Object.keys(r.heritages),feats=Object.keys(r.feats)
+  const heritages=Object.keys(r.heritages)
   const detail=id==='awakened-animal'?'6–10 ПЗ · по родословной':r.hp+' ПЗ · '+r.speed+' фт.'+(r.swim?' · плавание '+r.swim+' фт.':'')
   add(4,'folk/'+id,r.name,r.en,detail,boosts+'.',
     (r.trait?r.trait+'\n':'')+'Выбор героя\nВыберите одну родословную народа или универсальную и одну черту народа. ПЗ народа добавляются один раз.'+(r.boosts?' Вместо стандартного набора можно взять два разных свободных повышения.':'')+
     '\nРодословные народа\n'+Object.values(r.heritages).map(x=>'• '+x.name+' — '+x.brief).join('\n'),
-    [...heritages,...feats,'boosts','health'],{'Редкость':r.rarity,'Размер':r.sizes.join(', '),'Зрение':senses[r.sight],'Языки':r.languages},
+    [...heritages,'boosts','health'],{'Редкость':r.rarity,'Размер':r.sizes.join(', '),'Зрение':senses[r.sight],'Языки':r.languages},
     {art:r.art,group:r.rarity,source:ancestryURL(r)+'?tab=details',original:'https://2e.aonprd.com/Ancestries.aspx?ID='+r.id})
-  for(const [k,x] of Object.entries(r.heritages))addFolkOption(k,x,true,r,'folk/'+id)
-  for(const [k,x] of Object.entries(r.feats))addFolkOption(k,x,false,r,'folk/'+id)
+  for(const [k,x] of Object.entries(r.heritages))addHeritage(k,x,r,'folk/'+id)
 }
 for(const [id,x] of Object.entries(versatileHeritages)){
-  addFolkOption(id,x,true)
-  for(const [k,f] of Object.entries(x.feats))addFolkOption(k,f,false,null,id)
+  addHeritage(id,x)
+}
+
+const costs={passive:'Пассивная',reaction:'Реакция',free:'Свободное действие',1:'◆ Одно действие',2:'◆◆ Два действия',3:'◆◆◆ Три действия'}
+const rarities={common:'Обычная',uncommon:'Необычная',rare:'Редкая',unique:'Уникальная'}
+const audiences=new Set()
+for(const [id,x] of Object.entries(folkFeats)){
+  const {level,owners,brief,en,name,req}=x
+  const audience=owners.map(k=>(peoples[k]||versatileHeritages[k])?.name||'Любой народ')
+  audience.forEach(label=>audiences.add(label))
+  const related=owners.map(k=>k==='all'?'boosts':peoples[k]?'folk/'+k:k)
+  related.push(...(x.heritages||[]),...(x.requires||[]),...(x.links?.split(' ')||[]))
+  for(const skill of [...(x.trained||[]),...(x.training||[]),x.skill])if(skill)related.push('skill/'+skill)
+  if(x.lore)related.push('skill/Знание')
+  const r=peoples[owners[0]]
+  const source=r?ancestryURL(r)+'?tab=feats':owners[0]==='all'?chapter+'feats':'https://pf2.ru/heritages/'+owners[0]
+  const fields={'Уровень':x.firstOnly?'Только 1-й':level,'Редкость':rarities[x.rarity],'Применение':costs[x.action]}
+  if(x.frequency)fields['Частота']=x.frequency
+  if(req)fields['Требования']=req
+  if(x.access)fields['Доступ']=x.access
+  const full=[x.full,x.training&&'Навык на выбор — '+x.training.join(', ')+'.',
+    x.lore&&'Знание — '+x.lore.join(' или ')+'.',x.trained&&!x.full&&'При совпадении обучения с происхождением или классом выберите другой навык.',
+    'Источник',x.book+' · '+en].filter(Boolean).join('\n')
+  add(8,id,name,en,audience.join(' / ')+' · '+level+' ур.',brief,full,[...new Set(related)],fields,
+    {art:r?.art,audience,group:'Народ',level,source,original:'https://2e.aonprd.com/Feats.aspx?ID='+x.id})
+}
+// Link back from the granting ancestry, heritage and prerequisite feats.
+for(const [id,x] of Object.entries(folkFeats)){
+  const parents=x.owners.filter(k=>k!=='all').map(k=>peoples[k]?'folk/'+k:k)
+  for(const k of [...parents,...(x.heritages||[]),...(x.requires||[])]){
+    const links=book.get(key(k)).related
+    if(!links.includes(key(id)))links.push(key(id))
+  }
 }
 const originRules={
   warrior:['Warrior','glare'],
@@ -234,7 +262,8 @@ const filters={
   3:[['stat','Все характеристики',attributes.filter((_,i)=>i!==2)]],
   4:[groups(4,'Любая редкость')],
   5:[['folk','Все народы',[universal,...Object.values(peoples).map(r=>r.name).sort((a,b)=>a.localeCompare(b,'ru'))]]],
-  7:[groups(7,'Все классы')],8:[groups(8,'Все черты'),['level','Все уровни',[[1,'1 ур.'],[2,'2 ур.']]]],
+  7:[groups(7,'Все классы')],8:[groups(8,'Все черты'),['level','Все уровни',[...new Set([...book.values()].filter(e=>e.type===8).map(e=>e.level))].sort((a,b)=>a-b).map(n=>[n,n+' ур.'])],
+    ['audience','Народ или родословная',['Без привязки к народу',...[...audiences].sort((a,b)=>a.localeCompare(b,'ru'))]]],
   9:[['job','Все классы',[...new Set([...book.values()].filter(e=>e.type===9).map(e=>e.job))]]],
   10:[groups(10,'Все категории')],
   11:[['tradition','Все традиции',Object.values(traditions)],['rank','Все ранги',[[0,'Заговоры'],[1,'1 ранг'],[2,'2 ранг'],[3,'3 ранг']]]]

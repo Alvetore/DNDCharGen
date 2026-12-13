@@ -518,6 +518,7 @@ document.addEventListener('click',e=>{
     case 'createDnd':use(null,{...createHero(),name:''});showEdit();return
     case 'createPF':return use(null,createPF())
     case 'pfFolk':return update('ancestry',v)
+    case 'pfFeat':return update('ancestryFeat',v)
     case 'pfClass':return update('profession',v)
     case 'pfBackground':return update('background',v)
     case 'pfSneak':return update('sneak',Number(!h.sneak))
@@ -711,6 +712,7 @@ document.addEventListener('input',e=>{
     }
   }
   if(search==='folk')pfView.filterFolk($('editor'))
+  if(search==='pfFeats')pfView.filterFeats($('editor'))
   if(search==='ref')updateGuide()
   if(search==='query'){ui.query=e.target.value;showResults()}
 })
