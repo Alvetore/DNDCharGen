@@ -1,3 +1,4 @@
+import {pfGuide} from './pf2-book.js'
 import {classes, spells, equipment, backgrounds, feats, specialOptions} from './catalog.js'
 import {species} from './species.js'
 import {articles} from './book-data.js'
@@ -82,21 +83,29 @@ export const filters={
   6:[classFilter],7:[classFilter]
 }
 const normalize=s=>s.toLowerCase().replaceAll('ё','е').replace(/[-_./\s]+/g,' ').trim()
-const index=[...book.values()].map(e=>({
-  entry:e,
-  names:[e.name,e.spell?.en].filter(Boolean).map(normalize),
-  text:normalize([e.name,e.detail,e.key,e.job,categories[e.category],...(e.spell?.classes||[])].join(' '))
-}))
+export const dndGuide={book,sections,sectionOrder,sectionCounts,filters}
+export const guideFor=key=>key.startsWith('pf/')?pfGuide:dndGuide
+export const entryFor=key=>guideFor(key).book.get(key)
+const indexes=new Map()
+for(const guide of [dndGuide,pfGuide]){
+  indexes.set(guide,[...guide.book.values()].map(e=>({
+    entry:e,
+    names:[e.name,e.spell?.en,e.en].filter(Boolean).map(normalize),
+    text:normalize([e.name,e.detail,e.key,e.job,categories[e.category],...(e.spell?.classes||[]),
+      ...(e.pf?[e.en,e.alias,e.brief,e.full,...Object.values(e.fields)]:[])].join(' '))
+  })))
+}
 export const ALL=-1, SAVED=-2
-export function findEntries(type,q,filter={},saved=new Set()){
-  const query=normalize(q), terms=query.split(' ')
+export function findEntries(type,q,filter={},saved=new Set(),guide=dndGuide){
+  const query=normalize(q),terms=query.split(' ')
   const hits=[]
-  for(const {entry:e,names,text} of index){
+  for(const {entry:e,names,text} of indexes.get(guide)){
     if(type===SAVED?!saved.has(e.key):type!==ALL&&e.type!==type)continue
-    if(filter.job&&!(e.spell?e.spell.classes.includes(filter.job):e.job===filter.job))continue
-    if(filter.level!=null&&filter.level!==''&&e.spell?.level!==Number(filter.level))continue
-    if(filter.school&&e.spell?.school!==filter.school)continue
-    if(filter.kind&&e.kind!==filter.kind||filter.category&&e.category!==filter.category)continue
+    if(!Object.entries(filter).every(([key,v])=>{
+      if(v==null||v==='')return true
+      const value=key==='job'&&e.spell?e.spell.classes:(e.spell||e)[key]
+      return Array.isArray(value)?value.includes(v):String(value)===String(v)
+    }))continue
     if(query&&!terms.every(t=>text.includes(t)))continue
     const rank=!query||names.includes(query)?0:names.some(n=>n.startsWith(query))?1:
       names.some(n=>n.includes(query))?2:3

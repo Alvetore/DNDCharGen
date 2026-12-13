@@ -1,5 +1,5 @@
 import {classes, backgrounds, equipment} from './catalog.js'
-import {book, sections, sectionOrder, sectionCounts, filters, categories, gearCategory, ALL, SAVED, speciesKey, featKey, featLabel} from './book.js'
+import {book, dndGuide, guideFor, entryFor, categories, gearCategory, ALL, SAVED, speciesKey, featKey, featLabel} from './book.js'
 import {species,originalPortraitStyle} from './species.js'
 import {abilities, short, skills, skillStat, skillLabel, sign, armors, standard, origins, cost, points, shopPrice, passiveSkills, coinLabels, conditions, physical, damageRoll, packContents, codes, proficiencyOptions, isDead} from './rules.js'
 import {proficiencyText} from './lss.js'
@@ -21,7 +21,7 @@ const fact=(ico,value)=>`<span class="fact">${icon(ico,16)}${esc(value)}</span>`
 export const info=(label,value)=>`<div class="info"><strong>${esc(label)}</strong> ${esc(value)}</div>`
 const warn=msg=>`<p class="warning">${icon('circle-alert')}${esc(msg)}</p>`
 const details=(title,body,open=false)=>`<details ${open?'open':''}><summary>${esc(title)}${icon('chevron-down')}</summary>${body}</details>`
-const link=(key,label=book.get(key)?.name)=>`<button type="button" class="plain readLink" data-action="read" data-value="${esc(key)}" aria-haspopup="dialog" aria-label="Открыть описание — ${esc(book.get(key).name)}">${esc(label)} ${icon('book-open',14)}</button>`
+export const link=(key,label=entryFor(key)?.name)=>`<button type="button" class="plain readLink" data-action="read" data-value="${esc(key)}" aria-haspopup="dialog" aria-label="Открыть описание — ${esc(entryFor(key).name)}">${esc(label)} ${icon('book-open',14)}</button>`
 const itemKeys=new Map(equipment.map(e=>[e.name.toLowerCase(),'equipment/'+e.id]))
 const equipmentLink=name=>{
   const key=itemKeys.get(name.toLowerCase())
@@ -491,9 +491,21 @@ export function library(heroes,current,android=false,filter=''){
     <button class="plain" data-action="load" data-value="${id}"><div class="portrait">${portrait(h)}</div><span>${esc(nameOf(h))} ${id===current?icon('check'):''}<small>${esc(system(h))} · ${describe(h)} · ${h.level} ур.</small></span></button>
     ${ib('buildHero','pencil','Открыть в конструкторе',id)}${ib('copy','copy','Создать копию',id)}${ib('delete','trash-2','Удалить',id)}</div>`).join('')}`
 }
-export function reference(){
+export const systemSwitch=(pf,inGuide=false)=>{
+  const next=pf?'D&D 5e24':'Pathfinder 2e Remaster'
+  const title=(inGuide?'Открыть справочник · ':'Переключить систему · ')+next
+  return `<button type="button" class="systemSwitch ${pf?'pfActive':''}" data-action="${inGuide?'refSystem':'switchSystem'}" title="${esc(title)}" aria-label="${pf?'PF2e':'D&amp;D'} · ${esc(title)}"><span>${pf?'PF2e':'D&amp;D'}</span>${icon('chevrons-up-down',16)}</button>`
+}
+export function emptySystem(pf,catalog){
+  return `<div class="systemHome"><div><h1>${pf?'Pathfinder 2e · Remaster':'D&amp;D 5e24'}</h1>
+    <p>У вас пока нет героев этой системы. Справочник уже доступен.</p></div>
+    <div class="row wrapRow">${button(pf?'createPF':'createDnd','Создать героя','plus','primary')}${button('import','Импорт JSON','upload')}</div></div>
+    <div class="between"><h2>Справочник</h2>${button('reference','Поиск','search','small')}</div>${guideCovers(catalog)}`
+}
+export function reference(pf=false){
   return `<div class="row guideBar">
       <div id="guideTitle" class="row" tabindex="-1" autofocus></div>
+      ${systemSwitch(pf,true)}
       <div class="guideSearch row">${icon('search',19)}
         <input id="refQuery" type="search" data-search="ref" enterkeyhint="search" autocomplete="off" spellcheck="false">
         <small id="refCount" role="status"></small>
@@ -505,7 +517,7 @@ export function reference(){
     <div id="refFilters"></div>
     <div id="refResults"></div>`
 }
-export function guideTitle(type,home){
+export function guideTitle(type,home,{sections,sectionOrder}=dndGuide){
   if(home)return icon('book-open',26)+'<h2>Справочник</h2>'
   const label=type===SAVED?'Закладки':sections[type]||'Все разделы'
   return ib('refHome','arrow-left','К оглавлению')+`<h2 class="guideScope">${label}${icon('chevron-down')}
@@ -513,7 +525,7 @@ export function guideTitle(type,home){
       ${option(ALL,'Все разделы',type)}${sectionOrder.map(i=>option(i,sections[i],type)).join('')}${option(SAVED,'Закладки',type)}
     </select></h2>`
 }
-export function referenceFilters(type){
+export function referenceFilters(type,{filters}=dndGuide){
   return (filters[type]||[]).map(([key,title,values])=>`<span class="select">
     <select data-ref-filter="${key}" aria-label="${title}">
       ${option('',title,'')}${values.map(v=>Array.isArray(v)?option(...v):option(v,v)).join('')}
@@ -521,15 +533,19 @@ export function referenceFilters(type){
 }
 const plurals=new Intl.PluralRules('ru')
 export const articleCount=n=>n.toLocaleString('ru')+' '+({one:'статья',few:'статьи',many:'статей'})[plurals.select(n)]
-function cover(type){
-  const pos=sectionOrder.indexOf(type)
+function cover(type,guide=dndGuide){
+  const pos=guide.sectionOrder.indexOf(type)
+  if(guide!==dndGuide)return `<span class="cover pfCover" aria-hidden="true" style="--x:${pos%4*100/3}%;--y:${Math.floor(pos/4)*50}%"></span>`
   return `<span class="cover" aria-hidden="true" style="--x:${pos%4*100/3}%;--y:${pos<4?0:100}%"></span>`
 }
-export function referenceHome(recent,saved=new Set()){
+export function guideCovers(guide){
+  const {sections,sectionOrder,sectionCounts}=guide
   return `<div class="sectionGrid">${sectionOrder.map(i=>`<button data-action="refType" data-value="${i}">
-    ${cover(i)}<span>${sections[i]}<small>${articleCount(sectionCounts[i])}</small></span>${icon('chevron-right')}
-  </button>`).join('')}</div>
-  <div id="favorites">${favoriteArticles(saved)}</div><div id="recent">${recentArticles(recent)}</div>`
+    ${cover(i,guide)}<span>${sections[i]}<small>${articleCount(sectionCounts[i])}</small></span>${icon('chevron-right')}
+  </button>`).join('')}</div>`
+}
+export function referenceHome(recent,saved=new Set(),guide=dndGuide){
+  return guideCovers(guide)+`<div id="favorites">${favoriteArticles(saved)}</div><div id="recent">${recentArticles(recent)}</div>`
 }
 const schoolIcons={
   Воплощение:['flame','#ffa379'],Призыв:['orbit','#bda2ff'],Очарование:['heart','#ff99b8'],
@@ -538,6 +554,10 @@ const schoolIcons={
 }
 const gearIcons={weapon:'swords',armor:'shield',tool:'hammer',item_pack:'backpack',equipment:'package-open',spellcasting_focus:'wand-sparkles',ammunition:'bow-arrow'}
 function thumb(e){
+  if(e.pf){
+    const art=e.art!=null?standardPortrait(e.art,'male'):e.classArt!=null?sprite(e.classArt,'classes'):cover(e.type,guideFor(e.key))
+    return `<span class="thumb">${art}</span>`
+  }
   if(e.spell||e.category){
     const [name,color]=e.spell?schoolIcons[e.spell.school]:[gearIcons[e.category],'#edc382']
     return `<span class="thumb glyph" style="color:${color};background:${color}15">${icon(name,21)}</span>`
@@ -550,9 +570,9 @@ export const favoriteArticles=saved=>recentArticles([...saved].reverse().slice(0
 export function recentArticles(keys,title='Недавно открывали',ico='clock'){
   if(!keys.length)return ''
   return `<h3>${icon(ico,16)} ${esc(title)}</h3><div>${keys.map(key=>{
-    const e=book.get(key)
+    const e=entryFor(key)
     return `<button class="plain" data-action="read" data-value="${esc(key)}" aria-haspopup="dialog">
-      ${thumb(e)}<span>${esc(e.name)}<small>${sections[e.type]}</small></span></button>`
+      ${thumb(e)}<span>${esc(e.name)}<small>${guideFor(key).sections[e.type]}</small></span></button>`
   }).join('')}</div>`
 }
 export const bookmarkTitle=(e,saved)=>(saved?'Убрать из закладок':'Добавить в закладки')+' — '+e.name
@@ -561,6 +581,7 @@ function bookmark(e,saved){
 }
 const shortCasting=e=>e.fields['Сотворение'].length>26?e.spell.info.split(' · ')[0]:e.fields['Сотворение']
 function rowFacts(e){
+  if(e.pf)return {value:e.detail,preview:e.brief}
   const {spell,fields:f,background,characterClass,category}=e
   if(spell){
     const duration=f['Длительность'].replace(/^Концентрация, /,'Конц. ').replace(/вплоть до/i,'до')
@@ -681,7 +702,7 @@ function paragraphs(text,level){
   return result
 }
 export function previewArticle(key){
-  const e=book.get(key)
+  const e=entryFor(key)
   const quick=e.spell?[shortCasting(e),e.fields['Дистанция'],e.fields['Длительность']]:
     [e.fields['Урон'],e.fields['Мастерство'],e.fields['Класс защиты']].filter(Boolean)
   return `<strong>${esc(e.name)}</strong><small>${esc(e.detail)}</small>${quick.length?' <div>'+esc(quick.join(' · '))+'</div>':''}<p>${esc(e.brief)}</p>`
@@ -689,8 +710,8 @@ export function previewArticle(key){
 function relatedLinks(keys){
   let group=''
   return keys.map(key=>{
-    const item=book.get(key)
-    const title=sections[item.type]
+    const item=entryFor(key)
+    const title=guideFor(key).sections[item.type]
     const heading=title===group?'':`<h4>${title}</h4>`
     group=title
     const level=item.spell?(item.spell.level?item.spell.level+' ур.':'Заговор'):item.detail.match(/\d+ ур\.$/)?.[0]
@@ -698,16 +719,16 @@ function relatedLinks(keys){
   }).join('')
 }
 export function article(key,back=false,saved=false,level){
-  const e=book.get(key)
+  const e=entryFor(key)
   const fields=Object.entries(e.fields)
-  const source=e.source&&('https://next.dnd.su/'+e.source+(/^(spells|feats|equipment|backgrounds)\//.test(e.source)?'/':''))
+  const source=e.pf?e.source:e.source&&('https://next.dnd.su/'+e.source+(/^(spells|feats|equipment|backgrounds)\//.test(e.source)?'/':''))
   const lines=e.full.split('\n')
-  const detail=e.type===5?'Предыстория':e.category&&lines.length>1&&lines[0].length<70?lines.shift():e.detail
+  const detail=e.pf?'PF2e · '+e.detail+(e.en?' · '+e.en:''):e.type===5?'Предыстория':e.category&&lines.length>1&&lines[0].length<70?lines.shift():e.detail
   // Only fold exact duplicates into the summary. Keep different units and qualifiers.
   if(lines[0]===e.brief)lines.shift()
   const repeated=new Set(fields.map(([k,v])=>(k==='Цена'?'Стоимость':k)+': '+v))
   const text=lines.filter(line=>!repeated.has(line)).join('\n')
-  const feat=e.type===5&&e.fields['Черта']
+  const feat=!e.pf&&e.type===5&&e.fields['Черта']
   const keys=[...new Set(e.related)].filter(k=>!feat||k!==featKey(feat))
   const sidebar=keys.length>1
   const related=keys.length?`<div class="related" tabindex="-1">${relatedLinks(keys)}</div>`:''
@@ -730,7 +751,7 @@ export function article(key,back=false,saved=false,level){
       ${sidebar?related:''}
     </div>
     <div class="readerFoot">
-      ${sidebar?button('readRelated',e.type===3||e.type===6?'Умения':'К списку','list-checks','plain'):''}
-      ${source?`<small>Перевод — команда DnD.su</small><a target="_blank" rel="noopener noreferrer" href="${esc(source)}"><span>На next.dnd.su</span>${icon('external-link',15)}</a>`:'<small>Кузница героев · адаптация 5e14</small>'}
+      ${sidebar?button('readRelated',!e.pf&&(e.type===3||e.type===6)?'Умения':'К списку','list-checks','plain'):''}
+      ${e.pf?`<small>Кузница · Player Core</small><div class="row"><a target="_blank" rel="noopener noreferrer" href="${esc(e.original)}" title="Оригинал в Archives of Nethys">Оригинал ${icon('external-link',14)}</a><a target="_blank" rel="noopener noreferrer" href="${esc(source)}" title="Глава на PF2.ru">PF2.ru ${icon('external-link',14)}</a></div>`:source?`<small>Перевод — команда DnD.su</small><a target="_blank" rel="noopener noreferrer" href="${esc(source)}"><span>На next.dnd.su</span>${icon('external-link',15)}</a>`:'<small>Кузница героев · адаптация 5e14</small>'}
     </div>`
 }

@@ -5,7 +5,8 @@ import {importFile, readNative, toLss} from './lss.js'
 import {isPF,createPF,calculatePF,editPF,normalizePF,takeAction,undoAction,nextTurn,healthPF,recoverPF,recoveryDC,degrees} from './pf2.js'
 import * as pfView from './pf2-views.js'
 import {cropPortrait} from './portrait.js'
-import {book, ALL, SAVED, findEntries} from './book.js'
+import {pfGuide} from './pf2-book.js'
+import {dndGuide,entryFor,guideFor, ALL, SAVED, findEntries} from './book.js'
 
 const $=id=>document.getElementById(id)
 const {icon, button, ib, esc, nameOf}=view
@@ -15,15 +16,20 @@ const crop=$('crop')
 const guide=$('guide')
 const reader=$('reader')
 const prefix='forge24.v1.'
-function storedKeys(name){
+function storedKeys(name,book){
   try{
     const keys=JSON.parse(localStorage.getItem(prefix+name))
     if(Array.isArray(keys))return [...new Set(keys.filter(k=>book.has(k)))]
   }catch{}
   return []
 }
-const saved=new Set(storedKeys('bookmarks'))
-let recent=storedKeys('recent').slice(0,3)
+const shelves=new Map([dndGuide,pfGuide].map(catalog=>{
+  const scope=catalog===pfGuide?'pf2e.':''
+  const saved=new Set(storedKeys(scope+'bookmarks',catalog.book))
+  const recent=storedKeys(scope+'recent',catalog.book).slice(0,3)
+  return [catalog,{catalog,scope,saved,recent}]
+}))
+let ref=shelves.get(dndGuide)
 const trail=[]
 // Brief, non-interactive preview. A tap or click always opens the full reader.
 const peek=$('peek')
@@ -66,29 +72,29 @@ document.addEventListener('keydown',e=>{
   if(e.key!=='/'||e.ctrlKey||e.altKey||e.metaKey||e.isComposing||e.target.matches('input,textarea,select,[contenteditable]')||modal.open||reader.open||crop.open)return
   e.preventDefault()
   if(!guide.open)$('nav').querySelector('[data-action=reference]').click()
-  if(modal.open)$('pfSearch')?.focus()
-  else $('refQuery').focus()
+  $('refQuery').focus()
 })
 reader.addEventListener('close',()=>{
   trail.length=0
   if(guide.open&&$('recent')){
     const group=document.activeElement.closest('#recent,#favorites')
     const focused=group&&document.activeElement.dataset.value
-    $('favorites').innerHTML=view.favoriteArticles(saved)
-    $('recent').innerHTML=view.recentArticles(recent)
+    $('favorites').innerHTML=view.favoriteArticles(ref.saved)
+    $('recent').innerHTML=view.recentArticles(ref.recent)
     if(focused) [...group.querySelectorAll('button')].find(b=>b.dataset.value===focused)?.focus({preventScroll:true})
   }
 })
 const readerPanes=()=>[...reader.querySelectorAll('.readerPages,.readerBody,.related,.tableScroll')]
 function readArticle(key,previous){
-  recent=[key,...recent.filter(k=>k!==key)].slice(0,3)
-  try{localStorage.setItem(prefix+'recent',JSON.stringify(recent))}catch{}
+  const shelf=shelves.get(guideFor(key))
+  shelf.recent=[key,...shelf.recent.filter(k=>k!==key)].slice(0,3)
+  try{localStorage.setItem(prefix+shelf.scope+'recent',JSON.stringify(shelf.recent))}catch{}
   if(reader.open&&!previous){
     const scroll=readerPanes().map(el=>[el.scrollLeft,el.scrollTop])
     trail.push({key:reader.dataset.key,scroll,expanded:reader.querySelector('details')?.open,child:key})
   }
   reader.dataset.key=key
-  reader.innerHTML=view.article(key,trail.length>0,saved.has(key),key==='class/'+d.c.id?h.level:undefined)
+  reader.innerHTML=view.article(key,trail.length>0,shelf.saved.has(key),key===(isPF(h)?'pf/class/'+h.profession:'class/'+d?.c.id)?h?.level:undefined)
   if(!reader.open)reader.showModal()
   if(previous?.expanded===false)reader.querySelector('details').open=false
   const jump=reader.querySelector('[data-action=readRelated]')
@@ -127,7 +133,7 @@ let matches=[],shown=0
 function moreEntries(count=batch){
   const rows=matches.slice(shown,shown+count)
   shown+=rows.length
-  $('refResults').insertAdjacentHTML('beforeend',view.referenceRows(rows,saved)+
+  $('refResults').insertAdjacentHTML('beforeend',view.referenceRows(rows,ref.saved)+
     (shown<matches.length?button('refMore','Показать ещё','chevron-down','wide'):''))
 }
 function updateGuide(count=batch){
@@ -135,21 +141,21 @@ function updateGuide(count=batch){
   const home=refType===ALL&&!query
   const results=$('refResults')
   guide.classList.toggle('home',home)
-  $('guideTitle').innerHTML=view.guideTitle(refType,home)
+  $('guideTitle').innerHTML=view.guideTitle(refType,home,ref.catalog)
   guide.querySelector('[data-action=clearRef]').hidden=!$('refQuery').value
   const filter={}
   for(const select of $('refFilters').querySelectorAll('select')){
     filter[select.dataset.refFilter]=select.value
     select.classList.toggle('filtered',!!select.value)
   }
-  matches=home?[]:findEntries(refType,query,filter,saved)
-  $('refCount').textContent=view.articleCount(home?book.size:matches.length)
+  matches=home?[]:findEntries(refType,query,filter,ref.saved,ref.catalog)
+  $('refCount').textContent=view.articleCount(home?ref.catalog.book.size:matches.length)
   results.scrollTop=0
   results.innerHTML=''
   shown=0
-  if(home)results.innerHTML=view.referenceHome(recent,saved)
+  if(home)results.innerHTML=view.referenceHome(ref.recent,ref.saved,ref.catalog)
   else if(matches.length)moreEntries(count)
-  else results.innerHTML=view.noResults(refType,query,refType===SAVED&&!saved.size)
+  else results.innerHTML=view.noResults(refType,query,refType===SAVED&&!ref.saved.size)
 }
 function section(type,clear=false){
   refType=type
@@ -157,7 +163,7 @@ function section(type,clear=false){
   if(clear)input.value=''
   input.placeholder=type===ALL?'Поиск по всем разделам':type===SAVED?'Поиск в закладках':'Поиск в разделе'
   input.setAttribute('aria-label',input.placeholder)
-  $('refFilters').innerHTML=view.referenceFilters(type)
+  $('refFilters').innerHTML=view.referenceFilters(type,ref.catalog)
   guide.querySelector('[data-action=refSaved]').hidden=type===SAVED
   updateGuide()
   if(guide.open){
@@ -165,16 +171,24 @@ function section(type,clear=false){
     focus.focus({preventScroll:true})
   }
 }
+function openGuide(catalog,type=ALL){
+  ref=shelves.get(catalog)
+  guide.innerHTML=view.reference(catalog===pfGuide)
+  section(type,true)
+  if(!guide.open)guide.showModal()
+  if(matchMedia('(pointer:fine)').matches)$('refQuery').focus()
+}
 function toggleBookmark(key){
+  const {saved,scope}=shelves.get(guideFor(key))
   const adding=!saved.has(key)
   if(adding)saved.add(key)
   else saved.delete(key)
-  try{localStorage.setItem(prefix+'bookmarks',JSON.stringify([...saved]))}
+  try{localStorage.setItem(prefix+scope+'bookmarks',JSON.stringify([...saved]))}
   catch{alert('Изменения закладок доступны до закрытия страницы. Хранилище недоступно.')}
   for(const btn of document.querySelectorAll('[data-action=bookmark]')){
     if(btn.dataset.value!==key)continue
     btn.setAttribute('aria-pressed',adding)
-    btn.title=view.bookmarkTitle(book.get(key),adding)
+    btn.title=view.bookmarkTitle(entryFor(key),adding)
     btn.setAttribute('aria-label',btn.title)
   }
   if(guide.open&&refType===SAVED){
@@ -196,7 +210,7 @@ guide.addEventListener('keydown',e=>{
 })
 guide.addEventListener('close',()=>{if(!guide.open)guide.replaceChildren()})
 const heroes=new Map()
-let current, h, screenView, d, timer, memoryOnly=false
+let current, h, system, screenView, d, timer, memoryOnly=false
 const ui={step:0,builderStep:0,filter:0,query:'',queryFilter:'',group:''}
 
 function toast(msg){
@@ -210,9 +224,42 @@ function save(){
   try {
     localStorage.setItem(prefix+current,JSON.stringify(h))
     localStorage.setItem(prefix+'active',current)
+    localStorage.setItem(prefix+'last.'+system,current)
+    localStorage.setItem(prefix+'system',system)
     memoryOnly=false
   } catch {memoryOnly=true}
   $('status').innerHTML=memoryOnly?icon('cloud-off',16)+'Не сохранено · скачайте JSON':icon('cloud-check',17)+(android?'Сохранено на устройстве':'Сохранено в браузере')
+}
+const lastHeroes=new Map(),positions=new Map()
+const systemOf=hero=>isPF(hero)?'pf2e':'dnd5e24'
+const activeGuide=()=>system==='pf2e'?pfGuide:dndGuide
+function setSystem(key){
+  system=key
+  $('system').innerHTML=view.systemSwitch(key==='pf2e')
+}
+function switchSystem(key){
+  if(current&&h)positions.set(current,{step:ui.step,builder:ui.builderStep})
+  let id=lastHeroes.get(key)
+  if(!heroes.has(id)||systemOf(heroes.get(id))!==key)id=[...heroes.keys()].find(k=>systemOf(heroes.get(k))===key)
+  if(id){
+    const pos=positions.get(id)
+    use(id,null,pos?.step??(ui.step===8?8:0))
+    if(pos)ui.builderStep=pos.builder
+    return
+  }
+  setSystem(key)
+  current=h=d=null
+  ui.step=ui.builderStep=0
+  modal.close()
+  try{localStorage.setItem(prefix+'system',key)}catch{}
+  const pf=key==='pf2e'
+  document.querySelector('main').classList.remove('playing')
+  document.querySelector('main').classList.add('noHero')
+  $('nav').innerHTML=view.topNav()
+  $('steps').replaceChildren()
+  $('summary').replaceChildren()
+  $('editor').innerHTML=view.emptySystem(pf,activeGuide())
+  window.scrollTo(0,0)
 }
 function start(){
   try{
@@ -222,9 +269,12 @@ function start(){
       catch {toast('Повреждённое сохранение пропущено. Данные не удалены.')}
     }
     current=localStorage.getItem(prefix+'active')
+    system=localStorage.getItem(prefix+'system')
+    for(const key of ['pf2e','dnd5e24'])lastHeroes.set(key,localStorage.getItem(prefix+'last.'+key))
   }catch{memoryOnly=true}
   $('nav').innerHTML=view.topNav()
   $('actions').innerHTML=view.topActions()
+  if(['pf2e','dnd5e24'].includes(system)&&(!heroes.has(current)||systemOf(heroes.get(current))!==system))return switchSystem(system)
   let resume=false
   try{resume=heroes.has(current)&&sessionStorage.getItem(prefix+'sheet')===current}catch{}
   use(heroes.has(current)?current:heroes.keys().next().value,null,resume?8:0)
@@ -232,6 +282,9 @@ function start(){
 function use(id,hero,step=0){
   current=id||crypto.randomUUID()
   h=hero||heroes.get(current)||createHero()
+  setSystem(systemOf(h))
+  lastHeroes.set(system,current)
+  document.querySelector('main').classList.remove('noHero')
   screenView=isPF(h)?pfView:view
   ui.builderStep=0
   ui.filter=h.race>=10?1:0
@@ -254,6 +307,7 @@ function render(){
 }
 function clearSearch(){ui.query='';ui.queryFilter=''}
 function go(step){
+  if(!h)return switchSystem(system)
   modal.close()
   ui.step=step
   const playing=step===8
@@ -451,6 +505,7 @@ document.addEventListener('click',e=>{
       const previous=trail.pop()
       return readArticle(previous.key,previous)
     }
+    case 'switchSystem':return switchSystem(system==='pf2e'?'dnd5e24':'pf2e')
     case 'step':return go(i)
     case 'builder':return go(ui.builderStep)
     case 'jump':return jumpToPart(v)
@@ -493,7 +548,8 @@ document.addEventListener('click',e=>{
     case 'confirmDelete':
       try{localStorage.removeItem(prefix+v)}catch{show('Ошибка','Не удалось удалить сохранение.');return}
       heroes.delete(v)
-      if(v===current)use(heroes.keys().next().value)
+      positions.delete(v)
+      if(v===current){current=null;switchSystem(system)}
       return show('Мои герои',view.library([...heroes].reverse(),current,!!android))
     case 'edit':return showEdit()
     case 'playState':return show('Состояния и опыт',view.statusEditor(h))
@@ -600,17 +656,12 @@ document.addEventListener('click',e=>{
     case 'confirmImport':
       if(pendingHero)acceptImport(pendingHero,8)
       return
-    case 'reference':
-      if(isPF(h))return show('Справочник PF2e',pfView.reference(h,d))
-      guide.innerHTML=view.reference()
-      section(ALL,true)
-      guide.showModal()
-      if(matchMedia('(pointer:fine)').matches)$('refQuery').focus()
-      return
+    case 'reference':return openGuide(activeGuide())
+    case 'refSystem':return openGuide(ref.catalog===pfGuide?dndGuide:pfGuide)
     case 'closeGuide':return guide.close()
     case 'refHome':return section(ALL,true)
     case 'refSaved':return section(SAVED,true)
-    case 'refType':return section(i)
+    case 'refType':return guide.open?section(i):openGuide(activeGuide(),i)
     case 'refReset':return section(refType,true)
     case 'clearRef':
       $('refQuery').value=''
@@ -643,12 +694,6 @@ document.addEventListener('input',e=>{
     if(e.target.value&&Number(e.target.value)!==h[pfNumber])e.target.value=h[pfNumber]||''
     if(pfNumber==='dc')$('pfDC').textContent=h.dc
     return save()
-  }
-  if(e.target.id==='pfSearch'){
-    const q=e.target.value.toLowerCase().trim().replaceAll('ё','е')
-    for(const entry of $('pfArticles').children)entry.hidden=!entry.textContent.toLowerCase().replaceAll('ё','е').includes(q)
-    $('pfEmpty').hidden=!!$('pfArticles').querySelector('details:not([hidden])')
-    return
   }
   if(text){
     h[text]=e.target.value
@@ -784,7 +829,7 @@ $('portrait').onchange=async e=>{
     if(active())upload.focus({preventScroll:true})
   }
 }
-function preparePaper(){$('paper').innerHTML=screenView.sheet(h,d,true)}
+function preparePaper(){$('paper').innerHTML=h?screenView.sheet(h,d,true):''}
 window.addEventListener('beforeprint',preparePaper)
 window.addEventListener('afterprint',()=>{$('paper').innerHTML=''})
 start()

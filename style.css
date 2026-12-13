@@ -627,8 +627,8 @@ details.expanded{margin:0;border:0}
   .related button.plain{min-height:42px}
   .readerFoot button.plain{display:flex;font-size:13px;min-height:36px;color:var(--gold)}
   .readerFoot button+small{display:none}
-  .readerFoot:has(button) a span{display:none}
-  .readerFoot:has(button) a:before{content:"Перевод DnD.su"}
+  .readerFoot:has(button) a[href^="https://next.dnd.su/"] span{display:none}
+  .readerFoot:has(button) a[href^="https://next.dnd.su/"]:before{content:"Перевод DnD.su"}
 }
 @media(max-width:620px){
   footer{flex-wrap:wrap;gap:10px}

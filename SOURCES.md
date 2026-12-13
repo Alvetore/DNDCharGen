@@ -8,6 +8,8 @@
 
 Русская терминология ориентируется на [PF2.ru](https://pf2.ru/rules/player-core/introduction). Памятки и краткие описания написаны для Кузницы. В комплект не входит база переводов сайта. Для подробностей см. [правила игры](https://pf2.ru/rules/player-core/playing-the-game) и [условия сотрудничества PF2.ru](https://pf2.ru/cooperation).
 
+В [справочнике PF2e](pf2-book.js) русские статьи подготовлены для Кузницы по правилам Player Core. Ссылки «Оригинал» ведут к отдельным статьям, классу или разделу книги на Archives of Nethys. Например, [состояния](https://2e.aonprd.com/Rules.aspx?ID=2455), [степени успеха](https://2e.aonprd.com/Rules.aspx?ID=2286) и [проверки восстановления](https://2e.aonprd.com/Rules.aspx?ID=2326). Кнопка PF2.ru ведёт к соответствующей главе. Доступность внешних сайтов зависит от браузера и сети.
+
 ## Правила и названия D&D
 
 - Русский перевод полных описаний — команда [DnD.su](https://next.dnd.su/). В каталоге использованы разделы [Виды](https://next.dnd.su/species/), [Классы](https://next.dnd.su/class/), [Предыстории](https://next.dnd.su/backgrounds/), [Черты](https://next.dnd.su/feats/), [Заклинания](https://next.dnd.su/spells/) и [Снаряжение](https://next.dnd.su/equipment/). Снимок на 12 декабря 2026 года. Ссылки на первоисточники приведены в карточках. Для чтения без сети тексты переформатированы, таблицы и списки адаптированы к узким экранам. Краткие памятки и локальные заметки к семи видам из 5e14 подготовлены в рамках проекта.
@@ -52,6 +54,12 @@ This work includes material from the System Reference Document 5.2.1 (“SRD 5.2
 - [Manrope](assets/manrope-LICENSE.txt) и [Lora](assets/lora-LICENSE.txt) распространяются на условиях SIL Open Font License. Использованы локальные WOFF2 из Fontsource.
 - Значки из [Lucide](https://lucide.dev/) собраны в SVG-спрайт. [Лицензии Lucide и Feather](assets/lucide-LICENSE.txt).
 - Иллюстрации для проекта созданы встроенным инструментом OpenAI ImageGen и сохранены в WebP. Ниже приведены запросы к генератору.
+
+### Обложки справочника Pathfinder
+
+[Атлас 12 обложек](assets/pf2-reference.webp) создан встроенным OpenAI ImageGen.
+
+> Use case: stylized-concept. A single high quality fantasy tabletop RPG illustration sprite atlas for a Russian offline rulebook. One horizontal 4:3 canvas tiled edge-to-edge with a STRICT REGULAR GRID of 4 columns and 3 rows, 12 separate square paintings, each exactly 25% of width by one third of height. Hard cut between paintings, zero margins and absolutely no borders, glyphs, writing, captions, UI or watermark. Professional classic fantasy book cover illustrations, hand painted rich detailed dark jewel tones with cinematic warm highlights. Clear bold subjects in each square, centered horizontally at 35% height, art fills entire square, simple darker backgrounds near bottom. All characters are original adult adventurers. Top row left to right: 1 an embossed closed midnight-blue rulebook with brilliant golden faceted d20 hovering above it, golden sparks; 2 red scarf adventurer leaping between broken towers in a turquoise sky, dynamic action; 3 haunted face of fearful adventurer swirling in purple mist and green spirits; 4 gloved hands studying fine brass tools and golden mechanical clockwork mechanism. Middle row left to right: 5 close group portrait of a friendly green big-eared goblin, bright redheaded dwarf and pointed-ear elf; 6 bright golden tree with roots entwined in a circle, teal forest; 7 coastal town of merchants with bright market stalls and white sails, sunny harbor; 8 heroic portrait of dark-skinned woman knight in ornate shining armor next to hooded male mage, orange sunset. Bottom row left to right: 9 close up gilded winged medal with fiery red gem and ribbons; 10 young adult athletic woman with windblown dark hair and glowing eyes channeling golden swirling energy in the mountains; 11 rugged brown leather adventurer backpack closed with brass buckles, glass flask and lantern against emerald forest; 12 vivid magical cyan and violet galaxy orb floating above an open spellbook in an ancient library. Keep each subject separate. Exactly four equal columns and three equal rows.
 
 ### Лешие для Pathfinder
 

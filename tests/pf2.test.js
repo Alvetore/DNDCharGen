@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {classes,peoples,backgrounds} from '../pf2-data.js'
 import {createPF,calculatePF,readPF,editPF,normalizePF,skillOptions,takeAction,undoAction,nextTurn,check,healthPF,recoverPF,recoveryDC} from '../pf2.js'
 import * as view from '../pf2-views.js'
-import {library} from '../views.js'
+import {library,referenceHome} from '../views.js'
+import {pfGuide} from '../pf2-book.js'
 import {createHero,calculate} from '../rules.js'
 import {readNative,importFile} from '../lss.js'
 
@@ -158,7 +159,7 @@ test('system boundaries, validation, escaping, library and all PF2e screens',()=
   editPF(h,'ancestry','gnome')
   editPF(h,'ancestryFeat','obsession')
   const d=calculatePF(h)
-  const all=[view.summary(h,d),view.sheet(h,d,true),view.reference(h,d),view.sheetNav(h,d),view.stateForm(h,d),...Array.from({length:9},(_,step)=>view.editor(h,d,{step}))]
+  const all=[view.summary(h,d),view.sheet(h,d,true),referenceHome([],new Set(),pfGuide),view.sheetNav(h,d),view.stateForm(h,d),...Array.from({length:9},(_,step)=>view.editor(h,d,{step}))]
   for(const html of all)assert.doesNotMatch(html,/<script>|NaN|undefined/)
   assert.match(library([['one',old],['two',h]],'two'),/PF2e/)
   assert.doesNotMatch(library([['one',old],['two',h]],'two',false,'PF2e'),/data-value="one"/)
