@@ -53,7 +53,7 @@ export function sheetNav(h,d){
   </div>`
   return health+'<div id="jumpLinks">'+targets.map(([key,label,ico])=>button('jump',label,ico,'plain',key)).join('')+'</div>'
 }
-export const stepNav=(active,labels=steps,symbols=icons)=>`<div class="kicker">Этапы создания</div>${labels.map((s,i)=>`${i===8?'<hr>':''}<button data-action="step" data-value="${i}" ${i===active?'aria-current="step"':''}>${icon(symbols[i],20)}${s}${i===active?icon('chevron-right',17):''}</button>`).join('')}`
+export const stepNav=(active,labels=steps,symbols=icons,order=Object.keys(labels).map(Number))=>`<div class="kicker">Этапы создания</div>${order.map(i=>`${i===8?'<hr>':''}<button data-action="step" data-value="${i}" ${i===active?'aria-current="step"':''}>${icon(symbols[i],20)}${labels[i]}${i===active?icon('chevron-right',17):''}</button>`).join('')}`
 
 export function sprite(i,atlas=''){
   const cols=atlas==='classes'?4:5

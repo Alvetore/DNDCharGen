@@ -1,6 +1,8 @@
 import {folkFeats} from './pf2-folk.js'
 import {peoples,versatileHeritages,senses,classes,backgrounds,armor,kit,talents,skills,terrain,short,attributes} from './pf2-data.js'
-import {rules,actions,conditions,skillNotes,spells} from './pf2-reference.js'
+import {rules,actions,conditions,skillNotes} from './pf2-reference.js'
+import {spells} from './pf2-spells.js'
+import {castingTime} from './pf2-magic.js'
 
 // PF keys live in their own namespace. They stay stable across reordering and
 // distinguish matching titles such as the class and background named Воин.
@@ -27,8 +29,7 @@ const pages={
     intimidating:4782,trap:4919,tumble:4920,mobility:4926,quick:4869},
   Armor:{'gear/none':38,'gear/leather':41,'gear/studded':42,'gear/breastplate':47},
   Shields:{'gear/shield':19},Weapons:{'gear/sword':386,'gear/short':398,'gear/dagger':358},Equipment:{'gear/healers':2727,'gear/pack':2700},
-  Spells:{light:1585,shield:1671,arc:1509,frost:1539,guidance:1549,stabilize:1689,detect:1485,hand:1715,heal:1554,harm:1552,barrage:1536,
-    runic:1658,bless:1451,fright:1524,fleetspell:1711,dispel:1493,invisibility:1577,blur:1455,fireball:1530,haste:1553,slow:1677}
+
 }
 const originals=new Map()
 for(const [path,ids] of Object.entries(pages)){
@@ -170,8 +171,11 @@ const classInfo={
 }
 for(const [id,[name,en,attr,hp,brief,description,links,group]] of Object.entries(classInfo)){
   const c=classes[id]
-  const table=c?'\nУр.\tПЗ класса без ТЕЛ\tНовые выборы\n1\t'+hp+'\tЧерта класса'+(id==='rogue'?', путь и черта навыка':'')+'\n2\t'+hp*2+'\tЧерта класса, черта навыка'+(id==='rogue'?', повышение навыка':''):''
-  add(7,'class/'+id,name,en,attr+' · '+hp+' ПЗ/ур.',brief,'На первом уровне\n'+description+table,links,
+  const picks=c?.magic?c.path+', магия и черта':id==='rogue'?'Черта класса, путь и черта навыка':'Черта класса'
+  const table=c?'\nУр.\tПЗ класса без ТЕЛ\tНовые выборы\n1\t'+hp+'\t'+picks+'\n2\t'+hp*2+'\tЧерта класса, черта навыка'+(id==='rogue'?', повышение навыка':''):''
+  const related=links.split(' ')
+  if(c?.magic)related.push(...c.traits.map(t=>t[2]),...Object.keys(c.feats))
+  add(7,'class/'+id,name,en,attr+' · '+hp+' ПЗ/ур.',brief,'На первом уровне\n'+description+table,[...new Set(related)],
     {'Ключевая':attr,'ПЗ за уровень':hp+' + ТЕЛ','В Кузнице':c?'Создание 1–2 ур.':'Только справочник'},
     {group,classArt:({fighter:2,rogue:9,bard:1,cleric:5,druid:4,ranger:10,wizard:3})[id]})
 }
@@ -192,6 +196,7 @@ const featureInfo={
  quick:['Quick Draw','За одно действие выполните Взаимодействие, чтобы достать предмет для атаки, и сразу совершите им Удар. Штраф за атаки учитывается как обычно.','interact attack']
 }
 for(const [id,c] of Object.entries(classes)){
+  if(c.magic)continue
   const traitIds=id==='fighter'?['reactive','block']:['thief','surprise','sneak-attack']
   const rows=[...c.traits.map((t,i)=>[traitIds[i],t]),...Object.entries(c.feats)]
   for(const [k,[name,brief,level=1]] of rows){
@@ -210,6 +215,36 @@ for(const [id,owner,name,en,brief,full,link] of [
 ]){
   const job=classInfo[owner][0]
   add(9,id,name,en,job+' · 1 ур.',brief,full,['class/'+owner,...link.split(' ')],{'Класс':job},{job})
+}
+const castingFeats={
+  reach:[4577,'Reach Spell','Для этой формы требуется заклинание с дальностью. Действие формы нужно совершить непосредственно перед сотворением.','cast'],
+  widen:[4715,'Widen Spell','Радиус взрыва от 10 футов увеличьте на 5. Конус или линию длиной до 15 футов увеличьте на 5 футов, более длинные — на 10. У заклинания не должно быть длительности.','cast'],
+  prodigy:[5025,'Spellbook Prodigy','Требуется обучение Мистицизму. Требования самой «Магической скорописи» можно пропустить.','talent5179 skill/Мистицизм'],
+  expanded:[4580,'Cantrip Expansion','На этапе «Магия» выберите семь заговоров вместо пяти. Композиции музы считаются отдельно.','magic'],
+  concealSpell:[4997,'Conceal Spell','Скрываются проявления процесса сотворения. Заметные последствия магии по-прежнему видны.','cast'],
+  ablation:[5026,'Energy Ablation','Выберите вид энергии. Защита действует до конца вашего следующего хода, даже если цели избежали урона.','cast'],
+  nonlethal:[5027,'Nonlethal Spell','Применяйте форму непосредственно перед сотворением. Снижение ПЗ до нуля несмертельным уроном обычно приводит к потере сознания.','cast unconscious'],
+  linger:[4575,'Lingering Composition','Требуется муза маэстро. Черта даёт заклинание фокусировки «Затяжная композиция».','maestro spell1769'],
+  wellVersed:[4579,'Well-Versed','Учитывайте признаки самого эффекта. При нескольких подходящих признаках бонус применяется один раз.','save bonus'],
+  hymn:[4574,'Hymn of Healing','Гимн расходует одно очко фокусировки. Для продолжения действия поддерживайте композицию.','spell1768 refocus'],
+  overture:[4587,'Uplifting Overture','Требуется муза маэстро. Композиция занимает одно действие, для самой Помощи оставьте реакцию.','spell1779 aid-action'],
+  audience:[4581,'Directed Audience','У «Гимна отваги» радиус равен 60 футам. Вместо эманации можно охватить конус длиной 70 футов.','spell1763']
+}
+for(const [id,[sourceID,en,full,links]] of Object.entries(castingFeats)){
+  const owners=Object.keys(classes).filter(k=>Object.hasOwn(classes[k].feats,id))
+  const job=owners.map(k=>classes[k].name).join(' / ')
+  const [name,brief,level=1]=classes[owners[0]].feats[id]
+  add(8,id,name,en,job+' · '+level+' ур.',brief,full,[...owners.map(k=>'class/'+k),...links.split(' ')],
+    {'Класс':job,'Уровень':level},{job,group:'Класс',level,original:'https://2e.aonprd.com/Feats.aspx?ID='+sourceID})
+}
+for(const [owner,index,en,page,full,links] of [
+  ['wizard',0,'School of Unified Magical Theory','ArcaneSchools.aspx?ID=21','Вместо учебной программы на 1-м уровне выберите черту волшебника и шестое заклинание 1-го ранга. Магическую связь можно использовать раз в день для каждого ранга.','bond spell1906'],
+  ['wizard',1,'Spell Substitution','ArcaneThesis.aspx?ID=9','Выберите в книге другое заклинание того же ранга. Если замена прервана, прежнее заклинание остаётся подготовленным и для новой попытки снова нужно 10 минут.','magic rest'],
+  ['bard',0,'Maestro','Muses.aspx?ID=6','Маэстро учится продлевать композиции проверкой Исполнения. На 1-м уровне в репертуаре два выбранных заклинания и дополнительное «Утешение».','linger spell1678 composition']
+]){
+  const c=classes[owner],[name,brief,id]=c.traits[index]
+  add(9,id,name,en,c.name+' · 1 ур.',brief,full,['class/'+owner,...links.split(' ')],{'Класс':c.name},
+    {job:c.name,original:'https://2e.aonprd.com/'+page})
 }
 const examples={
   talent5119:['Врождённое заклинание усиливается до 3-го ранга у мастера Мистицизма и до 4-го у легенды.','detect magic'],
@@ -293,11 +328,26 @@ add(10,'gear/healers','Инструменты лекаря',"Healer's Toolkit",'
  'Набор включает перевязочные материалы и инструменты. Держите его доступным для действий, которым он требуется. Если набора нет в списке конструктора, внесите его стоимость и нагрузку вручную.','treat firstaid medicine',{'Нагрузка':'1','Цена':'5 зм'},{group:'Принадлежности'})
 add(10,'gear/pack','Набор путешественника',"Adventurer’s Pack",'1,5 зм','Рюкзак с базовыми принадлежностями для похода.',
  'Что в наборе\n• Рюкзак, спальный мешок, мыло и бурдюк.\n• 10 кусков мела, огниво, 50 футов верёвки и 5 факелов.\n• Провизия на две недели.\nСуммарная нагрузка собранного набора равна 1. Если распределите предметы между героями, считайте их нагрузку по отдельности.','bulk explore',{'Нагрузка':'1','Цена':'1,5 зм'},{group:'Принадлежности'})
-const traditions={А:'Арканная',О:'Оккультная',Б:'Божественная',П:'Природная'}
-for(const [id,name,en,rank,codes,cost,brief,full,links] of spells){
-  const tradition=[...codes].map(k=>traditions[k])
+const traditions=['Арканная','Оккультная','Божественная','Природная']
+for(const [id,s] of Object.entries(spells)){
+  const {name,en,rank,tradition,brief,full}=s
   const level=rank?rank+' ранг':'Заговор'
-  add(11,id,name,en,level+' · '+cost,brief,full,['magic','cast',...(links?links.split(' '):[])],{'Ранг':rank||'Заговор','Действия':cost,'Традиции':tradition.join(', ')},{rank,tradition})
+  const group=s.owner?(rank?'Фокусировка':'Композиция'):rank?'Заклинание':'Заговор'
+  const time=castingTime(s)
+  const fields={'Ранг':rank||'Заговор','Сотворение':time,'Традиции':tradition.join(', ')}
+  if(s.owner)fields['Источник']=classes[s.owner].name+' · '+group
+  if(s.range)fields['Дальность']=s.range
+  if(s.area)fields['Область']=s.area
+  if(s.duration)fields['Длительность']=s.duration
+  if(s.attack)fields['Атака']='Против КБ'
+  if(s.save)fields['Спасбросок']=s.save+(s.basic?' · базовый':'')
+  const links=new Set(['magic','cast',...s.links?.split(' ')||[]])
+  if(s.save)links.add('save')
+  if(s.attack)links.add('map')
+  if(s.duration?.startsWith('Поддержание'))links.add('sustain')
+  if(s.owner&&rank)links.add('refocus')
+  add(11,id,name,en,(s.owner?group:level)+' · '+time,brief,full,[...links],fields,
+    {rank,tradition,group,original:'https://2e.aonprd.com/Spells.aspx?ID='+s.id})
 }
 // Follow a skill to the backgrounds and feats that use it, or a feat to its upgrades.
 for(const e of book.values()){
@@ -320,7 +370,7 @@ const filters={
     ['audience','Народ или родословная',['Без привязки к народу',...[...audiences].sort((a,b)=>a.localeCompare(b,'ru'))]]],
   9:[['job','Все классы',[...new Set([...book.values()].filter(e=>e.type===9).map(e=>e.job))]]],
   10:[groups(10,'Все категории')],
-  11:[['tradition','Все традиции',Object.values(traditions)],['rank','Все ранги',[[0,'Заговоры'],[1,'1 ранг'],[2,'2 ранг'],[3,'3 ранг']]]]
+  11:[['tradition','Все традиции',traditions],['rank','Все ранги',[[0,'Заговоры'],[1,'1 ранг'],[2,'2 ранг'],[3,'3 ранг']]],groups(11,'Любой вид')]
 }
 const sectionOrder=sections.map((_,i)=>i)
 const sectionCounts=sectionOrder.map(i=>[...book.values()].filter(e=>e.type===i).length)

@@ -1,3 +1,5 @@
+import {spells} from './pf2-spells.js'
+import {magicSheet,spellEditor} from './pf2-magic-views.js'
 import {orc,ogl} from './pf2-licenses.js'
 import {attributes,short,peoples,skills,versatileHeritages,backgrounds,classes,armor,kit} from './pf2-data.js'
 import {senseChoices,heritageOptions,moves,canAct,check,degrees,recoveryDC,limit} from './pf2.js'
@@ -6,8 +8,9 @@ import {pfGuide} from './pf2-book.js'
 import {esc,icon,button,ib,select,info,link,textField,editHero,nameOf,portrait,portraitChoices,standardPortrait,sprite,stepNav as nav} from './views.js'
 import {sign} from './rules.js'
 
-const labels=['Народ','Происхождение','Класс','Характеристики','Навыки','Черты','Снаряжение','Личность','Лист персонажа']
-export const stepNav=active=>nav(active,labels,['scan-face','scroll-text','swords','chart-no-axes-column','award','stars','backpack','feather','file-text'])
+const labels=['Народ','Происхождение','Класс','Характеристики','Навыки','Черты','Снаряжение','Личность','Лист персонажа','Магия']
+const order=d=>d?.magic?[0,1,2,3,4,5,9,6,7,8]:[0,1,2,3,4,5,6,7,8]
+export const stepNav=(active,d)=>nav(active,labels,['scan-face','scroll-text','swords','chart-no-axes-column','award','stars','backpack','feather','file-text','stars'],order(d))
 const grid=body=>`<div class="fields two">${body}</div>`
 const list=map=>Object.entries(map).map(([k,x])=>[k,x.name||x[0]])
 const pfLink=(id,label)=>link('pf/'+id,label)
@@ -100,6 +103,7 @@ function ancestryChoice(h,d){
     ${h.elfHeritage?select('elfHeritage','Родословная предка',h.elfHeritage,list(peoples.elf.heritages))+feature(peoples.elf.heritages[h.elfHeritage].name,peoples.elf.heritages[h.elfHeritage].brief,h.elfHeritage):''}
     ${h.featChoice?select('featChoice','Выбор от черты',h.featChoice,feat.id===5302?senseChoices:['Плавание','Лазание']):''}
     ${h.bonusGeneral?choice(h,'bonusGeneral',Object.fromEntries(Object.entries(d.general).filter(([k])=>h.heritage!=='versatile'||h.general!==k)),'Дополнительная общая черта'):''}
+    ${h.acumen&&d.acumenOptions.length>1?select('acumen','Острая проницательность',h.acumen,d.acumenOptions):''}
     ${h.bonusClass?choice(h,'bonusClass',Object.fromEntries(Object.entries(d.c.feats).filter(([k,v])=>!v[2]&&k!==h.classFeat)),'Дополнительная черта класса'):''}
     ${unavailable.length?`<details class="pfBlocked"><summary>Недоступны · ${unavailable.length} — требования</summary>
       ${unavailable.map(([k,x])=>feature(x.feat.name,x.reason,k)).join('')}</details>`:''}`
@@ -173,11 +177,12 @@ function background(h,d){
 }
 function profession(h,d){
   return `<div class="between"><h2>Класс</h2>${level(h)}</div>
-    <div class="pfOptions">${Object.entries(classes).map(([id,c])=>
-      `<button data-action="pfClass" data-value="${id}" aria-pressed="${h.profession===id}"><span class="portrait">${sprite(id==='fighter'?2:9,'classes')}</span><b>${c.name}${id==='rogue'?' · вор':''}</b><small>${c.hp} ПЗ/ур. · ${c.keys.map(i=>short[i]).join(' / ')}</small></button>`).join('')}</div>
-    <p class="muted">Смена класса заново подбирает повышения, черты класса и базовое снаряжение.</p>
-    ${pfLink('class/'+h.profession,'О классе')}${info('Эксперт',d.checks.slice(0,4).filter(x=>x.rank===2).map(x=>x.key).join(', ')+(rogue(h)?'':', атаки'))}
-    ${rogue(h)?'':select('baseSkill','Навык воина',h.baseSkill,['Акробатика','Атлетика'])}
+    <div class="pfOptions">${['fighter','rogue','wizard','bard'].map(id=>[id,classes[id]]).map(([id,c])=>
+      `<button data-action="pfClass" data-value="${id}" aria-pressed="${h.profession===id}"><span class="portrait">${sprite(c.art,'classes')}</span><b>${c.name}${c.path?' · '+c.path:''}</b><small>${c.hp} ПЗ/ур. · ${c.keys.map(i=>short[i]).join(' / ')}</small></button>`).join('')}</div>
+    <p class="muted">Смена класса сбрасывает ход и магию, подбирает повышения, черты класса и базовое снаряжение.</p>
+    ${pfLink('class/'+h.profession,'О классе')}${info('Эксперт',d.checks.slice(0,4).filter(x=>x.rank===2).map(x=>x.key).join(', ')+(h.profession==='fighter'?', атаки':''))}
+    ${h.profession!=='fighter'?'':select('baseSkill','Навык воина',h.baseSkill,['Акробатика','Атлетика'])}
+    ${d.magic?button('step','Выбрать заклинания','stars','picked small',9):''}
     ${lines(d.c.traits)}`
 }
 function boosts(h,d){
@@ -223,7 +228,7 @@ function feats(h,d){
   return `<div class="between"><h2>Черты</h2>${level(h)}</div>
     <p>Учитываются обучение и уровень. При смене навыков недоступную черту заменяет первая подходящая.</p>
     ${ancestryChoice(h,d)}${d.b.lines.length?'<h3>От происхождения</h3>'+lines(d.b.lines):''}
-    ${cls('classFeat','1-й уровень · Черта класса',([,x])=>!x[2])}
+    ${d.c.fixedFeat?feature(...all[h.classFeat].slice(0,2),h.classFeat):cls('classFeat','1-й уровень · Черта класса',([,x])=>!x[2])}
     ${rogue(h)?skill('skillFeat','1-й уровень · Черта навыка'):''}
     ${h.level===2?cls('secondFeat','2-й уровень · Черта класса',([k])=>k!==h.classFeat&&k!==h.bonusClass)+
       skill('secondSkill','2-й уровень · Черта навыка')+
@@ -232,7 +237,7 @@ function feats(h,d){
 const trainingGear=(h,d)=>tags([d.gold.toLocaleString('ru')+' зм осталось','Нагрузка '+d.bulk+' / '+d.bulkLimit,d.speed+' фт.','КБ '+d.ac])
 const weapon=(h,d)=>d.w.name+' · 1к'+d.w.die+(d.dmg?sign(d.dmg):'')+(h.sneak?' + 1к6':'')
 function gear(h,d){
-  const options=map=>Object.entries(map).filter(([,x])=>d.mediumTrained||!x.medium).map(([k,x])=>[k,x.name+' · '+(x.price/100).toLocaleString('ru')+' зм'])
+  const options=map=>Object.entries(map).filter(([k,x])=>map===kit?h.profession!=='wizard'||k==='dagger':k==='none'||(x.medium?d.mediumTrained:d.lightTrained)).map(([k,x])=>[k,x.name+' · '+(x.price/100).toLocaleString('ru')+' зм'])
   return `<h2>Снаряжение</h2><p>Стартовый бюджет ${d.learned.budget} зм. Авторасчёт учитывает выбранные предметы из базового набора.</p>
     ${trainingGear(h,d)}
     ${grid(select('kit','Основная атака',h.kit,options(kit))+(d.natural?info('Врождённая защита',d.a.name+(!d.mediumTrained?' · нет обучения':'') ):select('armor','Доспех',h.armor,options(armor))))}
@@ -243,13 +248,15 @@ function gear(h,d){
 const personal=h=>`<h2>Личность героя</h2>${editHero(h)}${textField(h,'player','Игрок')}${textField(h,'appearance','Внешность','',true)}${textField(h,'past','История','',true)}${textField(h,'notes','Заметки','',true)}`
 export function editor(h,d,{step}){
   if(step===8)return sheet(h,d)
-  const body=[folk,background,profession,boosts,training,feats,gear,personal][step](h,d)
+  const steps=order(d),i=steps.indexOf(step)
+  const body=step===9?spellEditor(h,d):[folk,background,profession,boosts,training,feats,gear,personal][step](h,d)
   return `<div class="pfBuilder">${body}<div class="bottom between">
-    ${step?button('step','Назад','chevron-left','plain',step-1):button('library','Мои герои','users-round','plain')}
-    ${button('step',labels[step+1],'arrow-right','primary',step+1)}</div></div>`
+    ${step?button('step','Назад','chevron-left','plain',steps[i-1]):button('library','Мои герои','users-round','plain')}
+    ${button('step',labels[steps[i+1]],'arrow-right','primary',steps[i+1])}</div></div>`
 }
 export function sheetNav(h,d){
   const targets=[['top','Обзор','user'],['attacks','Ход','swords'],['resources','Здоровье','heart'],['skills','Навыки','award'],['features','Черты','stars'],['inventory','Снаряжение','backpack'],['notes','Заметки','feather']]
+  if(d.magic)targets.splice(2,0,['magic','Магия','stars'])
   const hp=d.hp-h.damage
   return `<div class="quickHp">
     ${ib('pfHP','minus','Потерять 1 ПЗ',-1,h.dead?'disabled':'')}
@@ -264,6 +271,16 @@ export function result(die,bonus,dc){
   return `<b class="degree${grade}">${degrees[grade]}</b> · ${die} ${sign(bonus)} = ${total} против ${dc}${shift?' · '+sign(shift)+' ступ.':''}`
 }
 function event(m){
+  if(m.id==='cast'){
+    const s=spells[m.key]
+    const parts=[s.name+(m.melee?' · вблизи':''),m.cost?'◆'.repeat(m.cost):s.time,m.bond&&'Магическая связь']
+    if(m.die)parts.push(m.target?result(m.die,m.bonus,m.target):'Исполнение '+(m.die+m.bonus))
+    if(m.amount!=null)parts.push('<strong>'+m.amount+(m.key==='spell1678'?' ПЗ лечения':s.save?' урона до спасброска':' урона')+'</strong>')
+    if(s.save)parts.push(s.save)
+    if(s.basic&&m.amount!=null)parts.push(`крит. успех 0, успех ${Math.floor(m.amount/2)}, провал ${m.amount}, крит. провал ${m.amount*2}`)
+    if(s.composition&&!s.rank)parts.push(m.rounds+' раунд.')
+    return '<li>'+parts.filter(Boolean).join(' · ')+'</li>'
+  }
   const roll=m.die?' · '+result(m.die,m.bonus,m.target):''
   const effect=m.id==='intimidating'&&m.damage?' · Испуг '+(check(m.die,m.bonus,m.target).grade===3?2:1):''
   return `<li>${moves[m.id].name}${roll}${m.damage?' · <strong>'+m.damage+' урона</strong>':''}${effect}</li>`
@@ -282,7 +299,7 @@ function turn(h,d){
     <div class="pfNumbers">${num(h,'manual','Ваш к20',20)}${num(h,'target','КБ цели')}${num(h,'dc','СЛ проверки')}</div>
     <div class="between pfWeapon"><strong>${weapon(h,d)}</strong>${pfLink('map','Штраф '+(d.map?'−'+d.map:'0'))}</div>
     ${rogue(h)&&d.w.finesse?button('pfSneak','Скрытая атака · 1к6','','small','',`aria-pressed="${h.sneak}"`):''}
-    <div class="pfMoves">${['strike',...(h.shield?['raise']:[]),'move','other',...d.classFeats.filter(k=>Object.hasOwn(moves,k)),'combat',...(rogue(h)?[]:['reactive'])].map(action).join('')}</div>
+    <div class="pfMoves">${['strike',...(h.shield?['raise']:[]),'move','other',...d.classFeats.filter(k=>Object.hasOwn(moves,k)),'combat',...(h.profession==='fighter'?['reactive']:[])].map(action).join('')}</div>
     <ol class="pfLog" aria-live="polite">${h.log.map(event).join('')}</ol>
     <div class="between">${button('pfUndo','Отменить','','plain','',unavailable(!h.log.length))}${button('pfNext','Следующий ход','arrow-right','small picked')}</div></section>`
 }
@@ -295,7 +312,9 @@ function health(h,d){
     ${tags([condition(h,d),h.wounded&&'Ранение '+h.wounded,h.fear&&'Испуг '+h.fear,h.temp&&'Временные ПЗ '+h.temp])}
     ${h.dead?'':`<div class="pfHealth"><input id="hpAmount" type="number" inputmode="numeric" min="1" max="9999" aria-label="Количество ПЗ" placeholder="ПЗ">
       ${button('pfDamage','Урон','','danger') }${button('pfHeal','Лечение','','','',unavailable(!h.damage))}</div>
-      <div class="row wrapRow pfFlags"><label><input id="pfCritical" type="checkbox"> Критический</label>${canBlock?'<label><input type="checkbox" id="pfBlock"> Блок щитом</label>':''}</div>
+      <div class="row wrapRow pfFlags"><label><input id="pfCritical" type="checkbox"> Критический</label>
+        ${canBlock?'<label><input type="checkbox" id="pfBlock"> Блок щитом</label>':''}
+        ${d.ward&&h.reaction&&h.damage<d.hp?'<label><input type="checkbox" id="pfWard"> Блок магией</label>':''}</div>
       ${h.dying?button('pfRecovery','Восстановление · СЛ '+recoveryDC(h),'dices','wide picked'):''}`}
     <div id="hpResult" role="status"></div>
     ${h.dying?pfLink("dying","Правила восстановления"):""}${h.shield?info('Стальной щит',h.shieldHP+'/20 ПЗ · '+(!h.shieldHP?'уничтожен':h.shieldHP<=10?'сломан':d.raised?'поднят · КБ +2':'твёрдость 5')):''}
@@ -321,8 +340,8 @@ export function sheet(h,d,paper=false){
   const edit=(title,n)=>`<div class="between"><h3>${title}</h3>${paper?'':ib('step','pencil','Изменить · '+title,n)}</div>`
   const profile=`<div class="sheetTop" data-part="top"><div class="profile"><div class="portrait">${portrait(h)}</div><div>
     <button class="plain hero-name" data-action="edit"><span>${esc(nameOf(h))}</span>${icon('pencil',15)}</button>
-    <p>${pfLink('folk/'+h.ancestry)} · ${pfLink('class/'+h.profession)}${rogue(h)?' (вор)':''} · ${h.level} ур.</p><small>${pfLink(h.heritage)} · Происхождение — ${pfLink('origin/'+h.background)}</small></div></div>
-    ${combat(h,d)}<div class="passive"><div class="between"><span>СЛ класса</span><b>${d.dc}</b></div>
+    <p>${pfLink('folk/'+h.ancestry)} · ${pfLink('class/'+h.profession)}${d.c.path?' · '+d.c.path:''} · ${h.level} ур.</p><small>${pfLink(h.heritage)} · Происхождение — ${pfLink('origin/'+h.background)}</small></div></div>
+    ${combat(h,d)}<div class="passive"><div class="between"><span>${d.magic?'СЛ заклинаний':'СЛ класса'}</span><b>${d.dc}</b></div>
     <div class="between"><span>Очки героя</span><b>${h.heroPoints}/3</b></div><div class="between"><span>Опыт</span><b>${h.xp}</b></div></div></div>`
   const inventory=`<section data-part="inventory">${edit('Снаряжение',6)}
     ${equipmentLinks(h,d)}${info('Удар '+sign(d.baseAttack),weapon(h,d))}${h.shield?info('ПЗ щита',h.shieldHP+'/20'):''}
@@ -331,9 +350,10 @@ export function sheet(h,d,paper=false){
     ${lines([['Игрок',h.player],['Размер',h.size],['Движение',moveLabels(d).filter(Boolean).join(' · ')],['Зрение',d.vision],['Языки',[d.languages,h.languages].filter(Boolean).join(', ')],['Внешность',h.appearance],['История',h.past]].filter(([,v])=>v))}
     ${paper?info('Заметки',h.notes):textField(h,'notes','Заметки','',true)}</section>`
   const features=`<section data-part="features">${edit('Черты и умения',5)}${d.r.trait?info(d.r.name,d.r.trait):''}${lines(d.features)}</section>`
-  if(paper)return `<div class="sheet pfPaper"><h3>Pathfinder 2e · Remaster</h3>${profile}${info('Состояния',[condition(h,d),'Ранение '+h.wounded,'Испуг '+h.fear,'Временные ПЗ '+h.temp].filter(Boolean).join(' · '))}${inventory}${checks(h,d,true)}${features}${notes}</div>`
+  const magic=magicSheet(h,d,paper,h.log.at(-1)?.id==='cast'?event(h.log.at(-1)):'')
+  if(paper)return `<div class="sheet pfPaper"><h3>Pathfinder 2e · Remaster</h3>${profile}${info('Состояния',[condition(h,d),'Ранение '+h.wounded,'Испуг '+h.fear,'Временные ПЗ '+h.temp].filter(Boolean).join(' · '))}${inventory}${magic}${checks(h,d,true)}${features}${notes}</div>`
   return `<div class="sheet pfSheet">${profile}<div class="sheetColumns">${checks(h,d,false)}
-    <div class="sheetColumn"><div class="sheetDuo">${turn(h,d)}${health(h,d)}</div><div class="sheetDuo">${features}<div class="sheetColumn">${inventory}${notes}</div></div></div></div></div>`
+    <div class="sheetColumn"><div class="sheetDuo">${turn(h,d)}${health(h,d)}</div>${magic}<div class="sheetDuo">${features}<div class="sheetColumn">${inventory}${notes}</div></div></div></div></div>`
 }
 export const notice=[orc,ogl].map(body=>{
   const [title,...paragraphs]=body.split('\n\n')
@@ -341,5 +361,5 @@ export const notice=[orc,ogl].map(body=>{
 }).join('')
 export const systems=()=>`<div class="pfSystems">
   <button data-action="createDnd">${icon('swords',26)}<span><b>D&amp;D 5e24</b><small>Уровни 1–20 · 13 классов · Long Story Short</small></span>${icon('chevron-right')}</button>
-  <button data-action="createPF">${icon('stars',26)}<span><b>Pathfinder 2e · Remaster</b><small>Уровни 1–2 · ${folkOrder.length} народов · воин и плут-вор</small></span>${icon('chevron-right')}</button>
+  <button data-action="createPF">${icon('stars',26)}<span><b>Pathfinder 2e · Remaster</b><small>Уровни 1–2 · ${folkOrder.length} народов · 4 класса</small></span>${icon('chevron-right')}</button>
   </div><p>Система закрепляется за новым героем. Оба вида героев доступны в общей библиотеке.</p>`

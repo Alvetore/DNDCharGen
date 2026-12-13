@@ -2,7 +2,9 @@ import {classes, backgrounds, equipment} from './catalog.js'
 import {createHero, calculate, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, shopPrice, d20Test, damageRoll, coinLabels, coinValue, proficiencyOptions, skillLabel, setHitPoints, changeHitPoints} from './rules.js'
 import * as view from './views.js'
 import {importFile, readNative, toLss} from './lss.js'
-import {isPF,createPF,calculatePF,editPF,normalizePF,takeAction,undoAction,nextTurn,healthPF,recoverPF,recoveryDC,degrees} from './pf2.js'
+import {isPF,createPF,calculatePF,editPF,normalizePF,takeAction,castPF,undoAction,nextTurn,healthPF,recoverPF,recoveryDC,degrees} from './pf2.js'
+import {selectSpell,magicDay,refocus} from './pf2-magic.js'
+import {spellPicker,filterSpells} from './pf2-magic-views.js'
 import * as pfView from './pf2-views.js'
 import {cropPortrait} from './portrait.js'
 import {pfGuide} from './pf2-book.js'
@@ -297,7 +299,7 @@ function render(){
   d=isPF(h)?calculatePF(h):calculate(h)
   if(h.coins&&d.coins!==h.coins)h.coins=null
   const playing=ui.step===8
-  $('steps').innerHTML=playing?screenView.sheetNav(h,d):screenView.stepNav(ui.step)
+  $('steps').innerHTML=playing?screenView.sheetNav(h,d):isPF(h)?pfView.stepNav(ui.step,d):view.stepNav(ui.step)
   const strip=$('jumpLinks')||$('steps')
   strip.scrollLeft=side
   $('editor').innerHTML=screenView.editor(h,d,ui)
@@ -457,6 +459,7 @@ function applyHealth(delta,critical=false){
 }
 function pfHealthChange(action,i){
   const {damage,temp,dying,wounded,dead,reaction,shieldHP}=h
+  const cooldown=h.magic?.shieldCooldown
   let message
   if(action==='pfRecovery'){
     const die=h.manual||dice(20),dc=recoveryDC(h)
@@ -468,7 +471,8 @@ function pfHealthChange(action,i){
     const amount=$('hpAmount')
     if(!quick&&(!amount.value||!amount.checkValidity())){amount.focus();amount.reportValidity();return}
     const delta=quick?i:Number(amount.value)*(action==='pfDamage'?-1:1)
-    if(!healthPF(h,delta,!quick&&$('pfCritical').checked,!quick&&$('pfBlock')?.checked))return
+    const block=!quick&&($('pfWard')?.checked?'magic':$('pfBlock')?.checked)
+    if(!healthPF(h,delta,!quick&&$('pfCritical').checked,block))return
     message=['ПЗ '+sign(damage-h.damage),temp!==h.temp&&'временные '+sign(h.temp-temp),shieldHP!==h.shieldHP&&'щит '+sign(h.shieldHP-shieldHP)].filter(Boolean).join(' · ')
   }
   render()
@@ -476,6 +480,7 @@ function pfHealthChange(action,i){
   result.innerHTML='<span>'+esc(message)+'</span><button type="button" class="plain">Отменить</button>'
   result.querySelector('button').onclick=()=>{
     Object.assign(h,{damage,temp,dying,wounded,dead,reaction,shieldHP})
+    if(h.magic)h.magic.shieldCooldown=cooldown
     render()
   }
 }
@@ -535,6 +540,27 @@ document.addEventListener('click',e=>{
       return show(t.key+' · '+sign(t.bonus),'<p>'+pfView.result(die,t.bonus,h.dc)+'</p>'+
         (h.manual?'<p>Ваш к20 · '+die+'</p>':button('pfCheck','Бросить ещё','dices','primary wide',i)))
     }
+    case 'pfPickSpell':{
+      const body=spellPicker(h,v)
+      if(body)show('Выберите заклинание',body)
+      return
+    }
+    case 'pfLearn':{
+      const [field,n,key]=v.split('.')
+      if(selectSpell(h,field,Number(n),key)){modal.close();render()}
+      return
+    }
+    case 'pfCast':{
+      const [n,cost,mode]=v.split('.')
+      if(castPF(h,Number(n),{cost:Number(cost),linger:mode==='linger',melee:mode==='melee'},dice)){
+        render()
+        toast(document.querySelector('.pfMagic .pfLog').textContent)
+      }
+      return
+    }
+    case 'pfDay':return show('Начать новый день?', '<p>Восстановятся ячейки, фокусировка и магическая связь. Журнал хода и активный гимн очистятся. ПЗ и состояния сохранятся.</p>'+button('pfStartDay','Ежедневная подготовка','stars','primary wide'))
+    case 'pfStartDay':magicDay(h);modal.close();return render()
+    case 'pfRefocus':if(refocus(h))render();return
     case 'pfAct':
       if(takeAction(h,v,dice))render()
       return
@@ -723,11 +749,14 @@ document.addEventListener('input',e=>{
   if(search==='pfOrigins')pfView.filterOrigins($('editor'))
   if(search==='pfFeats')pfView.filterFeats($('editor'))
   if(search==='pfSkills')pfView.filterSkills(e.target,d)
+  if(search==='pfSpells')filterSpells(e.target)
   if(search==='ref')updateGuide()
   if(search==='query'){ui.query=e.target.value;showResults()}
 })
 document.addEventListener('change',e=>{
   const el=e.target
+  if(el.id==='pfWard'&&el.checked&&$('pfBlock'))$('pfBlock').checked=false
+  if(el.id==='pfBlock'&&el.checked&&$('pfWard'))$('pfWard').checked=false
   if(el.dataset.pfNumber){el.value=h[el.dataset.pfNumber]||'';return}
   if(el.id==='pfRarity')return pfView.filterFolk($('editor'))
   if(el.id==='pfOriginSkill'||el.id==='pfOriginRarity')return pfView.filterOrigins($('editor'))
