@@ -1,5 +1,5 @@
 import {folkFeats} from './pf2-folk.js'
-import {peoples,versatileHeritages,senses,classes,backgrounds,armor,kit,general,skills,skillFeats,short,attributes} from './pf2-data.js'
+import {peoples,versatileHeritages,senses,classes,backgrounds,armor,kit,talents,skills,terrain,short,attributes} from './pf2-data.js'
 import {rules,actions,conditions,skillNotes,spells} from './pf2-reference.js'
 
 // PF keys live in their own namespace. They stay stable across reordering and
@@ -21,12 +21,10 @@ const pages={
     quickened:89,restrained:90,sickened:91,slowed:92,stunned:93,stupefied:94,unconscious:95,undetected:96,unfriendly:97,unnoticed:98,wounded:99},
   Skills:{Acrobatics:34,Arcana:35,Athletics:36,Crafting:37,Deception:38,Diplomacy:39,Intimidation:40,Lore:41,Medicine:42,Nature:43,
     Occultism:44,Performance:45,Religion:46,Society:47,Stealth:48,Survival:49,Thievery:50},
-  Backgrounds:{Warrior:445,'Field Medic':423,'Street Urchin':442,Hunter:430,Acolyte:406,Scholar:440},
   Classes:{Alchemist:56,Barbarian:57,Champion:58,Investigator:59,Monk:60,Oracle:61,Sorcerer:62,Swashbuckler:63,Bard:32,Cleric:33,Druid:34,Fighter:35,Ranger:36,Rogue:37,Witch:38,Wizard:39,composition:32,font:33,order:34,
     thief:37,surprise:37,'sneak-attack':37,hunt:36,familiar:38,bond:39},
   Feats:{block:5212,sudden:4774,vicious:4775,lunge:4784,
-    intimidating:4782,trap:4919,tumble:4920,mobility:4926,quick:4869,medicine:5125,glare:5162,jump:5196,cat:5131,pickpocket:5187,
-    forager:5152,lie:5177,smuggler:5145,survey:5221,canon:5219,assurance:5121,fleet:5150,tough:5227},
+    intimidating:4782,trap:4919,tumble:4920,mobility:4926,quick:4869},
   Armor:{'gear/none':38,'gear/leather':41,'gear/studded':42,'gear/breastplate':47},
   Shields:{'gear/shield':19},Weapons:{'gear/sword':386,'gear/short':398,'gear/dagger':358},Equipment:{'gear/healers':2727,'gear/pack':2700},
   Spells:{light:1585,shield:1671,arc:1509,frost:1539,guidance:1549,stabilize:1689,detect:1485,hand:1715,heal:1554,harm:1552,barrage:1536,
@@ -112,20 +110,29 @@ for(const [id,x] of Object.entries(folkFeats)){
     if(!links.includes(key(id)))links.push(key(id))
   }
 }
-const originRules={
-  warrior:['Warrior','glare'],
-  medic:['Field Medic','medicine'],
-  street:['Street Urchin','pickpocket'],
-  hunter:['Hunter','survey'],
-  acolyte:['Acolyte','canon'],
-  scholar:['Scholar','assurance']
-}
+const skillKey=s=>s==='Внимание'?'perception':'skill/'+s.split(' · ')[0]
+const originIds=Object.keys(backgrounds)
 for(const [id,b] of Object.entries(backgrounds)){
-  const [en,feat]=originRules[id]
-  const boost=b.options.map(i=>short[i]).join(' / ')
-  add(6,'origin/'+id,b.name,en,boost,b.skill+' · Знание — '+b.lore+'. '+b.feat+'.',
-    'Повышения\nВыберите '+b.options.map(i=>attributes[i]).join(' или ')+'. Затем повысьте любую другую характеристику.\nОбучение\nЕсли вы уже получаете этот навык от класса, выберите замену. Область Знания учитывается отдельно.\n'+b.feat+'\n'+b.text,
-    ['skill/'+b.skill,'skill/Знание',feat,'boosts'],{'Навык':b.skill,'Знание':b.lore,'Черта':b.feat})
+  const stats=b.options.map(i=>short[i])
+  const group=b.rare?'Редкое':'Обычное'
+  const training=[...b.trained,...(b.choice||[])]
+  const lore=b.custom||b.lore?.join(' или ')
+  const ability=b.feats.map(i=>talents[i].name).join(b.id===432?' или ':', ')
+  const boost=b.boosts===3?'Три свободных':stats.join(' / ')+(b.boosts===1?'':' + свободное')
+  const fields={'Повышения':boost,'Редкость':group}
+  if(training.length)fields['Обучение']=[...b.trained,b.id===438?'Навык божества':b.id===468?'Навык духа':b.choice?.join(' или ')].filter(Boolean).join(', ')
+  if(lore)fields['Знание']=lore
+  if(ability)fields['Черты']=ability
+  const links=['boosts',...training.map(skillKey),...b.feats.map(i=>talents[i].key)]
+  if(lore)links.push('skill/Знание')
+  if(b.id===464)links.push('guidance')
+  const full=[b.rare&&'Согласуйте редкое происхождение с ведущим.',
+    !b.boosts&&'Повысьте две разные характеристики. Первую выберите из списка, вторую — свободно.',
+    training.length&&'Если класс даёт обучение тому же навыку, выберите замену.',
+    ...b.feats.map((n,i)=>(b.id===432?b.choice[i]+' → ':'')+talents[n].name+'\n'+talents[n].text),
+    'Источник',(b.id>=447?'Player Core 2':'Player Core')+' · '+b.en].filter(Boolean).join('\n')
+  add(6,'origin/'+id,b.name,b.en,boost,b.text,full,links,fields,
+    {stats,group,training:training.length?training:['Без навыка'],original:'https://2e.aonprd.com/Backgrounds.aspx?ID='+b.id})
 }
 const classInfo={
   alchemist:['Алхимик','Alchemist','ИНТ',8,'Создаёт эликсиры, мутагены и другие алхимические предметы.',
@@ -204,29 +211,67 @@ for(const [id,owner,name,en,brief,full,link] of [
   const job=classInfo[owner][0]
   add(9,id,name,en,job+' · 1 ур.',brief,full,['class/'+owner,...link.split(' ')],{'Класс':job},{job})
 }
-const skillChoices=[
- ['medicine','Боевая медицина','Battle Medicine','Проверка Медицины аналогична Лечению ран, но само ранение не снимается. Это отдельный иммунитет. Для одного и того же пациента можно применять оба способа.','treat gear/healers'],
- ['glare','Устрашающий взгляд','Intimidating Glare','При Деморализации используйте зрительный контакт. Действие получает зрительный признак вместо звукового. Учитывайте, видит ли вас цель.','demoralize'],
- ['jump','Быстрый прыжок','Quick Jump','Сокращение стоимости относится к прыжкам в высоту и длину. Выполните обычную проверку Атлетики для выбранного прыжка.','stride'],
- ['cat','Кошачье падение','Cat Fall','Сначала сократите высоту. Если обученный герой падает с 15 футов, рассчитайте последствия как за 5 футов. При росте ранга защита улучшается.','rank'],
- ['pickpocket','Карманник','Pickpocket','Остальные требования к попытке кражи сохраняются. Сравните Воровство со СЛ Внимания наблюдателя, учитывая отвлекающие факторы.','perception'],
- ['forager','Добытчик','Forager','При успехе обученный персонаж обеспечивает себя и ещё четверых, эксперт — ещё восьмерых, мастер — 16, легенда — 32. При критическом успехе удвойте число спутников.','explore'],
- ['lie','Солги мне','Lie to Me','Подходит для разговора, когда собеседник лжёт вам. Сравните 10 плюс Обман с 10 плюс Внимание и используйте более высокую СЛ.','sense'],
- ['smuggler','Опытный контрабандист','Experienced Smuggler','Повышение минимального результата не применяется при активном обыске. Проверяется именно число на кости до прибавления модификаторов.','seek'],
- ['survey','Наблюдение за природой','Survey Wildlife','Дополнительные следы помогают определить обитателей местности. Ведущий может использовать проверку Выживания и затем подходящее Знание или Природу.','recall'],
- ['canon','Знаток канонов','Student of the Canon','Критический провал при расшифровке религиозного текста или воспоминании о догматах становится провалом. Для сведений о своей вере провал заменяется успехом, а успех критическим успехом.','recall'],
- ['assurance','Уверенность','Assurance','Выберите обученный навык. Для эксперта 2-го уровня фиксированный результат равен 16. Характеристика, бонусы предметов и штрафы не учитываются. Для другого навыка черту выбирают отдельно.','rank check']
-]
-for(const [id,name,en,full,links] of skillChoices){
-  const origin=Object.keys(originRules).find(k=>originRules[k][1]===id)
-  const b=backgrounds[origin]
-  const [skill,brief]=skillFeats[name]||[b.skill,b.text]
-  add(8,id,name,en,'Навык · 1 ур.',brief,full,[...links.split(' '),'skill/'+skill,...(origin?['origin/'+origin]:[])],
-    {'Требование':id==='assurance'?'Обучение выбранному навыку':'Обучение · '+skill},{group:'Навык',level:1})
+const examples={
+  talent5119:['Врождённое заклинание усиливается до 3-го ранга у мастера Мистицизма и до 4-го у легенды.','detect magic'],
+  talent5122:['К примеру, возница с «Уверенностью» в Пилотировании на втором уровне повышает это Знание до эксперта. При попытке вспомнить сведения об управлении машиной он может получить результат 16 свободным действием. Ограничение в один раз за раунд общее для всех навыков.','recall'],
+  talent5127:['Для связи нужно дружелюбное или готовое помочь обычное животное. Сравните проверку со СЛ Воли животного. Связь с новым животным заменяет прежнюю. Эта черта несовместима со зверем-компаньоном.','friendly helpful'],
+  talent5130:['Выберите одну из четырёх проверок. Воин уже эксперт в Стойкости, Рефлексе и Внимании, поэтому Кузница повышает ему Волю. У плута таким же образом повышается Стойкость.','perception save'],
+  talent5146:['При ранге мастера штраф за полную Скорость исчезает. Легенда пропускает ежечасную проверку, пока условия выслеживания существенно не меняются.','explore'],
+  talent5148:['После ночи отдыха уменьшите истощение от потери жизненной силы на 2. При продолжающемся отравлении или болезни успех снижает стадию на 2, критический успех на 3. Для особо опасного недуга с признаком virulent значения равны 1 и 2.','rest drained save'],
+  talent5154:['Сравните один результат Запугивания со СЛ Воли каждого собеседника. Предел целей по рангам — 5, 10, 25 и 50. Результат у каждой цели свой.','save'],
+  talent5155:['Сравните один результат Дипломатии со СЛ Воли собеседников без штрафа за группу. Обученный герой может повлиять на 10 собеседников, эксперт на 20, мастер на 50 и легенда на 100.','save'],
+  talent5156:['При Силе +2 обычные пределы 7 и 12 ед. нагрузки увеличатся до 9 и 14. При превышении первого порога проверьте состояние перегрузки.','bulk encumbered'],
+  talent5157:['Обычно на сбор сведений уходит около часа. У мастера Дипломатии критический провал становится обычным провалом. Слухи по-прежнему могут быть ложными.','explore'],
+  talent5159:['Выбирайте слушателей, которые присутствовали с самого начала. За 10 минут выступления можно повлиять на 10 человек без штрафа за группу, за час на 20, за два часа на 50.','skill/Дипломатия'],
+  talent5182:['Ранг Природы позволяет выбрать повышенную СЛ Лечения ран. В дикой местности за доступ к свежим ингредиентам ведущий может дать +2 обстоятельств. Для остальных действий и требований черт по-прежнему нужна Медицина.','treat skill/Медицина'],
+  talent5185:['При изучении таких эффектов Оккультизмом вы получаете +2 обстоятельств к опознанию магии и попытке вспомнить информацию. Штраф за использование Оккультизма для них отсутствует.','magic recall'],
+  talent5216:['Для алхимических изделий дополнительно нужно «Алхимическое ремесло». Если изделие требует нескольких специальностей, применимость бонуса определяет ведущий.','talent5117'],
+  talent5224:['Выберите обломки, снег или подлесок. Пока противники вас не обнаружили, за действие можно прокрасться на 5 футов без проверки, сохраняя дистанцию более 10 футов от каждого врага. Для иной местности черту берут снова.','sneak undetected'],
+  talent5228:['Согласуйте задачу, СЛ и длительность с ведущим. Обычно дрессировка занимает как минимум неделю. Можно закрепить привычное действие или обучить животное новому простому действию.','explore'],
+  talent6481:['Оценка округляется до одной значащей цифры. Например, глядя на полку с 47 похожими флаконами, вы узнаете, что их около 50.','perception'],
+  talent6482:['Выберите один из освоенных навыков. Для выслеживания нужны местные жители, видевшие цель. Если свидетелей нет, ведущий может прервать поиск этим способом.','explore'],
+  talent6501:['Во время ежедневной подготовки передайте оберег одному союзнику. Использовать его на себе нельзя. Бонус обстоятельств равен +1 при обучении Оккультизму, +2 у эксперта или мастера, +3 у легенды.','save rest'],
+  medicine:['Проверка Медицины аналогична Лечению ран, но само ранение не снимается. Это отдельный иммунитет. Для одного и того же пациента можно применять оба способа.','treat gear/healers'],
+  glare:['При Деморализации используйте зрительный контакт. Действие получает зрительный признак вместо звукового. Учитывайте, видит ли вас цель.','demoralize'],
+  jump:['Сокращение стоимости относится к прыжкам в высоту и длину. Выполните обычную проверку Атлетики для выбранного прыжка.','stride'],
+  cat:['Сначала сократите высоту. Если обученный герой падает с 15 футов, рассчитайте последствия как за 5 футов. При росте ранга защита улучшается.','rank'],
+  pickpocket:['Остальные требования к попытке кражи сохраняются. Сравните Воровство со СЛ Внимания наблюдателя, учитывая отвлекающие факторы.','perception'],
+  forager:['При успехе обученный персонаж обеспечивает себя и ещё четверых, эксперт — ещё восьмерых, мастер — 16, легенда — 32. При критическом успехе удвойте число спутников.','explore'],
+  lie:['Подходит для разговора, когда собеседник лжёт вам. Сравните 10 плюс Обман с 10 плюс Внимание и используйте более высокую СЛ.','sense'],
+  smuggler:['Повышение минимального результата не применяется при активном обыске. Проверяется именно число на кости до прибавления модификаторов.','seek'],
+  survey:['Дополнительные следы помогают определить обитателей местности. Ведущий может использовать проверку Выживания и затем подходящее Знание или Природу.','recall'],
+  canon:['Критический провал при расшифровке религиозного текста или воспоминании о догматах становится провалом. Для сведений о своей вере провал заменяется успехом, а успех критическим успехом.','recall'],
+  assurance:['Выберите обученный навык. Для эксперта 2-го уровня фиксированный результат равен 16. Характеристика, бонусы предметов и штрафы не учитываются. Для другого навыка черту выбирают отдельно.','rank check'],
+  fleet:['Базовая Скорость 25 футов становится 30 футов. Бонус действует при каждом обычном Перемещении.','stride versatile'],
+  tough:['Прибавьте 1 ПЗ на 1-м уровне или 2 ПЗ на 2-м. При состоянии «При смерти 1» СЛ восстановления снижается с 11 до 10.','health recovery versatile'],
+  talent5212:['Для блока понадобится поднятый щит и свободная реакция.','block raise gear/shield']
 }
-for(const [id,[name,brief]] of Object.entries(general)){
-  const fast=id==='fleet'
-  add(8,id,name,fast?'Fleet':'Toughness','Общая · 1 ур.',brief,fast?'Базовая Скорость 25 футов становится 30 футов. Бонус действует при каждом обычном Перемещении.':'Прибавьте 1 ПЗ на 1-м уровне или 2 ПЗ на 2-м. При состоянии «При смерти 1» СЛ восстановления снижается с 11 до 10.',fast?'stride versatile':'health recovery versatile',{}, {group:'Общая',level:1})
+function talentRequirements(t){
+  const parts=[]
+  if(t.stat)parts.push(short[t.stat[0]]+' +'+t.stat[1])
+  if(t.rank){
+    const target=t.id===5121?'любой навык':[5122,5142].includes(t.id)?'навык для действия «Вспомнить информацию»':
+      t.skills.join(t.id===6513?' и ':' или ')
+    parts.push(['','Обучен','Эксперт','Мастер','Легенда'][t.rank]+' · '+target)
+  }
+  if(t.requires)parts.push(t.requires.map(i=>'«'+talents[i].name+'»').join(' или ')+(t.id===5122?' в том же навыке':''))
+  return [...parts,t.condition].filter(Boolean).join('. ')
+}
+for(const t of Object.values(talents)){
+  const {key:id,name,en,level}=t
+  const [detail,links]=examples[id]||['','']
+  const origins=originIds.filter(k=>backgrounds[k].feats.includes(t.id))
+  const group=t.general?'Общая':'Навык'
+  const req=talentRequirements(t)
+  const fields={'Уровень':level,'Редкость':t.uncommon?'Необычная':'Обычная','Применение':t.action||'Без отдельного действия'}
+  if(req)fields['Требования']=req
+  const full=[detail,origins.length&&'Доступна от происхождения\n'+origins.map(k=>backgrounds[k].name).join(', '),
+    t.id===5223&&'Виды местности\n'+terrain.join(', '),t.uncommon&&'Согласуйте доступ к необычной черте с ведущим.',
+    'Источник',(t.id>=6457?'Player Core 2':'Player Core')+' · '+en].filter(Boolean).join('\n')
+  const related=new Set([...links.split(' '),...(t.skills||[]).map(skillKey),...(t.requires||[]).map(n=>talents[n].key),
+    ...origins.map(k=>'origin/'+k),'rank'])
+  add(8,id,name,en,group+' · '+level+' ур.',t.text,full,[...related],fields,
+    {group,level,original:'https://2e.aonprd.com/Feats.aspx?ID='+t.id})
 }
 const price=x=>(x.price/100).toLocaleString('ru')+' зм'
 const bulk=x=>x.bulk===1?'Л':String(x.bulk/10)
@@ -254,6 +299,14 @@ for(const [id,name,en,rank,codes,cost,brief,full,links] of spells){
   const level=rank?rank+' ранг':'Заговор'
   add(11,id,name,en,level+' · '+cost,brief,full,['magic','cast',...(links?links.split(' '):[])],{'Ранг':rank||'Заговор','Действия':cost,'Традиции':tradition.join(', ')},{rank,tradition})
 }
+// Follow a skill to the backgrounds and feats that use it, or a feat to its upgrades.
+for(const e of book.values()){
+  if(e.type!==6&&!(e.type===8&&['Навык','Общая'].includes(e.group)))continue
+  for(const k of e.related){
+    const other=book.get(k)
+    if([3,8,9].includes(other.type)&&!other.related.includes(e.key))other.related.push(e.key)
+  }
+}
 // Keep links from the same section together in the reader sidebar.
 for(const e of book.values())e.related.sort((a,b)=>book.get(a).type-book.get(b).type)
 const groups=(type,title)=>['group',title,[...new Set([...book.values()].filter(e=>e.type===type).map(e=>e.group))]]
@@ -262,6 +315,7 @@ const filters={
   3:[['stat','Все характеристики',attributes.filter((_,i)=>i!==2)]],
   4:[groups(4,'Любая редкость')],
   5:[['folk','Все народы',[universal,...Object.values(peoples).map(r=>r.name).sort((a,b)=>a.localeCompare(b,'ru'))]]],
+  6:[['stats','Характеристика',short],['training','Любой навык',[...Object.keys(skills),'Без навыка']],groups(6,'Любая редкость')],
   7:[groups(7,'Все классы')],8:[groups(8,'Все черты'),['level','Все уровни',[...new Set([...book.values()].filter(e=>e.type===8).map(e=>e.level))].sort((a,b)=>a-b).map(n=>[n,n+' ур.'])],
     ['audience','Народ или родословная',['Без привязки к народу',...[...audiences].sort((a,b)=>a.localeCompare(b,'ru'))]]],
   9:[['job','Все классы',[...new Set([...book.values()].filter(e=>e.type===9).map(e=>e.job))]]],

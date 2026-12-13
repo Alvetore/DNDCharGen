@@ -588,6 +588,15 @@ function bookmark(e,saved){
 }
 const shortCasting=e=>e.fields['Сотворение'].length>26?e.spell.info.split(' · ')[0]:e.fields['Сотворение']
 function rowFacts(e){
+  if(e.pf&&e.type===6){
+    const f=e.fields
+    const preview=[e.group==='Редкое'&&e.group,f['Обучение'],f['Знание']&&'Знание · '+f['Знание'],f['Черты']].filter(Boolean).join(' — ')
+    return {value:e.detail,preview:preview&&preview!==e.group?preview:e.brief}
+  }
+  if(e.pf&&e.type===8&&e.group==='Навык'){
+    const req=e.fields['Требования']
+    return {value:e.detail,preview:req?req+' — '+e.brief:e.brief}
+  }
   if(e.pf)return {value:e.detail,preview:e.brief}
   const {spell,fields:f,background,characterClass,category}=e
   if(spell){

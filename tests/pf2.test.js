@@ -31,7 +31,7 @@ test('all supported peoples, heritages, backgrounds, classes and levels round-tr
     const h=createPF()
     for(const [key,value] of Object.entries({ancestry,heritage,background,profession,level,traditional:1}))editPF(h,key,value)
     const d=calculatePF(h)
-    assert.equal(d.mods.reduce((a,b)=>a+b),9)
+    assert.equal(d.mods.reduce((a,b)=>a+b),background==='amnesiac'?10:background==='feral-child'?8:9)
     assert.equal(h.trained.length,d.trainingInfo.count)
     assert.equal(new Set([...h.trained,...d.trainingInfo.locked]).size,h.trained.length+d.trainingInfo.locked.length)
     assert.equal(d.checks.filter(t=>t.rank===2&&t.attr!==undefined).length,Number(profession==='rogue'&&level===2))

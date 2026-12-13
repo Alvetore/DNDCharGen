@@ -519,9 +519,16 @@ document.addEventListener('click',e=>{
     case 'createPF':return use(null,createPF())
     case 'pfFolk':return update('ancestry',v)
     case 'pfFeat':return update('ancestryFeat',v)
+    case 'pfFirstSkill':return update('skillFeat',v)
+    case 'pfSecondSkill':return update('secondSkill',v)
     case 'pfClass':return update('profession',v)
     case 'pfBackground':return update('background',v)
     case 'pfSneak':return update('sneak',Number(!h.sneak))
+    case 'pfAssurance':{
+      const t=d.checks[i]
+      if(!t?.assurance)return
+      return show('Уверенность · '+t.key,'<p>'+pfView.result(10,t.assurance-10,h.dc)+'</p><p>Фиксированный результат равен 10 плюс бонус владения. Характеристика, бонусы и штрафы не учитываются.</p>')
+    }
     case 'pfCheck':{
       const t=d.checks[i]
       const die=h.manual||dice(20)
@@ -698,6 +705,7 @@ document.addEventListener('input',e=>{
   }
   if(text){
     h[text]=e.target.value
+    if(isPF(h)&&['originLore','skillFocus','secondFocus','lore','loreOne','loreTwo'].includes(text))normalizePF(h)
     if(text==='custom'||text==='extra'){
       d=calculate(h)
       $('summary').innerHTML=view.summary(h,d)
@@ -712,7 +720,9 @@ document.addEventListener('input',e=>{
     }
   }
   if(search==='folk')pfView.filterFolk($('editor'))
+  if(search==='pfOrigins')pfView.filterOrigins($('editor'))
   if(search==='pfFeats')pfView.filterFeats($('editor'))
+  if(search==='pfSkills')pfView.filterSkills(e.target,d)
   if(search==='ref')updateGuide()
   if(search==='query'){ui.query=e.target.value;showResults()}
 })
@@ -720,6 +730,7 @@ document.addEventListener('change',e=>{
   const el=e.target
   if(el.dataset.pfNumber){el.value=h[el.dataset.pfNumber]||'';return}
   if(el.id==='pfRarity')return pfView.filterFolk($('editor'))
+  if(el.id==='pfOriginSkill'||el.id==='pfOriginRarity')return pfView.filterOrigins($('editor'))
   if(el.id==='refSection')return section(Number(el.value))
   if(el.dataset.refFilter)return updateGuide()
   if(!el.dataset.key||el.closest('#mapping'))return

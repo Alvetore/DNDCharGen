@@ -16,6 +16,9 @@
 .portrait .art.pfArt,.portraitSample .art.pfArt,.thumb .art.pfArt:not(.classes){background-size:407% calc(var(--rows)*102%);background-position:var(--x) var(--y)}
 .pfFind{display:grid;grid-template-columns:1fr minmax(0,38%);gap:8px;margin:12px 0 8px}
 .pfFind input,.pfFind select{min-width:0;width:100%;font-size:13px}
+.pfFind.pfOriginFilters{grid-template-columns:2fr minmax(0,1.15fr) minmax(0,1.15fr)}
+.pfAssurance{color:var(--gold);margin-block:2px 6px}
+.pfCheckLine .plain span{min-width:0;overflow-wrap:anywhere}
 .pfGallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(158px,100%),1fr));gap:6px;max-height:228px;overflow:auto;scrollbar-color:#746247 #141923;padding:2px 4px 2px 1px}
 .pfFolk{padding:5px 7px;min-height:50px;justify-content:flex-start;text-align:left;overflow-wrap:anywhere;line-height:1.15;font-size:13px;gap:7px}
 .pfGallery .pfFolk{padding-inline:6px}
@@ -73,6 +76,8 @@
   .pfFolk{font-size:12px;padding:4px;gap:5px;hyphens:auto}
   .pfFolk .portrait{width:30px;height:30px}
   .pfFind{grid-template-columns:minmax(0,1fr) minmax(0,142px)}
+  .pfFind.pfOriginFilters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pfOriginFilters input{grid-column:1/-1}
   .pfOptions .portrait{float:none;margin:0 0 7px}
   .pfOptions button{padding:8px 7px;font-size:13px}
   .pfChecks .plain{min-height:39px}
