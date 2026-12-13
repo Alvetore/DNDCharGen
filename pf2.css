@@ -1,0 +1,72 @@
+/* Shared picker and portraits */
+.pfSystems,.pfOptions,.pfStats,.pfNumbers,.pfMoves,.pfHealth{display:grid;gap:8px}
+.pfSystems button{justify-content:space-between;text-align:left;padding:15px 12px;gap:12px;background:linear-gradient(125deg,#2c3445,#192130)}
+.pfSystems button:last-child{background:linear-gradient(125deg,#203937,#17252c)}
+.pfSystems button:hover{border-color:var(--gold)}
+.pfSystems svg,.pfPips,.pfChecks b,.pfStats b{color:var(--gold)}
+.pfSystems b{display:block;font:var(--title);font-size:18px}
+.pfSystems span{flex:1}
+.pfSystems small,.pfOptions small{display:block;color:var(--sub);margin-top:4px;font-weight:500;line-height:1.55}
+.portrait .art.leshy,.portraitSample .art.leshy,.card .art.leshy:not(.classes){background-image:url(assets/leshy.webp);background-size:202% 101%;background-position:var(--x) center}
+#pfSearch{width:100%;margin-bottom:8px}
+#pfArticles summary{font-size:14px}
+#pfArticles details{padding-block:7px;margin:0}
+#pfArticles p{margin-bottom:0}
+.pfBuilder>.between>.field{width:auto;flex:none;max-width:56%}
+.pfBuilder .info,.pfSheet .info,.pfPaper .info{white-space:pre-line}
+.pfBuilder>.field,.pfBuilder>.tags,.pfBuilder>h3{margin-top:12px}
+.pfBuilder h3{font-size:17px}
+.pfBuilder>.between>.field>span:first-child{display:none}
+.pfGallery{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pfOptions,.pfMoves{grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0}
+.pfOptions button{display:block;text-align:left;padding:10px;overflow-wrap:anywhere}
+.pfOptions .portrait{float:left;width:48px;height:48px;margin-right:10px}
+.pfOptions .portrait .art.classes{background-size:402% 402%}
+.pfStats{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin:10px 0}
+.pfStats div{display:grid;text-align:center;padding:6px 0;background:#111723;border:1px solid var(--line);border-radius:8px}
+.pfStats small,.pfChecks small{font-size:11px;color:var(--muted)}
+.pfStats b{font-size:17px}
+#summary .pfStats{grid-template-columns:repeat(3,minmax(0,1fr))}
+#summary:has(.pfStats) .combat small{font-size:11px}
+.pfChecks .plain{width:100%;display:grid;grid-template-columns:1fr auto 30px;text-align:left;border-bottom:1px solid var(--line);border-radius:0;font-size:13px;min-height:34px;gap:5px}
+.pfChecks button:nth-child(4){border-color:#b89561;margin-bottom:4px}
+.pfChecks b{text-align:right;font-size:15px}
+.pfChecks small{font-weight:500}
+.pfNumbers{grid-template-columns:repeat(3,minmax(0,1fr));align-items:end}
+.pfNumbers .field+.field{margin:0}
+.pfNumbers .field>span{font-size:12px}
+.pfNumbers input,.pfHealth input{width:100%;min-height:37px;padding:7px 10px}
+.pfSheet .pfMoves{gap:6px;margin:10px 0}
+.pfMoves button,.pfHealth button{padding:7px 4px;min-height:40px;font-size:13px}
+.pfHealth{grid-template-columns:1fr 1fr 1fr;margin-top:12px}
+.pfHealth [data-action=pfHeal],.degree2,.degree3{color:#8edfc1}
+.degree0,.degree1{color:#ffaaa9}
+.pfPips{font-size:19px;letter-spacing:2px;white-space:nowrap;line-height:1}
+.pfPips span{color:var(--muted)}
+.pfLog{font-size:13px;line-height:1.65;padding-left:22px;margin:10px 0;color:var(--sub)}
+.pfLog li{margin-bottom:5px}
+.pfLog strong{color:var(--text)}
+.pfWeapon{padding:10px 0 2px}
+.pfWeapon small{white-space:nowrap}
+.pfGauge{height:6px;border-radius:4px;background:#452731;overflow:hidden;margin-bottom:10px}
+.pfGauge i{display:block;height:100%;background:linear-gradient(90deg,#ac5963,#ff9795)}
+.pfFlags label{display:flex;align-items:center;font-size:13px;gap:6px;min-height:36px;color:var(--sub);cursor:pointer}
+.pfFlags input{padding:0;margin:0;min-height:18px;accent-color:var(--gold);width:18px;height:18px}
+.pfSheet [data-part=resources] .wide{margin-top:8px}
+@media(max-width:680px){
+  .pfGallery{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pfOptions .portrait{float:none;margin:0 0 7px}
+  .pfOptions button{padding:8px 7px;font-size:13px}
+  .pfChecks .plain{min-height:39px}
+  .pfSheet .pfNumbers .field>span{font-size:11px}
+  .pfSheet .between{gap:6px}
+  .pfSheet .small{padding-inline:7px}
+  .pfSheet .pfMoves button{font-size:12px}
+}
+@media print{
+  .pfPaper .pfChecks{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+  .pfPaper .pfChecks .plain{min-height:22px;break-inside:avoid}
+  .pfPaper .pfStats div{background:white}
+  .pfPaper .pfStats,.pfPaper .combat,.pfPaper .profile{break-inside:avoid}
+  .pfPaper .hero-name{font-size:18pt}
+}

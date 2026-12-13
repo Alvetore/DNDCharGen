@@ -3,6 +3,8 @@ import {book, sections, sectionOrder, sectionCounts, filters, categories, gearCa
 import {species,originalPortraitStyle} from './species.js'
 import {abilities, short, skills, skillStat, skillLabel, sign, armors, standard, origins, cost, points, shopPrice, passiveSkills, coinLabels, conditions, physical, damageRoll, packContents, codes, proficiencyOptions, isDead} from './rules.js'
 import {proficiencyText} from './lss.js'
+import {peoples,classes as pfClasses} from './pf2-data.js'
+import {isPF} from './pf2.js'
 
 export const steps=['Вид','Класс','Предыстория','Характеристики','Владения','Заклинания','Снаряжение','Личность','Лист персонажа']
 const icons=['scan-face','swords','scroll-text','chart-no-axes-column','award','sparkles','backpack','feather','file-text']
@@ -12,11 +14,11 @@ export const button=(action,label,ico='',cls='',value='',attrs='')=>`<button typ
 export const ib=(action,ico,label,value='',attrs='')=>button(action,'',ico,'square',value,`title="${esc(label)}" aria-label="${esc(label)}" ${attrs}`)
 const option=(key,label,cur,disabled=false)=>`<option value="${esc(key)}" ${String(key)===String(cur)?'selected':''} ${disabled?'disabled':''}>${esc(label)}</option>`
 export const select=(key,label,cur,items,numeric=false)=>`<label class="field">${label?`<span>${esc(label)}</span>`:''}<span class="select"><select data-key="${key}" ${numeric?'data-number':''} aria-label="${esc(label||'Фильтр')}">${items.map(item=>Array.isArray(item)?option(item[0],item[1],cur,item[2]):option(item,item,cur)).join('')}</select>${icon('chevron-down',15)}</span></label>`
-const textField=(h,key,title,placeholder='',area=false)=>`<label class="field"><span>${title}</span>${area?`<textarea data-text="${key}" rows="3" maxlength="6000" placeholder="${esc(placeholder)}">${esc(h[key])}</textarea>`:`<input data-text="${key}" maxlength="70" value="${esc(h[key])}" placeholder="${esc(placeholder)}">`}</label>`
+export const textField=(h,key,title,placeholder='',area=false)=>`<label class="field"><span>${title}</span>${area?`<textarea data-text="${key}" rows="3" maxlength="6000" placeholder="${esc(placeholder)}">${esc(h[key])}</textarea>`:`<input data-text="${key}" maxlength="70" value="${esc(h[key])}" placeholder="${esc(placeholder)}">`}</label>`
 const byIndex=arr=>arr.map((x,i)=>[i,x])
 const fieldset=(body,cls='')=>`<div class="fields ${cls}">${body}</div>`
 const fact=(ico,value)=>`<span class="fact">${icon(ico,16)}${esc(value)}</span>`
-const info=(label,value)=>`<div class="info"><strong>${esc(label)}</strong> ${esc(value)}</div>`
+export const info=(label,value)=>`<div class="info"><strong>${esc(label)}</strong> ${esc(value)}</div>`
 const warn=msg=>`<p class="warning">${icon('circle-alert')}${esc(msg)}</p>`
 const details=(title,body,open=false)=>`<details ${open?'open':''}><summary>${esc(title)}${icon('chevron-down')}</summary>${body}</details>`
 const link=(key,label=book.get(key)?.name)=>`<button type="button" class="plain readLink" data-action="read" data-value="${esc(key)}" aria-haspopup="dialog" aria-label="Открыть описание — ${esc(book.get(key).name)}">${esc(label)} ${icon('book-open',14)}</button>`
@@ -51,16 +53,18 @@ export function sheetNav(h,d){
   </div>`
   return health+'<div id="jumpLinks">'+targets.map(([key,label,ico])=>button('jump',label,ico,'plain',key)).join('')+'</div>'
 }
-export const stepNav=active=>`<div class="kicker">Этапы создания</div>${steps.map((s,i)=>`${i===8?'<hr>':''}<button data-action="step" data-value="${i}" ${i===active?'aria-current="step"':''}>${icon(icons[i],20)}${s}${i===active?icon('chevron-right',17):''}</button>`).join('')}`
+export const stepNav=(active,labels=steps,symbols=icons)=>`<div class="kicker">Этапы создания</div>${labels.map((s,i)=>`${i===8?'<hr>':''}<button data-action="step" data-value="${i}" ${i===active?'aria-current="step"':''}>${icon(symbols[i],20)}${s}${i===active?icon('chevron-right',17):''}</button>`).join('')}`
 
-function sprite(i,atlas=''){
+export function sprite(i,atlas=''){
   const cols=atlas==='classes'?4:5
   return `<span class="art ${atlas}" style="--x:${i%cols*100/(cols-1)}%;--y:${Math.floor(i/cols)*100/3}%" aria-hidden="true"></span>`
 }
 const portraitAtlas=(race,style)=>style===originalPortraitStyle(race)?'':'alternate'
 const portraitMode=h=>h.portrait&&!h.portraitHidden?'custom':h.portraitStyle
-const portrait=(h,style=portraitMode(h))=>style==='custom'?`<img src="${esc(h.portrait)}" alt="">`:sprite(h.race,portraitAtlas(h.race,style))
-function portraitChoices(h){
+export const standardPortrait=(i,style)=>i==='leshy'?
+  `<span class="art leshy" style="--x:${style==='female'?100:0}%" aria-hidden="true"></span>`:sprite(i,portraitAtlas(i,style))
+export const portrait=(h,style=portraitMode(h))=>style==='custom'?`<img src="${esc(h.portrait)}" alt="">`:standardPortrait(isPF(h)?peoples[h.ancestry].art:h.race,style)
+export function portraitChoices(h){
   const options=[['male','Мужской'],['female','Женский']]
   if(h.portrait)options.push(['custom','Свой'])
   return `<div class="portraitChoices" role="group" aria-label="Портрет героя">${options.map(([style,name])=>
@@ -272,7 +276,7 @@ export function portraitCrop(){
 export function editHero(h){
   return `<div class="editHero"><div class="portrait">${portrait(h)}</div>${portraitChoices(h)}
     <div class="row wrapRow">${button('portrait','Загрузить портрет','image-plus','small')}${h.portrait?button('resetPortrait','Удалить фото','','plain'):''}</div></div>`+
-    fieldset(textField(h,'name','Имя персонажа','Без имени')+ib('rename','dices','Случайное имя'),'nameField')+levelControl(h)
+    fieldset(textField(h,'name','Имя персонажа','Без имени')+ib('rename','dices','Случайное имя'),'nameField')+ (isPF(h)?'':levelControl(h))
 }
 const bio={player:'Имя игрока',alignment:'Мировоззрение',hook:'Яркая черта',reason:'Мотивация',past:'Прошлое',weakness:'Слабость',appearance:'Внешность'}
 function personalStep(h){
@@ -474,11 +478,17 @@ export function editor(h,d,ui){
   return [raceStep,classStep,bgStep,statsStep,profStep,spellStep,gearStep,personalStep][i](h,d,ui)+
     `<div class="between bottom">${i?button('step','Назад','arrow-left','',i-1):button('import','Импорт JSON','upload','plain')}${button('step','Далее · '+steps[i+1],'arrow-right','primary next',i+1)}</div>`
 }
-export function library(heroes,current,android=false){
+export function library(heroes,current,android=false,filter=''){
+  const system=h=>isPF(h)?'PF2e':'D&D 5e24'
+  const systems=new Set(heroes.map(([,h])=>system(h)))
+  const selected=systems.has(filter)?filter:''
+  const list=heroes.filter(([,h])=>!selected||selected===system(h))
+  const describe=h=>isPF(h)?peoples[h.ancestry].name+' · '+pfClasses[h.profession].name:species[h.race].name+' · '+classes[h.job].name
   return `<div class="row libraryActions">${button('import','Импорт JSON','upload')}${button('new','Новый герой','plus','primary')}</div>
     <p>${android?'На устройстве':'В этом браузере'} · ${heroes.length}. Имя открывает лист, карандаш — конструктор.</p>
-    ${heroes.map(([id,h])=>`<div class="libraryItem">
-    <button class="plain" data-action="load" data-value="${id}"><div class="portrait">${portrait(h)}</div><span>${esc(nameOf(h))} ${id===current?icon('check'):''}<small>${species[h.race].name} · ${classes[h.job].name} · ${h.level} ур.</small></span></button>
+    ${systems.size>1?'<div class="tabs">'+['',...systems].map(s=>button('library',s||'Все','',s===selected?'picked':'',s,'aria-pressed="'+(s===selected)+'"')).join('')+'</div>':''}
+    ${list.map(([id,h])=>`<div class="libraryItem">
+    <button class="plain" data-action="load" data-value="${id}"><div class="portrait">${portrait(h)}</div><span>${esc(nameOf(h))} ${id===current?icon('check'):''}<small>${esc(system(h))} · ${describe(h)} · ${h.level} ур.</small></span></button>
     ${ib('buildHero','pencil','Открыть в конструкторе',id)}${ib('copy','copy','Создать копию',id)}${ib('delete','trash-2','Удалить',id)}</div>`).join('')}`
 }
 export function reference(){

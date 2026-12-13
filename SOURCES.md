@@ -2,7 +2,13 @@
 
 Кузница героев — независимый неофициальный проект. Dungeons & Dragons и D&D являются товарными знаками Wizards of the Coast. Авторы справочников и правообладатели не спонсируют проект.
 
-## Правила и названия
+## Pathfinder 2e Remaster
+
+Выборочные игровые правила и числовые показатели взяты из [Pathfinder Player Core, Paizo, 2023](https://2e.aonprd.com/Sources.aspx?ID=216). См. также страницы [воина](https://2e.aonprd.com/Classes.aspx?ID=35) и [плута](https://2e.aonprd.com/Classes.aspx?ID=37) в Archives of Nethys. Условия для игрового материала и указание авторов приведены в [ORC Notice](ORC.md). Уведомление доступно и в приложении через «Источники и лицензии».
+
+Русская терминология ориентируется на [PF2.ru](https://pf2.ru/rules/player-core/introduction). Памятки и краткие описания написаны для Кузницы. В комплект не входит база переводов сайта. Для подробностей см. [правила игры](https://pf2.ru/rules/player-core/playing-the-game) и [условия сотрудничества PF2.ru](https://pf2.ru/cooperation).
+
+## Правила и названия D&D
 
 - Русский перевод полных описаний — команда [DnD.su](https://next.dnd.su/). В каталоге использованы разделы [Виды](https://next.dnd.su/species/), [Классы](https://next.dnd.su/class/), [Предыстории](https://next.dnd.su/backgrounds/), [Черты](https://next.dnd.su/feats/), [Заклинания](https://next.dnd.su/spells/) и [Снаряжение](https://next.dnd.su/equipment/). Снимок на 12 декабря 2026 года. Ссылки на первоисточники приведены в карточках. Для чтения без сети тексты переформатированы, таблицы и списки адаптированы к узким экранам. Краткие памятки и локальные заметки к семи видам из 5e14 подготовлены в рамках проекта.
 - Лицензия на SRD ниже относится к материалам SRD. Она не устанавливает условия распространения стороннего перевода или текстов дополнительных книг. Открытая лицензия на весь русский перевод не подтверждена.
@@ -46,6 +52,12 @@ This work includes material from the System Reference Document 5.2.1 (“SRD 5.2
 - [Manrope](assets/manrope-LICENSE.txt) и [Lora](assets/lora-LICENSE.txt) распространяются на условиях SIL Open Font License. Использованы локальные WOFF2 из Fontsource.
 - Значки из [Lucide](https://lucide.dev/) собраны в SVG-спрайт. [Лицензии Lucide и Feather](assets/lucide-LICENSE.txt).
 - Иллюстрации для проекта созданы встроенным инструментом OpenAI ImageGen и сохранены в WebP. Ниже приведены запросы к генератору.
+
+### Лешие для Pathfinder
+
+[Портреты леших](assets/leshy.webp) созданы с помощью OpenAI ImageGen по образцу [первого набора](assets/portraits.webp).
+
+> Use case: stylized-concept. The reference is only for the painterly high fantasy portrait style and warm cinematic lighting. Generate one wide 2:1 sprite atlas made of exactly TWO equal square portraits side by side, two columns ONE row. Touching edge to edge, no border, no typography or UI. Two original tiny sentient forest plant spirits, adult adventurers. Both are entirely made out of twigs, leafy shoots, curled ferns, moss and carved living wood, with very expressive large luminous eyes, memorable distinctive silhouettes and gently smiling fantastical faces. Head and shoulders close up. Faces centered within each half so they fit a round avatar. LEFT square a masculine oak sapling spirit with a bark face, amber eyes, beard of moss, a crown of small branches with russet leaves, warm forest. RIGHT square a feminine green sprout spirit with luminous aqua eyes, leafy face, pink wildflowers woven into long willow vines and a leaf mantle, forest in sunlight. One distinct character in each half, painterly textures and rich jewel tones.
 
 ### [assets/reference.webp](assets/reference.webp)
 

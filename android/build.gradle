@@ -12,6 +12,7 @@ apply plugin: 'com.android.application'
 def webAssets = tasks.register('bundleForge', Sync) {
     from('..') {
         include 'index.html', 'style.css', 'assets/*'
+        include 'pf2.js', 'pf2-data.js', 'pf2-views.js', 'pf2.css'
         include 'app.js', 'book.js', 'book-data.js', 'catalog.js', 'lss.js',
                 'lss-cards.js', 'portrait.js', 'rules.js', 'species.js', 'views.js'
     }
@@ -26,8 +27,8 @@ android {
         applicationId = 'io.github.alvetore.dndchargen'
         minSdk = 26
         targetSdk = 36
-        versionCode = 14
-        versionName = '1.8.0'
+        versionCode = 15
+        versionName = '2.0.0'
     }
 
     compileOptions {

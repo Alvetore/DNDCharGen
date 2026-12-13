@@ -1,7 +1,9 @@
 import {classes, backgrounds, equipment} from './catalog.js'
-import {createHero, calculate, readHero, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, shopPrice, d20Test, damageRoll, coinLabels, coinValue, proficiencyOptions, skillLabel, setHitPoints, changeHitPoints} from './rules.js'
+import {createHero, calculate, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, shopPrice, d20Test, damageRoll, coinLabels, coinValue, proficiencyOptions, skillLabel, setHitPoints, changeHitPoints} from './rules.js'
 import * as view from './views.js'
-import {importFile, toLss} from './lss.js'
+import {importFile, readNative, toLss} from './lss.js'
+import {isPF,createPF,calculatePF,editPF,normalizePF,takeAction,undoAction,nextTurn,healthPF,recoverPF,recoveryDC,degrees} from './pf2.js'
+import * as pfView from './pf2-views.js'
 import {cropPortrait} from './portrait.js'
 import {book, ALL, SAVED, findEntries} from './book.js'
 
@@ -64,7 +66,8 @@ document.addEventListener('keydown',e=>{
   if(e.key!=='/'||e.ctrlKey||e.altKey||e.metaKey||e.isComposing||e.target.matches('input,textarea,select,[contenteditable]')||modal.open||reader.open||crop.open)return
   e.preventDefault()
   if(!guide.open)$('nav').querySelector('[data-action=reference]').click()
-  $('refQuery').focus()
+  if(modal.open)$('pfSearch')?.focus()
+  else $('refQuery').focus()
 })
 reader.addEventListener('close',()=>{
   trail.length=0
@@ -193,7 +196,7 @@ guide.addEventListener('keydown',e=>{
 })
 guide.addEventListener('close',()=>{if(!guide.open)guide.replaceChildren()})
 const heroes=new Map()
-let current, h, d, timer, memoryOnly=false
+let current, h, screenView, d, timer, memoryOnly=false
 const ui={step:0,builderStep:0,filter:0,query:'',queryFilter:'',group:''}
 
 function toast(msg){
@@ -215,7 +218,7 @@ function start(){
   try{
     for(const k of Object.keys(localStorage)){
       if(!k.startsWith(prefix)||!/^[a-f0-9-]{36}$/.test(k.slice(prefix.length))) continue
-      try {heroes.set(k.slice(prefix.length),readHero(JSON.parse(localStorage.getItem(k))))}
+      try {heroes.set(k.slice(prefix.length),readNative(JSON.parse(localStorage.getItem(k))))}
       catch {toast('Повреждённое сохранение пропущено. Данные не удалены.')}
     }
     current=localStorage.getItem(prefix+'active')
@@ -229,6 +232,7 @@ function start(){
 function use(id,hero,step=0){
   current=id||crypto.randomUUID()
   h=hero||heroes.get(current)||createHero()
+  screenView=isPF(h)?pfView:view
   ui.builderStep=0
   ui.filter=h.race>=10?1:0
   go(step)
@@ -237,14 +241,14 @@ function render(){
   hidePreview()
   const scroll=$('results')?.scrollTop||0
   const side=($('jumpLinks')||$('steps')).scrollLeft
-  d=calculate(h)
+  d=isPF(h)?calculatePF(h):calculate(h)
   if(h.coins&&d.coins!==h.coins)h.coins=null
   const playing=ui.step===8
-  $('steps').innerHTML=playing?view.sheetNav(h,d):view.stepNav(ui.step)
+  $('steps').innerHTML=playing?screenView.sheetNav(h,d):screenView.stepNav(ui.step)
   const strip=$('jumpLinks')||$('steps')
   strip.scrollLeft=side
-  $('editor').innerHTML=view.editor(h,d,ui)
-  $('summary').innerHTML=playing?'':view.summary(h,d)
+  $('editor').innerHTML=screenView.editor(h,d,ui)
+  $('summary').innerHTML=playing?'':screenView.summary(h,d)
   if($('results')) $('results').scrollTop=scroll
   save()
 }
@@ -259,7 +263,7 @@ function go(step){
     else sessionStorage.removeItem(prefix+'sheet')
   }catch{}
   document.querySelector('main').classList.toggle('playing',playing)
-  document.querySelector('.intro h1').textContent=playing?'Лист персонажа':'Создание персонажа'
+  document.querySelector('.intro h1').textContent=isPF(h)?(playing?'Лист · PF2e':'Создание · PF2e'):(playing?'Лист персонажа':'Создание персонажа')
   $('steps').setAttribute('aria-label',playing?'Разделы листа':'Этапы создания')
   $('tools').innerHTML=view.introActions(playing)
   for(const btn of $('nav').querySelectorAll('button')){
@@ -303,6 +307,10 @@ function download(lss=false){
   setTimeout(()=>URL.revokeObjectURL(url),2000)
 }
 function showExport(){
+  if(isPF(h))return show('Экспорт · Pathfinder 2e',`<p>${esc(nameOf(h))} · ${d.c.name} · ${h.level} ур.</p>
+    <div class="exportGrid">${button('download','JSON Кузницы героев','download','primary')}
+    ${button('print','Печать / Сохранить в PDF','printer')}${button('json','Посмотреть JSON','file-text')}</div>
+    <p>JSON сохраняет выборы, заметки, текущий ход${h.portrait?' и загруженное фото':''}. Импортируйте его в Кузницу на другом устройстве.</p>`)
   show('Экспорт героя',`<p>${esc(nameOf(h))} · ${d.c.name} · ${h.level} ур.</p>
     <div class="exportGrid">${button('lss','JSON для LongStoryShort','download','primary')}
       ${button('download','JSON Кузницы героев','file-json')}${button('print','Печать / Сохранить в PDF','printer')}${button('json','Посмотреть JSON Кузницы','file-text')}</div>
@@ -329,6 +337,7 @@ function activeGroup(){
   return d.magic.groups.find(g=>g.key===ui.group)||d.magic.groups[0]
 }
 function update(key,value){
+  if(isPF(h)){editPF(h,key,value);return render()}
   const [field,index]=key.split('.')
   if(field==='filter'){ui.filter=value;render();return}
   if(field==='world') return changeBg(backgrounds.findIndex(x=>x.source===value))
@@ -392,6 +401,30 @@ function applyHealth(delta,critical=false){
     render()
   }
 }
+function pfHealthChange(action,i){
+  const {damage,temp,dying,wounded,dead,reaction,shieldHP}=h
+  let message
+  if(action==='pfRecovery'){
+    const die=h.manual||dice(20),dc=recoveryDC(h)
+    const result=recoverPF(h,die)
+    if(!result)return
+    message=degrees[result.grade]+' · '+die+' против '+dc
+  }else{
+    const quick=action==='pfHP'
+    const amount=$('hpAmount')
+    if(!quick&&(!amount.value||!amount.checkValidity())){amount.focus();amount.reportValidity();return}
+    const delta=quick?i:Number(amount.value)*(action==='pfDamage'?-1:1)
+    if(!healthPF(h,delta,!quick&&$('pfCritical').checked,!quick&&$('pfBlock')?.checked))return
+    message=['ПЗ '+sign(damage-h.damage),temp!==h.temp&&'временные '+sign(h.temp-temp),shieldHP!==h.shieldHP&&'щит '+sign(h.shieldHP-shieldHP)].filter(Boolean).join(' · ')
+  }
+  render()
+  const result=$('hpResult')
+  result.innerHTML='<span>'+esc(message)+'</span><button type="button" class="plain">Отменить</button>'
+  result.querySelector('button').onclick=()=>{
+    Object.assign(h,{damage,temp,dying,wounded,dead,reaction,shieldHP})
+    render()
+  }
+}
 function changeResource(key,delta){
   if(key==='hp')return applyHealth(-delta)
   const res=d.resources.find(r=>r.key===key)
@@ -426,9 +459,29 @@ document.addEventListener('click',e=>{
       if(memoryOnly)return show('Сохраните героя','<p>Перед обновлением скачайте JSON. Изменения не сохранились в браузере.</p>'+button('download','Скачать JSON','download','primary wide'))
       return location.reload()
     case 'close':return modal.close()
-    case 'new':use(null,{...createHero(),name:''});showEdit();return
-    case 'random':use(null,createHero(true));toast('Новый герой добавлен в библиотеку');return
-    case 'library':return show('Мои герои',view.library([...heroes].reverse(),current,!!android))
+    case 'new':return show('Выберите систему',pfView.systems())
+    case 'createDnd':use(null,{...createHero(),name:''});showEdit();return
+    case 'createPF':return use(null,createPF())
+    case 'pfFolk':return update('ancestry',v)
+    case 'pfClass':return update('profession',v)
+    case 'pfBackground':return update('background',v)
+    case 'pfSneak':return update('sneak',Number(!h.sneak))
+    case 'pfCheck':{
+      const t=d.checks[i]
+      const die=h.manual||dice(20)
+      return show(t.key+' · '+sign(t.bonus),'<p>'+pfView.result(die,t.bonus,h.dc)+'</p>'+
+        (h.manual?'<p>Ваш к20 · '+die+'</p>':button('pfCheck','Бросить ещё','dices','primary wide',i)))
+    }
+    case 'pfAct':
+      if(takeAction(h,v,dice))render()
+      return
+    case 'pfUndo':undoAction(h);return render()
+    case 'pfNext':nextTurn(h);return render()
+    case 'pfReaction':h.reaction=!h.reaction;return render()
+    case 'pfState':return show('Состояния и опыт',pfView.stateForm(h,d))
+    case 'pfHP':case 'pfDamage':case 'pfHeal':case 'pfRecovery':return pfHealthChange(action,i)
+    case 'random':use(null,isPF(h)?{...createPF(true),name:randomName()}:createHero(true));toast('Новый герой добавлен в библиотеку');return
+    case 'library':return show('Мои герои',view.library([...heroes].reverse(),current,!!android,v))
     case 'load':return use(v,null,8)
     case 'buildHero':return use(v)
     case 'copy':{
@@ -548,6 +601,7 @@ document.addEventListener('click',e=>{
       if(pendingHero)acceptImport(pendingHero,8)
       return
     case 'reference':
+      if(isPF(h))return show('Справочник PF2e',pfView.reference(h,d))
       guide.innerHTML=view.reference()
       section(ALL,true)
       guide.showModal()
@@ -571,7 +625,7 @@ document.addEventListener('click',e=>{
       return
     }
     case 'about':
-      return show('О проекте',`<p>Независимый конструктор персонажей для D&D 5e24. Персонажи и портреты хранятся локально.</p><p>Перевод полных описаний — команда <a href="https://next.dnd.su/" target="_blank" rel="noopener">DnD.su</a>. Названия навыков соответствуют листу Long Story Short (SRD). У каждой переведённой статьи есть ссылка на источник. Дополнительные материалы и варианты 5e14 согласуйте с мастером.</p><p>${android?'Справочник входит в приложение. Перед удалением приложения сохраните героев в JSON.':'Когда внизу страницы появится «Доступно офлайн», можно открыть этот же адрес без интернета в том же браузере.'} Внешним ссылкам нужна сеть.</p><p>Расчёты охватывают базовые правила одного класса. Особые условия черт и ситуативные эффекты проверяйте по описанию.</p><p>Includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd">dndbeyond.com/srd</a>. Licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><a href="https://github.com/Alvetore/DNDCharGen/blob/main/SOURCES.md">Все источники и лицензии</a>`)
+      return show('О проекте',`<p>Независимый конструктор персонажей для D&D 5e24 и Pathfinder 2e Remaster. Персонажи и портреты хранятся локально.</p><p>Памятки Pathfinder написаны для Кузницы по Player Core. Перевод полных описаний D&D — команда <a href="https://next.dnd.su/" target="_blank" rel="noopener">DnD.su</a>. Названия навыков соответствуют листу Long Story Short (SRD). У каждой переведённой статьи есть ссылка на источник. Дополнительные материалы и варианты 5e14 согласуйте с мастером.</p><p>${android?'Справочник входит в приложение. Перед удалением приложения сохраните героев в JSON.':'Когда внизу страницы появится «Доступно офлайн», можно открыть этот же адрес без интернета в том же браузере.'} Внешним ссылкам нужна сеть.</p><p>Расчёты охватывают базовые правила одного класса. Особые условия черт и ситуативные эффекты проверяйте по описанию.</p><p>Includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd">dndbeyond.com/srd</a>. Licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><a href="https://github.com/Alvetore/DNDCharGen/blob/main/SOURCES.md">Все источники и лицензии</a>${pfView.notice}`)
     default:return
   }
   render()
@@ -582,7 +636,20 @@ document.addEventListener('click',e=>{
   }
 })
 document.addEventListener('input',e=>{
-  const {text,search}=e.target.dataset
+  const {text,search,pfNumber}=e.target.dataset
+  if(pfNumber){
+    const max=pfNumber==='manual'?20:99,min=pfNumber==='manual'?0:1
+    h[pfNumber]=clamp(e.target.value,min,max)
+    if(e.target.value&&Number(e.target.value)!==h[pfNumber])e.target.value=h[pfNumber]||''
+    if(pfNumber==='dc')$('pfDC').textContent=h.dc
+    return save()
+  }
+  if(e.target.id==='pfSearch'){
+    const q=e.target.value.toLowerCase().trim().replaceAll('ё','е')
+    for(const entry of $('pfArticles').children)entry.hidden=!entry.textContent.toLowerCase().replaceAll('ё','е').includes(q)
+    $('pfEmpty').hidden=!!$('pfArticles').querySelector('details:not([hidden])')
+    return
+  }
   if(text){
     h[text]=e.target.value
     if(text==='custom'||text==='extra'){
@@ -592,8 +659,10 @@ document.addEventListener('input',e=>{
     }
     save()
     if(text==='name'){
+      const input=$('editor').querySelector('[data-text=name]')
+      if(input&&modal.open)input.value=h.name
       if(ui.step===8)$('editor').querySelector('.hero-name span').textContent=nameOf(h)
-      else $('summary').innerHTML=view.summary(h,d)
+      else $('summary').innerHTML=screenView.summary(h,d)
     }
   }
   if(search==='ref')updateGuide()
@@ -601,6 +670,7 @@ document.addEventListener('input',e=>{
 })
 document.addEventListener('change',e=>{
   const el=e.target
+  if(el.dataset.pfNumber){el.value=h[el.dataset.pfNumber]||'';return}
   if(el.id==='refSection')return section(Number(el.value))
   if(el.dataset.refFilter)return updateGuide()
   if(!el.dataset.key||el.closest('#mapping'))return
@@ -612,6 +682,15 @@ document.addEventListener('change',e=>{
 document.addEventListener('submit',e=>{
   e.preventDefault()
   const data=new FormData(e.target)
+  if(e.target.id==='pfState'){
+    for(const key of ['temp','wounded','dying','fear','heroPoints','xp','shieldHP'])if(data.has(key))h[key]=Number(data.get(key))
+    h.damage=d.hp-Number(data.get('hp'))
+    h.dead=false
+    if(h.damage<d.hp)h.dying=0
+    normalizePF(h)
+    modal.close()
+    return render()
+  }
   if(e.target.id==='purse'){
     const coins=Object.fromEntries(Object.keys(coinLabels).map(k=>[k,Number(data.get(k))]))
     const amount=Math.round((h.extraGold+coinValue(coins)-d.gold)*100)/100
@@ -705,7 +784,7 @@ $('portrait').onchange=async e=>{
     if(active())upload.focus({preventScroll:true})
   }
 }
-function preparePaper(){$('paper').innerHTML=view.sheet(h,d,true)}
+function preparePaper(){$('paper').innerHTML=screenView.sheet(h,d,true)}
 window.addEventListener('beforeprint',preparePaper)
 window.addEventListener('afterprint',()=>{$('paper').innerHTML=''})
 start()

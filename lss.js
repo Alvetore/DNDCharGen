@@ -2,6 +2,7 @@ import {classes, backgrounds, equipment, spells, specialOptions} from './catalog
 import {species,originalPortraitStyle} from './species.js'
 import {abilities, calculate, clamp, createHero, readHero, skillStat, skillLabel, skills, origins, codes, coinRates, physical, passiveSkills, packContents, trainingKeys, isDead} from './rules.js'
 import {cards} from './lss-cards.js'
+import {isPF,readPF} from './pf2.js'
 
 const skillKeys={
   'Атлетика':'athletics','Акробатика':'acrobatics','Ловкость рук':'sleight of hand','Скрытность':'stealth',
@@ -854,8 +855,14 @@ export function fromLss(file,resolved={}){
   return {hero:readHero(h),warnings:unique(warnings),missing:[]}
 }
 
+export function readNative(file){
+  if(isPF(file))return readPF(file)
+  if(file?.system&&file.system!=='dnd5e24')throw Error('Неизвестная игровая система.')
+  return readHero(file)
+}
+
 export function importFile(raw,resolved){
   const file=JSON.parse(raw.replace(/^\uFEFF/,''))
-  if(file?.version===1&&file.job!==undefined)return {hero:readHero(file),native:true}
+  if(isPF(file)||file?.version===1&&file.job!==undefined)return {hero:readNative(file),native:true}
   return fromLss(file,resolved)
 }
