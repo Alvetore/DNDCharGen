@@ -21,10 +21,10 @@ const magic=h=>calculatePF(h).magic
 
 test('Player Core spell index covers all common cantrips and rank-one spells plus class magic and previous bookmarks',()=>{
   const all=Object.values(spells)
-  assert.equal(new Set(all.map(s=>s.id)).size,115)
+  assert.equal(new Set(all.map(s=>s.id)).size,117)
   assert.equal(all.filter(s=>!s.owner&&s.rank===0).length,32)
   assert.equal(all.filter(s=>!s.owner&&s.rank===1).length,71)
-  assert.equal(all.filter(s=>s.owner).length,6)
+  assert.equal(all.filter(s=>s.owner).length,8)
   for(const [k,s] of Object.entries(spells)){
     const article=pfGuide.book.get('pf/'+k)
     assert.equal(article.name,s.name)
@@ -33,7 +33,7 @@ test('Player Core spell index covers all common cantrips and rank-one spells plu
     for(const f of s.dice||[])assert.match(f,/^\d+d\d+(?:\+\d+)?$/)
   }
   assert.equal(findEntries(11,'Soothe',{tradition:'Оккультная',rank:'1'},new Set(),pfGuide)[0].name,'Утешение')
-  assert.equal(findEntries(11,'',{group:'Фокусировка'},new Set(),pfGuide).length,4)
+  assert.equal(findEntries(11,'',{group:'Фокусировка'},new Set(),pfGuide).filter(e=>!e.indexCard).length,6)
   assert.equal(pfGuide.book.get('pf/barrage').name,'Силовой залп')
 })
 
@@ -206,12 +206,46 @@ test('spell attacks share the attack penalty, saving throws do not, and Shield b
   assert.ok(!cast(h,'arc'))
 })
 
+test('divine font has a separate pool, scaling, undo and daily reset',()=>{
+  const h=make('cleric',2)
+  editPF(h,'secondFeat','hands')
+  assert.equal(magic(h).dc,18)
+  assert.deepEqual([h.magic.prepared.length,magic(h).font,magic(h).focus],[3,4,1])
+  assert.ok(selectSpell(h,'prepared',1,'heal'))
+  assert.ok(cast(h,'heal',{cost:2},'font'))
+  assert.match(sheet(h,calculatePF(h)),/18 ПЗ лечения/)
+  assert.equal(h.log[0].amount,10)
+  assert.equal(magic(h).left,3)
+  roundtrip(h)
+  undoAction(h)
+  assert.equal(magic(h).font,4)
+  for(let i=0;i<4;i++){assert.ok(cast(h,'heal',{cost:1},'font'));nextTurn(h)}
+  assert.ok(!cast(h,'heal',{cost:1},'font'))
+  assert.ok(cast(h,'heal',{cost:1},'prepared'))
+  assert.ok(cast(h,'spell1836'))
+  assert.deepEqual([magic(h).font,magic(h).left,magic(h).focus],[0,2,0])
+  roundtrip(h)
+  magicDay(h)
+  assert.ok(cast(h,'spell1457'))
+  roundtrip(h)
+  assert.equal(magic(h).font,4)
+  editPF(h,'profession','druid')
+  assert.equal(magic(h).font,null)
+  assert.equal(h.magic.fontUsed,0)
+  assert.ok(calculatePF(h).canBlock)
+  assert.ok(cast(h,'spell1860'))
+  assert.equal(h.log[0].amount,12)
+  assert.equal(magic(h).focus,0)
+  roundtrip(h)
+})
+
 test('legal low-level spells render and cast, old and untrusted input is bounded',()=>{
-  for(const job of ['wizard','bard']){
+  for(const job of ['wizard','bard','cleric','druid']){
     for(const [k,s] of Object.entries(spells)){
       const h=make(job,2)
-      if(s.owner||s.rank>1||!s.tradition.includes(job==='wizard'?'Арканная':'Оккультная'))continue
-      const field=s.rank?'book':'known'
+      const {c}=calculatePF(h)
+      if(s.owner||s.rank>1||!s.tradition.includes(c.magic))continue
+      const field=s.rank?c.daily?'prepared':'book':'known'
       if(!h.magic[field].includes(k)&&k!=='spell1678')assert.ok(selectSpell(h,field,0,k),k)
       if(job==='wizard'&&index(h,k)<0)assert.ok(selectSpell(h,s.rank?'prepared':'cantrips',0,k),k)
       assert.ok(cast(h,k),k)

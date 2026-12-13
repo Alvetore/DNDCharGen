@@ -541,18 +541,31 @@ export function referenceFilters(type,{filters}=dndGuide){
 const plurals=new Intl.PluralRules('ru')
 export const articleCount=n=>n.toLocaleString('ru')+' '+({one:'статья',few:'статьи',many:'статей'})[plurals.select(n)]
 function cover(type,guide=dndGuide){
-  const pos=guide.sectionOrder.indexOf(type)
+  if(guide.player&&type>=12&&type<=17){
+    const pos=[6,0,2,4,7,3][type-12]
+    return `<span class="cover pfCover" aria-hidden="true" style="background-image:url(assets/reference.webp);background-size:400% 200%;--x:${pos%4*100/3}%;--y:${pos<4?0:100}%"></span>`
+  }
+  const pos=guide.player?(type<12?type:[0,4,7,2,9,6,3][type-18]):guide.sectionOrder.indexOf(type)
   if(guide!==dndGuide)return `<span class="cover pfCover" aria-hidden="true" style="--x:${pos%4*100/3}%;--y:${Math.floor(pos/4)*50}%"></span>`
   return `<span class="cover" aria-hidden="true" style="--x:${pos%4*100/3}%;--y:${pos<4?0:100}%"></span>`
 }
-export function guideCovers(guide){
+export function guideCovers(guide,scope){
   const {sections,sectionOrder,sectionCounts}=guide
-  return `<div class="sectionGrid">${sectionOrder.map(i=>`<button data-action="refType" data-value="${i}">
+  const grid=order=>`<div class="sectionGrid${guide.player?' pfSections':''}">${order.map(i=>`<button data-action="refType" data-value="${i}">
     ${cover(i,guide)}<span>${sections[i]}<small>${articleCount(sectionCounts[i])}</small></span>${icon('chevron-right')}
   </button>`).join('')}</div>`
+  if(!guide.player)return grid(sectionOrder)
+  if(!scope)return grid(guide.player)+`<h3>Ведущему</h3>`+grid(guide.gm)
+  return scopeButtons(scope)+grid(guide[scope])
 }
-export function referenceHome(recent,saved=new Set(),guide=dndGuide){
-  return guideCovers(guide)+`<div id="favorites">${favoriteArticles(saved)}</div><div id="recent">${recentArticles(recent)}</div>`
+export function scopeButtons(scope){
+  return `<div class="pfScopes row">
+    ${[['player','Игрокам'],['gm','Ведущему']].map(([value,label])=>button('pfScope',label,'','small',value,`aria-pressed="${scope===value}"`)).join('')}
+    ${button('pfDictionary','Словарь','book-open','small plain')}
+  </div>`
+}
+export function referenceHome(recent,saved=new Set(),guide=dndGuide,scope){
+  return guideCovers(guide,scope)+`<div id="favorites">${favoriteArticles(saved)}</div><div id="recent">${recentArticles(recent)}</div>`
 }
 const schoolIcons={
   Воплощение:['flame','#ffa379'],Призыв:['orbit','#bda2ff'],Очарование:['heart','#ff99b8'],
@@ -734,7 +747,7 @@ function relatedLinks(keys){
     return heading+`<button class="plain" data-action="read" data-value="${esc(key)}" aria-haspopup="dialog"><span>${esc(item.name)}</span>${level?' <small>'+esc(level)+'</small>':icon('chevron-right',15)}</button>`
   }).join('')
 }
-export function article(key,back=false,saved=false,level){
+export function article(key,back=false,saved=false,level,pinned){
   const e=entryFor(key)
   const fields=Object.entries(e.fields)
   const source=e.pf?e.source:e.source&&('https://next.dnd.su/'+e.source+(/^(spells|feats|equipment|backgrounds)\//.test(e.source)?'/':''))
@@ -754,12 +767,15 @@ export function article(key,back=false,saved=false,level){
     ${bookmark(e,saved)}${ib('closeReader','x','Закрыть описание')}</div>
     <div class="readerPages${sidebar?' withLinks':''}">
       <div class="readerBody">
+        ${e.pf&&(pinned!==undefined||e.type===7)?`<div class="pfReaderTools row">${pinned===undefined?'':button('pfPin',pinned?'На листе':'На лист',pinned?'check':'plus','small',key,`aria-pressed="${pinned}" title="Закрепить памятку у текущего героя"`)}
+          ${e.type===7?button('pfClassList','Черты','','small',8)+button('pfClassList','Умения','','small',9):''}</div>`:''}
         <p class="brief">${inlineRule(e.brief)}</p>
+        ${e.pack?'<div id="pfLocal" aria-live="polite"></div>':''}
         ${fields.length?`<dl>${fields.map(([name,value])=>feat&&name==='Черта'?
           `<div><dt>${featLabel(value)}</dt><dd>${featLink(value)}</dd></div>`:
           `<div><dt>${esc(name)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`:''}
         ${sidebar?'':related}
-        ${text?`<details class="expanded" open><summary><span>${e.pf&&e.type===8&&e.group==='Народ'?'Подробности и источник':'Полное описание'}</span>${icon('chevron-down')}</summary>
+        ${text?`<details class="expanded" open><summary><span>${e.indexCard?'Параметры и источник':e.pf&&e.type===8&&e.group==='Народ'?'Подробности и источник':'Полное описание'}</span>${icon('chevron-down')}</summary>
           ${paragraphs(text,level)}
           ${e.spell?info('Классы',e.spell.classes.join(', ')):''}
         </details>`:''}
@@ -768,6 +784,6 @@ export function article(key,back=false,saved=false,level){
     </div>
     <div class="readerFoot">
       ${sidebar?button('readRelated',!e.pf&&(e.type===3||e.type===6)?'Умения':'К списку','list-checks','plain'):''}
-      ${e.pf?`<small>Кузница · Pathfinder 2e</small><div class="row"><a target="_blank" rel="noopener noreferrer" href="${esc(e.original)}" title="Оригинал в Archives of Nethys">Оригинал ${icon('external-link',14)}</a><a target="_blank" rel="noopener noreferrer" href="${esc(source)}" title="Открыть на PF2.ru">PF2.ru ${icon('external-link',14)}</a></div>`:source?`<small>Перевод — команда DnD.su</small><a target="_blank" rel="noopener noreferrer" href="${esc(source)}"><span>На next.dnd.su</span>${icon('external-link',15)}</a>`:'<small>Кузница героев · адаптация 5e14</small>'}
+      ${e.pf?`<small>${esc(e.publication||'Кузница · Pathfinder 2e')}</small><div class="row"><a target="_blank" rel="noopener noreferrer" href="${esc(e.original)}" title="Archives of Nethys">${e.original.includes('Search.aspx')?'Поиск AoN':'Оригинал'} ${icon('external-link',14)}</a><a target="_blank" rel="noopener noreferrer" href="${esc(source)}" title="Открыть на PF2.ru">PF2.ru ${icon('external-link',14)}</a></div>`:source?`<small>Перевод — команда DnD.su</small><a target="_blank" rel="noopener noreferrer" href="${esc(source)}"><span>На next.dnd.su</span>${icon('external-link',15)}</a>`:'<small>Кузница героев · адаптация 5e14</small>'}
     </div>`
 }

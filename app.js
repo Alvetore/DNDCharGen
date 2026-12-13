@@ -1,3 +1,4 @@
+import * as dictionary from './pf2-dictionary.js'
 import {classes, backgrounds, equipment} from './catalog.js'
 import {createHero, calculate, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, shopPrice, d20Test, damageRoll, coinLabels, coinValue, proficiencyOptions, skillLabel, setHitPoints, changeHitPoints} from './rules.js'
 import * as view from './views.js'
@@ -7,7 +8,7 @@ import {selectSpell,magicDay,refocus} from './pf2-magic.js'
 import {spellPicker,filterSpells} from './pf2-magic-views.js'
 import * as pfView from './pf2-views.js'
 import {cropPortrait} from './portrait.js'
-import {pfGuide} from './pf2-book.js'
+import {pfGuide} from './pf2-base.js'
 import {dndGuide,entryFor,guideFor, ALL, SAVED, findEntries} from './book.js'
 
 const $=id=>document.getElementById(id)
@@ -25,12 +26,31 @@ function storedKeys(name,book){
   }catch{}
   return []
 }
-const shelves=new Map([dndGuide,pfGuide].map(catalog=>{
+const shelves=new Map()
+function loadShelf(catalog){
   const scope=catalog===pfGuide?'pf2e.':''
   const saved=new Set(storedKeys(scope+'bookmarks',catalog.book))
   const recent=storedKeys(scope+'recent',catalog.book).slice(0,3)
-  return [catalog,{catalog,scope,saved,recent}]
-}))
+  shelves.set(catalog,{catalog,scope,saved,recent})
+}
+loadShelf(dndGuide)
+$('pfLoading').oncancel=e=>e.preventDefault()
+async function loadPathfinder(resume){
+  const loading=$('pfLoading')
+  if(loading.open)return
+  loading.showModal()
+  try{
+    await import('./pf2-book.js')
+    loadShelf(pfGuide)
+  }catch{
+    loading.close()
+    show('Справочник недоступен','<p>Не удалось загрузить данные Pathfinder. Проверьте сеть и обновите страницу. Сохранения не изменены.</p>'+button('reloadSite','Обновить','refresh-cw'))
+    return
+  }
+  if(!loading.open)return
+  loading.close()
+  return resume()
+}
 let ref=shelves.get(dndGuide)
 const trail=[]
 // Brief, non-interactive preview. A tap or click always opens the full reader.
@@ -96,7 +116,8 @@ function readArticle(key,previous){
     trail.push({key:reader.dataset.key,scroll,expanded:reader.querySelector('details')?.open,child:key})
   }
   reader.dataset.key=key
-  reader.innerHTML=view.article(key,trail.length>0,shelf.saved.has(key),key===(isPF(h)?'pf/class/'+h.profession:'class/'+d?.c.id)?h?.level:undefined)
+  reader.innerHTML=view.article(key,trail.length>0,shelf.saved.has(key),key===(isPF(h)?'pf/class/'+h.profession:'class/'+d?.c.id)?h?.level:undefined,isPF(h)?h.refs.includes(key):undefined)
+  dictionary.localDescription(entryFor(key),$('pfLocal'))
   if(!reader.open)reader.showModal()
   if(previous?.expanded===false)reader.querySelector('details').open=false
   const jump=reader.querySelector('[data-action=readRelated]')
@@ -129,6 +150,39 @@ function readArticle(key,previous){
     }
   }
 }
+async function dictionaryDialog(){
+  let loaded=false
+  try{loaded=await dictionary.active()}catch{}
+  show('Личный словарь PF2R',`<p>Встроенные карточки хранят игровые параметры и памятки. Подключите свой файл PF2R, чтобы читать доступные развёрнутые описания прямо в карточках без сети.</p>
+    <p>Скачайте <a href="${dictionary.download}" target="_blank" rel="noopener noreferrer">PF2R 2.2.3 с GitLab</a> и выберите ZIP без распаковки. Файл останется на этом устройстве. В JSON героев он не попадёт.</p>
+    <p>Перевод подготовили Doctor и участники PF2R. Описания доступны для части карточек. Словарь подключается отдельно в каждом браузере и приложении.</p>
+    <p role="status" id="dictStatus">${loaded?'Подключён PF2R 2.2.3':'Словарь не подключён'}</p>
+    <div class="row wrapRow">${button('pfChooseDictionary','Выбрать ZIP','upload','primary')}${loaded?button('pfDropDictionary','Отключить и удалить','','plain'):''}</div>`)
+}
+async function setDictionary(file){
+  const status=$('dictStatus')
+  if(!status)return
+  const buttons=modal.querySelectorAll('[data-action^=pf]')
+  buttons.forEach(b=>b.disabled=true)
+  status.textContent='Проверяю локальный файл…'
+  try{
+    await dictionary.install(file)
+    if(reader.open){
+      const local=$('pfLocal')
+      local?.replaceChildren()
+      dictionary.localDescription(entryFor(reader.dataset.key),local)
+    }
+    if(status.isConnected)await dictionaryDialog()
+  }catch(err){
+    status.textContent=err.name==='Error'?err.message:'Не удалось сохранить словарь. Проверьте свободное место и версию браузера.'
+  }finally{buttons.forEach(b=>b.disabled=false)}
+}
+$('pfZip').onchange=e=>{
+  const file=e.target.files[0]
+  e.target.value=''
+  if(file)setDictionary(file)
+}
+let pfScope='player'
 let refType=ALL
 const batch=48
 let matches=[],shown=0
@@ -146,21 +200,30 @@ function updateGuide(count=batch){
   $('guideTitle').innerHTML=view.guideTitle(refType,home,ref.catalog)
   guide.querySelector('[data-action=clearRef]').hidden=!$('refQuery').value
   const filter={}
+  if(ref.catalog===pfGuide&&refType===ALL&&query)filter.scope=pfScope==='player'?'Игрокам':'Ведущему'
   for(const select of $('refFilters').querySelectorAll('select')){
     filter[select.dataset.refFilter]=select.value
     select.classList.toggle('filtered',!!select.value)
   }
   matches=home?[]:findEntries(refType,query,filter,ref.saved,ref.catalog)
   $('refCount').textContent=view.articleCount(home?ref.catalog.book.size:matches.length)
+  if(ref.catalog===pfGuide&&refType===ALL){
+    const count=pfGuide[pfScope].reduce((n,i)=>n+pfGuide.sectionCounts[i],0)
+    if(home)$('refCount').textContent=view.articleCount(count)
+    $('refQuery').placeholder=pfScope==='player'?'Поиск для игрока':'Поиск для ведущего'
+    $('refQuery').setAttribute('aria-label',$('refQuery').placeholder)
+    $('refFilters').innerHTML=home?'':view.scopeButtons(pfScope)
+  }
   results.scrollTop=0
   results.innerHTML=''
   shown=0
-  if(home)results.innerHTML=view.referenceHome(ref.recent,ref.saved,ref.catalog)
+  if(home)results.innerHTML=view.referenceHome(ref.recent,ref.saved,ref.catalog,pfScope)
   else if(matches.length)moreEntries(count)
   else results.innerHTML=view.noResults(refType,query,refType===SAVED&&!ref.saved.size)
 }
 function section(type,clear=false){
   refType=type
+  if(ref.catalog===pfGuide&&type>=0)pfScope=pfGuide.gm.includes(type)?'gm':'player'
   const input=$('refQuery')
   if(clear)input.value=''
   input.placeholder=type===ALL?'Поиск по всем разделам':type===SAVED?'Поиск в закладках':'Поиск в разделе'
@@ -174,6 +237,7 @@ function section(type,clear=false){
   }
 }
 function openGuide(catalog,type=ALL){
+  if(catalog===pfGuide&&!shelves.has(catalog))return loadPathfinder(()=>openGuide(catalog,type))
   ref=shelves.get(catalog)
   guide.innerHTML=view.reference(catalog===pfGuide)
   section(type,true)
@@ -240,6 +304,7 @@ function setSystem(key){
   $('system').innerHTML=view.systemSwitch(key==='pf2e')
 }
 function switchSystem(key){
+  if(key==='pf2e'&&!shelves.has(pfGuide))return loadPathfinder(()=>switchSystem(key))
   if(current&&h)positions.set(current,{step:ui.step,builder:ui.builderStep})
   let id=lastHeroes.get(key)
   if(!heroes.has(id)||systemOf(heroes.get(id))!==key)id=[...heroes.keys()].find(k=>systemOf(heroes.get(k))===key)
@@ -282,6 +347,7 @@ function start(){
   use(heroes.has(current)?current:heroes.keys().next().value,null,resume?8:0)
 }
 function use(id,hero,step=0){
+  if(isPF(hero||heroes.get(id))&&!shelves.has(pfGuide))return loadPathfinder(()=>use(id,hero,step))
   current=id||crypto.randomUUID()
   h=hero||heroes.get(current)||createHero()
   setSystem(systemOf(h))
@@ -496,6 +562,36 @@ document.addEventListener('click',e=>{
   const {action,value:v}=target.dataset, i=Number(v)
   const dialog=modal.open
   switch(action){
+    case 'pfScope':
+      pfScope=v
+      updateGuide()
+      guide.querySelector('[aria-pressed=true][data-action=pfScope]')?.focus({preventScroll:true})
+      return
+    case 'pfDictionary':return dictionaryDialog()
+    case 'pfChooseDictionary':return $('pfZip').click()
+    case 'pfDropDictionary':return setDictionary(null)
+    case 'pfPin':{
+      if(!isPF(h)||!pfGuide.book.has(v))return
+      if(h.refs.includes(v))h.refs=h.refs.filter(k=>k!==v)
+      else if(h.refs.length>=100){target.textContent='Уже 100 памяток';return}
+      else h.refs.push(v)
+      const pinned=h.refs.includes(v)
+      target.setAttribute('aria-pressed',String(pinned))
+      target.setAttribute('aria-label',pinned?'На листе':'На лист')
+      target.innerHTML=icon(pinned?'check':'plus')+'<span>'+(pinned?'На листе':'На лист')+'</span>'
+      render()
+      return
+    }
+    case 'pfClassList':{
+      const entry=entryFor(reader.dataset.key)
+      const job=entry?.name
+      if(!entry?.pf||entry.type!==7)return
+      reader.close()
+      openGuide(pfGuide,i)
+      const select=guide.querySelector('[data-ref-filter=job]')
+      if(select&&[...select.options].some(o=>o.value===job))select.value=job
+      return updateGuide()
+    }
     case 'read':return readArticle(v)
     case 'readStart':
       reader.querySelector('.readerPages').scrollTop=0
@@ -710,7 +806,7 @@ document.addEventListener('click',e=>{
       return
     }
     case 'about':
-      return show('О проекте',`<p>Независимый конструктор персонажей для D&D 5e24 и Pathfinder 2e Remaster. Персонажи и портреты хранятся локально.</p><p>Памятки Pathfinder подготовлены по книгам Paizo. Русские названия народов и универсальных родословных сверены с <a href="https://pf2.ru/ancestries" target="_blank" rel="noopener">PF2.ru</a>. Перевод полных описаний D&D — команда <a href="https://next.dnd.su/" target="_blank" rel="noopener">DnD.su</a>. Названия навыков соответствуют листу Long Story Short (SRD). У каждой переведённой статьи есть ссылка на источник. Дополнительные материалы и варианты 5e14 согласуйте с мастером.</p><p>${android?'Справочник входит в приложение. Перед удалением приложения сохраните героев в JSON.':'Когда внизу страницы появится «Доступно офлайн», можно открыть этот же адрес без интернета в том же браузере.'} Внешним ссылкам нужна сеть.</p><p>Расчёты охватывают базовые правила одного класса. Особые условия черт и ситуативные эффекты проверяйте по описанию.</p><p>Includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd">dndbeyond.com/srd</a>. Licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><a href="https://github.com/Alvetore/DNDCharGen/blob/main/SOURCES.md">Все источники и лицензии</a>${pfView.notice}`)
+      return show('О проекте',`<p>Независимый конструктор персонажей для D&D 5e24 и Pathfinder 2e Remaster. Персонажи и портреты хранятся локально.</p><p>Памятки Pathfinder подготовлены по книгам Paizo. В расширенном справочнике использованы игровые данные PF2e для Foundry VTT и терминология <a href="https://gitlab.com/gnuraco/pf2r" target="_blank" rel="noopener">PF2R</a> от Doctor и сообщества. Часть карточек содержит только параметры. Русские названия народов и универсальных родословных сверены с <a href="https://pf2.ru/ancestries" target="_blank" rel="noopener">PF2.ru</a>. Перевод полных описаний D&D — команда <a href="https://next.dnd.su/" target="_blank" rel="noopener">DnD.su</a>. Названия навыков соответствуют листу Long Story Short (SRD). У каждой переведённой статьи есть ссылка на источник. Дополнительные материалы и варианты 5e14 согласуйте с мастером.</p><p>${android?'Справочник входит в приложение. Перед удалением приложения сохраните героев в JSON.':'Когда внизу страницы появится «Доступно офлайн», можно открыть этот же адрес без интернета в том же браузере.'} Внешним ссылкам нужна сеть.</p><p>Расчёты охватывают базовые правила одного класса. Особые условия черт и ситуативные эффекты проверяйте по описанию.</p><p>Includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd">dndbeyond.com/srd</a>. Licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><a href="https://github.com/Alvetore/DNDCharGen/blob/main/SOURCES.md">Все источники и лицензии</a>${pfView.notice}`)
     default:return
   }
   render()
@@ -802,6 +898,7 @@ document.addEventListener('submit',e=>{
 let pendingFile='',pendingHero=null
 modal.addEventListener('close',()=>{if(!modal.open){pendingFile='';pendingHero=null}})
 function acceptImport(hero,step){
+  if(isPF(hero)&&!shelves.has(pfGuide))return loadPathfinder(()=>acceptImport(hero,step))
   pendingHero=null
   pendingFile=''
   use(null,hero,step)
@@ -909,7 +1006,9 @@ async function prepareOffline(){
 if(android){
   $('offline').innerHTML=icon('check',15)+'Работает без интернета'
   window.forgeBack=()=>{
+    if($('pfLoading').open)return true
     if(crop.open)crop.close()
+    else if(modal.open&&$('dictStatus'))modal.close()
     else if(reader.open){
       const previous=trail.pop()
       if(previous)readArticle(previous.key,previous)

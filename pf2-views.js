@@ -4,7 +4,7 @@ import {orc,ogl} from './pf2-licenses.js'
 import {attributes,short,peoples,skills,versatileHeritages,backgrounds,classes,armor,kit} from './pf2-data.js'
 import {senseChoices,heritageOptions,moves,canAct,check,degrees,recoveryDC,limit} from './pf2.js'
 import {talentOf} from './pf2-training.js'
-import {pfGuide} from './pf2-book.js'
+import {pfGuide} from './pf2-base.js'
 import {esc,icon,button,ib,select,info,link,textField,editHero,nameOf,portrait,portraitChoices,standardPortrait,sprite,stepNav as nav} from './views.js'
 import {sign} from './rules.js'
 
@@ -14,7 +14,7 @@ export const stepNav=(active,d)=>nav(active,labels,['scan-face','scroll-text','s
 const grid=body=>`<div class="fields two">${body}</div>`
 const list=map=>Object.entries(map).map(([k,x])=>[k,x.name||x[0]])
 const pfLink=(id,label)=>link('pf/'+id,label)
-const featureKeys=new Map([...pfGuide.book.values()].filter(e=>[5,8,9].includes(e.type)).map(e=>[e.name,e.key]))
+const featureKeys=new Map([...pfGuide.book.values()].filter(e=>!e.indexCard&&[5,8,9].includes(e.type)).map(e=>[e.name,e.key]))
 function feature(name,text,id){
   const key=typeof id==='string'?'pf/'+id:featureKeys.get(name.split(' · ')[0])
   return key?`<div class="info">${link(key,name)} ${esc(text)}</div>`:info(name,text)
@@ -177,7 +177,7 @@ function background(h,d){
 }
 function profession(h,d){
   return `<div class="between"><h2>Класс</h2>${level(h)}</div>
-    <div class="pfOptions">${['fighter','rogue','wizard','bard'].map(id=>[id,classes[id]]).map(([id,c])=>
+    <div class="pfOptions">${['fighter','rogue','wizard','bard','cleric','druid'].map(id=>[id,classes[id]]).map(([id,c])=>
       `<button data-action="pfClass" data-value="${id}" aria-pressed="${h.profession===id}"><span class="portrait">${sprite(c.art,'classes')}</span><b>${c.name}${c.path?' · '+c.path:''}</b><small>${c.hp} ПЗ/ур. · ${c.keys.map(i=>short[i]).join(' / ')}</small></button>`).join('')}</div>
     <p class="muted">Смена класса сбрасывает ход и магию, подбирает повышения, черты класса и базовое снаряжение.</p>
     ${pfLink('class/'+h.profession,'О классе')}${info('Эксперт',d.checks.slice(0,4).filter(x=>x.rank===2).map(x=>x.key).join(', ')+(h.profession==='fighter'?', атаки':''))}
@@ -237,7 +237,7 @@ function feats(h,d){
 const trainingGear=(h,d)=>tags([d.gold.toLocaleString('ru')+' зм осталось','Нагрузка '+d.bulk+' / '+d.bulkLimit,d.speed+' фт.','КБ '+d.ac])
 const weapon=(h,d)=>d.w.name+' · 1к'+d.w.die+(d.dmg?sign(d.dmg):'')+(h.sneak?' + 1к6':'')
 function gear(h,d){
-  const options=map=>Object.entries(map).filter(([k,x])=>map===kit?h.profession!=='wizard'||k==='dagger':k==='none'||(x.medium?d.mediumTrained:d.lightTrained)).map(([k,x])=>[k,x.name+' · '+(x.price/100).toLocaleString('ru')+' зм'])
+  const options=map=>Object.entries(map).filter(([k,x])=>map===kit?h.profession!=='wizard'&&!d.c.daily||k==='dagger':k==='none'||(x.medium?d.mediumTrained:d.lightTrained)).map(([k,x])=>[k,x.name+' · '+(x.price/100).toLocaleString('ru')+' зм'])
   return `<h2>Снаряжение</h2><p>Стартовый бюджет ${d.learned.budget} зм. Авторасчёт учитывает выбранные предметы из базового набора.</p>
     ${trainingGear(h,d)}
     ${grid(select('kit','Основная атака',h.kit,options(kit))+(d.natural?info('Врождённая защита',d.a.name+(!d.mediumTrained?' · нет обучения':'') ):select('armor','Доспех',h.armor,options(armor))))}
@@ -257,6 +257,7 @@ export function editor(h,d,{step}){
 export function sheetNav(h,d){
   const targets=[['top','Обзор','user'],['attacks','Ход','swords'],['resources','Здоровье','heart'],['skills','Навыки','award'],['features','Черты','stars'],['inventory','Снаряжение','backpack'],['notes','Заметки','feather']]
   if(d.magic)targets.splice(2,0,['magic','Магия','stars'])
+  if(h.refs?.length)targets.push(['refs','Памятки','book-open'])
   const hp=d.hp-h.damage
   return `<div class="quickHp">
     ${ib('pfHP','minus','Потерять 1 ПЗ',-1,h.dead?'disabled':'')}
@@ -275,6 +276,8 @@ function event(m){
     const s=spells[m.key]
     const parts=[s.name+(m.melee?' · вблизи':''),m.cost?'◆'.repeat(m.cost):s.time,m.bond&&'Магическая связь']
     if(m.die)parts.push(m.target?result(m.die,m.bonus,m.target):'Исполнение '+(m.die+m.bonus))
+    if(m.font)parts.push('Божественный источник')
+    if((m.key==='heal'||m.key==='harm')&&m.amount!=null)parts.push('<strong>'+(m.amount+(m.cost===2?8:0))+' ПЗ лечения</strong> или')
     if(m.amount!=null)parts.push('<strong>'+m.amount+(m.key==='spell1678'?' ПЗ лечения':s.save?' урона до спасброска':' урона')+'</strong>')
     if(s.save)parts.push(s.save)
     if(s.basic&&m.amount!=null)parts.push(`крит. успех 0, успех ${Math.floor(m.amount/2)}, провал ${m.amount}, крит. провал ${m.amount*2}`)
@@ -349,7 +352,10 @@ export function sheet(h,d,paper=false){
   const notes=`<section data-part="notes">${edit('Личность',7)}
     ${lines([['Игрок',h.player],['Размер',h.size],['Движение',moveLabels(d).filter(Boolean).join(' · ')],['Зрение',d.vision],['Языки',[d.languages,h.languages].filter(Boolean).join(', ')],['Внешность',h.appearance],['История',h.past]].filter(([,v])=>v))}
     ${paper?info('Заметки',h.notes):textField(h,'notes','Заметки','',true)}</section>`
-  const features=`<section data-part="features">${edit('Черты и умения',5)}${d.r.trait?info(d.r.name,d.r.trait):''}${lines(d.features)}</section>`
+  const refs=h.refs?.map(k=>pfGuide.book.get(k)).filter(Boolean)||[]
+  const savedRules=refs.length?`<section data-part="refs" class="pfPinned"><h3>Памятки героя</h3>${refs.map(e=>
+    `<div>${link(e.key)}<small>${esc(e.detail)}</small>${paper?`<p>${esc(e.brief)}</p>`:''}</div>`).join('')}</section>`:''
+  const features=savedRules+`<section data-part="features">${edit('Черты и умения',5)}${d.r.trait?info(d.r.name,d.r.trait):''}${lines(d.features)}</section>`
   const magic=magicSheet(h,d,paper,h.log.at(-1)?.id==='cast'?event(h.log.at(-1)):'')
   if(paper)return `<div class="sheet pfPaper"><h3>Pathfinder 2e · Remaster</h3>${profile}${info('Состояния',[condition(h,d),'Ранение '+h.wounded,'Испуг '+h.fear,'Временные ПЗ '+h.temp].filter(Boolean).join(' · '))}${inventory}${magic}${checks(h,d,true)}${features}${notes}</div>`
   return `<div class="sheet pfSheet">${profile}<div class="sheetColumns">${checks(h,d,false)}
@@ -361,5 +367,5 @@ export const notice=[orc,ogl].map(body=>{
 }).join('')
 export const systems=()=>`<div class="pfSystems">
   <button data-action="createDnd">${icon('swords',26)}<span><b>D&amp;D 5e24</b><small>Уровни 1–20 · 13 классов · Long Story Short</small></span>${icon('chevron-right')}</button>
-  <button data-action="createPF">${icon('stars',26)}<span><b>Pathfinder 2e · Remaster</b><small>Уровни 1–2 · ${folkOrder.length} народов · 4 класса</small></span>${icon('chevron-right')}</button>
+  <button data-action="createPF">${icon('stars',26)}<span><b>Pathfinder 2e · Remaster</b><small>Уровни 1–2 · ${folkOrder.length} народов · ${Object.keys(classes).length} классов</small></span>${icon('chevron-right')}</button>
   </div><p>Система закрепляется за новым героем. Оба вида героев доступны в общей библиотеке.</p>`

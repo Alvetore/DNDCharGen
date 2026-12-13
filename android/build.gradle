@@ -14,6 +14,7 @@ def webAssets = tasks.register('bundleForge', Sync) {
         include 'index.html', 'style.css', 'assets/*'
         include 'pf2.js', 'pf2-data.js', 'pf2-options.js', 'pf2-training.js', 'pf2-folk.js', 'pf2-feats.js', 'pf2-licenses.js', 'pf2-views.js', 'pf2-book.js', 'pf2-reference.js', 'pf2.css'
         include 'pf2-spells.js', 'pf2-magic.js', 'pf2-magic-views.js'
+        include 'pf2-base.js', 'pf2-atlas.js', 'pf2-chapters.js', 'pf2-dictionary.js'
         include 'app.js', 'book.js', 'book-data.js', 'catalog.js', 'lss.js',
                 'lss-cards.js', 'portrait.js', 'rules.js', 'species.js', 'views.js'
     }
@@ -28,8 +29,8 @@ android {
         applicationId = 'io.github.alvetore.dndchargen'
         minSdk = 26
         targetSdk = 36
-        versionCode = 20
-        versionName = '2.5.0'
+        versionCode = 21
+        versionName = '2.6.0'
     }
 
     compileOptions {

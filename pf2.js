@@ -18,7 +18,7 @@ export function createPF(random=false){
   const sample=map=>Object.keys(map)[Math.floor(Math.random()*Object.keys(map).length)]
   const h={
     system:'pf2e',version:1,level:1,name:'Руна Вейл',portrait:'',portraitStyle:'female',portraitHidden:false,
-    player:'',notes:'',equipment:'',languages:'',lore:'',appearance:'',past:'',
+    player:'',notes:'',refs:[],equipment:'',languages:'',lore:'',appearance:'',past:'',
     ancestry:'human',heritage:'skilled',ancestryFeat:'aid',general:'fleet',bonusGeneral:'',bonusClass:'',elfHeritage:'',featChoice:'',background:'warrior',profession:'fighter',
     size:'Средний',adaptation:'',mighty:false,heritageSkill:'',folkSkill:'',folkLore:'',loreOne:'',loreTwo:'',
     originSkill:'',originLore:'',craft:'',skillFocus:'',secondFocus:'',
@@ -46,10 +46,10 @@ function setProfession(h,key){
   h.key=c.keys[0]
   h.folk=[h.key,2]
   h.origin=[backgrounds[h.background].options[0],h.key]
-  h.free=c.magic?[1,2,3,5]:key==='rogue'?[1,2,3,4]:[0,1,2,4]
-  h.kit=key==='wizard'?'dagger':key==='fighter'?'sword':'short'
-  h.armor=key==='wizard'?'none':key==='fighter'?'breastplate':'leather'
-  h.shield=key==='fighter'
+  h.free=c.daily?[1,2,3,4]:c.magic?[1,2,3,5]:key==='rogue'?[1,2,3,4]:[0,1,2,4]
+  h.kit=key==='wizard'||c.daily?'dagger':key==='fighter'?'sword':'short'
+  h.armor=['wizard','cleric'].includes(key)?'none':['fighter','druid'].includes(key)?'breastplate':'leather'
+  h.shield=key==='fighter'||key==='druid'
   h.magic=null
   h.log=[]
   h.reaction=true
@@ -173,8 +173,9 @@ export function skillOptions(h,level=h.level){
 export function limit(h){
   return heritageOf(h).diehard||h.ancestryFeat==='feat4543'||h.background==='returned'||hasGeneral(h,talents[5140].key)?5:4
 }
-const lightTrained=h=>h.profession!=='wizard'||hasGeneral(h,talents[5120].key)
-const mediumTrained=h=>h.profession==='fighter'||h.profession!=='wizard'&&hasGeneral(h,talents[5120].key)
+const unarmored=h=>['wizard','cleric'].includes(h.profession)
+const lightTrained=h=>!unarmored(h)||hasGeneral(h,talents[5120].key)
+const mediumTrained=h=>['fighter','druid'].includes(h.profession)||!unarmored(h)&&hasGeneral(h,talents[5120].key)
 const saveNames=['Стойкость','Рефлекс','Воля']
 function acumenOptions(c){
   return [...saveNames,'Внимание'].filter((_,i)=>(i===3?c.perception:c.saves[i])<2)
@@ -208,7 +209,7 @@ export function normalizePF(h){
   h.bonusClass=h.ancestryFeat==='feat4478'?choose(h.bonusClass,Object.keys(c.feats).filter(k=>!c.feats[k][2]&&k!==h.classFeat)):''
   h.secondFeat=choose(h.secondFeat,Object.keys(c.feats).filter(k=>k!==h.classFeat&&k!==h.bonusClass))
   normalizeMagic(h)
-  h.kit=h.profession==='wizard'?'dagger':pick(kit,h.kit)
+  h.kit=h.profession==='wizard'||c.daily?'dagger':pick(kit,h.kit)
   h.armor=pick(armor,h.armor)
   if(!lightTrained(h))h.armor='none'
   if(armor[h.armor].medium&&!mediumTrained(h))h.armor='leather'
@@ -240,6 +241,7 @@ export function readPF(input){
     if(Number.isSafeInteger(input[key]))h[key]=int(input[key],['target','turn','dc'].includes(key)?1:0,max)
   }
   for(const key of ['folk','origin','free','trained'])if(Array.isArray(input[key]))h[key]=input[key].slice(0,20)
+  if(Array.isArray(input.refs))h.refs=[...new Set(input.refs.slice(0,100).filter(k=>typeof k==='string'&&k.length<140&&/^pf\/[\p{L}\d /_-]+$/u.test(k)))]
   h.magic=input.magic
   normalizePF(h)
   if(Array.isArray(input.log)){
@@ -352,7 +354,7 @@ export function calculatePF(h){
     ...learned.lines,...c.traits,...classFeats.map(k=>[...c.feats[k].slice(0,2),k])]
   const gold=(100*learned.budget-w.price-a.price-(h.shield?200:0))/100
   const bulkLimit=5+str+Number(h.heritage==='h407')+2*Number(feat.id===8046)+2*Number(has(5156))
-  const canBlock=h.profession==='fighter'||hasGeneral(h,talents[5212].key)
+  const canBlock=['fighter','druid'].includes(h.profession)||hasGeneral(h,talents[5212].key)
   const bulk=Math.floor((w.bulk+a.bulk+(h.shield?10:0))/10)
   let sight=r.sight
   for(const entry of [heritage,b,feat,elf||{}]){
@@ -360,7 +362,7 @@ export function calculatePF(h){
     else sight=Math.max(sight,entry.vision||0)
   }
   if(feat.id===5302)sight=Math.max(sight,senses.indexOf(h.featChoice))
-  const vision=senses[sight],languages=[r.languages,heritage.language,feat.id===4542?'Небесный':''].filter(Boolean).join(', ')
+  const vision=senses[sight],languages=[r.languages,heritage.language,feat.id===4542?'Небесный':'',h.profession==='druid'?'Песнь дикой природы':''].filter(Boolean).join(', ')
   const dc=10+proficiency(1,h.level)+mods[h.key]-h.fear
   return {r,b,c,mods,learned,general,bulkLimit,canBlock,magic:magicInfo(h,dc,attacks),acumenOptions:acumenOptions(c),lightTrained:lightTrained(h),mediumTrained:mediumTrained(h),heritage,feat,feats,blocked,natural,folk:folkStats(h),folkHP:folkHP(h),swim:move.swim,climb:move.climb,languages,trainingInfo,checks,hp,ac,raised,perception,saves,dc,baseAttack,map,dmg,attacks,left,features,classFeats,vision,
     w,a,speed,gold,bulk,ward,penalty,attack:baseAttack-map,extraLanguages:learned.languages+Math.max(0,intel)+Number(h.ancestry==='human')+(heritage.languages||0)+(feat.languages||0)}
@@ -397,6 +399,7 @@ export function castPF(h,index,options={},roll=sides){
   const {key,source}=row,s=spells[key]
   const slot=source==='slot'?h.magic.spent.indexOf(''):row.slot
   const item={id:'cast',key,slot,cost:spellCost(s,cost),focus:source==='focus',bond:source==='bond',rounds:1}
+  if(source==='font')item.font=true
   let grade=2
   if(s.attack||linger||key==='spell1762'){
     const die=h.manual||roll(20),bonus=s.attack?d.magic.currentAttack:d.checks.find(t=>t.key==='Исполнение').bonus
@@ -410,6 +413,7 @@ export function castPF(h,index,options={},roll=sides){
   }
   if(melee&&key==='spell1565')item.melee=true
   let dice=s.dice
+  if(key==='harm'||key==='heal')dice=[key==='heal'&&d.classFeats.includes('hands')?'1d10':'1d8']
   if(key==='spell1906')dice=['1d'+d.w.die]
   if(item.melee)dice=['2d6']
   if(key==='spell1979'&&cost===1)dice=['1d4']

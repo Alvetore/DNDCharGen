@@ -39,3 +39,11 @@ Reserved Material: All trademarks, trade dress, artwork, characters and proper n
 Expressly Designated Licensed Material: None in addition to the material licensed under the ORC License.
 
 Pathfinder is a trademark of Paizo Inc. This independent project is not affiliated with or endorsed by Paizo Inc.
+
+Additional credits for the offline catalog
+
+The full list of contributors from the Archives of Nethys bibliography in OGL.md (Additional source notices) is incorporated here for the corresponding ORC titles, including Pathfinder GM Core, Monster Core and Monster Core 2. Source titles and original licenses are recorded in pf2-atlas.js. No OGL material is relicensed under ORC.
+
+Game data from the PF2e system for Foundry Virtual Tabletop, PF2e Animal Companions and PF2e Kingmaker Tools. Russian terminology and selected game parameters from PF2R 2.2.3 by Doctor and contributors. See SOURCES.md for the repositories and source revisions. The optional dictionary file is supplied by the user.
+
+This project uses trademarks and/or copyrights owned by Paizo Inc., which are used under Paizo's Community Use Policy. We are expressly prohibited from charging you to use or access this content. This project is not published, endorsed, or specifically approved by Paizo Inc. For more information about Paizo's Community Use Policy, please visit paizo.com/communityuse. For more information about Paizo Inc. and Paizo products, please visit paizo.com.

@@ -1,4 +1,4 @@
-import {pfGuide} from './pf2-book.js'
+import {pfGuide} from './pf2-base.js'
 import {classes, spells, equipment, backgrounds, feats, specialOptions} from './catalog.js'
 import {species} from './species.js'
 import {articles} from './book-data.js'
@@ -86,30 +86,33 @@ const normalize=s=>s.toLowerCase().replaceAll('ё','е').replace(/[-_./\s]+/g,' 
 export const dndGuide={book,sections,sectionOrder,sectionCounts,filters}
 export const guideFor=key=>key.startsWith('pf/')?pfGuide:dndGuide
 export const entryFor=key=>guideFor(key).book.get(key)
-const indexes=new Map()
-for(const guide of [dndGuide,pfGuide]){
-  indexes.set(guide,[...guide.book.values()].map(e=>({
-    entry:e,
-    names:[e.name,e.spell?.en,e.en].filter(Boolean).map(normalize),
-    text:normalize([e.name,e.detail,e.key,e.job,categories[e.category],...(e.spell?.classes||[]),
-      ...(e.pf?[e.en,e.alias,e.brief,e.full,...Object.values(e.fields)]:[])].join(' '))
-  })))
+const indexes=new WeakMap()
+function index(e){
+  if(!indexes.has(e)){
+    const names=[e.name,e.spell?.en,e.en,e.packName].filter(Boolean).map(normalize)
+    const text=normalize([e.name,e.detail,e.key,e.job,categories[e.category],...(e.spell?.classes||[]),
+      ...(e.pf?[e.en,e.alias,e.brief,e.indexCard?'':e.full,e.publication,e.packName,...Object.values(e.fields)]:[])].join(' '))
+    indexes.set(e,{names,text})
+  }
+  return indexes.get(e)
 }
 export const ALL=-1, SAVED=-2
 export function findEntries(type,q,filter={},saved=new Set(),guide=dndGuide){
   const query=normalize(q),terms=query.split(' ')
-  const hits=[]
-  for(const {entry:e,names,text} of indexes.get(guide)){
+  const filters=Object.entries(filter).filter(([,v])=>v!=null&&v!=='')
+  const hits=[[],[],[],[]]
+  const entries=guide.byType?.[type]||guide.all||guide.book.values()
+  for(const e of entries){
     if(type===SAVED?!saved.has(e.key):type!==ALL&&e.type!==type)continue
-    if(!Object.entries(filter).every(([key,v])=>{
-      if(v==null||v==='')return true
+    if(!filters.every(([key,v])=>{
       const value=key==='job'&&e.spell?e.spell.classes:(e.spell||e)[key]
       return Array.isArray(value)?value.includes(v):String(value)===String(v)
     }))continue
-    if(query&&!terms.every(t=>text.includes(t)))continue
-    const rank=!query||names.includes(query)?0:names.some(n=>n.startsWith(query))?1:
-      names.some(n=>n.includes(query))?2:3
-    hits.push({e,rank})
+    if(!query){hits[0].push(e);continue}
+    const {names,text}=index(e)
+    if(!terms.every(t=>text.includes(t)))continue
+    const rank=names.includes(query)?0:names.some(n=>n.startsWith(query))?1:names.some(n=>n.includes(query))?2:3
+    hits[rank].push(e)
   }
-  return hits.sort((a,b)=>a.rank-b.rank).map(hit=>hit.e)
+  return hits.flat()
 }

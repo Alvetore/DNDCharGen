@@ -205,3 +205,29 @@
   .pfCastRow:has(button:nth-child(3)) .pfCastBtns{max-width:none;grid-column:1/-1}
   .pfSpellList button.small{padding-inline:7px}
 }
+.pfScopes,.pfReaderTools{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.pfScopes{width:100%;margin-bottom:8px}
+.pfScopes button[aria-pressed=true],.pfReaderTools button[aria-pressed=true]{border-color:#d6af75;background:#3a3129;color:var(--gold)}
+.pfScopes [data-action=pfDictionary]{margin-left:auto;color:var(--sub)}
+.pfReaderTools button,.pfScopes button{min-height:36px;font-size:13px;padding:5px 10px}
+.pfPinned>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;border-top:1px solid var(--line);padding:6px 0}
+.pfPinned small{font-size:12px}
+.pfPinned p{flex-basis:100%}
+.pfPinned button{white-space:normal;overflow-wrap:anywhere;text-align:left}
+#pfLocal:not(:empty){border-left:2px solid #ad8b59;padding:1px 12px;margin:10px 0}
+#pfLocal h4{color:var(--gold);margin:4px 0;font-size:13px}
+#pfLocal p{margin:6px 0;font-size:15px;line-height:1.55;overflow-wrap:anywhere}
+#reader .readerFoot small{overflow-wrap:anywhere;min-width:0}
+#reader .readerFoot .row{flex-shrink:0}
+#guide:has(.pfCover) .pfSections button,.noHero .pfSections button{height:clamp(82px,12dvh,118px);padding:10px 12px;line-height:1.15;overflow-wrap:anywhere}
+.pfSections button .cover{top:-22%}
+.pfSections button:after{background:linear-gradient(0deg,#070e1bf7 0%,#09101ed9 27%,#0b111c55 70%,transparent)}
+@media(max-width:680px){
+  #refFilters:has(.select:nth-child(4)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #refFilters .select:nth-child(5){grid-column:1/-1}
+  .pfScopes,.pfReaderTools{gap:4px}
+  .pfScopes button,.pfReaderTools button{padding-inline:7px;font-size:12px}
+  #guide:has(.pfCover) .pfSections button,.noHero .pfSections button{height:clamp(74px,10.5dvh,94px);padding:7px;font-size:clamp(14px,4.1vw,17px)}
+  .pfSections button .cover{top:-16%}
+  #reader:has(#pfLocal) .readerFoot small{display:none}
+}
