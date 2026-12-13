@@ -27,7 +27,7 @@ test('each PF2e section has a local cover, entries, full text and working links 
     for(const id of e.related)assert.ok(pfGuide.book.has(id)&&id!==k,k+' → '+id)
     const html=article(k,false,true)
     assert.match(html,/class="expanded" open/)
-    assert.match(html,/https:\/\/pf2\.ru\/rules\/player-core\//)
+    assert.match(html,/https:\/\/pf2\.ru\/(?:rules\/player-core|ancestries|heritages)\//)
     assert.doesNotMatch(html+previewArticle(k),/next\.dnd|DnD\.su|undefined|NaN|<script|onclick=/,k)
     assert.ok(html.includes(e.name)&&html.includes('Убрать из закладок'))
   }

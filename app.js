@@ -676,7 +676,7 @@ document.addEventListener('click',e=>{
       return
     }
     case 'about':
-      return show('О проекте',`<p>Независимый конструктор персонажей для D&D 5e24 и Pathfinder 2e Remaster. Персонажи и портреты хранятся локально.</p><p>Памятки Pathfinder написаны для Кузницы по Player Core. Перевод полных описаний D&D — команда <a href="https://next.dnd.su/" target="_blank" rel="noopener">DnD.su</a>. Названия навыков соответствуют листу Long Story Short (SRD). У каждой переведённой статьи есть ссылка на источник. Дополнительные материалы и варианты 5e14 согласуйте с мастером.</p><p>${android?'Справочник входит в приложение. Перед удалением приложения сохраните героев в JSON.':'Когда внизу страницы появится «Доступно офлайн», можно открыть этот же адрес без интернета в том же браузере.'} Внешним ссылкам нужна сеть.</p><p>Расчёты охватывают базовые правила одного класса. Особые условия черт и ситуативные эффекты проверяйте по описанию.</p><p>Includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd">dndbeyond.com/srd</a>. Licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><a href="https://github.com/Alvetore/DNDCharGen/blob/main/SOURCES.md">Все источники и лицензии</a>${pfView.notice}`)
+      return show('О проекте',`<p>Независимый конструктор персонажей для D&D 5e24 и Pathfinder 2e Remaster. Персонажи и портреты хранятся локально.</p><p>Памятки Pathfinder подготовлены по книгам Paizo. Русские названия народов и универсальных родословных сверены с <a href="https://pf2.ru/ancestries" target="_blank" rel="noopener">PF2.ru</a>. Перевод полных описаний D&D — команда <a href="https://next.dnd.su/" target="_blank" rel="noopener">DnD.su</a>. Названия навыков соответствуют листу Long Story Short (SRD). У каждой переведённой статьи есть ссылка на источник. Дополнительные материалы и варианты 5e14 согласуйте с мастером.</p><p>${android?'Справочник входит в приложение. Перед удалением приложения сохраните героев в JSON.':'Когда внизу страницы появится «Доступно офлайн», можно открыть этот же адрес без интернета в том же браузере.'} Внешним ссылкам нужна сеть.</p><p>Расчёты охватывают базовые правила одного класса. Особые условия черт и ситуативные эффекты проверяйте по описанию.</p><p>Includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd">dndbeyond.com/srd</a>. Licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><a href="https://github.com/Alvetore/DNDCharGen/blob/main/SOURCES.md">Все источники и лицензии</a>${pfView.notice}`)
     default:return
   }
   render()
@@ -710,12 +710,14 @@ document.addEventListener('input',e=>{
       else $('summary').innerHTML=screenView.summary(h,d)
     }
   }
+  if(search==='folk')pfView.filterFolk($('editor'))
   if(search==='ref')updateGuide()
   if(search==='query'){ui.query=e.target.value;showResults()}
 })
 document.addEventListener('change',e=>{
   const el=e.target
   if(el.dataset.pfNumber){el.value=h[el.dataset.pfNumber]||'';return}
+  if(el.id==='pfRarity')return pfView.filterFolk($('editor'))
   if(el.id==='refSection')return section(Number(el.value))
   if(el.dataset.refFilter)return updateGuide()
   if(!el.dataset.key||el.closest('#mapping'))return

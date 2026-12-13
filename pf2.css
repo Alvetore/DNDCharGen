@@ -13,7 +13,18 @@
 .pfBuilder>.field,.pfBuilder>.tags,.pfBuilder>h3{margin-top:12px}
 .pfBuilder h3{font-size:17px}
 .pfBuilder>.between>.field>span:first-child{display:none}
-.pfGallery{grid-template-columns:repeat(4,minmax(0,1fr))}
+.portrait .art.pfArt,.portraitSample .art.pfArt,.thumb .art.pfArt:not(.classes){background-size:407% calc(var(--rows)*102%);background-position:var(--x) var(--y)}
+.pfFind{display:grid;grid-template-columns:1fr minmax(0,38%);gap:8px;margin:12px 0 8px}
+.pfFind input,.pfFind select{min-width:0;width:100%;font-size:13px}
+.pfGallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(158px,100%),1fr));gap:6px;max-height:228px;overflow:auto;scrollbar-color:#746247 #141923;padding:2px 4px 2px 1px}
+.pfFolk{padding:5px 7px;min-height:50px;justify-content:flex-start;text-align:left;overflow-wrap:anywhere;line-height:1.15;font-size:13px;gap:7px}
+.pfGallery .pfFolk{padding-inline:6px}
+.pfFolk[hidden]{display:none}
+.pfFolk .portrait{width:37px;height:37px;margin:0;flex:none}
+.pfFolk small{display:block;color:var(--sub);font-weight:500;font-size:11px;margin-top:3px}
+.pfFolkTitle{margin:12px 0 4px}
+.pfFolkTitle .readLink{font-size:17px}
+.pfFolkTitle small{color:var(--muted);flex:none}
 .pfOptions,.pfMoves{grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0}
 .pfOptions button{display:block;text-align:left;padding:10px;overflow-wrap:anywhere}
 .pfOptions .portrait{float:left;width:48px;height:48px;margin-right:10px}
@@ -58,7 +69,10 @@
 .pfFlags input{padding:0;margin:0;min-height:18px;accent-color:var(--gold);width:18px;height:18px}
 .pfSheet [data-part=resources] .wide{margin-top:8px}
 @media(max-width:680px){
-  .pfGallery{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pfGallery{grid-template-columns:repeat(2,minmax(0,1fr));max-height:166px}
+  .pfFolk{font-size:12px;padding:4px;gap:5px;hyphens:auto}
+  .pfFolk .portrait{width:30px;height:30px}
+  .pfFind{grid-template-columns:minmax(0,1fr) minmax(0,142px)}
   .pfOptions .portrait{float:none;margin:0 0 7px}
   .pfOptions button{padding:8px 7px;font-size:13px}
   .pfChecks .plain{min-height:39px}

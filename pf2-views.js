@@ -1,5 +1,6 @@
-import {attributes,short,peoples,backgrounds,classes,general,armor,kit} from './pf2-data.js'
-import {skillOptions,skillNote,moves,canAct,check,degrees,recoveryDC,limit} from './pf2.js'
+import {orc,ogl} from './pf2-licenses.js'
+import {attributes,short,peoples,skills,versatileHeritages,backgrounds,classes,general,armor,kit} from './pf2-data.js'
+import {heritageOptions,skillOptions,skillNote,moves,canAct,check,degrees,recoveryDC,limit} from './pf2.js'
 import {pfGuide} from './pf2-book.js'
 import {esc,icon,button,ib,select,info,link,textField,editHero,nameOf,portrait,portraitChoices,standardPortrait,sprite,stepNav as nav} from './views.js'
 import {sign} from './rules.js'
@@ -15,7 +16,7 @@ function feature(name,text){
   return key?`<div class="info">${link(key,name)} ${esc(text)}</div>`:info(name,text)
 }
 const lines=items=>items.map(([name,text])=>feature(name,text)).join('')
-const equipmentLinks=h=>`<div class="row wrapRow pfLinks">${pfLink('gear/'+h.kit)}${pfLink('gear/'+h.armor)}${h.shield?pfLink('gear/shield'):''}</div>`
+const equipmentLinks=(h,d)=>`<div class="row wrapRow pfLinks">${pfLink('gear/'+h.kit)}${d.heritage.natural?pfLink(h.heritage,d.a.name):pfLink('gear/'+h.armor)}${h.shield?pfLink('gear/shield'):''}</div>`
 const tag=text=>`<span>${esc(text)}</span>`
 const tags=items=>`<div class="tags">${items.filter(Boolean).map(tag).join('')}</div>`
 const choice=(h,key,map,title)=>select(key,title,h[key],list(map))+feature(map[h[key]][0],map[h[key]][1])
@@ -34,16 +35,49 @@ export function summary(h,d){
     ${d.checks.slice(1,4).map(t=>`<div class="between prof"><span>${t.key}</span><b>${sign(t.bonus)}</b></div>`).join('')}
     ${button('step','Лист персонажа','scroll-text','primary wide',8)}</div>`
 }
+const folkOrder=Object.entries(peoples).sort(([,a],[,b])=>a.name.localeCompare(b.name,'ru'))
+const fold=s=>s.toLowerCase().replaceAll('ё','е').trim()
+export function filterFolk(root){
+  const q=fold(root.querySelector('[data-search=folk]').value)
+  const rarity=root.querySelector('#pfRarity').value
+  let count=0
+  for(const card of root.querySelectorAll('[data-action=pfFolk]')){
+    const r=peoples[card.dataset.value]
+    card.hidden=!!(rarity&&r.rarity!==rarity)||!fold(r.name+' '+r.en).includes(q)
+    if(!card.hidden)count++
+  }
+  root.querySelector('#pfCount').textContent=count?'Найдено · '+count:'Ничего не найдено'
+}
+const moveLabels=d=>[d.speed+' фт.',d.swim&&'Плавание '+d.swim+' фт.',d.climb&&'Лазание '+d.climb+' фт.']
 function folk(h,d){
-  const r=d.r
+  const {r,heritage,feat}=d
+  const options=heritageOptions(h.ancestry)
+  const groups=[[r.name,r.heritages],['Универсальные',versatileHeritages]]
+  const heritageField=`<label class="field"><span>Родословная</span><span class="select"><select data-key="heritage" aria-label="Родословная">${groups.map(([label,map])=>
+    `<optgroup label="${label}">${Object.keys(map).filter(k=>Object.hasOwn(options,k)).map(k=>`<option value="${k}" ${k===h.heritage?'selected':''}>${map[k].name}</option>`).join('')}</optgroup>`).join('')}</select>${icon('chevron-down',15)}</span></label>`
   return `<div class="between speciesHeading"><h2>Выберите народ</h2>${portraitChoices(h)}</div>
-    <div class="gallery pfGallery">${Object.entries(peoples).map(([k,x])=>
-      `<button class="card" data-action="pfFolk" data-value="${k}" aria-pressed="${h.ancestry===k}">${standardPortrait(x.art,h.portraitStyle)}<strong>${x.name}</strong>${h.ancestry===k?'<i>'+icon('check',14)+'</i>':''}</button>`).join('')}</div>
-    ${tags([r.small?'Маленький':'Средний',r.hp+' ПЗ народа',r.speed+' фт.',d.vision,r.languages])}
-    ${grid(textField(h,'name','Имя героя','Без имени')+select('heritage','Родословная',h.heritage,list(r.heritages)))}
-    ${pfLink('folk/'+h.ancestry,'О народе')} ${lines([r.heritages[h.heritage]])}
+    <div class="pfFind">
+      <input type="search" data-search="folk" aria-label="Поиск народа" placeholder="Поиск · Эльф, Elf…">
+      <span class="select"><select id="pfRarity" aria-label="Редкость народа"><option value="">Все редкости</option><option>Обычный</option><option>Необычный</option><option>Редкий</option></select>${icon('chevron-down',15)}</span>
+    </div>
+    <div class="pfGallery">${[[h.ancestry,r],...folkOrder.filter(([k])=>k!==h.ancestry)].map(([k,x])=>
+      `<button class="pfFolk" data-action="pfFolk" data-value="${k}" aria-pressed="${h.ancestry===k}"><span class="portrait">${standardPortrait(x.art,h.portraitStyle)}</span><span>${x.name}<small>${k==='awakened-animal'?'6–10 ПЗ':x.hp+' ПЗ · '+x.speed+' фт.'}</small></span></button>`).join('')}</div>
+    <div class="between pfFolkTitle">${pfLink('folk/'+h.ancestry)} <small id="pfCount" role="status">Всего · ${folkOrder.length}</small></div>
+    ${tags([r.rarity,h.size,d.folkHP+' ПЗ народа',...moveLabels(d),d.vision==='Обычное'?'Обычное зрение':d.vision,d.languages])}
+    ${r.trait?`<p class="muted">${esc(r.trait)}</p>`:''}
+    ${grid(textField(h,'name','Имя героя','Без имени')+heritageField)}
+    ${feature(heritage.name,heritage.brief)}
+    ${r.sizes.length>1?select('size','Размер',h.size,r.sizes):''}
+    ${h.adaptation?select('adaptation','Приспособление',h.adaptation,h.heritage==='h372'?[['climb','Лазание'],['swim','Плавание']]:[['land','С выходом на сушу'],['aquatic','Водное']]):''}
+    ${h.heritage==='h374'?select('mighty','Стандартные повышения',Number(h.mighty),[[0,'Кобольд'],[1,'Великое падение']],true):''}
+    ${h.heritageSkill?select('heritageSkill','Навык родословной',h.heritageSkill,heritage.training||Object.keys(skills)):''}
+    ${heritage.loreCount?textField(h,'loreOne','Знание от родословной'):''}
+    ${heritage.loreCount===2?textField(h,'loreTwo','Второе Знание'):''}
     ${h.heritage==='versatile'?choice(h,'general',general,'Общая черта'):''}
-    ${choice(h,'ancestryFeat',r.feats,'Черта народа')}
+    ${select('ancestryFeat','Черта народа',h.ancestryFeat,list(d.feats))}
+    ${feature(feat.name,feat.brief)}
+    ${feat.training?select('folkSkill','Навык от черты',h.folkSkill,feat.training):''}
+    ${feat.lore?.length>1?select('folkLore','Знание от черты',h.folkLore,feat.lore):''}
     ${h.ancestryFeat==='obsession'?textField(h,'lore','Тема Знания'):''}`
 }
 function background(h,d){
@@ -65,11 +99,11 @@ function profession(h,d){
 function boosts(h,d){
   const options=attributes.map((name,i)=>[i,name])
   const group=(key,label,available=options)=>h[key].map((v,i)=>select(key+'.'+i,label+' '+(i+1),v,available.filter(([n])=>n===v||!h[key].includes(n)),true)).join('')
-  const r=d.r
+  const r=d.folk
   return `<h2>Повышения характеристик</h2>${stats(d)}${pfLink("boosts","Правила повышений")}
     <p>В каждой группе одна характеристика повышается только один раз. В разных группах повышения складываются.</p>
-    <h3>${r.name}</h3>
-    ${r.boosts?select('traditional','Повышения народа',Number(h.traditional),[[0,'Два свободных'],[1,r.boosts.map(i=>'+'+short[i]).join(', ')+' и −'+short[r.flaw]+' · одно свободное']],true):''}
+    <h3>${d.r.name}</h3>
+    ${r.boosts?select('traditional','Повышения народа',Number(h.traditional),[[0,'Два свободных'],[1,r.boosts.map(i=>'+'+short[i]).join(', ')+(r.flaw==null?'':' и −'+short[r.flaw])+' · одно свободное']],true):''}
     ${grid(group('folk','Свободное',options.filter(([i])=>!h.traditional||!r.boosts.includes(i))))}
     <h3>Происхождение · ${d.b.name}</h3>
     ${grid(select('origin.0','На выбор',h.origin[0],d.b.options.map(i=>options[i]),true)+select('origin.1','Свободное',h.origin[1],options.filter(([i])=>i!==h.origin[0]),true))}
@@ -83,7 +117,7 @@ function training(h,d){
     <p>Дополнительные навыки с учётом Интеллекта и замен совпавших навыков · ${count}</p>
     ${grid(h.trained.map((v,i)=>select('trained.'+i,'Навык '+(i+1),v,available.filter(x=>x===v||!h.trained.includes(x)))).join(''))}
     ${rogue(h)&&h.level===2?select('expert','2-й уровень · Эксперт',h.expert,[...locked,...h.trained]):''}
-    ${info('Языки',d.r.languages)}${textField(h,'languages','Дополнительные языки · '+d.extraLanguages,'Запишите выбранные языки')}`
+    ${info('Языки',d.languages)}${textField(h,'languages','Дополнительные языки · '+d.extraLanguages,'Запишите выбранные языки')}`
 }
 function feats(h,d){
   const options=skillOptions(h),all=d.c.feats
@@ -91,22 +125,22 @@ function feats(h,d){
   const skill=(key,title,items)=>select(key,title,h[key],items)+feature(h[key],skillNote(h[key]))
   return `<div class="between"><h2>Черты</h2>${level(h)}</div>
     <p>Учитываются обучение и уровень. При смене навыков недоступную черту заменяет первая подходящая.</p>
-    ${info('От народа',d.r.feats[h.ancestryFeat][0])}${info('От происхождения',d.b.feat)}
+    ${info('От народа',d.feat.name)}${info('От происхождения',d.b.feat)}
     ${cls('classFeat','1-й уровень · Черта класса',([,x])=>!x[2])}
     ${rogue(h)?skill('skillFeat','1-й уровень · Черта навыка',options):''}
     ${h.level===2?cls('secondFeat','2-й уровень · Черта класса',([k])=>k!==h.classFeat)+
       skill('secondSkill','2-й уровень · Черта навыка',options.filter(k=>!rogue(h)||k!==h.skillFeat))+
       (rogue(h)?button('step','Выбрать навык эксперта','award','small',4):''):'<p>На 2-м уровне откроются ещё одна черта класса и черта навыка.</p>'}`
 }
-const trainingGear=(h,d)=>tags([d.gold.toLocaleString('ru')+' зм осталось','Нагрузка '+d.bulk+' / '+(5+d.mods[0]),d.speed+' фт.','КБ '+d.ac])
+const trainingGear=(h,d)=>tags([d.gold.toLocaleString('ru')+' зм осталось','Нагрузка '+d.bulk+' / '+(5+d.mods[0]+Number(h.heritage==='h407')),d.speed+' фт.','КБ '+d.ac])
 const weapon=(h,d)=>d.w.name+' · 1к'+d.w.die+(d.dmg?sign(d.dmg):'')+(h.sneak?' + 1к6':'')
 function gear(h,d){
   const options=map=>Object.entries(map).filter(([,x])=>!rogue(h)||!x.medium).map(([k,x])=>[k,x.name+' · '+(x.price/100).toLocaleString('ru')+' зм'])
   return `<h2>Снаряжение</h2><p>Стартовый бюджет 15 зм. Авторасчёт учитывает выбранные предметы из базового набора.</p>
     ${trainingGear(h,d)}
-    ${grid(select('kit','Основная атака',h.kit,options(kit))+select('armor','Доспех',h.armor,options(armor)))}
+    ${grid(select('kit','Основная атака',h.kit,options(kit))+(d.heritage.natural?info('Врождённая защита',d.a.name+(rogue(h)?' · нет обучения':'') ):select('armor','Доспех',h.armor,options(armor))))}
     ${select('shield','Щит',Number(h.shield),[[0,'Без щита'],[1,'Стальной щит · 2 зм']],true)}
-    ${equipmentLinks(h)}${info('Удар '+sign(d.baseAttack),weapon(h,d))}${info(d.a.name,'Бонус +'+d.a.bonus+(d.a.cap<99?' · Предел ЛОВ +'+d.a.cap:'')+(d.penalty?' · Штраф проверок −'+d.penalty:''))}
+    ${equipmentLinks(h,d)}${info('Удар '+sign(d.baseAttack),weapon(h,d))}${info(d.a.name,'Бонус +'+d.a.bonus+(d.a.cap<99?' · Предел ЛОВ +'+d.a.cap:'')+(d.penalty?' · Штраф проверок −'+d.penalty:''))}
     ${textField(h,'equipment','Остальные предметы и монеты','Ручная запись вне авторасчёта',true)}`
 }
 const personal=h=>`<h2>Личность героя</h2>${editHero(h)}${textField(h,'player','Игрок')}${textField(h,'appearance','Внешность','',true)}${textField(h,'past','История','',true)}${textField(h,'notes','Заметки','',true)}`
@@ -194,18 +228,21 @@ export function sheet(h,d,paper=false){
     ${combat(h,d)}<div class="passive"><div class="between"><span>СЛ класса</span><b>${d.dc}</b></div>
     <div class="between"><span>Очки героя</span><b>${h.heroPoints}/3</b></div><div class="between"><span>Опыт</span><b>${h.xp}</b></div></div></div>`
   const inventory=`<section data-part="inventory">${edit('Снаряжение',6)}
-    ${equipmentLinks(h)}${info('Удар '+sign(d.baseAttack),weapon(h,d))}${h.shield?info('ПЗ щита',h.shieldHP+'/20'):''}
+    ${equipmentLinks(h,d)}${info('Удар '+sign(d.baseAttack),weapon(h,d))}${h.shield?info('ПЗ щита',h.shieldHP+'/20'):''}
     ${trainingGear(h,d)}${h.equipment?info('Прочее',h.equipment):''}</section>`
   const notes=`<section data-part="notes">${edit('Личность',7)}
-    ${lines([['Игрок',h.player],['Зрение',d.vision],['Языки',[d.r.languages,h.languages].filter(Boolean).join(', ')],['Внешность',h.appearance],['История',h.past]].filter(([,v])=>v))}
+    ${lines([['Игрок',h.player],['Размер',h.size],['Движение',moveLabels(d).filter(Boolean).join(' · ')],['Зрение',d.vision],['Языки',[d.languages,h.languages].filter(Boolean).join(', ')],['Внешность',h.appearance],['История',h.past]].filter(([,v])=>v))}
     ${paper?info('Заметки',h.notes):textField(h,'notes','Заметки','',true)}</section>`
-  const features=`<section data-part="features">${edit('Черты и умения',5)}${lines(d.features)}</section>`
+  const features=`<section data-part="features">${edit('Черты и умения',5)}${d.r.trait?info(d.r.name,d.r.trait):''}${lines(d.features)}</section>`
   if(paper)return `<div class="sheet pfPaper"><h3>Pathfinder 2e · Remaster</h3>${profile}${info('Состояния',[condition(h,d),'Ранение '+h.wounded,'Испуг '+h.fear,'Временные ПЗ '+h.temp].filter(Boolean).join(' · '))}${inventory}${checks(h,d,true)}${features}${notes}</div>`
   return `<div class="sheet pfSheet">${profile}<div class="sheetColumns">${checks(h,d,false)}
     <div class="sheetColumn"><div class="sheetDuo">${turn(h,d)}${health(h,d)}</div><div class="sheetDuo">${features}<div class="sheetColumn">${inventory}${notes}</div></div></div></div></div>`
 }
-export const notice=`<details><summary>Pathfinder · ORC NOTICE ${icon('chevron-down')}</summary><p>This product is licensed under the ORC License held in the Library of Congress at TX 9-307-067 and available online at various locations including www.azoralaw.com/orclicense, www.gencon.com/orclicense and others. All warranties are disclaimed as set forth therein.</p><p>Attribution: This product is based on the following Licensed Material:</p><p>Pathfinder Player Core © 2023 Paizo Inc., Designed by Logan Bonner, Jason Bulmahn, Stephen Radney-MacFarland, and Mark Seifter. Authors: Alexander Augunas, Kate Baker, Logan Bonner, Jason Bulmahn, Carlos Cabrera, Calder CaDavid, James Case, Eleanor Ferron, Steven Hammond, Joan Hong, Vanessa Hoskins, James Jacobs, Jenny Jarzabski, Erik Keith, Dustin Knight, Lyz Liddell, Luis Loza, Patchen Mortimer, Dennis Muldoon, Stephen Radney-MacFarland, Mikhail Rekun, David N. Ross, Michael Sayre, Mark Seifter, Kendra Leigh Speedling, Mark Thompson, Clark Valentine, Andrew White, Landon Winkler, and Linda Zayas-Palmer.</p><p>Reserved Material: All trademarks, trade dress, artwork, characters and proper names, except to the extent included in Licensed Material. This notice covers only PF2e game mechanics and rules text. Software, unrelated D&D content and interface assets are not offered under the ORC License.</p><p>Expressly Designated Licensed Material: None in addition to the material licensed under the ORC License.</p><p>Pathfinder is a trademark of Paizo Inc. This independent project is not affiliated with or endorsed by Paizo Inc.</p></details>`
+export const notice=[orc,ogl].map(body=>{
+  const [title,...paragraphs]=body.split('\n\n')
+  return `<details><summary>Pathfinder · ${esc(title.slice(2))} ${icon('chevron-down')}</summary>${paragraphs.map(p=>`<p>${esc(p)}</p>`).join('')}</details>`
+}).join('')
 export const systems=()=>`<div class="pfSystems">
   <button data-action="createDnd">${icon('swords',26)}<span><b>D&amp;D 5e24</b><small>Уровни 1–20 · 13 классов · Long Story Short</small></span>${icon('chevron-right')}</button>
-  <button data-action="createPF">${icon('stars',26)}<span><b>Pathfinder 2e · Remaster</b><small>Уровни 1–2 · 8 народов · воин и плут-вор</small></span>${icon('chevron-right')}</button>
+  <button data-action="createPF">${icon('stars',26)}<span><b>Pathfinder 2e · Remaster</b><small>Уровни 1–2 · ${folkOrder.length} народов · воин и плут-вор</small></span>${icon('chevron-right')}</button>
   </div><p>Система закрепляется за новым героем. Оба вида героев доступны в общей библиотеке.</p>`

@@ -1,4 +1,4 @@
-import {peoples,classes,backgrounds,armor,kit,general,skills,skillFeats,short,attributes} from './pf2-data.js'
+import {peoples,versatileHeritages,senses,classes,backgrounds,armor,kit,general,skills,skillFeats,short,attributes} from './pf2-data.js'
 import {rules,actions,conditions,skillNotes,spells} from './pf2-reference.js'
 
 // PF keys live in their own namespace. They stay stable across reordering and
@@ -20,14 +20,10 @@ const pages={
     quickened:89,restrained:90,sickened:91,slowed:92,stunned:93,stupefied:94,unconscious:95,undetected:96,unfriendly:97,unnoticed:98,wounded:99},
   Skills:{Acrobatics:34,Arcana:35,Athletics:36,Crafting:37,Deception:38,Diplomacy:39,Intimidation:40,Lore:41,Medicine:42,Nature:43,
     Occultism:44,Performance:45,Religion:46,Society:47,Stealth:48,Survival:49,Thievery:50},
-  Ancestries:{Dwarf:59,Elf:60,Gnome:61,Goblin:62,Halfling:63,Human:64,Leshy:65,Orc:66},
-  Heritages:{skilled:261,versatile:262,cavern:241,arctic:240,forge:236,rock:237,umbral:248,sensate:247,unbreakable:254,charhide:250,
-    twilight:259,gutsy:255,scar:276,winter:278,leaf:267,root:269},
   Backgrounds:{Warrior:445,'Field Medic':423,'Street Urchin':442,Hunter:430,Acolyte:406,Scholar:440},
-  Classes:{Bard:32,Cleric:33,Druid:34,Fighter:35,Ranger:36,Rogue:37,Witch:38,Wizard:39,composition:32,font:33,order:34,
+  Classes:{Alchemist:56,Barbarian:57,Champion:58,Investigator:59,Monk:60,Oracle:61,Sorcerer:62,Swashbuckler:63,Bard:32,Cleric:33,Druid:34,Fighter:35,Ranger:36,Rogue:37,Witch:38,Wizard:39,composition:32,font:33,order:34,
     thief:37,surprise:37,'sneak-attack':37,hunt:36,familiar:38,bond:39},
-  Feats:{skill:4479,aid:4475,nimble:4409,longevity:4405,iron:4393,stone:4392,animal:4423,obsession:4426,scuttle:4441,song:4442,
-    luck:4458,distract:4455,ferocity:4514,superstition:4516,spirit:4496,seed:4497,block:5212,sudden:4774,vicious:4775,lunge:4784,
+  Feats:{block:5212,sudden:4774,vicious:4775,lunge:4784,
     intimidating:4782,trap:4919,tumble:4920,mobility:4926,quick:4869,medicine:5125,glare:5162,jump:5196,cat:5131,pickpocket:5187,
     forager:5152,lie:5177,smuggler:5145,survey:5221,canon:5219,assurance:5121,fleet:5150,tough:5227},
   Armor:{'gear/none':38,'gear/leather':41,'gear/studded':42,'gear/breastplate':47},
@@ -56,54 +52,37 @@ for(const [name,[en,brief,example,links]] of Object.entries(skillNotes)){
   add(3,'skill/'+name,name,en,stat,brief,'Как применять\n'+example+'\nРасчёт\nК модификатору характеристики прибавьте бонус умения для своего ранга, затем примените остальные бонусы и штрафы.',
     [...links.split(' '),'rank'],{'Характеристика':short[attr],'СЛ навыка':'10 + модификатор навыка'},{stat})
 }
-const peopleNames={human:'Human',elf:'Elf',dwarf:'Dwarf',gnome:'Gnome',goblin:'Goblin',halfling:'Halfling',orc:'Orc',leshy:'Leshy'}
-// Additional context attached to the same choices and short descriptions as the builder.
-const folkRules={
-  skilled:['Skilled Human','Отметьте выбранный навык при создании. В листе он входит в число свободных обучений. До повышения на 5-м уровне используйте обычный бонус обученного.','rank'],
-  versatile:['Versatile Human','Выбирайте общую черту, требованиям которой отвечаете. В Кузнице можно получить ещё 5 футов Скорости или по дополнительному ПЗ за уровень.','fleet tough'],
-  skill:['Natural Skill','Требуются два разных навыка, которым герой ещё не обучен. Оба используют бонус уровня +2, даже при отрицательном модификаторе характеристики.','rank'],
-  aid:['Cooperative Nature','Этот бонус прибавляется к вашему броску Помощи. Союзник получает бонус в зависимости от степени успеха вашей проверки.','aid-action'],
-  cavern:['Cavern Elf','Обычная темнота больше не скрывает от вас предметы. Без освещения цвета неразличимы. Особая магическая тьма может требовать более сильного чувства.','concealed'],
-  arctic:['Arctic Elf','При получении урона холодом вычтите сопротивление. На первых двух уровнях оно равно 1. Учитывайте его до ввода урона на листе.','health'],
-  nimble:['Nimble Elf','При обычной эльфийской Скорости 30 футов получите 35 футов. Два обычных Перемещения покроют до 70 футов.','stride'],
-  longevity:['Ancestral Longevity','Во время ежедневных приготовлений выберите навык без обучения. Новый выбор заменяет прежний. Бонус временного обучения равен уровню +2.','rank rest'],
-  forge:['Forge Dwarf','На 1-м и 2-м уровнях уменьшайте каждый подходящий эффект огня на 1. Сопротивления одного типа обычно не суммируются.','health'],
-  rock:['Rock Dwarf','Бонус действует, когда вы стоите обеими ногами на земле. Он также помогает пройти испытание против эффекта, который пытается сдвинуть вас или опрокинуть.','trip save'],
-  iron:['Unburdened Iron','Отдельно проверьте штраф к навыкам от надетой брони. Устранение штрафа к Скорости не снимает прочие ограничения.','stride encumbered'],
-  stone:["Stonemason's Eye",'Дополнительно вы получаете обучение Ремеслу, а если уже обучены, то специализацию в работе с камнем. Отметьте это в заметках. Бонус к Вниманию относится и к механическим ловушкам в каменной кладке.','seek perception'],
-  umbral:['Umbral Gnome','С обычным тёмным зрением можно ориентироваться в полной темноте, но без света вы не различаете цвета.','concealed'],
-  sensate:['Sensate Gnome','Неточное чувство помогает определить клетку источника запаха. Для точного определения положения потребуется дополнительное чувство.','hidden seek'],
-  animal:['Animal Elocutionist','Можно расспросить животное о дороге или опасности. Его знания всё равно ограничены опытом и восприятием. Для просьбы используйте Дипломатию.','skill/Дипломатия'],
-  obsession:['Gnome Obsession','Выберите узкую тему. Вместо броска на подходящее Знание можно взять 10 плюс бонус умения. Временная смена темы требует переобучения.','assurance skill/Знание'],
-  unbreakable:['Unbreakable Goblin','Замените 6 ПЗ народа на 10 один раз. При обычном падении с 20 футов считайте высоту равной 10 футам до расчёта последствий.','health'],
-  charhide:['Charhide Goblin','Для прекращения продолжительного урона огнём достаточно чистой проверки СЛ 10 вместо 15. При подходящей помощи СЛ обычно снижается до 5.','persistent flat'],
-  scuttle:['Goblin Scuttle','Нужна свободная реакция. Союзник должен закончить действие с движением рядом с вами. К вашему Шагу применяются его обычные ограничения.','step turn'],
-  song:['Goblin Song','Цель должна вас слышать. При успехе она получает −1 состояния к Вниманию и Воле на раунд, при критическом успехе на минуту.','skill/Исполнение bonus'],
-  twilight:['Twilight Halfling','При тусклом свете вы видите как при ярком. Полная темнота всё ещё мешает зрению.','concealed'],
-  gutsy:['Gutsy Halfling','Сначала определите результат с учётом натуральных 1 и 20. Улучшение срабатывает на успехе против эффекта с признаком эмоции.','degree fear'],
-  luck:['Halfling Luck','Это эффект удачи и свободное действие при провале. Вы не можете использовать ещё один эффект удачи на тот же бросок.','hero check'],
-  distract:['Distracting Shadows','При попытках Спрятаться и Красться более крупное существо может давать вам укрытие. Соблюдайте обычные требования к положению.','hide sneak'],
-  scar:['Hold-Scarred Orc','Вместо 10 ПЗ орка получите 12. При состоянии «При смерти 4» вы ещё можете восстановиться, если порог не был понижен другими эффектами.','dying recovery'],
-  winter:['Winter Orc','Если происхождение уже дало Выживание, выберите на этапе навыков другое обучение. Смягчение холодной погоды не означает сопротивления любому урону холодом.','skill/Выживание'],
-  ferocity:['Orc Ferocity','Примените, если урон снизил бы ПЗ до 0 без немедленной гибели. Отметьте реакцию, поставьте 1 ПЗ и увеличьте ранение. Лист не расходует эту способность автоматически.','wounded turn'],
-  superstition:['Orc Superstition','Потратьте реакцию до испытания против магии. Если уже есть более высокий бонус обстоятельств, используйте его.','save bonus'],
-  leaf:['Leaf Leshy','Листья замедляют падение. Черта защищает именно от урона падения, но сама по себе не даёт Скорости полёта.','health'],
-  root:['Root Leshy','Бонус обстоятельств +2 к подходящим СЛ Стойкости или Рефлекса против перемещения и опрокидывания также помогает при испытаниях против таких эффектов.','trip save'],
-  spirit:['Leshy Superstition','Выберите реакцию до броска испытания. Бонус обстоятельств применяется к этому испытанию и не суммируется с другими бонусами того же типа.','save bonus'],
-  seed:['Seedpod','Природная атака семенами считается безоружной. Учитывайте её при подсчёте штрафа за последовательные атаки. На листе для этого есть «Другая атака».','map attack']
+const universal='Универсальная'
+const ancestryURL=r=>'https://pf2.ru/ancestries/'+encodeURIComponent(r.en.toLowerCase())
+function addFolkOption(id,x,heritage,r,owner){
+  const folk=r?.name||universal
+  const path=heritage?'Heritages':'Feats'
+  const source=r?ancestryURL(r)+'?tab='+(heritage?'heritages':'feats'):'https://pf2.ru/heritages/'+(owner||id)
+  const related=owner?[owner]:['boosts','rank',...Object.keys(x.feats),...(x.kin?['folk/'+x.kin]:[])]
+  if(x.links)related.push(...x.links.split(' '))
+  if(x.trained)related.push(...x.trained.map(k=>'skill/'+k))
+  if(x.lore)related.push('skill/Знание')
+  const group=heritage?folk:'Народ'
+  const label=owner&&!r?versatileHeritages[owner].name:folk
+  add(heritage?5:8,id,x.name,x.en,label+(heritage?'':' · 1 ур.'),x.brief,x.full,related,
+    {[owner&&!r?'Родословная':'Народ']:label,'Выбор':heritage?'Родословная':'Черта народа'},
+    {art:r?.art,folk,group,level:1,source,original:'https://2e.aonprd.com/'+path+'.aspx?ID='+x.id})
 }
 for(const [id,r] of Object.entries(peoples)){
-  const boosts=r.boosts?r.boosts.map(i=>'+'+short[i]).join(', ')+', −'+short[r.flaw]+' и одно свободное повышение':'Два разных свободных повышения'
+  const boosts=r.boosts?r.boosts.map(i=>'+'+short[i]).join(', ')+(r.flaw==null?'':', −'+short[r.flaw])+' и одно свободное повышение':'Два разных свободных повышения'
   const heritages=Object.keys(r.heritages),feats=Object.keys(r.feats)
-  add(4,'folk/'+id,r.name,peopleNames[id],r.hp+' ПЗ · '+r.speed+' фт.',boosts+'.',
-    'Выбор героя\nВыберите одну родословную и черту народа. Родословная может изменить ПЗ или чувства. ПЗ народа добавляются один раз.'+(r.boosts?' Вместо обычных повышений и недостатка можно взять два разных свободных повышения.':'')+
-    '\nРодословные в Кузнице\n'+Object.values(r.heritages).map(([name,text])=>'• '+name+' — '+text).join('\n'),
-    [...heritages,...feats,'boosts','health'],{'Размер':r.small?'Маленький':'Средний','Зрение':r.vision||'Обычное','Языки':r.languages},{art:r.art})
-  for(const [k,[name,brief]] of Object.entries({...r.heritages,...r.feats})){
-    const heritage=heritages.includes(k),[en,full,links]=folkRules[k]
-    add(heritage?5:8,k,name,en,r.name+(heritage?'':' · 1 ур.'),brief,full,['folk/'+id,...links.split(' ')],
-      {'Народ':r.name,'Выбор':heritage?'Родословная':'Черта народа'},{art:r.art,folk:r.name,group:heritage?'Родословная':'Народ',level:1})
-  }
+  const detail=id==='awakened-animal'?'6–10 ПЗ · по родословной':r.hp+' ПЗ · '+r.speed+' фт.'+(r.swim?' · плавание '+r.swim+' фт.':'')
+  add(4,'folk/'+id,r.name,r.en,detail,boosts+'.',
+    (r.trait?r.trait+'\n':'')+'Выбор героя\nВыберите одну родословную народа или универсальную и одну черту народа. ПЗ народа добавляются один раз.'+(r.boosts?' Вместо стандартного набора можно взять два разных свободных повышения.':'')+
+    '\nРодословные народа\n'+Object.values(r.heritages).map(x=>'• '+x.name+' — '+x.brief).join('\n'),
+    [...heritages,...feats,'boosts','health'],{'Редкость':r.rarity,'Размер':r.sizes.join(', '),'Зрение':senses[r.sight],'Языки':r.languages},
+    {art:r.art,group:r.rarity,source:ancestryURL(r)+'?tab=details',original:'https://2e.aonprd.com/Ancestries.aspx?ID='+r.id})
+  for(const [k,x] of Object.entries(r.heritages))addFolkOption(k,x,true,r,'folk/'+id)
+  for(const [k,x] of Object.entries(r.feats))addFolkOption(k,x,false,r,'folk/'+id)
+}
+for(const [id,x] of Object.entries(versatileHeritages)){
+  addFolkOption(id,x,true)
+  for(const [k,f] of Object.entries(x.feats))addFolkOption(k,f,false,null,id)
 }
 const originRules={
   warrior:['Warrior','glare'],
@@ -121,6 +100,22 @@ for(const [id,b] of Object.entries(backgrounds)){
     ['skill/'+b.skill,'skill/Знание',feat,'boosts'],{'Навык':b.skill,'Знание':b.lore,'Черта':b.feat})
 }
 const classInfo={
+  alchemist:['Алхимик','Alchemist','ИНТ',8,'Создаёт эликсиры, мутагены и другие алхимические предметы.',
+    'Выберите область исследований и запишите формулы. Во время приготовлений создавайте запас расходуемых предметов. Универсальные флаконы позволяют импровизировать с помощью быстрой алхимии.','skill/Ремесло rest interact','Специалист'],
+  barbarian:['Варвар','Barbarian','СИЛ',12,'В ярости получает временные ПЗ и наносит дополнительный урон.',
+    'Выберите инстинкт. Он задаёт особенности ярости и дополнительные возможности. Во время ярости проверяйте ограничения действий с концентрацией.','health attack turn','Боевой'],
+  champion:['Чемпион','Champion','СИЛ / ЛОВ',10,'Защищает союзников, следуя кодексу своего божества.',
+    'Выберите божество и дело. От дела зависит реакция чемпиона. Проверяйте, кто из участников находится в ауре героя в момент срабатывания реакции.','turn ac save','Боевой'],
+  investigator:['Сыщик','Investigator','ИНТ',8,'Ведёт расследования и заранее оценивает шанс попасть по противнику.',
+    'Выберите методологию. Разрабатывая стратегию, бросьте к20 заранее. Для подходящей атаки по выбранной цели в этом ходу результат заменяет обычный бросок.','recall attack skill/Общество','Специалист'],
+  monk:['Монах','Monk','СИЛ / ЛОВ',10,'Сочетает подвижность, стойки и быстрые безоружные атаки.',
+    'Шквал ударов позволяет нанести два безоружных Удара за одно действие раз в ход. Штраф за последовательные атаки нарастает как обычно.','attack map stride','Боевой'],
+  oracle:['Оракул','Oracle','ХАР',8,'Спонтанная божественная магия, связанная с тайной и проклятием.',
+    'Выберите тайну и заклинания репертуара. Использование способностей с признаком проклятия усиливает его. Для снижения значения примените Перефокусировку.','magic cast refocus','Заклинатель'],
+  sorcerer:['Чародей','Sorcerer','ХАР',6,'Спонтанный заклинатель. Источник силы — магия крови.',
+    'Линия крови определяет магическую традицию, навыки и дарованные заклинания. Для применения заклинания из репертуара расходуется ячейка подходящего ранга.','magic cast rank','Заклинатель'],
+  swashbuckler:['Сорвиголова','Swashbuckler','ЛОВ',10,'Получает удаль благодаря ловким манёврам и расходует её на эффектные приёмы.',
+    'Выберите стиль. Он даёт дополнительный способ получить удаль. После завершающего приёма до конца хода нельзя совершать действия с признаком атаки.','skill/Акробатика attack turn','Боевой'],
   fighter:['Воин','Fighter','СИЛ / ЛОВ',10,'Специалист по точным атакам, контролю пространства и защите щитом.',
     'Воин начинает экспертом в атаках простым и воинским оружием, во Внимании, Стойкости и Рефлексе. Выберите Атлетику или Акробатику и ещё 3 навыка плюс Интеллект.','reactive block sudden vicious intimidating lunge','Боевой'],
   rogue:['Плут','Rogue','ЛОВ',8,'Использует уязвимое положение противника, получает много навыков и часто повышает их ранги.',
@@ -237,9 +232,10 @@ const groups=(type,title)=>['group',title,[...new Set([...book.values()].filter(
 const filters={
   0:[groups(0,'Все темы')],1:[groups(1,'Все действия')],2:[groups(2,'Все состояния')],
   3:[['stat','Все характеристики',attributes.filter((_,i)=>i!==2)]],
-  5:[['folk','Все народы',Object.values(peoples).map(r=>r.name)]],
+  4:[groups(4,'Любая редкость')],
+  5:[['folk','Все народы',[universal,...Object.values(peoples).map(r=>r.name).sort((a,b)=>a.localeCompare(b,'ru'))]]],
   7:[groups(7,'Все классы')],8:[groups(8,'Все черты'),['level','Все уровни',[[1,'1 ур.'],[2,'2 ур.']]]],
-  9:[['job','Все классы',Object.values(classInfo).map(c=>c[0])]],
+  9:[['job','Все классы',[...new Set([...book.values()].filter(e=>e.type===9).map(e=>e.job))]]],
   10:[groups(10,'Все категории')],
   11:[['tradition','Все традиции',Object.values(traditions)],['rank','Все ранги',[[0,'Заговоры'],[1,'1 ранг'],[2,'2 ранг'],[3,'3 ранг']]]]
 }

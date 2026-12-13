@@ -61,8 +61,15 @@ export function sprite(i,atlas=''){
 }
 const portraitAtlas=(race,style)=>style===originalPortraitStyle(race)?'':'alternate'
 const portraitMode=h=>h.portrait&&!h.portraitHidden?'custom':h.portraitStyle
-export const standardPortrait=(i,style)=>i==='leshy'?
-  `<span class="art leshy" style="--x:${style==='female'?100:0}%" aria-hidden="true"></span>`:sprite(i,portraitAtlas(i,style))
+export function standardPortrait(i,style){
+  if(i==='leshy')return `<span class="art leshy" style="--x:${style==='female'?100:0}%" aria-hidden="true"></span>`
+  if(typeof i==='string'&&i.startsWith('pf')){
+    const tile=Number(i.slice(2)),atlas=1+Math.floor(tile/8),rows=atlas===4?2:4
+    const col=tile%2*2+Number(style==='female'),row=Math.floor(tile%8/2)
+    return `<span class="art pfArt" style="background-image:url(assets/pf2-folk-${atlas}.webp);--rows:${rows};--x:${col*100/3}%;--y:${row*100/(rows-1)}%" aria-hidden="true"></span>`
+  }
+  return sprite(i,portraitAtlas(i,style))
+}
 export const portrait=(h,style=portraitMode(h))=>style==='custom'?`<img src="${esc(h.portrait)}" alt="">`:standardPortrait(isPF(h)?peoples[h.ancestry].art:h.race,style)
 export function portraitChoices(h){
   const options=[['male','Мужской'],['female','Женский']]
@@ -752,6 +759,6 @@ export function article(key,back=false,saved=false,level){
     </div>
     <div class="readerFoot">
       ${sidebar?button('readRelated',!e.pf&&(e.type===3||e.type===6)?'Умения':'К списку','list-checks','plain'):''}
-      ${e.pf?`<small>Кузница · Player Core</small><div class="row"><a target="_blank" rel="noopener noreferrer" href="${esc(e.original)}" title="Оригинал в Archives of Nethys">Оригинал ${icon('external-link',14)}</a><a target="_blank" rel="noopener noreferrer" href="${esc(source)}" title="Глава на PF2.ru">PF2.ru ${icon('external-link',14)}</a></div>`:source?`<small>Перевод — команда DnD.su</small><a target="_blank" rel="noopener noreferrer" href="${esc(source)}"><span>На next.dnd.su</span>${icon('external-link',15)}</a>`:'<small>Кузница героев · адаптация 5e14</small>'}
+      ${e.pf?`<small>Кузница · Pathfinder 2e</small><div class="row"><a target="_blank" rel="noopener noreferrer" href="${esc(e.original)}" title="Оригинал в Archives of Nethys">Оригинал ${icon('external-link',14)}</a><a target="_blank" rel="noopener noreferrer" href="${esc(source)}" title="Открыть на PF2.ru">PF2.ru ${icon('external-link',14)}</a></div>`:source?`<small>Перевод — команда DnD.su</small><a target="_blank" rel="noopener noreferrer" href="${esc(source)}"><span>На next.dnd.su</span>${icon('external-link',15)}</a>`:'<small>Кузница героев · адаптация 5e14</small>'}
     </div>`
 }
