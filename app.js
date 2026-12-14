@@ -6,10 +6,11 @@ import {damageAfter,damageTypes,durations,tickEffects} from './dnd-effects.js'
 import {changeMagicItem,createHero, calculate, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, shopPrice, d20Test, damageRoll, coinLabels, coinValue, proficiencyOptions, skillLabel, setHitPoints, changeHitPoints} from './rules.js'
 import * as view from './views.js'
 import {importFile, readNative, toLss} from './lss.js'
-import {kinds,configurePartner,changePartnerHealth,partnerInfo} from './pf2-companions.js'
+import {kinds,configurePartner,changePartnerHealth,partnerInfo,partnerChecks} from './pf2-companions.js'
 import {runeForm,applyRunes} from './pf2-discipline-views.js'
-import {partnerChecks,partnerForm,partnerInputs,filterFamiliar,refreshFamiliar} from './pf2-companion-views.js'
+import {partnerForm,partnerInputs,filterFamiliar,refreshFamiliar} from './pf2-companion-views.js'
 import {changePlan} from './pf2-combat.js'
+import {sheetHero,sheetRoll,adjustSheet} from './pf2-sheet.js'
 import {isPF,createPF,calculatePF,editPF,packPF,beginDay,endEncounter,takeBreak,heroRecovery,normalizePF,takePartnerAction,takeAction,castPF,undoAction,nextTurn,healthPF,recoverPF,recoveryDC,degrees} from './pf2.js'
 import {invest} from './pf2-wear.js'
 import {selectSpell,refocus} from './pf2-magic.js'
@@ -364,6 +365,8 @@ function use(id,hero,step=0){
   lastHeroes.set(system,current)
   document.querySelector('main').classList.remove('noHero')
   screenView=isPF(h)?pfView:view
+  ui.pfAssist=false
+  if(isPF(h))try{ui.pfAssist=localStorage.getItem(prefix+'pfAssist.'+current)==='1'}catch{}
   ui.builderStep=0
   ui.filter=h.race>=10?1:0
   go(step)
@@ -372,10 +375,10 @@ function render(){
   hidePreview()
   const scroll=$('results')?.scrollTop||0
   const side=($('jumpLinks')||$('steps')).scrollLeft
-  d=isPF(h)?calculatePF(h):calculate(h)
+  d=isPF(h)?calculatePF(ui.pfAssist?h:sheetHero(h)):calculate(h)
   if(h.coins&&d.coins!==h.coins)h.coins=null
   const playing=ui.step===8
-  $('steps').innerHTML=playing?screenView.sheetNav(h,d):isPF(h)?pfView.stepNav(ui.step,d):view.stepNav(ui.step)
+  $('steps').innerHTML=playing?screenView.sheetNav(h,d,ui):isPF(h)?pfView.stepNav(ui.step,d):view.stepNav(ui.step)
   const strip=$('jumpLinks')||$('steps')
   strip.scrollLeft=side
   $('editor').innerHTML=screenView.editor(h,d,ui)
@@ -586,7 +589,7 @@ function pfHealthChange(action,i){
   const cooldown=h.magic?.shieldCooldown
   let message
   if(action==='pfRecovery'){
-    const die=h.manual||dice(20),dc=recoveryDC(h)
+    const die=ui.pfAssist&&h.manual||dice(20),dc=recoveryDC(h)
     const result=recoverPF(h,die)
     if(!result)return
     message=degrees[result.grade]+' · '+die+' против '+dc
@@ -615,6 +618,16 @@ function pfHealthChange(action,i){
   }
   if(h.dying>dying&&h.dead&&heroPoints){
     result.insertAdjacentHTML('beforeend',button('pfPreventDeath','Стабилизировать за все очки героя','','small'))
+  }
+}
+function freeRoll(value){
+  const result=sheetRoll(sheetHero(h),d,value)
+  if(!result)return
+  const adjustment=modal.open?clamp($('pfAdjustment')?.value,-999,999):0
+  show(result.title,pfView.rollDialog(value,result,adjustment))
+  const field=$('pfAdjustment')
+  field.oninput=()=>{
+    $('pfRollTotal').textContent=field.validity.valid?result.total+Number(field.value):'—'
   }
 }
 function changeResource(key,delta){
@@ -728,6 +741,21 @@ document.addEventListener('click',e=>{
     case 'pfClass':return update('profession',v)
     case 'pfBackground':return update('background',v)
     case 'pfFist':return update('kit','fist')
+    case 'pfAssist':
+      if(!isPF(h)||ui.step!==8||ui.pfAssist===(v==='on'))return
+      ui.pfAssist=v==='on'
+      try{
+        if(ui.pfAssist)localStorage.setItem(prefix+'pfAssist.'+current,'1')
+        else localStorage.removeItem(prefix+'pfAssist.'+current)
+      }catch{toast('Не удалось запомнить режим листа')}
+      render()
+      document.querySelector('.pfModes [aria-pressed=true]')?.focus({preventScroll:true})
+      return
+    case 'pfFree':return freeRoll(v)
+    case 'pfAdjust':
+      if(adjustSheet(h,d,v))render()
+      else toast('Расход записан в сохранённом ходу. Отмените действие или перейдите к следующему ходу в помощнике.')
+      return
     case 'pfRunes':return show('Рунный репертуар',runeForm(h))
     case 'pfInvoke':return update('discipline.invoke',v)
     case 'pfGraveFocus':if(refocus(h,true))render();return
@@ -735,6 +763,7 @@ document.addEventListener('click',e=>{
       show(kinds[v],partnerForm(h,d,v))
       return refreshFamiliar($('pfPartnerEdit'))
     case 'pfPartnerCheck':{
+      if(!ui.pfAssist)return freeRoll('petCheck:'+v)
       const [kind,index]=v.split(':')
       const [name,bonus]=partnerChecks(partnerInfo(h,d,kind))[index]
       return show(name+' · '+sign(bonus),'<p>'+pfView.result(h.manual||dice(20),bonus,h.dc)+'</p>')
@@ -780,9 +809,10 @@ document.addEventListener('click',e=>{
     case 'pfAssurance':{
       const t=d.checks[i]
       if(!t?.assurance)return
-      return show('Уверенность · '+t.key,'<p>'+pfView.result(10,t.assurance-10,h.dc)+'</p><p>Фиксированный результат равен 10 плюс бонус владения. Характеристика, бонусы и штрафы не учитываются.</p>')
+      return show('Уверенность · '+t.key,'<p>'+(ui.pfAssist?pfView.result(10,t.assurance-10,h.dc):t.assurance)+'</p><p>Фиксированный результат равен 10 плюс бонус владения. Характеристика, бонусы и штрафы не учитываются.</p>')
     }
     case 'pfCheck':{
+      if(!ui.pfAssist)return freeRoll('check:'+i)
       const t=d.checks[i]
       const die=h.manual||dice(20)
       if(t.strategy){
@@ -848,6 +878,7 @@ document.addEventListener('click',e=>{
     case 'delete':return show('Удалить героя?',`<p>«${esc(nameOf(heroes.get(v)))}» будет удалён из библиотеки.</p><div class="row">${button('confirmDelete','Удалить','trash-2','danger',v)}${button('library','Отмена')}</div>`)
     case 'confirmDelete':
       try{localStorage.removeItem(prefix+v)}catch{show('Ошибка','Не удалось удалить сохранение.');return}
+      try{localStorage.removeItem(prefix+'pfAssist.'+v)}catch{}
       heroes.delete(v)
       positions.delete(v)
       if(v===current){current=null;switchSystem(system)}
@@ -1271,7 +1302,10 @@ $('portrait').onchange=async e=>{
     if(active())upload.focus({preventScroll:true})
   }
 }
-function preparePaper(){$('paper').innerHTML=h?screenView.sheet(h,d,true):''}
+function preparePaper(){
+  const hero=isPF(h)?sheetHero(h):h
+  $('paper').innerHTML=hero?screenView.sheet(hero,isPF(h)?calculatePF(hero):d,true):''
+}
 window.addEventListener('beforeprint',preparePaper)
 window.addEventListener('afterprint',()=>{$('paper').innerHTML=''})
 start()

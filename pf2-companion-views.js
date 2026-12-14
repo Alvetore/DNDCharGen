@@ -1,5 +1,5 @@
 import {animals,familiar} from './pf2-companion-data.js'
-import {kinds,partnerInfo,partnerActions,partnerCost,partnerAllowed,innovation,stages} from './pf2-companions.js'
+import {kinds,partnerInfo,partnerChecks,partnerActions,partnerCost,partnerAllowed,innovation,stages} from './pf2-companions.js'
 import {abilities as feats} from './pf2-play.js'
 import {fam,evo,patronGift,familiarSlots,skillChoices,physical,energy,extraTraits,elements,rangedTypes,damageTypes,speeds} from './pf2-bonds.js'
 import {short,attributes} from './pf2-data.js'
@@ -127,8 +127,7 @@ export function partnerEvent(m,result){
     m.bleed&&'Продолжительное кровотечение '+m.bleed,m.slow&&'Замедление · Стойкость СЛ '+m.slow,m.slide&&'Сместить до 10 фт.']
   return '<li>'+[kinds[m.kind],partnerActions[m.mode]+roll,...extra].filter(Boolean).join(' · ')+'</li>'
 }
-export const partnerChecks=p=>[['Внимание',p.perception],...['Стойкость','Рефлекс','Воля'].map((k,i)=>[k,p.saves[i]]),...p.checks]
-function card(h,d,p,paper,result){
+function card(h,d,p,paper,result,assist,hero){
   const {kind,name,current,hp}=p,pet=h.partners[kind]
   const shared=kind==='eidolon',ready=!shared||pet.manifested
   const cost=mode=>partnerCost(h,p,mode)
@@ -136,18 +135,22 @@ function card(h,d,p,paper,result){
   const checks=partnerChecks(p).map(([key,bonus],i)=>paper?`<span>${esc(key)} ${sign(bonus)}</span>`:
     button('pfPartnerCheck',key+' '+sign(bonus),'','small plain',kind+':'+i)).join('')
   let actions=''
-  if(shared)actions+=act(ready?'dismiss':'manifest')
-  else if(!p.commanded&&!p.used){
+  if(assist&&shared)actions+=act(ready?'dismiss':'manifest')
+  else if(assist&&!p.commanded&&!p.used){
     actions+=act('command')
     if(kind==='construct'&&innovation(h,d.c))actions+=act('program')
   }
   const attacks=p.attacks.map((a,i)=>{
-    const label=a.name+' '+sign(a.bonus)+' · '+p.dice+'к'+a.die+(a.add?sign(a.add):'')+(p.boost?' + 1к6':'')
+    const label=a.name+' '+sign(a.bonus)
+    const formula=p.dice+'к'+a.die+(a.add?sign(a.add):'')+(p.boost?' + 1к6':'')
     const mode=['primary','secondary','ranged'][i]
     const traits=[damageTypes[a.type],a.ranged&&'30 фт.',...a.extra||[],a.traits.includes('agile')&&'быстрое',a.traits.includes('finesse')&&'фехтовальное'].filter(Boolean).join(' · ')
-    return `<div>${paper?esc(label):act(mode,label)}${traits?'<small>'+esc(traits)+'</small>':''}</div>`
+    const full=label+' · '+formula
+    const controls=paper?esc(full):assist?act(mode,full):
+      button('pfFree',label,'','small','petAttack:'+kind+':'+i)+button('pfFree','Урон · '+formula,'','small','petDamage:'+kind+':'+i)
+    return `<div>${controls}${traits?'<small>'+esc(traits)+'</small>':''}</div>`
   }).join('')
-  if(ready){
+  if(assist&&ready){
     actions+=act('move')+act('other')
     if(kind==='animal')actions+=act('support')
     if(p.together)actions+=act('pairStrike')+act('pairSecond')+(p.ranged?act('pairRanged'):'')+act('pairMove')+act('pairOther')
@@ -178,7 +181,7 @@ function card(h,d,p,paper,result){
   }
   const heading=stages[kind]?.[pet.stage]||(shared?(pet.dex?'Ловкость':'Сила'):'')
   const last=h.log.at(-1)
-  const edit=locked(h,kind)?'<small>Правка после хода</small>':ib('pfPartnerEdit','pencil','Настроить · '+name,kind)
+  const edit=locked(hero,kind)?'<small>Правка после хода в помощнике</small>':ib('pfPartnerEdit','pencil','Настроить · '+name,kind)
   const state=shared?ready?(p.free?'Первое действие бесплатно':'Общие действия · '+d.left):'Не воплощён':
     p.commanded||p.independent?'Действий · '+p.left:'Нужна команда'
   return `<article class="pfPet" data-pet="${kind}">
@@ -192,19 +195,19 @@ function card(h,d,p,paper,result){
     ${shared&&!h.evolution&&!paper?button('step','Выбрать первую эволюцию','stars','small',2):''}
     ${p.stats?`<div class="pfStats">${p.stats.map((v,i)=>`<div title="${attributes[i]}"><small>${short[i]}</small><b>${sign(v)}</b></div>`).join('')}</div>`:''}
     <div class="row wrapRow pfPetChecks">${checks}</div>
-    ${paper?'':`<div class="between"><b>${state}</b>${button('jump','КБ цели '+h.target+' · СЛ '+h.dc,'','small plain','attacks')}</div>`}
+    ${assist?`<div class="between"><b>${state}</b>${button('jump','КБ цели '+h.target+' · СЛ '+h.dc,'','small plain','attacks')}</div>`:''}
     ${attacks?`<div class="pfMoves">${attacks}</div>`:''}
-    ${paper?'':`<div class="row wrapRow">${actions}</div>`}
-    ${!paper&&last?.kind===kind?`<ol class="pfLog" aria-live="polite">${partnerEvent(last,result)}</ol>`:''}
+    ${assist?`<div class="row wrapRow">${actions}</div>`:''}
+    ${assist&&last?.kind===kind?`<ol class="pfLog" aria-live="polite">${partnerEvent(last,result)}</ol>`:''}
     <div class="row wrapRow pfLinks">${related.join('')}${abilities.join('')}</div>
     ${pet.notes?'<p>'+esc(pet.notes)+'</p>':''}</article>`
 }
-export function partnerSheets(h,d,paper,result){
+export function partnerSheets(h,d,paper,result,assist=false,hero=h){
   const active=Object.keys(kinds).map(k=>partnerInfo(h,d,k)).filter(Boolean)
   if(paper&&!active.length)return ''
   return `<section data-part="partners"><div class="between"><h3>Спутники</h3>${paper?'':rules('companion-guide','Правила')}</div>
-    ${active.map(p=>card(h,d,p,paper,result)).join('')}
+    ${active.map(p=>card(h,d,p,paper,result,assist,hero)).join('')}
     ${paper?'':partnerMenu(h,d,true)}
-    ${active.length&&!paper?`<div class="between">${button('pfUndo','Отменить','','plain','',disabled(!h.log.length))}${button('pfNext','Следующий ход','arrow-right','small picked')}</div>`:''}
+    ${active.length&&assist?`<div class="between">${button('pfUndo','Отменить','','plain','',disabled(!h.log.length))}${button('pfNext','Следующий ход','arrow-right','small picked')}</div>`:''}
     </section>`
 }

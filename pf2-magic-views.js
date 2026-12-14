@@ -1,4 +1,5 @@
-import {psiReaction,psiCost,curseLimit} from './pf2-spellcasting.js'
+import {spellDice} from './pf2.js'
+import {psiReaction,psiCost,curseLimit,spellBonus} from './pf2-spellcasting.js'
 import {spells} from './pf2-play.js'
 import {pfGuide} from './pf2-base.js'
 import {canSpellstrike,canCast,castingTime,spellChoices,variableActions} from './pf2-magic.js'
@@ -93,11 +94,43 @@ export function filterSpells(input){
   input.parentElement.querySelector('#pfSpellCount').textContent=count?'Найдено · '+count:'Ничего не найдено'
 }
 const groups={apparition:'Магия явлений',grave:'Могильные заговоры',psi:'Пси-заговоры',link:'Связь с эйдолоном',hex:'Заговоры-сглазы',font:'Божественный источник',cantrip:'Заговоры',prepared:'Подготовлено',slot:'Репертуар',bond:'Повторить через связь',composition:'Заговоры-композиции',focus:'Фокусировка'}
-export function magicSheet(h,d,paper,last){
+function freeSpell(h,d,r,i){
+  const s=spells[r.key],m=h.magic
+  let controls=''
+  const costs=variableActions(s)||[1]
+  const choices=['barrage','spell1979'].includes(r.key)?costs:[costs.includes(2)?2:costs[0]]
+  for(const cost of choices){
+    const dice=spellDice(d,r,{cost})
+    if(!dice?.length)continue
+    const sums=new Map()
+    let add=spellBonus(h,r)+(r.key==='spell1906'?d.mods[h.key]:0)
+    for(const formula of dice){
+      const [count,sides,bonus=0]=formula.split(/[d+]/).map(Number)
+      sums.set(sides,(sums.get(sides)||0)+count)
+      add+=bonus
+    }
+    const label=[...sums].map(([sides,count])=>count+'к'+sides).join('+')+(add?sign(add):'')
+    controls+=button('pfFree',(choices.length>1?'◆'.repeat(cost)+' ':'')+label,'dices','small','spell:'+i+':'+cost)
+  }
+  if(r.source==='prepared'){
+    controls+=button('pfAdjust',r.exhausted?'Вернуть':'Потратить','','small',i+(r.exhausted?':1':':-1'))
+  }else if(r.source==='slot'||r.spirit!=null){
+    const spirit=r.spirit!=null
+    const ranks=spirit?m.spiritRanks:m.ranks,spent=spirit?m.spiritSpent:m.spent
+    const slots=ranks.filter(n=>n===r.rank).length
+    const left=ranks.filter((n,j)=>n===r.rank&&!spent[j]).length
+    controls+=`<div class="pfCounter">${ib('pfAdjust','minus','Потратить ячейку · '+s.name,i+':-1',!left?'disabled':'')}
+      <b>${left}/${slots}</b>${ib('pfAdjust','plus','Вернуть ячейку · '+r.rank+' ранг',i+':1',left===slots?'disabled':'')}</div>`
+  }
+  return controls
+}
+export function magicSheet(h,d,paper,{last,assist,counters}={}){
   if(!d.magic)return ''
   const m=d.magic
+  const free=!assist&&!paper
   let group=''
   const rows=m.rows.map((r,i)=>{
+    if(free&&r.source==='bond')return ''
     const s=spells[r.key]
     const title=r.source!==group?`<h4>${groups[r.source]}</h4>`:''
     group=r.source
@@ -107,9 +140,9 @@ export function magicSheet(h,d,paper,last){
       return `<button type="button" class="small" data-action="pfCast" data-value="${i}.${cost}.${mode}" title="${title}" aria-label="${title}" ${canCast(h,d,r,cost,mode==='linger',amp)?'':'disabled'}>${label}</button>`
     }
     const time=castingTime(s)
-    let buttons=paper?time:r.exhausted?(r.source==='prepared'?'Потрачено':r.source==='slot'||r.source==='font'||r.source==='apparition'?'Нет ячеек':'Нет очков'):
+    let buttons=free?freeSpell(h,d,r,i):paper?time:r.exhausted?(r.source==='prepared'?'Потрачено':r.source==='slot'||r.source==='font'||r.source==='apparition'?'Нет ячеек':'Нет очков'):
       variableActions(s)?variableActions(s).map(n=>action(n,'◆'.repeat(n))).join(''):action(1,time)
-    if(!paper&&r.source==='psi'){
+    if(assist&&r.source==='psi'){
       const cost=psiCost(r.key)
       buttons+=action(cost,(psiReaction(r.key)?'↶':'◆'.repeat(cost))+' Усилить','amp')
       if(r.key==='spell1565')buttons+=action(cost,'Усилить вблизи','ampMelee')
@@ -117,10 +150,13 @@ export function magicSheet(h,d,paper,last){
     const spirit=r.source==='apparition'
     const ranks=spirit?h.magic.spiritRanks:h.magic.ranks,spent=spirit?h.magic.spiritSpent:h.magic.spent
     const rankPicker=r.levels?.length>1&&!paper?select((spirit?'spiritHeight.':'heighten.')+r.field,'Ранг ячейки',r.rank,r.levels.map(n=>[n,n+' · '+ranks.filter((rank,i)=>rank===n&&!spent[i]).length+' своб.']),true):''
-    if(!paper&&canSpellstrike(h,d,r,2))buttons+=action(2,'◆◆ Зачарованный удар','strike')
-    if(!paper&&!r.exhausted&&r.key==='spell1565')buttons+=action(1,'Вблизи','melee')
-    if(!paper&&r.source==='composition'&&d.c.primary==='Maestro')buttons+=action(1,'Продлить','linger')
-    return title+`<div class="pfCastRow"><div>${name(r.key)}<small>${r.levels?'Коронное · ':''}${r.rank} ранг · ${details(s)}${r.key==='shield'&&h.magic.shieldCooldown?' · Недоступно ещё '+h.magic.shieldCooldown+' раунд.':''}</small>${rankPicker}</div>
+    if(assist&&canSpellstrike(h,d,r,2))buttons+=action(2,'◆◆ Зачарованный удар','strike')
+    if(assist&&!r.exhausted&&r.key==='spell1565')buttons+=action(1,'Вблизи','melee')
+    if(assist&&r.source==='composition'&&d.c.primary==='Maestro')buttons+=action(1,'Продлить','linger')
+    const meta=[r.levels&&'Коронное',r.rank+' ранг',details(s),free&&time,
+      free&&r.source==='prepared'&&r.exhausted&&'Потрачено',
+      !free&&r.key==='shield'&&h.magic.shieldCooldown&&'Недоступно ещё '+h.magic.shieldCooldown+' раунд.'].filter(Boolean)
+    return title+`<div class="pfCastRow"><div>${name(r.key)}<small>${meta.join(' · ')}</small>${rankPicker}</div>
       <div class="pfCastBtns">${buttons}</div></div>`
   }).join('')
   const controls=`<div class="between pfMagicTurn"><span>Ход ${h.turn} · ${d.left} из 3</span>
@@ -128,17 +164,22 @@ export function magicSheet(h,d,paper,last){
     ${button('pfNext','Новый ход','arrow-right','small')}</div>`
   return `<section data-part="magic" class="pfMagic">
     <div class="between"><h3>${d.c.magic?d.c.magic+' магия':'Заклинания преданности'}</h3>${paper?'':ib('step','pencil','Изменить заклинания',9)}</div>
-    ${summary(h,d)}
+    ${free?`<div class="row wrapRow pfSpellAttack">
+      ${button('pfFree','Атака '+sign(m.attack),'dices','small','spellAttack')}
+      <b>СЛ ${m.dc}</b>${h.magic.spent.length?'<span>Ячейки '+m.left+'/'+h.magic.spent.length+'</span>':''}
+      ${h.magic.spiritRanks?'<span>Явления '+h.magic.spiritSpent.filter(k=>!k).length+'/'+h.magic.spiritRanks.length+'</span>':''}
+      ${button('pfDay','Новый день','','plain small')}</div>
+      <div class="pfMagicCounters">${counters}</div>`:summary(h,d)}
     ${h.profession==='psychic'?info('Пси-усиление','1 очко фокуса. Особые эффекты и вторую цель проверьте по статье «'+d.c.chosen[0][1]+'».')+name(d.c.chosen[0][0]):''}
     ${h.profession==='sorcerer'?info('Мощь чародея','Первичный урон или лечение из ячейки получают бонус, равный её рангу.') :''}
     ${h.profession==='witch'?info('Сглазы','Один за ход, включая заговор покровителя.'):''}
-    ${h.profession==='magus'?info('Зачарованный удар',h.battle.discharged?'Нужна перезарядка действием или заклинанием слияния.':'Выберите «◆◆ Зачарованный удар» рядом с заклинанием. Штраф применяется после общей атаки.'):''}
-    ${paper?'':controls+`<p class="muted">Название открывает правила. ◆ тратит действия. Заклинания за минуты доступны вне хода при пустом журнале.</p>`}
+    ${assist&&h.profession==='magus'?info('Зачарованный удар',h.battle.discharged?'Нужна перезарядка действием или заклинанием слияния.':'Выберите «◆◆ Зачарованный удар» рядом с заклинанием. Штраф применяется после общей атаки.'):''}
+    ${paper?'':free?'<p class="muted">Название открывает правила. Броски не расходуют ячейки.</p>':controls+`<p class="muted">Название открывает правила. ◆ тратит действия. Заклинания за минуты доступны вне хода при пустом журнале.</p>`}
     ${!paper&&last?`<ol class="pfLog" role="status">${last}</ol>`:''}
     ${rows}
-    ${h.profession!=='wizard'&&d.c.primary!=='Maestro'?'':m.wizard?info('Магическая связь',h.magic.bondUsed?'Использована':'Раз за день повторите потраченное заклинание со связанным предметом.'):
+    ${!assist||h.profession!=='wizard'&&d.c.primary!=='Maestro'?'':m.wizard?info('Магическая связь',h.magic.bondUsed?'Использована':'Раз за день повторите потраченное заклинание со связанным предметом.'):
       `<p>${name('spell1769')} · «Продлить» проверяет Исполнение против СЛ ${h.dc} и тратит очко только при успехе.</p>`}
-    ${paper?'':`<div class="row wrapRow pfRest">${button('pfRefocus','Перерыв · 10 мин','','small','',h.dead||h.dying||h.log.length||!(h.magic.focusUsed||h.magic.shieldCooldown||h.battle.curse)?'disabled':'')}
+    ${!assist?'':`<div class="row wrapRow pfRest">${button('pfRefocus','Перерыв · 10 мин','','small','',h.dead||h.dying||h.log.length||!(h.magic.focusUsed||h.magic.shieldCooldown||h.battle.curse)?'disabled':'')}
       ${button('pfDay','Новый день','','small')}</div>
       <p class="muted">После завершения хода перерыв восстанавливает ${h.profession==='psychic'?'до 2 очков':'1 очко'} фокусировки${h.profession==='oracle'?', снижает проклятие на 1':''} и доступ к «Щиту». Спасброски целей, лечение и длительные эффекты отслеживайте вручную.</p>`}
   </section>`

@@ -612,8 +612,13 @@ export function canAct(h,d,id){
   if(moves[id].reaction)return h.reaction&&!reactionInLog(h)
   return !moves[id].feat||d.classFeats.includes(id)
 }
+function rollDice(roll,n,faces){
+  let result=0
+  for(let i=0;i<n;i++)result+=roll(faces)
+  return result
+}
 function rollHit(h,d,id,roll,second=false,hits=0){
-  const {w,combat}=d
+  const {combat}=d
   const die=(!second&&combat.strategy?.die)||h.manual||roll(20),target=h.target
   const bonus=moves[id].reaction?d.baseAttack:d.baseAttack-combat.penalty*Math.min(2,d.attacks+Number(second))
   let {grade}=check(die,bonus,target)
@@ -622,23 +627,22 @@ function rollHit(h,d,id,roll,second=false,hits=0){
     hit.keen=true
     grade=3
   }
-  function dice(n,faces){
-    let result=0
-    for(let i=0;i<n;i++)result+=roll(faces)
-    return result
+  if(grade===1&&(id==='finisher'||id==='riposte'&&h.level>=19)&&combat.finisher){
+    const sum=rollDice(roll,combat.finisher,6)
+    hit.damage=Math.floor(sum/(d.classFeats.includes('db/qeLpqH2cMSmIrILV')?1:2))
   }
-  const finisher=id==='finisher'
-  if(grade===1&&(finisher||id==='riposte'&&h.level>=19)&&combat.finisher){
-    hit.damage=Math.floor(dice(combat.finisher,6)/(d.classFeats.includes('db/qeLpqH2cMSmIrILV')?1:2))
-  }
-  if(grade<2)return hit
+  if(grade>=2)Object.assign(hit,strikeDamage(h,d,grade===3,roll,id,hits))
+  return hit
+}
+export function strikeDamage(h,d,crit,roll=sides,id='strike',hits=0){
+  const {w,combat}=d,hit={}
+  const dice=(n,faces)=>rollDice(roll,n,faces)
   const extra=id==='vicious'?1+Number(h.level>=10)+Number(h.level>=18):0
-  const crit=grade===3
   const trait=kind=>Number(w.traits.find(t=>t.startsWith(kind+'-d'))?.split('-d')[1])||0
   const fatal=crit?trait('fatal'):0,deadly=crit?trait('deadly'):0
   let amount=d.dmg+dice(1+h.striking+extra,fatal||w.die)
   if(h.battle.boost&&boostAllowed(h,d.c,w))amount+=roll(6)
-  if(finisher)amount+=dice(combat.finisher,6)-combat.finisher
+  if(id==='finisher')amount+=dice(combat.finisher,6)-combat.finisher
   if(id==='furious')amount+=h.battle.rage
   if(h.sneak&&d.sneakDie)amount+=dice(d.sneakDice,d.sneakDie)
   if(combat.precision)amount+=dice(hits&&combat.precisionDie===8?preyDice(h.level,hits):combat.precision,combat.precisionDie)
@@ -728,11 +732,18 @@ export function castPF(h,index,options={},roll=sides){
     item.recharged=true
   }
   if((melee||spellstrike&&!d.w.range)&&key==='spell1565')item.melee=true
+  rollSpellEffect(h,d,row,item,grade,roll)
+  paySpell(h,item)
+  h.log.push(item)
+  return true
+}
+export function spellDice(d,row,item){
+  const {key}=row,s=spells[key]
   let dice=s.dice
   if(key==='harm'||key==='heal')dice=[key==='heal'&&d.classFeats.includes('hands')?'1d10':'1d8']
   if(key==='spell1906')dice=['1d'+d.w.die]
   if(item.melee)dice=['2d6']
-  if(key==='spell1979'&&cost===1)dice=['1d4']
+  if(key==='spell1979'&&item.cost===1)dice=['1d4']
   if(key==='barrage')dice=Array(item.cost*Math.ceil(row.rank/2)).fill('1d4+1')
   else if(key==='heal'||key==='harm')dice=Array(row.rank).fill(dice[0])
   else if(item.melee)dice=[(row.rank+1)+'d6']
@@ -741,14 +752,17 @@ export function castPF(h,index,options={},roll=sides){
     dice=[...dice,...Array(Math.max(0,steps)).fill(s.heighten).flat()]
   }
   if(isTouch(key))dice=[row.rank+'d6']
-  if(row.source==='psi')dice=psiDice(key,row.rank,amp,item.melee)||dice
+  if(row.source==='psi')dice=psiDice(key,row.rank,item.amp,item.melee)||dice
+  return dice
+}
+export function rollSpellEffect(h,d,row,item,grade,roll=sides){
+  const {key}=row,dice=spellDice(d,row,item)
   if(dice){
     let amount=0
     if(grade>=2||grade===1&&key==='spell2008'){
       for(const formula of grade===1?dice.slice(1):dice){
         const [n,faces,add=0]=formula.split(/[d+]/).map(Number)
-        for(let i=0;i<n;i++)amount+=roll(faces)
-        amount+=add
+        amount+=rollDice(roll,n,faces)+add
       }
       if(key==='spell1906')amount=Math.max(1,amount+d.mods[h.key])
       const bonus=spellBonus(h,row)
@@ -758,9 +772,6 @@ export function castPF(h,index,options={},roll=sides){
     }
     item.amount=amount
   }
-  paySpell(h,item)
-  h.log.push(item)
-  return true
 }
 export function undoAction(h){
   const item=h.log.pop()

@@ -121,6 +121,7 @@ function familiarStats(h,d,p){
   return {...familiarEffects(h,d.c,p),name:'Фамильяр',hp:n*(p.abilities.includes(fam.tough)?7:5),ac:base,perception:trained,saves,
     checks:Object.keys(skills).map(k=>[k,strong.has(k)?trained:n]),attacks:[],ref:'familiar-guide'}
 }
+export const partnerChecks=p=>[['Внимание',p.perception],...['Стойкость','Рефлекс','Воля'].map((k,i)=>[k,p.saves[i]]),...p.checks]
 export function partnerInfo(h,d,kind){
   const p=h.partners[kind]
   if(!p?.enabled||!active(h,kind)||p.auto&&!automatic(h,d.c,kind))return
@@ -210,7 +211,7 @@ export function readPartnerAction(h,d,a,readHit){
   if(a.mode==='constrict'||a.mode==='trample'){m.amount=cap(a.amount,999);m.dc=cap(a.dc,99)}
   return m
 }
-function damageRoll(h,info,a,crit,roll){
+export function damageRoll(h,info,a,crit,roll){
   const fatal=crit&&a.traits.includes('fatal')
   let amount=a.add+(info.boost?roll(6):0)
   for(let i=0;i<info.dice;i++)amount+=roll(fatal?10:a.die)

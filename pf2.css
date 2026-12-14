@@ -85,6 +85,31 @@
 .pfSheet .pfMoves button{overflow-wrap:anywhere}
 .pfWeapon{padding:10px 0 2px}
 .pfWeapon small{white-space:nowrap}
+.pfModes{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:var(--grid-gap)}
+.pfModes button{background:transparent;color:var(--sub);border-color:transparent;min-height:36px}
+.pfModes button[aria-pressed=true]{color:var(--gold);background:#302a26;border-color:#866941}
+.pfModes small{color:var(--sub);margin-left:6px}
+.pfFreeAttacks .between{flex-wrap:wrap;gap:4px}
+.pfFreeAttacks .pfWeapon{padding:5px 0}
+.pfFreeAttacks .readLink{overflow-wrap:anywhere}
+.pfAttackOrder,.pfDamageRolls{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:5px;margin:6px 0}
+.pfDamageRolls{grid-template-columns:1.55fr 1fr}
+.pfFreeAttacks .small{padding:6px 5px;line-height:1.3;font-size:13px;min-height:38px;overflow-wrap:anywhere}
+.pfCounter{display:flex;align-items:center;gap:4px;font-size:13px}
+.pfFreeAttacks .pfCounter{border-top:1px solid var(--line);margin-top:5px;padding-top:5px}
+.pfCounter>span{margin-right:auto}
+.pfCounter b{min-width:36px;text-align:center;color:var(--gold)}
+.pfCounter .square{min-height:32px;width:32px;padding:4px}
+.pfCounter svg{width:15px}
+.pfFreeResult{display:flex;gap:18px;align-items:center;margin-bottom:16px;overflow-wrap:anywhere}
+.pfFreeResult strong{font-size:36px;min-width:76px;text-align:center;color:var(--gold);padding:10px;border:1px solid #866941;border-radius:12px;background:#302a26}
+.pfFreeResult p{margin:4px 0;font-size:14px}
+.pfAdjustment{display:flex;align-items:center;justify-content:space-between;margin:10px 0}
+.pfAdjustment input{max-width:95px}
+.pfSpellAttack{font-size:13px;margin:6px 0}
+.pfSpellAttack button:last-child{margin-left:auto}
+.pfMagicCounters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,246px),1fr));gap:4px 20px}
+.pfMagicCounters .pfCounter{border-top:1px solid var(--line);padding-top:4px}
 .pfGauge{height:6px;border-radius:4px;background:#452731;overflow:hidden;margin-bottom:10px}
 .pfGauge i{display:block;height:100%;background:linear-gradient(90deg,#ac5963,#ff9795)}
 .pfFlags label{display:flex;align-items:center;font-size:13px;gap:6px;min-height:36px;color:var(--sub);cursor:pointer}

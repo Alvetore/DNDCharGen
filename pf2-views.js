@@ -1,3 +1,4 @@
+import {sheetCounters,sheetHero} from './pf2-sheet.js'
 import {spells,peoples,versatileHeritages,backgrounds,classes,kit,armor,inventory,abilities,flexible,traditions,saves} from './pf2-play.js'
 import {advancement,modifiers,rankNames} from './pf2-advance.js'
 import {benefits,archetypeRules} from './pf2-tables.js'
@@ -328,7 +329,8 @@ function feats(h,d){
 }
 const trainingGear=(h,d)=>tags([d.gold.toLocaleString('ru')+' зм осталось','Нагрузка '+d.bulk+' / '+d.bulkLimit,d.speed+' фт.','КБ '+d.ac])
 const sneak=d=>d.sneakDice+'к'+d.sneakDie
-const weapon=(h,d)=>d.w.name+' · '+(1+h.striking)+'к'+d.w.die+(d.dmg?sign(d.dmg):'')+(h.battle.boost&&boostAllowed(h,d.c,d.w)?' + 1к6':'')+(h.sneak?' + '+sneak(d):'')+(d.combat.precision?' + '+d.combat.precision+'к'+d.combat.precisionDie:'')
+const weapon=(h,d)=>d.w.name+' · '+damageFormula(h,d)
+const damageFormula=(h,d)=>(1+h.striking)+'к'+d.w.die+(d.dmg?sign(d.dmg):'')+(h.battle.boost&&boostAllowed(h,d.c,d.w)?' + 1к6':'')+(h.sneak?' + '+sneak(d):'')+(d.combat.precision?' + '+d.combat.precision+'к'+d.combat.precisionDie:'')
 function backpack(h,paper=false){
   const rows=Object.entries(h.bag).map(([k,n])=>{
     const [price,,per]=inventory[k]
@@ -361,16 +363,16 @@ function gear(h,d){
     ${textField(h,'equipment','Остальные предметы и монеты','Ручная запись вне авторасчёта',true)}`
 }
 const personal=(h,d)=>`<h2>Личность героя</h2>${editHero(h)}${textField(h,'player','Игрок')}${textField(h,'appearance','Внешность','',true)}${textField(h,'past','История','',true)}<h3>Спутники</h3>${partnerMenu(h,d)}${textField(h,'notes','Заметки','',true)}`
-export function editor(h,d,{step}){
-  if(step===8)return sheet(h,d)
+export function editor(h,d,{step,pfAssist}){
+  if(step===8)return sheet(h,d,false,pfAssist)
   const steps=order(d),i=steps.indexOf(step)
   const body=step===9?spellEditor(h,d):[folk,background,profession,boosts,training,feats,gear,personal][step](h,d)
   return `<div class="pfBuilder">${body}<div class="bottom between">
     ${step?button('step','Назад','chevron-left','plain',steps[i-1]):button('library','Мои герои','users-round','plain')}
     ${button('step',labels[steps[i+1]],'arrow-right','primary',steps[i+1])}</div></div>`
 }
-export function sheetNav(h,d){
-  const targets=[['top','Обзор','user'],['attacks','Ход','swords'],['resources','Здоровье','heart'],['skills','Навыки','award'],['features','Черты','stars'],['inventory','Снаряжение','backpack'],['notes','Заметки','feather']]
+export function sheetNav(h,d,{pfAssist}={}){
+  const targets=[['top','Обзор','user'],['attacks',pfAssist?'Ход':'Атаки','swords'],['resources','Здоровье','heart'],['skills','Навыки','award'],['features','Черты','stars'],['inventory','Снаряжение','backpack'],['notes','Заметки','feather']]
   targets.splice(3,0,['partners','Спутники','users-round'])
   if(d.magic)targets.splice(2,0,['magic','Магия','stars'])
   if(h.refs?.length)targets.push(['refs','Памятки','book-open'])
@@ -557,6 +559,39 @@ function classPanel(h,d){
   }
   return title?`<div class="pfClassPanel"><div>${title} <small>${esc(line)}</small></div>${controls?`<div class="row wrapRow">${controls}</div>`:''}</div>`:''
 }
+const sneakToggle=(h,d)=>d.sneakDie&&(d.w.finesse||d.w.agile||d.w.range)?button('pfSneak','Скрытая атака · '+sneak(d),'','small','',`aria-pressed="${h.sneak}"`):''
+function sheetModes(h,assist){
+  const paused=!assist&&(h.log.length||h.turn>1||!h.reaction)
+  return `<div class="pfModes" role="group" aria-label="Режим листа">
+    ${button('pfAssist','Лист','file-text','small','off',`aria-pressed="${!assist}"`)}
+    ${button('pfAssist','Помощник в бою','swords','small','on',`aria-pressed="${assist}"`)}
+    ${paused?`<small>Ход ${h.turn} сохранён · боевые эффекты на паузе</small>`:''}</div>`
+}
+export function rollDialog(value,{total,formula,rolled,note},adjustment){
+  return `<div class="pfFreeResult">
+    <strong id="pfRollTotal" aria-live="polite">${total+adjustment}</strong>
+    <div>${formula?'<b>'+esc(formula)+'</b>':''}<p>${esc(rolled.join(' · '))}</p>${note?'<p>'+esc(note)+'</p>':''}</div>
+    </div><label class="field pfAdjustment"><span>Поправка к итогу</span>
+      <input id="pfAdjustment" type="number" min="-999" max="999" value="${adjustment||''}" placeholder="±0"></label>
+    ${button('pfFree','Бросить ещё','dices','primary wide',value)}`
+}
+function counterControls(h,d){
+  return sheetCounters(h,d).map(({field,label,value,max})=>`<div class="pfCounter">
+    <span>${label}</span>${ib('pfAdjust','minus','Уменьшить · '+label,field+':-1',unavailable(!value))}
+    <b>${value}${field==='thralls'?'':'/'+max}</b>${ib('pfAdjust','plus','Увеличить · '+label,field+':1',unavailable(value===max))}</div>`).join('')
+}
+function freeAttacks(h,d){
+  const initiative=d.checks.findIndex(t=>t.key==='Инициатива · Внимание')
+  const index=Math.max(0,initiative)
+  return `<section data-part="attacks" class="pfFreeAttacks">
+    <div class="between"><h3>Атаки</h3>${button('pfCheck','Инициатива '+sign(d.checks[index].bonus),'dices','small plain',index)}</div>
+    <div class="between pfWeapon">${pfLink(d.w.ref,d.w.name)}${pfLink('map','Штраф −'+d.combat.penalty)}</div>
+    <div class="pfAttackOrder">${['1-я','2-я','3-я и далее'].map((label,i)=>button('pfFree',label+' '+sign(d.baseAttack-i*d.combat.penalty),'',i?'small':'primary small','attack:'+i)).join('')}</div>
+    <div class="pfDamageRolls">${button('pfFree','Урон · '+damageFormula(h,d),'dices','small','damage:normal')}${button('pfFree','Крит. урон','','small','damage:crit')}</div>
+    ${sneakToggle(h,d)}
+    ${d.magic?'':counterControls(h,d)}
+    </section>`
+}
 function turn(h,d){
   const left=d.left,down=h.damage===d.hp
   const action=id=>{
@@ -570,7 +605,7 @@ function turn(h,d){
     ${button('pfReaction','Реакция '+Number(h.reaction)+'/1','','small','',`aria-pressed="${h.reaction}" ${unavailable(down)}`)}</div>
     <div class="pfNumbers">${num(h,'manual','Ваш к20',20)}${num(h,'target','КБ цели')}${num(h,'dc','СЛ проверки')}</div>
     <div class="between pfWeapon"><strong>${weapon(h,d)}</strong>${pfLink('map','Штраф '+(d.map?'−'+d.map:'0'))}</div>
-    ${d.sneakDie&&(d.w.finesse||d.w.agile||d.w.range)?button('pfSneak','Скрытая атака · '+sneak(d),'','small','',`aria-pressed="${h.sneak}"`):''}
+    ${sneakToggle(h,d)}
     ${classPanel(h,d)}
     <div class="pfMoves">${['strike',...(h.shield?['raise']:[]),'move','other',...d.combat.actions,...d.classFeats.filter(k=>moves[k]?.feat),'combat'].map(action).join('')}</div>
     <ol class="pfLog" aria-live="polite">${h.log.map(event).join('')}</ol>
@@ -586,8 +621,8 @@ function damageField(d){
   const rows=[['',label('Прочий урон',baseline)],...[...kinds].map(k=>[k,label(damageNames[k],damageAdjustment(d,k))])]
   return `<label class="field pfDamageChoice"><span>Тип урона · один источник</span><select id="pfDamageType">${rows.map(([key,text])=>`<option value="${key}">${esc(text)}</option>`).join('')}</select></label>`
 }
-function health(h,d){
-  const canBlock=d.canBlock&&d.raised&&(h.reaction||guardReaction(h)||d.quickBlock)&&h.damage<d.hp
+function health(h,d,assist){
+  const canBlock=assist&&d.canBlock&&d.raised&&(h.reaction||guardReaction(h)||d.quickBlock)&&h.damage<d.hp
   return `<section data-part="resources">
     <div class="between"><h3>Здоровье · ${d.hp-h.damage}/${d.hp}</h3>${ib('pfState','pencil','Изменить здоровье и состояния')}</div>
     <div class="pfGauge"><i style="width:${100*(1-h.damage/d.hp)}%"></i></div>
@@ -595,13 +630,13 @@ function health(h,d){
     ${h.dead?'':`${damageField(d)}<div class="pfHealth"><input id="hpAmount" type="number" inputmode="numeric" min="1" max="9999" aria-label="Количество ПЗ" placeholder="ПЗ">
       ${button('pfDamage','Урон','','danger') }${button('pfHeal','Лечение','','','',unavailable(!h.damage))}</div>
       <div class="row wrapRow pfFlags"><label><input id="pfCritical" type="checkbox"> Критический</label>
-        ${d.quickBlock&&h.shield?'<small class="pfActiveBonus">Блок · есть отдельная реакция</small>':''}
+        ${assist&&d.quickBlock&&h.shield?'<small class="pfActiveBonus">Блок · есть отдельная реакция</small>':''}
         ${canBlock?'<label><input type="checkbox" id="pfBlock"> Блок щитом</label>':''}
-        ${d.ward&&h.reaction&&h.damage<d.hp?'<label><input type="checkbox" id="pfWard"> Блок магией</label>':''}</div>
-      ${h.profession==='guardian'?button('pfIntercept','Перехватить физический урон','','wide small','',unavailable(h.damage>=d.hp||!h.reaction&&!guardReaction(h))):''}
+        ${assist&&d.ward&&h.reaction&&h.damage<d.hp?'<label><input type="checkbox" id="pfWard"> Блок магией</label>':''}</div>
+      ${assist&&h.profession==='guardian'?button('pfIntercept','Перехватить физический урон','','wide small','',unavailable(h.damage>=d.hp||!h.reaction&&!guardReaction(h))):''}
       ${h.dying?button('pfRecovery','Восстановление · СЛ '+recoveryDC(h),'dices','wide picked'):''}`}
     ${h.dying&&h.heroPoints&&!h.dead?button('pfHeroRecovery','Героическое восстановление · все очки','','wide small'):''}
-    <div class="row wrapRow">${!d.magic?button('pfDay','Новый день','','plain small'):''}${button('pfEnd','Завершить бой','','plain small')}</div>
+    <div class="row wrapRow">${!d.magic?button('pfDay','Новый день','','plain small'):''}${assist?button('pfEnd','Завершить бой','','plain small'):''}</div>
     <div id="hpResult" role="status"></div>
     ${h.dying?pfLink("dying","Правила восстановления"):""}${h.shield?info('Стальной щит',h.shieldHP+'/20 ПЗ · '+(!h.shieldHP?'уничтожен':h.shieldHP<=10?'сломан':d.raised?'поднят · КБ +2':'твёрдость 5')):''}
     ${d.passive.poisonSave?info('Спасброски против яда'+(d.passive.poisonSave===2?' и болезней':''),'+'+d.passive.poisonSave+' статуса · вручную'):''}
@@ -617,13 +652,14 @@ export function stateForm(h,d){
     <p>Ручная правка. Положительные ПЗ снимут состояние «При смерти». При 0 ПЗ и значении ${limit(h)} герой погибает.</p>
     <button class="primary wide">Сохранить</button></form>`
 }
-function checks(h,d,paper){
+function checks(h,d,paper,assist){
   return `<section data-part="skills"><div class="between"><h3>Проверки</h3>${paper?'':ib('step','pencil','Выбрать навыки',4)}</div>
-    ${stats(d)}${paper?'':`<p class="muted">Нажмите для броска · СЛ <span id="pfDC">${h.dc}</span></p>`}
+    ${stats(d)}${!assist?'':`<p class="muted">Нажмите для броска · СЛ <span id="pfDC">${h.dc}</span></p>`}
     <div class="pfChecks">${d.checks.map(({key,rank,bonus,attr,assurance,ref},i)=>
       `<div class="pfCheckLine"><button class="plain" data-action="pfCheck" data-value="${i}"><span>${esc(key)} ${attr!==undefined?'<small>'+short[attr]+'</small>':''}</span><small>${rankNames[rank]}</small><b>${sign(bonus)}</b></button>${paper?'':ib('read','book-open','Правила · '+key,'pf/'+(ref||(i===0||key.startsWith('Инициатива')?'perception':i<4?'save':'skill/'+key.split(' · ')[0])))}</div>${assurance?paper?info("Уверенность",assurance):button("pfAssurance","Уверенность · "+assurance,"","small pfAssurance",i):""}`).join('')}</div></section>`
 }
-export function sheet(h,d,paper=false){
+export function sheet(hero,d,paper=false,assist=false){
+  const h=assist?hero:sheetHero(hero)
   const edit=(title,n)=>`<div class="between"><h3>${title}</h3>${paper?'':ib('step','pencil','Изменить · '+title,n)}</div>`
   const profile=`<div class="sheetTop" data-part="top"><div class="profile"><div class="portrait">${portrait(h)}</div><div>
     <button class="plain hero-name" data-action="edit"><span>${esc(nameOf(h))}</span>${icon('pencil',15)}</button>
@@ -637,10 +673,13 @@ export function sheet(h,d,paper=false){
     ${lines([['Игрок',h.player],['Размер',h.size],['Движение',moveLabels(d).filter(Boolean).join(' · ')],['Чувства',[d.vision,...senseLabels(d.passive.senses)].join(' · ')],['Сопротивления и слабости',defenseNotes(d.passive)],['Языки',[d.languages,h.languages].filter(Boolean).join(', ')],['Внешность',h.appearance],['История',h.past]].filter(([,v])=>v))}
     ${paper?info('Заметки',h.notes):textField(h,'notes','Заметки','',true)}</section>`
   const features=pinnedRules(h,pfGuide,paper)+`<section data-part="features">${edit('Черты и умения',5)}${d.r.trait?info(d.r.name,d.r.trait):''}${lines(d.features)}</section>`
-  const magic=magicSheet(h,d,paper,h.log.at(-1)?.id==='cast'?event(h.log.at(-1)):'')
+  const magic=magicSheet(h,d,paper,{
+    assist,last:assist&&h.log.at(-1)?.id==='cast'?event(h.log.at(-1)):'',
+    counters:d.magic&&!assist&&!paper?counterControls(h,d):''
+  })
   if(paper)return `<div class="sheet pfPaper"><h3>Pathfinder 2e · Remaster</h3>${profile}${info('Состояния',[condition(h,d),'Ранение '+h.wounded,'Испуг '+h.fear,'Временные ПЗ '+h.temp].filter(Boolean).join(' · '))}${inventory}${magic}${partnerSheets(h,d,true)}${checks(h,d,true)}${features}${notes}</div>`
-  return `<div class="sheet pfSheet">${profile}<div class="sheetColumns">${checks(h,d,false)}
-    <div class="sheetColumn"><div class="sheetDuo">${turn(h,d)}${health(h,d)}</div>${partnerSheets(h,d,false,result)}${magic}<div class="sheetDuo">${features}<div class="sheetColumn">${inventory}${notes}</div></div></div></div></div>`
+  return `<div class="sheet pfSheet">${sheetModes(hero,assist)}${profile}<div class="sheetColumns">${checks(h,d,false,assist)}
+    <div class="sheetColumn"><div class="sheetDuo">${assist?turn(h,d):freeAttacks(h,d)}${health(h,d,assist)}</div>${partnerSheets(h,d,false,result,assist,hero)}${magic}<div class="sheetDuo">${features}<div class="sheetColumn">${inventory}${notes}</div></div></div></div></div>`
 }
 export const notice=[orc,ogl].map(body=>{
   const [title,...paragraphs]=body.split('\n\n')
