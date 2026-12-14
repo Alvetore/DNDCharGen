@@ -454,6 +454,53 @@ test('all abilities have offline notes and can be filtered by kind or searched b
   assert.equal(entry(idOf('Lesson of Vows')).name,'Урок клятв')
 })
 
+test('supplemental profiles keep the short note in the builder, on the sheet and once in print',()=>{
+  for(const [field,set,type,step,total,added] of [['ancestry',peoples,4,0,54,18],['profession',classes,7,2,29,13]]){
+    assert.equal(pfGuide.byType[type].length,total)
+    assert.equal(pfGuide.byType[type].filter(x=>x.playerNote).length,added)
+    for(const [id,profile] of Object.entries(set)){
+      const card=entry(profile.ref)
+      assert.match(card.brief,/[а-яё]/i)
+      if(!card.indexCard)continue
+      assert.ok(card.playerNote,card.en)
+      const h=build({[field]:id}),d=calculatePF(h)
+      for(const html of [editor(h,d,{step}),sheet(h,d),sheet(h,d,true)]){
+        assert.equal(html.split(card.brief).length,2,card.en)
+      }
+      h.refs=[card.key]
+      const restored=readPF(JSON.parse(JSON.stringify(h)))
+      assert.deepEqual(restored,h,card.en)
+      assert.equal(sheet(restored,calculatePF(restored),true).split(card.brief).length,2,card.en)
+    }
+  }
+})
+
+test('ancestry articles explain available heritages and classes keep advice before the level table',()=>{
+  let total=0
+  for(const r of Object.values(peoples)){
+    const card=entry(r.ref)
+    if(!card.indexCard)continue
+    assert.equal(card.fields['Языки'],r.languages)
+    assert.doesNotMatch(r.languages,/[a-z]/i)
+    for(const id of [...r.innate,...Object.keys(r.heritages)]){
+      assert.ok(card.related.includes('pf/'+id),id)
+      assert.ok(card.full.includes(entry(id).brief),id)
+    }
+    total+=Object.keys(r.heritages).length
+  }
+  assert.equal(total,99)
+  for(const c of Object.values(classes)){
+    const card=entry(c.ref)
+    if(!card.indexCard)continue
+    assert.match(card.full,/^Как играть\n[^\n]+\nРазвитие класса\n/)
+    assert.equal(card.full.match(/^\d+\t/gm).length,20)
+  }
+  assert.ok(search(4,'частица космической силы').some(x=>x.en==='Conrasu'))
+  assert.ok(search(7,'силой мысли').some(x=>x.en==='Psychic'))
+  assert.match(article(entry(peoples.goloma.ref).key),/Глаза на затылке/)
+  assert.match(article(entry(classes.magus.ref).key),/Перезарядить его можно/)
+})
+
 test('innate abilities link both ways and appear once for the current ancestry, including on paper',()=>{
   const seen=new Set()
   for(const [ancestry,r] of Object.entries(peoples)){
@@ -492,7 +539,7 @@ test('every selectable pack specialization shows its effect in the editor and on
 })
 
 test('all player titles are localized and authored summaries keep stable pack identifiers',()=>{
-  assert.equal(new Set(rows.map(([id])=>id)).size,6848)
+  assert.equal(new Set(rows.map(([id])=>id)).size,6879)
   for(const e of pfGuide.book.values()){
     if(e.scope==='Игрокам'&&/[a-z]/i.test(e.name))assert.match(e.name,/[а-яё]/i,e.key)
   }

@@ -27,7 +27,8 @@
 .pfGallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(158px,100%),1fr));gap:6px;max-height:228px;overflow:auto;scrollbar-color:#746247 #141923;padding:2px 4px 2px 1px}
 .pfFolk{padding:5px 7px;min-height:50px;justify-content:flex-start;text-align:left;overflow-wrap:anywhere;line-height:1.15;font-size:13px;gap:7px}
 .pfGallery .pfFolk{padding-inline:6px}
-.pfFolk[hidden]{display:none}
+.pfFolk[hidden],.pfJobs button[hidden]{display:none}
+.pfProfileResult:not(:empty){border-left:2px solid var(--gold);padding-left:10px;margin:9px 0;font-size:13px;color:var(--sub)}
 .pfFolk .portrait{width:37px;height:37px;margin:0;flex:none}
 .pfFolk small{display:block;color:var(--sub);font-weight:500;font-size:11px;margin-top:3px}
 .pfFolkTitle{margin:12px 0 4px}

@@ -33,8 +33,9 @@ for(const [type,id,name,en,pack,source,group,level,detail,brief,fields,links,ext
     existing.full=existing.full.split('\nУр.\t')[0]+'\n'+text
     existing.related=[...new Set([...existing.related,...links.map(key)])]
   }else{
-    const full=[text,'Источник',sources[source].join(' · ')].filter(Boolean).join('\n')
-    add(type,id,name,en,detail,type===7?classTips[en]:brief,full,links,fields,
+    const tip=type===7&&classTips[en]
+    const full=[tip&&'Как играть',tip,text,'Источник',sources[source].join(' · ')].filter(Boolean).join('\n')
+    add(type,id,name,en,detail,brief,full,links,fields,
       {group,level,...extra,indexCard:true,original:'https://2e.aonprd.com/Search.aspx?q='+encodeURIComponent(en)})
   }
   attach(book.get(key(id)),pack,en,source)
@@ -48,6 +49,16 @@ const backLinks=(parent,child)=>{
 }
 for(const folk of Object.values(peoples)){
   const parent=book.get(key(folk.ref))
+  if(parent.indexCard){
+    const summaries=ids=>ids.map(id=>{
+      const card=book.get(key(id))
+      return '• '+card.name+' — '+card.brief
+    })
+    parent.full=[
+      ...(folk.innate.length?['Врождённые умения',...summaries(folk.innate)]:[]),
+      'Родословные народа',...summaries(Object.keys(folk.heritages)),parent.full
+    ].join('\n')
+  }
   for(const id of folk.innate){
     const ability=book.get(key(id))
     backLinks(parent,ability)

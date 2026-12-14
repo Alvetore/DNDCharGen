@@ -65,6 +65,7 @@ def dictionary(p):
     if path not in glossary.namelist():return {}
     return json.loads(glossary.read(path).decode('utf-8-sig'))['entries']
 labels=json.loads(glossary.read('data/community/pf2e/pf2e.json').decode('utf-8-sig'))['PF2E']
+languages=labels['Actor']['Creature']['Language']
 terms={norm(k[5:]):v for k,v in labels.items() if k.startswith('Trait') and isinstance(v,str) and len(v)<68 and '{' not in v}
 terms.update({'fly':'полёт','swim':'плавание','climb':'лазание','burrow':'рытьё','darkvision':'тёмное зрение','scent':'нюх','lowlightvision':'сумеречное зрение','greaterdarkvision':'глубокое тёмное зрение','tremorsense':'чувство вибрации','lifesense':'чувство жизни','class':'Класс','common':'Всеобщий'})
 terms.update(dict(zip('acid bleed bludgeoning cold electricity fire force mental negative piercing poison positive slashing sonic spirit vitality void'.split(),
@@ -318,7 +319,7 @@ def prepare(p,path,t,a,x):
         field('ПЗ',s.get('hp'));field('Скорость',str(s.get('speed'))+' фт.');field('Размер',size.get(s.get('size')))
         field('Повышения',boosts(s));field('Недостаток',boosts({'boosts':s.get('flaws',{})}))
         field('Зрение',{'normal':'Обычное','low-light-vision':'Сумеречное','darkvision':'Тёмное'}.get(s.get('vision')))
-        field('Языки',join(map(term,s['languages']['value'])))
+        field('Языки',join(languages[k] for k in s['languages']['value']))
     elif t==5:
         folk=(s.get('ancestry') or {}).get('slug')
         connect(ancestries.get(folk))

@@ -1156,7 +1156,7 @@ document.addEventListener('input',e=>{
       else $('summary').innerHTML=screenView.summary(h,d)
     }
   }
-  if(search==='folk')pfView.filterFolk($('editor'))
+  if(search==='folk'||search==='pfJobs')pfView.filterProfiles($('editor'))
   if(search==='pfOrigins')pfView.filterOrigins($('editor'))
   if(search==='pfFeats'||search==='pfClassFeats')pfView.filterFeats(e.target)
   if(search==='pfSkills')pfView.filterSkills(e.target,d)
@@ -1202,7 +1202,7 @@ document.addEventListener('change',e=>{
   if(el.id==='pfWard'&&el.checked&&$('pfBlock'))$('pfBlock').checked=false
   if(el.id==='pfBlock'&&el.checked&&$('pfWard'))$('pfWard').checked=false
   if(el.dataset.pfNumber){el.value=h[el.dataset.pfNumber]||'';return}
-  if(el.id==='pfRarity')return pfView.filterFolk($('editor'))
+  if(el.id==='pfRarity'||el.id==='pfKeyStat')return pfView.filterProfiles($('editor'))
   if(el.id==='pfOriginSkill'||el.id==='pfOriginRarity')return pfView.filterOrigins($('editor'))
   if(el.id==='refSection')return section(Number(el.value))
   if(el.dataset.refFilter)return updateGuide()
