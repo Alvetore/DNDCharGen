@@ -190,14 +190,67 @@ test('all ancestry cards include offline summaries, including the 434 supplement
   }
 })
 
-test('every starting class feat and automatic feature has a Russian offline summary',()=>{
-  const feats=[...pfGuide.book.values()].filter(e=>e.type===8&&e.group==='Класс'&&e.level<=2)
+test('every class feat through level 20 and automatic feature has a Russian offline summary',()=>{
+  const feats=[...pfGuide.book.values()].filter(e=>e.type===8&&e.group==='Класс')
   const gains=new Set(Object.values(classes).flatMap(c=>c.gains.map(([,id])=>id)))
-  assert.equal(feats.length,400)
+  assert.equal(feats.length,2008)
+  assert.equal(feats.filter(e=>e.level<=2).length,400)
+  assert.deepEqual([4,6,8,10,12,14,16,18,20].map(n=>feats.filter(e=>e.level===n).length),
+    [248,234,228,196,191,154,108,115,134])
   assert.equal(gains.size,386)
   for(const card of [...feats,...Array.from(gains,entry)]){
     if(card.indexCard)assert.equal(card.playerNote,true,card.key)
     assert.match(card.brief,/[а-яё]{3,}/i,card.key)
+  }
+})
+
+test('each higher class feat has its own effect in at least one class picker',()=>{
+  const missing=new Set([...pfGuide.book.values()].filter(e=>e.type===8&&e.group==='Класс'&&e.level>2))
+  for(const profession of Object.keys(classes)){
+    const h=build({profession,level:20})
+    const html=advancePicker(h,calculatePF(h),'classFeat20')
+    for(const row of html.split('data-advance="').slice(1)){
+      const card=entry(row.slice(0,row.indexOf('"')))
+      if(card.group!=='Класс'||card.level<4)continue
+      assert.ok(row.includes(card.brief),profession+' '+card.en)
+      missing.delete(card)
+    }
+  }
+  assert.deepEqual([...missing].map(e=>e.en),[])
+})
+
+test('class feats show limits once, keep level restrictions and restore effects on the sheet',()=>{
+  const h=build({profession:'fighter',level:20})
+  const early=advancePicker(h,calculatePF(h),'classFeat4')
+  const high=idOf('Weapon Supremacy')
+  const row=early.split('data-advance="'+high+'"')[1].split('data-advance=')[0]
+  assert.ok(row.includes('Доступно с 20 ур.')&&row.includes(entry(high).brief))
+  assert.ok(!row.includes('data-action="pfAdvance"'))
+  assert.ok(early.includes('◆◆◆ · 1 / минуту · '+entry(idOf('Haft Beatdown')).brief))
+  assert.ok(early.includes('◆ · '+entry(idOf('Determination')).brief))
+  const picks={classFeat4:idOf('Shielded Stride'),classFeat14:idOf('Whirlwind Strike'),classFeat20:high}
+  for(const [slot,id] of Object.entries(picks))editPF(h,'picks.'+slot,id)
+  const copy=readPF(JSON.parse(JSON.stringify(h))),d=calculatePF(copy)
+  assert.deepEqual(copy.picks,picks)
+  for(const play of [sheet(copy,d),sheet(copy,d,true)]){
+    for(const id of Object.values(picks))assert.ok(play.includes(entry(id).brief),id)
+    assert.ok(play.includes('14 ур. · Класс · ◆◆◆ · '+entry(picks.classFeat14).brief))
+  }
+  assert.equal(entry(idOf('Become Thought')).fields['Частота'],'1 / год')
+  assert.equal(entry(idOf('Eternal Guide')).fields['Частота'],'1 / неделю')
+  assert.match(entry(idOf('Bloodline Mutation')).fields['Модификаторы при выполнении условий'],/выбранная энергия 20/)
+})
+
+test('Irezoko Tattoo needs an expert skill and leaves focus source and membership for review',()=>{
+  const id=idOf('Irezoko Tattoo')
+  for(const [profession,skill] of [['wizard','Мистицизм'],['bard','Оккультизм']]){
+    const h=build({profession,level:4})
+    const row=()=>advancePicker(h,calculatePF(h),'classFeat4').split('data-advance="'+id+'"')[1].split('data-advance=')[0]
+    assert.match(row(),/data-state="blocked".*Мистицизм или Оккультизм/s)
+    editPF(h,'increases.3',skill)
+    assert.match(row(),/data-state="review".*Коллегии тайн.*запас фокуса/s)
+    editPF(h,'picks.classFeat4',id)
+    assert.equal(readPF(h).picks.classFeat4,id)
   }
 })
 
@@ -261,7 +314,7 @@ test('lowering level removes later class notes from both the class step and the 
 })
 
 test('all player titles are localized and authored summaries keep stable pack identifiers',()=>{
-  assert.equal(new Set(rows.map(([id])=>id)).size,1725)
+  assert.equal(new Set(rows.map(([id])=>id)).size,3320)
   for(const e of pfGuide.book.values()){
     if(e.scope==='Игрокам'&&/[a-z]/i.test(e.name))assert.match(e.name,/[а-яё]/i,e.key)
   }

@@ -299,7 +299,7 @@ def prepare(p,path,t,a,x):
         if t==8 and extra.get('audience'):field('Народ',join(extra['audience']))
         field('Применение',costs(s))
         freq=s.get('frequency')
-        if freq:field('Частота',str(freq['max'])+' / '+{'day':'день','turn':'ход','round':'раунд','PT1M':'минуту','PT10M':'10 мин.','PT1H':'час','P1D':'день'}.get(freq['per'],freq['per']))
+        if freq:field('Частота',str(freq['max'])+' / '+{'day':'день','turn':'ход','round':'раунд','PT1M':'минуту','PT10M':'10 мин.','PT1H':'час','P1D':'день','P1W':'неделю','P1Y':'год'}.get(freq['per'],freq['per']))
         grant('Даёт',[uuid(i.get('uuid','')) for i in s.get('rules',[]) if i.get('key')=='GrantItem'])
         field('Параметры',impact(s))
         detail=join([group if not jobs else join(jobs,' / '),str(lvl)+' ур.' if lvl!=None else costs(s)],' · ')
@@ -635,9 +635,10 @@ for row in rows:
     for k,v in fields.items():
         if not isinstance(v,str):continue
         if k=='Признаки':fields[k]=v.replace('fadrim','Фадрим').replace('shroud','Саван')
-        if k=='Частота':fields[k]=v.replace('P1W','неделю')
+        if k=='Требования':fields[k]=v.replace('Эксперт Арканы или Оккультизма','Эксперт Мистицизма или Оккультизма')
         if k=='Параметры':fields[k]=v.replace('flat СЛ','Чистая проверка СЛ').replace('Games СЛ','Знание игр СЛ').replace('legal lore','Юридические знания')
-        if k=='Модификаторы при выполнении условий':fields[k]=v.replace('custom','особое')
+        if k=='Модификаторы при выполнении условий':
+            fields[k]=v.replace('custom','особое').replace('{item|flags.system.rulesSelections.damageType}','выбранная энергия')
 if pending:raise ValueError(f'Unknown player entries: {pending}')
 if pending_gm:raise ValueError(f'Unknown GM entries: {pending_gm}')
 rows.sort(key=lambda r:(r[0],r[7] or 0,r[2].lower(),r[1]))

@@ -140,7 +140,9 @@ function relevant(h,slot,k,dedications){
   }
   if(slot.free)return false
   if(slot.level===2||kind!==slot.label&&!(kind==='Навык'&&slot.label==='Общая'))return false
-  if(kind==='Класс')return tags.includes(h.profession)
+  // Irezoko Tattoo takes the trait of a class granting a focus pool on selection.
+  // Access and the chosen source of focus are confirmed with the GM.
+  if(kind==='Класс')return tags.includes(h.profession)||k==='db/JgfZOEOgnbKNYth4'
   if(kind==='Народ'){
     const heritage=heritageOf(h)
     return tags.some(x=>x===h.ancestry||x===heritage.kin||x===h.heritage||x===heritage.en?.toLowerCase())

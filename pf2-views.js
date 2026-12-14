@@ -30,8 +30,9 @@ const pfLink=(id,label)=>link('pf/'+id,label)
 function classNote(e){
   if(!e||e.indexCard&&!e.playerNote)return ''
   if(e.type!==9&&!(e.type===8&&e.group==='Класс'))return ''
-  const cost=e.fields['Применение']
-  return [cost!=='Пассивное'&&cost,e.brief].filter(Boolean).join(' · ')
+  const cost=e.fields['Применение'],frequency=e.fields['Частота']
+  const limit=frequency&&!/раз в (?:ход|раунд|минуту|10 минут|час|день|неделю|год)/i.test(e.brief)&&frequency
+  return [cost!=='Пассивное'&&cost,limit,e.brief].filter(Boolean).join(' · ')
 }
 function classLink(id){
   const note=classNote(pfGuide.book.get('pf/'+id))
