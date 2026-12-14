@@ -747,6 +747,9 @@ document.addEventListener('click',e=>{
     case 'createPF':return use(null,createPF())
     case 'pfFolk':return update('ancestry',v)
     case 'pfFeat':return update('ancestryFeat',v)
+    case 'pfFirstClassFeat':return update('classFeat',v)
+    case 'pfSecondClassFeat':return update('secondFeat',v)
+    case 'pfBonusClassFeat':return update('bonusClass',v)
     case 'pfFirstSkill':return update('skillFeat',v)
     case 'pfSecondSkill':return update('secondSkill',v)
     case 'pfClass':return update('profession',v)
@@ -1155,7 +1158,7 @@ document.addEventListener('input',e=>{
   }
   if(search==='folk')pfView.filterFolk($('editor'))
   if(search==='pfOrigins')pfView.filterOrigins($('editor'))
-  if(search==='pfFeats')pfView.filterFeats($('editor'))
+  if(search==='pfFeats'||search==='pfClassFeats')pfView.filterFeats(e.target)
   if(search==='pfSkills')pfView.filterSkills(e.target,d)
   if(search==='pfAdvance')pfView.filterAdvances(e.target)
   if(search==='pfFamiliar')filterFamiliar(e.target)

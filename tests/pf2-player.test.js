@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {pfGuide} from '../pf2-book.js'
 import {findEntries} from '../book.js'
-import {abilities,inventory,backgrounds,spells,peoples,versatileHeritages} from '../pf2-play.js'
+import {abilities,classes,inventory,backgrounds,spells,peoples,versatileHeritages} from '../pf2-play.js'
 import {animals} from '../pf2-companion-data.js'
 import {calculatePF,createPF,editPF,packPF,readPF,recoveryDC} from '../pf2.js'
 import {advancePicker,editor,sheet} from '../pf2-views.js'
@@ -190,8 +190,78 @@ test('all ancestry cards include offline summaries, including the 434 supplement
   }
 })
 
+test('every starting class feat and automatic feature has a Russian offline summary',()=>{
+  const feats=[...pfGuide.book.values()].filter(e=>e.type===8&&e.group==='Класс'&&e.level<=2)
+  const gains=new Set(Object.values(classes).flatMap(c=>c.gains.map(([,id])=>id)))
+  assert.equal(feats.length,400)
+  assert.equal(gains.size,386)
+  for(const card of [...feats,...Array.from(gains,entry)]){
+    if(card.indexCard)assert.equal(card.playerNote,true,card.key)
+    assert.match(card.brief,/[а-яё]{3,}/i,card.key)
+  }
+})
+
+test('automatic features remain visible alongside default paths for all classes without duplicate entries',()=>{
+  assert.equal(Object.keys(classes).length,29)
+  for(const profession of Object.keys(classes)){
+    const h=build({profession})
+    for(const level of [1,2,20]){
+      editPF(h,'level',level)
+      const d=calculatePF(h),page=editor(h,d,{step:2}),play=sheet(h,d)
+      assert.ok(!/undefined|NaN|\[object Object\]/.test(page+play+editor(h,d,{step:5})),profession)
+      for(const [id,name] of d.c.chosen)
+        assert.equal(d.features.filter(([n,,k])=>k===id||n===name).length,1,profession+' '+name)
+      for(const [,id,name] of d.c.features){
+        assert.equal(d.features.filter(([n,,k])=>k===id||n===name).length,1,profession+' '+name)
+        const card=entry(id)
+        if(card.playerNote)for(const html of [page,play])assert.ok(html.includes(card.brief),profession+' '+name)
+      }
+    }
+  }
+})
+
+test('class feat choices, effects and action costs survive export and are shown in later choices',()=>{
+  const first=idOf('Double Slice'),second=idOf('Dueling Parry'),shield=idOf('Reactive Shield')
+  const h=build({profession:'fighter',level:4,classFeat:first,secondFeat:second})
+  const copy=readPF(JSON.parse(JSON.stringify(h))),d=calculatePF(copy)
+  assert.deepEqual([copy.classFeat,copy.secondFeat],[first,second])
+  const page=editor(copy,d,{step:5})
+  for(const html of [page,sheet(copy,d),sheet(copy,d,true)]){
+    assert.ok(html.includes('◆◆ · '+entry(first).brief))
+    assert.ok(html.includes(entry(second).brief))
+  }
+  assert.ok(page.includes('data-slot="classFeat"')&&page.includes('data-slot="secondFeat"'))
+  assert.ok(advancePicker(copy,d,'classFeat4').includes(entry(shield).brief))
+  editPF(copy,'picks.classFeat4',shield)
+  const play=sheet(copy,calculatePF(copy))
+  assert.ok(play.includes(entry(shield).brief)&&play.includes('4 ур. · Класс'))
+  assert.ok(!play.includes('Условия и применение — в статье.'))
+})
+
+test('class search shows the reason for an unavailable feat without offering to select it',()=>{
+  const h=build({profession:'bard',level:2}),d=calculatePF(h),martial=idOf('Martial Performance')
+  const page=editor(h,d,{step:5})
+  const reason=d.initial.blocked.find(([id])=>id===martial)[1]
+  const result=page.split('data-feat="'+martial+'"')[1].split('</div>')[0]
+  assert.ok(result.includes(reason)&&result.includes(entry(martial).brief))
+  assert.ok(!result.includes('pfSecondClassFeat'))
+  assert.ok(sheet(h,d).includes(entry(idOf('Bard Spellcasting')).brief))
+})
+
+test('lowering level removes later class notes from both the class step and the sheet',()=>{
+  const h=build({profession:'barbarian',level:19})
+  for(const level of [19,3,1]){
+    editPF(h,'level',level)
+    const d=calculatePF(h)
+    for(const html of [editor(h,d,{step:2}),sheet(h,d)]){
+      assert.equal(html.includes(entry(idOf('Furious Footfalls')).brief),level>=3)
+      assert.equal(html.includes(entry(idOf('Devastator')).brief),level>=19)
+    }
+  }
+})
+
 test('all player titles are localized and authored summaries keep stable pack identifiers',()=>{
-  assert.equal(new Set(rows.map(([id])=>id)).size,974)
+  assert.equal(new Set(rows.map(([id])=>id)).size,1725)
   for(const e of pfGuide.book.values()){
     if(e.scope==='Игрокам'&&/[a-z]/i.test(e.name))assert.match(e.name,/[а-яё]/i,e.key)
   }

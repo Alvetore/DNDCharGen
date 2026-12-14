@@ -634,10 +634,10 @@ export function calculatePF(h){
     ...(b.rare?[[b.name,b.text,b.ref||'origin/'+h.background]]:[]),
     ...(b.id===464?[['Наставление','Божественный заговор от происхождения.','guidance']]:[]),
     ...(classFeats.includes('prodigy')?[talentLine(talents[5179].name)]:[]),
-    ...learned.lines,...c.traits,...c.chosen.map(([k,name])=>[name,'Специализация',k]),
+    ...learned.lines,...c.traits,...c.pathLines,
     ...c.grants.filter(([k])=>!classFeats.includes(k)).map(([k,name])=>[name,'От специализации',k]),
     ...classFeats.filter(k=>c.feats[k]&&!advanced.lines.some(t=>t[2]===k)).map(k=>[...c.feats[k].slice(0,2),k]),
-    ...advanced.lines,...c.features.filter(([n,k])=>n>1||!c.traits.length).map(([n,k,name])=>[name,n+' ур.',k])]
+    ...advanced.lines,...c.featureLines]
   let cost=0,load=0
   for(const [key,n] of Object.entries(h.bag)){
     const [price,bulk]=inventory[key]
@@ -660,7 +660,7 @@ export function calculatePF(h){
   if(feat.id===5302)sight=Math.max(sight,senses.indexOf(h.featChoice))
   if(passive.improveVision)sight=Math.max(sight,Math.min(2,r.sight+passive.improveVision))
   if(passive.perception)sight=Math.min(2,sight+1)
-  const vision=visionNames[Math.max(sight,passive.vision)],languages=[r.languages,...passive.language,heritage.language,feat.id===4542?'Небесный':'',h.profession==='druid'?'Песнь дикой природы':''].filter(Boolean).join(', ')
+  const vision=visionNames[Math.max(sight,passive.vision)],languages=[r.languages,...passive.language,heritage.language,feat.id===4542?'Небесный':'',h.profession==='druid'?'Дикопеснь':''].filter(Boolean).join(', ')
   const dc=10+proficiency(c.magic?c.ranks.spellcasting:c.ranks[h.profession],h.level)+mods[h.key]-(h.key>=3?mental:h.fear)
   const spellDC=h.profession==='champion'?10+proficiency(c.ranks.spellcasting,h.level)+mods[5]-mental:dc
   return {r,b,c,mods,learned,general,equipment,passive,sneakDie,quickBlock,acCircumstance,fly:move.fly,burrow:move.burrow,combat,resources,initial:initialFeats(h,c,learned),bulkLimit,canBlock,magic:magicInfo(h,spellDC,attacks),acumenOptions:acumenOptions(c),protection,advanced,attackRank,sneakDice,lightTrained:!!protection.light,mediumTrained:!!protection.medium,heritage,feat,feats,blocked,natural,folk:folkStats(h),folkHP:folkHP(h),swim:move.swim,climb:move.climb,languages,trainingInfo,checks,hp,ac,raised,perception,saves,dc,baseAttack,map,dmg,attacks,left,lastCost:h.log.length?actionCost(h.log.at(-1)):0,features,classFeats,vision,

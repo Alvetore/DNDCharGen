@@ -157,10 +157,14 @@ export function classInfo(h){
   const fixedFeat=defaultPath?c.fixedFeat:''
   const path=paths.map(x=>x[1]).join(' · ')||c.path||''
   const traits=defaultPath?c.traits:[]
+  // Some original class profiles already describe a path or a first-level feature.
+  const described=(id,name)=>traits.some(([title,,key])=>key?key===id:title===name)
+  const featureLines=features.filter(([,id,name])=>!described(id,name)).map(([n,k,name])=>[name,n+' ур.',k])
+  const pathLines=paths.filter(([id,name])=>!described(id,name)).map(([k,name])=>[name,'Специализация',k])
   const fixedTradition=traditions[['arcane','divine','occult','primal'].indexOf(paths[0]?.[5])]
   const magic=fixedTradition||(flexible.includes(h.profession)?h.tradition:c.magic)
   const maestro=h.profession==='bard'&&(primary==='Maestro'||Object.values(h.study||{}).includes('maestro'))
-  return {...c,magic,fixedTradition,primary,maestro,chosen:paths,path,traits,grants,impulses,fixedFeat,keys,skills:trained,ranks,features,specialization}
+  return {...c,magic,fixedTradition,primary,maestro,chosen:paths,path,traits,grants,impulses,fixedFeat,keys,skills:trained,ranks,features,featureLines,pathLines,specialization}
 }
 
 export const kit={},armor={none:{...base.armor.none,category:'unarmored'}}
