@@ -280,7 +280,15 @@ def prepare(p,path,t,a,x):
             fallback_name='Сигнифер Адских Рыцарей' if slug=='hellknight-signifer' else slug.replace('-',' ').title()
             extra['archetype']=labels_by_id.get(parent,fallback_name)
             connect(parent)
-        if t==14:group='Хозяин' if 'master' in tr else 'Фамильяр'
+        cost=costs(s)
+        if t==14:
+            if sub=='witch':
+                group='Дар покровителя'
+                cost='Сотворение или поддержание сглаза'
+            elif sub=='specific-familiary-abilities':group='Особый фамильяр'
+            else:group=player.familiar_groups[en]
+            cost=player.familiar_costs.get(en,cost)
+            for other in player.familiar_links.get(en,[]):connect(lookup['familiar-abilities',other])
         if t==22:group='Общая' if p.endswith('srd') else 'Семейство'
         if t==23:group=km.get(sub,'Войска')
         if t in [1,8,9,11,12]:extra['job']=jobs or ['Без класса']
@@ -304,12 +312,13 @@ def prepare(p,path,t,a,x):
         if jobs:field('Класс',join(jobs))
         if t==12:field('Архетип',extra['archetype'])
         if t==8 and extra.get('audience'):field('Народ',join(extra['audience']))
-        field('Применение',costs(s))
+        field('Применение',cost)
         freq=s.get('frequency')
         if freq:field('Частота',str(freq['max'])+' / '+{'day':'день','turn':'ход','round':'раунд','PT1M':'минуту','PT10M':'10 мин.','PT1H':'час','P1D':'день','P1W':'неделю','P1M':'месяц','P1Y':'год'}.get(freq['per'],freq['per']))
+        elif t==14:field('Частота',player.familiar_frequency.get(en))
         grant('Даёт',[uuid(i.get('uuid','')) for i in s.get('rules',[]) if i.get('key')=='GrantItem'])
         field('Параметры',impact(s))
-        detail=join([group if not jobs else join(jobs,' / '),str(lvl)+' ур.' if lvl!=None else costs(s)],' · ')
+        detail=join([group if not jobs else join(jobs,' / '),str(lvl)+' ур.' if lvl!=None else cost],' · ')
         if t==23 and a['type']=='army':
             field('КБ',val(s,'ac'));field('ПЗ',att['hp']['max']);field('Порог бегства',att['hp'].get('routThreshold'))
             field('СЛ найма',s.get('recruitmentDC'));field('Потребление',s.get('consumption'))

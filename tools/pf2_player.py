@@ -17,6 +17,81 @@ def load_notes():
 
 notes = load_notes()
 
+# Browsing categories for the flat part of the familiar pack. The two
+# subfolders already identify patron gifts and specific familiars.
+familiar_groups = {name: group for group, names in {
+    'Передвижение': [
+        "Amphibious", "Animated", "Burrower", "Climber",
+        "Fast Movement", "Flier", "Gills", "Jet",
+        "Levitator", "Shadow Step",
+    ],
+    'Чувства и общение': [
+        "Darkvision", "Echolocation", "Kinspeech", "Luminous",
+        "Scent", "Share Senses", "Soul Sight", "Speech",
+        "Touch Telepathy", "Tremorsense", "Wavesense",
+    ],
+    'Помощь и навыки': [
+        "Accompanist", "Ambassador", "Erudite", "Grasping Tendrils",
+        "Independent", "Manual Dexterity", "Partner in Crime", "Second Opinion",
+        "Skilled", "Snoop", "Threat Display",
+    ],
+    'Защита и лечение': [
+        "Damage Avoidance", "Darkeater", "Focused Rejuvenation", "Greater Resistance",
+        "Lifelink", "Major Resistance", "Medic", "Purify Air",
+        "Radiant", "Resistance", "Restorative Familiar", "Tough",
+    ],
+    'Облик и природа': [
+        "Absorb Familiar", "Construct", "Dragon", "Elemental",
+        "Elemental Familiar (Air)", "Elemental Familiar (Earth)", "Elemental Familiar (Fire)", "Elemental Familiar (Metal)",
+        "Elemental Familiar (Water)", "Elemental Familiar (Wood)", "Fungus", "Mask Freeze",
+        "Master's Form", "Plant", "Plant Form", "Play Dead",
+        "Tattoo Transformation", "Versatile Form",
+    ],
+    'Алхимия и предметы': [
+        "Alchemical Gut", "Extra Alchemy", "Extra Vial", "Item Delivery",
+        "Lab Assistant", "Poison Reservoir", "Toolbearer", "Valet",
+    ],
+    'Магия': [
+        "Augury", "Cantrip Connection", "Familiar Focus", "Innate Surge",
+        "Kindling", "Lightning Armillary", "Lightning Needles", "Path of the Tempest",
+        "Recall Familiar", "Spell Battery", "Spell Delivery", "Spellcasting",
+        "Spirit Touch", "Synchronize Spirit", "Verdant Burst",
+    ],
+}.items() for name in names}
+
+# Some activations and limits appear only in the pack's description.
+familiar_costs = {
+    'Absorb Familiar':'1 мин.', 'Tattoo Transformation':'1 мин.',
+    'Ambassador':'Реакция', 'Erudite':'Реакция', 'Lend a Hand':'Реакция',
+    'Lifelink':'Реакция', 'Partner in Crime':'Реакция', 'Second Opinion':'Реакция', 'Snoop':'Реакция',
+    'Extra Vial':'◆', 'Luminous':'◆', "Master's Form":'◆', 'Medic':'◆',
+    'Plant Form':'◆', 'Shadow Step':'◆', 'Share Senses':'◆',
+    'Kindling':'Свободное действие', 'Recall Familiar':'◆◆◆', 'Restorative Familiar':'◆◆',
+    'Item Delivery':'По команде', 'Spell Delivery':'По команде', 'Valet':'По команде',
+    'Pot of Tea':'10 мин.', 'Versatile Form':'10 мин.', 'Darkeater':'10 мин. в полумраке или тьме',
+    'Extra Alchemy':'Ежедневная подготовка', 'Seal-Bearer':'Ежедневная подготовка',
+    'Focused Rejuvenation':'Восстановление фокуса', 'Verdant Burst':'При гибели',
+    'Augury':'Заклинание', 'Invisibility':'Заклинание', 'Innate Surge':'По заклинанию',
+    'Spellcasting':'По заклинанию', 'Poison Reservoir':'Взаимодействие',
+    'Alchemical Gut':'Взаимодействие', 'Lab Assistant':'Быстрая алхимия',
+    'Jet':'Прыжок', 'Play Dead':'Спрятаться', 'Independent':'Без команды',
+}
+familiar_frequency = {
+    'Augury':'1 / день', 'Extra Vial':'1 / день', 'Innate Surge':'1 / день', 'Kindling':'1 / день',
+    'Medic':'1 / день', 'Pot of Tea':'1 / день', 'Recall Familiar':'1 / день',
+    'Restorative Familiar':'1 / день', 'Spellcasting':'1 / день', 'Versatile Form':'1 / день',
+    'Invisibility':'1 / час', 'Synchronize Spirit':'1 / раунд',
+}
+familiar_links = {
+    'Construct':['Tough'], 'Elemental':['Resistance'], 'Greater Resistance':['Resistance'],
+    'Major Resistance':['Resistance'], 'Item Delivery':['Manual Dexterity'],
+    'Lab Assistant':['Manual Dexterity'], 'Toolbearer':['Manual Dexterity'],
+    'Kinspeech':['Speech'], "Master's Form":['Manual Dexterity','Speech'],
+    'Second Opinion':['Skilled'], 'Versatile Form':['Construct'], 'Plant Form':['Plant'],
+    'Spirit Touch':['Spell Delivery'], 'Touch Telepathy':['Speech'], 'Seal-Bearer':['Kindling'],
+    'Heads Will Roll':['Flier'],
+}
+
 lores = {
     'Astrology Lore':'Астрология', 'Chitterwood Lore':'Читтервуд', 'Fey Lore':'Феи',
     'First World Lore':'Первый мир', 'Herbology Lore':'Травничество',

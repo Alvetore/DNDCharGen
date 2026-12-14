@@ -29,7 +29,8 @@ const patrons={
   'The Resentment':'mu9OL8v4rmr9311e','The Unseen Broker':'xXMPZXcwQgKRAu38','Whisper of Wings':'uFsWy6Ii1WxA0u0w',
   'Wilding Steward':'onye3PN84lmca11D'
 }
-export const patronGift=(h,c)=>h.profession==='witch'&&patrons[c.primary]?'db/'+patrons[c.primary]:''
+export const giftForPatron=en=>Object.hasOwn(patrons,en)?'db/'+patrons[en]:''
+export const patronGift=(h,c)=>h.profession==='witch'?giftForPatron(c.primary):''
 export const familiarThesis=c=>!!c?.chosen.some(x=>x[2]==='Improved Familiar Attunement'||x[2]==='Shaman')
 export function familiarSlots(h,d){
   const feats=[...d.classFeats,...d.c.grants.map(x=>x[0])]

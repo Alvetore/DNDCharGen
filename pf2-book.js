@@ -7,7 +7,8 @@ import {spells} from './pf2-spells.js'
 import {translated} from './pf2-aliases.js'
 import {linkSkillActions} from './pf2-skill-actions.js'
 import {describeMagic} from './pf2-magic-guide.js'
-import {abilities,archetypeTags,peoples} from './pf2-play.js'
+import {abilities,archetypeTags,peoples,classes as playableClasses} from './pf2-play.js'
+import {giftForPatron} from './pf2-bonds.js'
 import {archetypeRules} from './pf2-tables.js'
 const {book,sections}=pfGuide
 for(const id of translated)if(book.has(key(id)))book.get(key(id)).hasText=true
@@ -65,6 +66,14 @@ for(const folk of Object.values(peoples)){
     backLinks(ability,parent)
     ability.fields['Народ']=folk.name
   }
+}
+const witchPatrons=playableClasses.witch.paths.find(([tag])=>tag==='witch-patron')[1]
+for(const [id,,en] of witchPatrons){
+  const patron=book.get(key(id)),gift=book.get(key(giftForPatron(en)))
+  if(!gift)continue
+  gift.fields['Покровитель']=patron.name
+  backLinks(patron,gift)
+  backLinks(gift,patron)
 }
 for(const e of choices){
   byType[e.type].push(e)

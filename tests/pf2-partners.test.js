@@ -232,6 +232,20 @@ test('construct innovation accepts a two-action command and three consecutive ac
   assert.equal(pet(h,'construct').dice,3)
   assert.equal(takePartnerAction(h,'construct','program'),false)
 })
+test('restored familiar shows each selected note and its patron gift once, including print',()=>{
+  const h=make('witch',4,'Baba Yaga')
+  const gift=pet(h,'familiar').gift
+  const ids=['Familiar Focus','Lifelink'].map(en=>pfGuide.byType[14].find(e=>e.en===en).key.slice(3))
+  set(h,'familiar',{abilities:[gift,...ids]})
+  const copy=reload(h),d=calculatePF(copy)
+  const form=partnerForm(copy,d,'familiar')
+  assert.ok(!form.includes('data-familiar="'+gift+'"'))
+  for(const id of ids)assert.ok(form.includes('data-familiar="'+id+'"'))
+  for(const html of [form,sheet(copy,d),sheet(copy,d,true)]){
+    for(const id of [gift,...ids])assert.equal(html.split(pfGuide.book.get('pf/'+id).brief).length,2,id)
+  }
+})
+
 test('familiar abilities, filtering untrusted input and independence',()=>{
   const h=make('witch',4)
   assert.equal(pet(h,'familiar').hp,20)

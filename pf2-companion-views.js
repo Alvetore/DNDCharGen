@@ -6,6 +6,7 @@ import {short,attributes} from './pf2-data.js'
 import {esc,button,ib,link,select} from './views.js'
 import {sign} from './rules.js'
 import {pfGuide} from './pf2-base.js'
+import {findEntries} from './book.js'
 
 const byName=([,a],[,b])=>a.localeCompare(b,'ru')
 const beasts=Object.entries(animals).map(([id,[name]])=>[id,name]).sort(byName)
@@ -13,6 +14,12 @@ const abilities=Object.entries(familiar).sort(byName)
 const indexed=list=>list.map((name,i)=>[i,name])
 const disabled=condition=>condition?'disabled':''
 const rules=(ref,title)=>link('pf/'+ref,title)
+const familiarEntry=id=>pfGuide.book.get('pf/'+id)
+function familiarNote(id){
+  const {name,brief,fields}=familiarEntry(id)
+  const title=fields.Покровитель?'Дар · '+fields.Покровитель+' · '+name:name
+  return `<div class="pfFamiliarNote">${rules(id,title)}<small>${esc(brief)}</small></div>`
+}
 const locked=(h,kind)=>h.log.some(x=>x.kind===kind)
 export function partnerMenu(h,d,addOnly=false){
   return '<div class="row wrapRow pfPartnerMenu">'+Object.entries(kinds).map(([k,label])=>{
@@ -55,11 +62,22 @@ export function partnerForm(h,d,kind){
     const opts=elements.map(k=>[k,damageTypes[k]])
     const keys=(k,html)=>`<div data-ability="${fam[k]}" ${selected.includes(fam[k])?'':'hidden'}>${html}</div>`
     const limit=familiarSlots(h,d)
-    body=`${gift?'<div>Дар покровителя · '+rules(gift)+'</div>':''}
-      <label class="field"><span>Способности на день · <b id="pfPetCount" data-limit="${limit}"></b> / ${limit}</span>
-        <input type="search" data-search="pfFamiliar" placeholder="Найти по названию"></label>
+    const groups=pfGuide.filters[14].find(([name])=>name==='group')[2]
+    body=`${gift?familiarNote(gift):''}
+      <div class="between"><span>Способности на день · <b id="pfPetCount" data-limit="${limit}"></b> / ${limit}</span>
+        <small id="pfPetResults" class="muted" role="status"></small></div>
+      <div class="pfPetFilters">
+        <input type="search" data-search="pfFamiliar" aria-label="Поиск способностей фамильяра" placeholder="Название, эффект, покровитель">
+        ${field('abilityGroup','','',[['','Все категории'],['selected','Выбранные'],...groups])}
+      </div>
       <small id="pfPetWarning" class="muted" role="status"></small>
-      <div class="pfPetChoices">${sorted.map(([key,name])=>`<div>${flag('ability',name,selected.includes(key),key)}${ib('read','book-open',name,'pf/'+key)}</div>`).join('')}</div>
+      <div class="pfPetChoices">${sorted.map(([key,name])=>{
+        const {brief,fields,group}=familiarEntry(key)
+        const note=fields.Покровитель?'Дар · '+fields.Покровитель:group==='Особый фамильяр'?group:''
+        return `<div data-familiar="${key}"><label><input type="checkbox" name="ability" value="${key}" ${selected.includes(key)?'checked':''}>
+          <span>${esc(name)}${note?' · '+esc(note):''}<small>${esc(brief)}</small></span></label>
+          ${ib('read','book-open',name,'pf/'+key)}</div>`
+      }).join('')}</div>
       ${keys('skill',`<fieldset><legend>Умелый · одна способность за навык</legend><div class="row wrapRow">${skillChoices.map(k=>flag('trained',k,k===(pet.skill||'Медицина')||pet.extraSkills?.includes(k),k)).join('')}</div></fieldset>`)}
       ${keys('fast',field('fast','Скорость 25 → 40 фт.',pet.fast,['land','swim','fly','climb'].map(k=>[k,speeds[k]])))}
       ${keys('resist',`<div class="fields two">${field('resistance','Сопротивление',pet.resistance||'acid',opts)}${field('other','Второй тип',pet.other||'cold',opts)}</div>`)}
@@ -116,10 +134,20 @@ export function refreshFamiliar(form){
   const n=keys.length+(keys.includes(fam.skill)?Math.max(0,data.getAll('trained').length-1):0)
   count.textContent=n
   form.querySelector('#pfPetWarning').textContent=n>Number(count.dataset.limit)?'Выбрано больше обычного лимита. Проверьте дополнительные источники.':''
+  filterFamiliar(form)
 }
-export function filterFamiliar(input){
-  const q=input.value.toLowerCase().replaceAll('ё','е').trim()
-  for(const row of input.form.querySelectorAll('.pfPetChoices>div'))row.hidden=!row.textContent.toLowerCase().replaceAll('ё','е').includes(q)
+export function filterFamiliar(form){
+  const q=form.querySelector('[data-search=pfFamiliar]').value
+  const group=form.elements.abilityGroup.value,selected=group==='selected'
+  const hits=new Set(findEntries(14,q,selected?{}:{group},undefined,pfGuide).map(e=>e.key))
+  const list=form.querySelector('.pfPetChoices')
+  let count=0
+  for(const row of list.children){
+    row.hidden=!hits.has('pf/'+row.dataset.familiar)||selected&&!row.querySelector('input').checked
+    if(!row.hidden)count++
+  }
+  list.classList.toggle('single',count===1)
+  form.querySelector('#pfPetResults').textContent=count?'Найдено · '+count:'Ничего не найдено'
 }
 export function partnerEvent(m,result){
   const roll=m.die?' · '+result(m.die,m.bonus,m.target)+(m.damage?' · <strong>'+m.damage+' урона</strong>':''):''
@@ -171,10 +199,9 @@ function card(h,d,p,paper,result,assist,hero){
   const hpControls=`${types.length>1?select('damageType','Тип урона спутнику', '',types).replace('data-key=', 'name='):''}
     <div class="pfHealth"><input type="number" min="1" max="9999" inputmode="numeric" placeholder="ПЗ" aria-label="Количество ПЗ · ${esc(name)}">
     ${button('pfPartnerDamage','Урон','','danger',kind,disabled(!current))}${button('pfPartnerHeal','Лечение','','',kind,disabled(current===hp||shared&&h.dead))}</div>`
-  const abilities=(pet.abilities||[]).filter(k=>k!==p.gift).map(k=>rules(k,familiar[k]))
-  if(p.gift)abilities.unshift(rules(p.gift,'Дар · '+familiar[p.gift]))
-  if(shared)for(const k of [h.evolution,...d.classFeats])if(feats[k]?.[3].includes('evolution'))abilities.push(rules(k))
   const related=(pfGuide.book.get('pf/'+p.ref)?.related||[]).filter(k=>k.startsWith('pf/ac/')).map(k=>link(k))
+  if(shared)for(const k of [h.evolution,...d.classFeats])if(feats[k]?.[3].includes('evolution'))related.push(rules(k))
+  const notes=kind==='familiar'?[...new Set([p.gift,...pet.abilities].filter(Boolean))].map(familiarNote):[]
   if(shared){
     const form=pfGuide.book.get('pf/'+d.c.chosen[0][0])
     for(const k of form?.related||[])if(pfGuide.book.get(k)?.pack==='actionspf2e')related.push(link(k))
@@ -199,7 +226,8 @@ function card(h,d,p,paper,result,assist,hero){
     ${attacks?`<div class="pfMoves">${attacks}</div>`:''}
     ${assist?`<div class="row wrapRow">${actions}</div>`:''}
     ${assist&&last?.kind===kind?`<ol class="pfLog" aria-live="polite">${partnerEvent(last,result)}</ol>`:''}
-    <div class="row wrapRow pfLinks">${related.join('')}${abilities.join('')}</div>
+    ${related.length?'<div class="row wrapRow pfLinks">'+related.join('')+'</div>':''}
+    ${notes.join('')}
     ${pet.notes?'<p>'+esc(pet.notes)+'</p>':''}</article>`
 }
 export function partnerSheets(h,d,paper,result,assist=false,hero=h){

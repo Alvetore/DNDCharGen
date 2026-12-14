@@ -1161,7 +1161,7 @@ document.addEventListener('input',e=>{
   if(search==='pfFeats'||search==='pfClassFeats')pfView.filterFeats(e.target)
   if(search==='pfSkills')pfView.filterSkills(e.target,d)
   if(search==='pfAdvance')pfView.filterAdvances(e.target)
-  if(search==='pfFamiliar')filterFamiliar(e.target)
+  if(search==='pfFamiliar')filterFamiliar(e.target.form)
   if(search==='pfSpells')filterSpells(e.target)
   if(search==='ref')updateGuide()
   if(search==='query'){ui.query=e.target.value;showResults()}

@@ -4,7 +4,8 @@ import {readFileSync} from 'node:fs'
 import {pfGuide} from '../pf2-book.js'
 import {findEntries} from '../book.js'
 import {abilities,classes,inventory,backgrounds,spells,peoples,versatileHeritages} from '../pf2-play.js'
-import {animals} from '../pf2-companion-data.js'
+import {animals,familiar} from '../pf2-companion-data.js'
+import {giftForPatron} from '../pf2-bonds.js'
 import {calculatePF,createPF,editPF,packPF,readPF,recoveryDC} from '../pf2.js'
 import {advancePicker,editor,sheet} from '../pf2-views.js'
 import {article} from '../views.js'
@@ -538,8 +539,38 @@ test('every selectable pack specialization shows its effect in the editor and on
   }
 })
 
+test('familiar notes, filters, activation costs and linked abilities use the same offline records',()=>{
+  const cards=pfGuide.byType[14]
+  assert.equal(cards.length,117)
+  for(const card of cards){
+    assert.equal(familiar[card.key.slice(3)],card.name)
+    assert.ok(card.playerNote&&card.brief.length>30,card.en)
+  }
+  const groups=pfGuide.filters[14].find(([name])=>name==='group')[2]
+  assert.equal(groups.length,9)
+  for(const group of groups){
+    const hits=findEntries(14,'',{group},new Set(),pfGuide)
+    assert.ok(hits.length&&hits.every(card=>card.group===group))
+  }
+  const form=entry(idOf("Master's Form",14))
+  for(const name of ['Speech','Manual Dexterity'])assert.ok(form.related.includes(entry(idOf(name,14)).key))
+  assert.equal(form.fields.Применение,'◆')
+  assert.equal(entry(idOf('Lifelink',14)).fields.Применение,'Реакция')
+  assert.equal(entry(idOf('Recall Familiar',14)).fields.Частота,'1 / день')
+  assert.ok(search(14,'временные ПЗ').some(e=>e.en==='Pot of Tea'))
+  const gifts=cards.filter(e=>e.group==='Дар покровителя')
+  assert.equal(gifts.length,16)
+  for(const [id,,en] of classes.witch.paths.find(([tag])=>tag==='witch-patron')[1]){
+    const gift=entry(giftForPatron(en)),patron=entry(id)
+    assert.ok(gifts.includes(gift)&&gift.related.includes(patron.key)&&patron.related.includes(gift.key))
+    assert.equal(gift.fields.Покровитель,patron.name)
+    assert.match(gift.fields.Применение,/сглаза/)
+    assert.ok(search(14,patron.name).includes(gift))
+  }
+})
+
 test('all player titles are localized and authored summaries keep stable pack identifiers',()=>{
-  assert.equal(new Set(rows.map(([id])=>id)).size,6879)
+  assert.equal(new Set(rows.map(([id])=>id)).size,6994)
   for(const e of pfGuide.book.values()){
     if(e.scope==='Игрокам'&&/[a-z]/i.test(e.name))assert.match(e.name,/[а-яё]/i,e.key)
   }

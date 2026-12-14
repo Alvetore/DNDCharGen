@@ -348,9 +348,18 @@
 #pfPartnerEdit legend{color:var(--gold);font-size:13px}
 #pfPartnerEdit label:has(input[type=checkbox]){display:flex;align-items:center;gap:7px;min-height:36px;font-size:14px;cursor:pointer}
 #pfPartnerEdit input[type=checkbox]{accent-color:var(--gold);width:17px;height:17px;flex-shrink:0}
-.pfPetChoices{max-height:min(34dvh,310px);overflow-y:auto;overscroll-behavior:contain}
+.pfPetFilters{display:grid;grid-template-columns:1.35fr 1fr;gap:8px;align-items:end}
+.pfPetFilters>*{min-width:0}
+#pfPartnerEdit .between{flex-wrap:wrap;gap:4px 8px}
+.pfPetChoices{max-height:min(40dvh,380px);overflow-y:auto;overscroll-behavior:contain}
 .pfPetChoices>div:not([hidden]){display:flex;align-items:center;border-bottom:1px solid var(--line);gap:5px}
-.pfPetChoices label{flex:1;overflow-wrap:anywhere}
+.pfPetChoices label{flex:1;overflow-wrap:anywhere;padding-block:6px}
+.pfFamiliarNote{margin-block:6px;break-inside:avoid}
+.pfFamiliarNote .readLink{text-wrap:balance}
+.pfFamiliarNote small,.pfPetChoices small{display:block;color:var(--sub);font-size:13px;line-height:1.4;margin-top:2px}
+.pfPetChoices:not(.single) input:not(:checked)+span small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.pfPetChoices input:checked+span{color:var(--gold)}
+@media(max-width:540px){.pfPetFilters{grid-template-columns:1fr}}
 #pfPetError:empty{display:none}
 #pfPetError{color:var(--gold)}
 @media(max-width:1050px){
@@ -361,5 +370,7 @@
 }
 @media print{
   .pfPaper .pfPet{break-inside:avoid}
+  .pfPaper .pfPet:has(.pfFamiliarNote){break-inside:auto}
+  .pfPaper .pfFamiliarNote small{font-size:11px}
   .pfPaper .pfPetChecks{display:flex;flex-wrap:wrap;font-size:11px}
 }
