@@ -73,7 +73,12 @@
 .pfInvest{margin:12px 0;font-size:13px}
 .pfBagLine{padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
 .pfBagLine>.between{flex-wrap:wrap;gap:6px}
-.pfBagLine small.pfActiveBonus{color:#8edfc1}
+.pfActiveBonus{color:#8edfc1}
+.pfProgression{min-width:0}
+.pfProgression:has(.field){grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:5px 8px;align-items:center}
+.pfProgression .field,.pfBagLine .field,.pfDamageChoice{margin:5px 0;font-size:12px}
+.pfProgression .field select,.pfBagLine .field select,.pfDamageChoice select{min-height:36px;font-size:14px;padding-block:5px}
+.pfDamageChoice select{width:100%;margin-bottom:5px}
 .pfInvest small,.pfBagLine>small{display:block;margin-top:3px}
 .pfSheet .pfCastRow:has([data-value$=".strike"]) .pfCastBtns{grid-column:1/-1;max-width:none}
 .pfSheet .pfCastRow [data-value$=".strike"]{color:var(--gold);flex:1}

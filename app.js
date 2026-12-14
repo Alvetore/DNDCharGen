@@ -580,7 +580,7 @@ function applyHealth(delta,critical=false,type=''){
   }
 }
 function pfHealthChange(action,i){
-  const {damage,temp,dying,wounded,dead,reaction,shieldHP}=h
+  const {damage,temp,dying,wounded,dead,reaction,shieldHP,quickBlockSpent}=h
   const battle={...h.battle},heroPoints=h.heroPoints
   const manifested=h.partners.eidolon?.manifested
   const cooldown=h.magic?.shieldCooldown
@@ -597,7 +597,8 @@ function pfHealthChange(action,i){
     const intercept=action==='pfIntercept'
     const delta=quick?i:Number(amount.value)*(action==='pfDamage'||intercept?-1:1)
     const block=!quick&&!intercept&&($('pfWard')?.checked?'magic':$('pfBlock')?.checked)
-    if(!healthPF(h,delta,!quick&&$('pfCritical').checked,block,!quick&&$('pfPhysical')?.checked,intercept)){
+    const type=quick?'':$('pfDamageType')?.value||''
+    if(!healthPF(h,delta,!quick&&$('pfCritical').checked,block,type,intercept)){
       if(block)toast('Блок недоступен. Если сопротивление поглощает весь урон, реакция не нужна.')
       return
     }
@@ -607,7 +608,7 @@ function pfHealthChange(action,i){
   const result=$('hpResult')
   result.innerHTML='<span>'+esc(message)+'</span><button type="button" class="plain">Отменить</button>'
   result.querySelector('button').onclick=()=>{
-    Object.assign(h,{damage,temp,dying,wounded,dead,reaction,shieldHP,battle,heroPoints})
+    Object.assign(h,{damage,temp,dying,wounded,dead,reaction,shieldHP,quickBlockSpent,battle,heroPoints})
     if(h.partners.eidolon)h.partners.eidolon.manifested=manifested
     if(h.magic)h.magic.shieldCooldown=cooldown
     render()

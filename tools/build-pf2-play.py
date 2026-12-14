@@ -1,6 +1,7 @@
 """Build the offline player tables after build-pf2.py, using the same pinned inputs."""
 import hashlib, json, re, subprocess, tarfile, zipfile
 from pathlib import Path
+from pf2_effects import benefits, archetype_rules
 
 def checked(name, sha):
     path = Path('.work/pfsource') / name
@@ -70,7 +71,7 @@ def grantedSkills(s):
         if m and m[1] in skills and rule.get('value')==1:out.append(skills[m[1]])
     return out
 
-results={k:{} for k in 'jobs paths peoples heritages origins abilities magic weapons armor inventory wear pathMagic curses healing'.split()}
+results={k:{} for k in 'jobs paths peoples heritages origins abilities magic weapons armor inventory wear pathMagic curses healing benefits archetypeRules'.split()}
 groups='barbarian-instinct witch-patron sorcerer-bloodline wizard-arcane-school wizard-arcane-thesis rogue-racket bard-muse cleric-doctrine druid-order magus-hybrid-study summoner-eidolon kineticist-kinetic-gate swashbuckler-style ranger-hunters-edge oracle-mystery psychic-conscious-mind psychic-subconscious-mind alchemist-research-field champion-cause animistic-practice inventor-innovation investigator-methodology gunslinger-way necromancer-grim-fascination thaumaturge-implement exemplar-ikon animist-apparition'.split()
 for p,en,key,name,t,group,fields,jobs,audience,archetype,level in rows:
     if p not in packs.values():continue
@@ -163,6 +164,9 @@ for p,en,key,name,t,group,fields,jobs,audience,archetype,level in rows:
         results['origins'][key]=dict(name=name,ref=key,options=boosts[0] if boosts else list(range(6)),
             trained=trained(s),choice=skillChoices(s),lore=lore.split(' / ') if lore else [],grants=grants,rare=tr['rarity']!='common',boosts=len(boosts) or 2)
     if t in [8,12] and group not in ('Особая','Мифическая'):
+        if t==12 and (binding:=archetype_rules(en,s,archetype,lambda label:get(p,label))):
+            results['archetypeRules'][key]=binding
+        if (group=='Класс' or t==12) and (bonus:=benefits(en,s,skills)):results['benefits'][key]=bonus
         if 'cursebound' in tr['value'] and 'oracle' in tr['value']:
             results['curses'][key]=[s['actions']['value'] or 0,slug(en)]
         req=[]
@@ -214,6 +218,7 @@ for p,en,key,name,t,group,fields,jobs,audience,archetype,level in rows:
                         stat=skills.get(selector,selector)
                         effects[stat]=max(effects.get(stat,0),amount)
             results['wear'][key]=[usage[4:],effects]
+            if bonus:=benefits(en,s,skills,True):results['benefits'][key]=bonus
         if o['type'] not in ('weapon','armor') or s.get('specific') or s.get('runes',{}).get('potency'):continue
         item=dict(name=name,ref=key,category=s['category'],bulk=bulk,price=cp,group=s['group'])
         if o['type']=='weapon':

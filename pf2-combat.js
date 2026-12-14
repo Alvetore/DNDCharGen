@@ -1,5 +1,6 @@
 import {tacticState,tactics,tacticMoves,tacticAllowed} from './pf2-tactics.js'
 import {abilities} from './pf2-play.js'
+import {talents} from './pf2-effects.js'
 import {disciplines,disciplineState,disciplineMoves,disciplineActions,disciplineAllowed,disciplineBonus,grave} from './pf2-disciplines.js'
 import {familiarHas} from './pf2-bonds.js'
 import {curses} from './pf2-tables.js'
@@ -47,7 +48,7 @@ export function unarmed(h,c,w,fist){
     const [name,die,trait]=animalAttacks[h.battle.animal]
     return {...fist,name,die:die+(h.level>=7?2:0),agile:trait==='agile',finesse:false,traits:trait?[trait]:[],ref:c.chosen[0][0]}
   }
-  return w===fist&&h.profession==='monk'?{...w,die:6}:w
+  return w===fist&&(h.profession==='monk'||Object.values(h.picks).includes(talents.monk))?{...w,die:6}:w
 }
 const instincts={
   'Fury Instinct':[3,7,13],'Spirit Instinct':[3,7,13],'Superstition Instinct':[3,7,13],
@@ -84,11 +85,11 @@ export function tickBattle(h,c){
   }
   return decay
 }
-export function classSpeed(h,c){
+export function classSpeed(h){
   if(h.battle.trance)return 5*h.battle.curse
   if(h.profession==='barbarian'){
     const bonus=h.level<3?0:h.battle.rage?10:5
-    return bonus-(activePath(h,c)==='Ligneous Instinct'?10:0)
+    return bonus
   }
   if(h.profession==='swashbuckler'){
     const steps=1+Math.floor((h.level+1)/4)
@@ -115,7 +116,7 @@ export function classCombat(h,c,w,rank,feats){
   const precise=agileAttack(w)
   const finished=h.log.some(m=>m.id==='finisher')
   const usedFlourish=h.log.some(m=>classMoves[m.id]?.flourish||m.id==='sudden')
-  if(h.profession==='fighter'||feats.includes('db/NMWXHGWUcZGoLDKb'))actions.push('reactive')
+  if(h.profession==='fighter'||feats.includes('db/NMWXHGWUcZGoLDKb')||feats.includes(talents.reactiveStrike))actions.push('reactive')
   switch(h.profession){
     case 'barbarian':{
       if(!b.rage&&!b.fatigued)actions.push('rage','quickRage')
@@ -208,7 +209,7 @@ export function classActionAllowed(h,d,id){
     if(!d.combat.actions.includes(id))return false
     if(disciplineMoves[id])return disciplineAllowed(h,id)&&(id!=='consumeThrall'||d.magic.focus===0)
     if(tactics[id])return tacticAllowed(h,id)
-    if(id==='quickRage'&&(h.log.length||h.turn!==1||d.a.category==='heavy'||d.bulk>d.bulkLimit))return false
+    if(id==='quickRage'&&(h.log.length||h.turn!==1||d.a.category==='heavy'&&!d.passive.heavyRage||d.bulk>d.bulkLimit))return false
     if(classMoves[id]?.curse){
       if(b.curse>=curseLimit(h))return false
       if(!classMoves[id].cost&&h.log.some(x=>x.id===id))return false

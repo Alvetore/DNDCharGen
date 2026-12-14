@@ -194,6 +194,7 @@ export function magicDay(h){
   Object.assign(h.magic,{focusUsed:0,fontUsed:0,bondUsed:false,anthem:0,shieldCooldown:0,spent:h.magic.spent.map(()=>'')})
   h.log=[]
   h.reaction=true
+  h.quickBlockSpent=false
   h.turn=1
 }
 export function refocus(h,consume=false){
