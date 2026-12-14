@@ -38,7 +38,7 @@ function featNote(e){
 }
 function classLink(id){
   const note=featNote(pfGuide.book.get('pf/'+id))
-  return pfLink(id)+(note?`<small>${esc(note)}</small>`:'')
+  return pfLink(id)+(note?` <small>${esc(note)}</small>`:'')
 }
 function playerNote(id,fallback=''){
   const entry=pfGuide.book.get('pf/'+id)
@@ -184,6 +184,13 @@ function ancestryChoice(h,d){
       ${unavailable.map(([k,x])=>feature(x.feat.name,x.reason,k)).join('')}</details>`:''}`
 }
 const moveLabels=d=>[d.speed+' фт.',d.swim&&'Плавание '+d.swim+' фт.',d.climb&&'Лазание '+d.climb+' фт.',d.fly&&'Полёт '+d.fly+' фт.',d.burrow&&'Копание '+d.burrow+' фт.']
+function innateFeatures(r){
+  if(!r.innate.length)return r.trait?info(r.name,r.trait):''
+  return r.innate.map(id=>{
+    const card=pfGuide.book.get('pf/'+id)
+    return feature(card.name,card.brief,id)
+  }).join('')
+}
 function folk(h,d){
   const {r,heritage}=d
   const options=heritageOptions(h.ancestry)
@@ -199,7 +206,7 @@ function folk(h,d){
       `<button class="pfFolk" data-action="pfFolk" data-value="${k}" aria-pressed="${h.ancestry===k}"><span class="portrait">${standardPortrait(x.art,h.portraitStyle)}</span><span>${x.name}<small>${k==='awakened-animal'?'6–10 ПЗ':x.hp+' ПЗ · '+x.speed+' фт.'}</small></span></button>`).join('')}</div>
     <div class="between pfFolkTitle">${pfLink(d.r.ref)} <small id="pfCount" role="status">Всего · ${folkOrder.length}</small></div>
     ${tags([r.rarity,h.size,d.folkHP+' ПЗ народа',...moveLabels(d),d.vision==='Обычное'?'Обычное зрение':d.vision,d.languages])}
-    ${r.trait?`<p class="muted">${esc(r.trait)}</p>`:''}
+    ${innateFeatures(r)}
     ${grid(textField(h,'name','Имя героя','Без имени')+heritageField)}
     ${feature(heritage.name,playerNote(h.heritage,heritage.brief),h.heritage)}
     ${r.sizes.length>1?select('size','Размер',h.size,r.sizes):''}
@@ -258,7 +265,11 @@ function gatePicker(h,c){
 }
 function classPaths(h,d){
   const c=d.c
-  let fields=c.paths.map(([tag,items],i)=>select('paths.'+tag,'Специализация '+(i+1),h.paths[tag],items.map(([id,n])=>[id,n]))+pfLink(h.paths[tag])).join('')
+  let fields=c.paths.map(([tag,items],i)=>{
+    const id=h.paths[tag]
+    const description=c.pathLines.some(([,,key])=>key===id)?classLink(id):pfLink(id)
+    return select('paths.'+tag,'Специализация '+(i+1),id,items.map(([key,n])=>[key,n]))+description
+  }).join('')
   fields+=disciplineFields(h,d)
   if(!c.fixedTradition&&flexible.includes(h.profession))fields+=select('tradition','Традиция от специализации',h.tradition,traditions)
   if(h.profession==='summoner'){
@@ -824,7 +835,7 @@ export function sheet(hero,d,paper=false,assist=false){
   const notes=`<section data-part="notes">${edit('Личность',7)}
     ${lines([['Игрок',h.player],['Размер',h.size],['Движение',moveLabels(d).filter(Boolean).join(' · ')],['Чувства',[d.vision,...senseLabels(d.passive.senses)].join(' · ')],['Сопротивления и слабости',defenseNotes(d.passive)],['Языки',[d.languages,h.languages].filter(Boolean).join(', ')],['Внешность',h.appearance],['История',h.past]].filter(([,v])=>v))}
     ${paper?info('Заметки',h.notes):textField(h,'notes','Заметки','',true)}</section>`
-  const features=pinnedRules(h,pfGuide,paper)+`<section data-part="features">${edit('Черты и умения',5)}${d.r.trait?info(d.r.name,d.r.trait):''}${lines(d.features,h,d)}</section>`
+  const features=pinnedRules(h,pfGuide,paper)+`<section data-part="features">${edit('Черты и умения',5)}${innateFeatures(d.r)}${lines(d.features,h,d)}</section>`
   const magic=magicSheet(h,d,paper,{
     assist,last:assist&&h.log.at(-1)?.id==='cast'?event(h.log.at(-1)):'',
     counters:d.magic&&!assist&&!paper?counterControls(h,d):''

@@ -7,7 +7,7 @@ import {spells} from './pf2-spells.js'
 import {translated} from './pf2-aliases.js'
 import {linkSkillActions} from './pf2-skill-actions.js'
 import {describeMagic} from './pf2-magic-guide.js'
-import {abilities,archetypeTags} from './pf2-play.js'
+import {abilities,archetypeTags,peoples} from './pf2-play.js'
 import {archetypeRules} from './pf2-tables.js'
 const {book,sections}=pfGuide
 for(const id of translated)if(book.has(key(id)))book.get(key(id)).hasText=true
@@ -46,8 +46,18 @@ const classesByName=new Map(choices.filter(e=>e.type===7).map(e=>[e.name,e]))
 const backLinks=(parent,child)=>{
   if(parent&&child&&parent!==child&&!parent.related.includes(child.key))parent.related.push(child.key)
 }
+for(const folk of Object.values(peoples)){
+  const parent=book.get(key(folk.ref))
+  for(const id of folk.innate){
+    const ability=book.get(key(id))
+    backLinks(parent,ability)
+    backLinks(ability,parent)
+    ability.fields['Народ']=folk.name
+  }
+}
 for(const e of choices){
   byType[e.type].push(e)
+  if(e.type===9)e.group??='Класс'
   if(e.type===11||e.type===13)describeMagic(e)
   if([4,5,6,7,8,9,10,11].includes(e.type))e.access=e.indexCard?'Дополнения':'Базовый набор'
   if([1,8,9,11].includes(e.type)){
@@ -123,7 +133,7 @@ const filters={
   6:[options(6,'stats','Характеристика'),options(6,'training','Любой навык'),options(6,'group','Любая редкость'),access(6)],
   7:[group(7),options(7,'availability','Доступность')],
   8:[group(8),level(8),options(8,'audience','Народ или родословная'),job(8)],
-  9:[job(9),level(9)],10:[group(10),level(10)],
+  9:[group(9),job(9),level(9)],10:[group(10),level(10)],
   11:[options(11,'tradition','Все традиции'),spellRank(11),group(11),options(11,'defense','Любая защита'),job(11)],
   12:[options(12,'archetype','Все архетипы'),group(12),level(12)],13:[spellRank(13),options(13,'helpers','Любой состав')],14:[group(14)],
   15:[group(15),options(15,'domain','Все домены')],16:[group(16),level(16)],17:[group(17)],18:[group(18)],

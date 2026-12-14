@@ -436,8 +436,63 @@ test('general and skill slots show effect, source level, cost and optional rules
   assert.ok(editor(human,calculatePF(human),{step:0}).includes(entry(extra).brief))
 })
 
+test('all abilities have offline notes and can be filtered by kind or searched by effect',()=>{
+  assert.equal(pfGuide.byType[9].length,940)
+  const counts={'Класс':866,'Народ':56,'Мифическое призвание':18}
+  assert.deepEqual(pfGuide.filters[9].find(([k])=>k==='group')[2].toSorted(),Object.keys(counts).sort())
+  for(const [group,total] of Object.entries(counts)){
+    const cards=findEntries(9,'',{group},new Set(),pfGuide)
+    assert.equal(cards.length,total)
+    for(const card of cards){
+      assert.equal(card.group,group)
+      if(card.indexCard)assert.equal(card.playerNote,true,card.key)
+      assert.match(card.brief,/[а-яё]{3,}/i,card.key)
+    }
+  }
+  assert.equal(findEntries(9,'мифический ранг',{group:'Мифическое призвание'},new Set(),pfGuide).length,18)
+  assert.ok(search(9,'Контроль дыхания').some(x=>x.en==='Aquatic Adaptation'))
+  assert.equal(entry(idOf('Lesson of Vows')).name,'Урок клятв')
+})
+
+test('innate abilities link both ways and appear once for the current ancestry, including on paper',()=>{
+  const seen=new Set()
+  for(const [ancestry,r] of Object.entries(peoples)){
+    const h=build({ancestry}),d=calculatePF(h)
+    const pages=[editor(h,d,{step:0}),sheet(h,d),sheet(h,d,true)]
+    for(const id of r.innate){
+      const card=entry(id)
+      seen.add(id)
+      assert.equal(card.group,'Народ')
+      assert.equal(card.fields['Народ'],r.name)
+      assert.ok(entry(r.ref).related.includes(card.key))
+      assert.ok(card.related.includes(entry(r.ref).key))
+      for(const html of pages)assert.equal(html.split(card.brief).length,2,card.key)
+    }
+  }
+  assert.equal(seen.size,49)
+  const h=build({ancestry:'dwarf'})
+  editPF(h,'ancestry','azarketi')
+  assert.equal(calculatePF(h).swim,30)
+  assert.ok(!sheet(h,calculatePF(h)).includes(entry(idOf('Clan Dagger',9)).brief))
+  const mist=Object.keys(peoples.azarketi.heritages).find(k=>peoples.azarketi.heritages[k].en==='Mistbreath Azarketi')
+  editPF(h,'heritage',mist)
+  assert.equal(calculatePF(readPF(h)).swim,15)
+})
+
+test('every selectable pack specialization shows its effect in the editor and on the restored sheet',()=>{
+  for(const [profession,c] of Object.entries(classes)){
+    for(const [tag,items] of c.paths)for(const [id] of items){
+      const card=entry(id)
+      if(!card.indexCard)continue
+      const h=readPF(build({profession,['paths.'+tag]:id})),d=calculatePF(h)
+      assert.equal(h.paths[tag],id,card.en)
+      for(const html of [editor(h,d,{step:2}),sheet(h,d)])assert.equal(html.split(card.brief).length,2,card.en)
+    }
+  }
+})
+
 test('all player titles are localized and authored summaries keep stable pack identifiers',()=>{
-  assert.equal(new Set(rows.map(([id])=>id)).size,5871)
+  assert.equal(new Set(rows.map(([id])=>id)).size,6410)
   for(const e of pfGuide.book.values()){
     if(e.scope==='Игрокам'&&/[a-z]/i.test(e.name))assert.match(e.name,/[а-яё]/i,e.key)
   }

@@ -152,11 +152,15 @@ for p,en,key,name,t,group,fields,jobs,audience,archetype,level in rows:
     if t==4:
         fixed=[stats.index(x['value'][0]) for x in s['boosts'].values() if len(x['value'])==1]
         flaws=attrs(s['flaws']['0']['value'])
+        innate=[refs['ancestryfeatures',v['uuid'].split('.Item.')[-1]][0] for v in s['items'].values()
+                if '.ancestryfeatures.Item.' in v['uuid']]
         results['peoples'][slug(en)]=dict(name=name,en=en,ref=key,hp=s['hp'],speed=s['speed'],
+            innate=innate,
             sight={'darkvision':2,'lowLightVision':1,'low-light-vision':1}.get(s['vision'],0),
             languages=fields.get('Языки',''),sizes=[dict(tiny='Крошечный',sm='Небольшой',med='Средний',lg='Большой').get(s['size'],'Средний')],
             rarity=dict(common='Обычный',uncommon='Необычный',rare='Редкий').get(tr['rarity'],'Редкий'),
             boosts=fixed or None,flaw=flaws[0] if flaws else None,traits=tr['value'])
+        if en=='Azarketi':results['peoples'][slug(en)]['swim']=30
     if t==5:
         results['heritages'][key]=[name,en,(s.get('ancestry') or {}).get('slug'),grantedSkills(s),tr['rarity']]
     if t==6 and key.startswith('db/'):
