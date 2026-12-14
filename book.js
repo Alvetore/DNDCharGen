@@ -1,4 +1,5 @@
 import {azerothFeats} from './dnd-azeroth.js'
+import {addSkills} from './dnd-skills.js'
 import {options,expandBook} from './dnd-reference.js'
 import {pfGuide} from './pf2-base.js'
 import {classes, spells, equipment, backgrounds, feats, specialOptions} from './catalog.js'
@@ -77,6 +78,7 @@ for(const b of backgrounds){
 }
 
 expandBook(book)
+addSkills(book)
 export const sectionCounts=sections.map((_,i)=>[...book.values()].filter(e=>e.type===i).length)
 const classFilter=['job','Все классы',classes.map(c=>c.name)]
 function choicesFor(type,key,title){

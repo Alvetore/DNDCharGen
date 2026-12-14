@@ -8,6 +8,11 @@ const firstLevel=[talents[5150],talents[5227],...Object.values(talents).filter(t
 const choose=(value,options)=>options.includes(value)?value:options[0]||''
 const craft=['Искусство','Кузнечное дело','Изготовление книг','Стеклодувное дело','Кожевенное дело','Керамика','Кораблестроение','Каменное дело','Портняжное дело','Плетение','Работа по дереву','Алхимия']
 const loreKey=name=>'Знание · '+name
+export function loreChoice(text){
+  if(typeof text!=='string')return ''
+  const name=text.trim().replace(/\s+/gu,' ').replace(/^Знание\s*·\s*/iu,'').trim()
+  return name&&name.length<=70&&!/[<>\p{Cc}]/u.test(name)?loreKey(name):''
+}
 const assurance=skill=>talents[5121].name+' · '+skill
 const meetsStat=(t,mods)=>!t.stat||mods[t.stat[0]]>=t.stat[1]
 export const talentOf=name=>byName.get(name.split(' · ')[0])

@@ -10,6 +10,7 @@ import {kinds,configurePartner,changePartnerHealth,partnerInfo,partnerChecks} fr
 import {runeForm,applyRunes} from './pf2-discipline-views.js'
 import {partnerForm,partnerInputs,filterFamiliar,refreshFamiliar} from './pf2-companion-views.js'
 import {changePlan} from './pf2-combat.js'
+import {loreChoice} from './pf2-training.js'
 import {sheetHero,sheetRoll,adjustSheet} from './pf2-sheet.js'
 import {isPF,createPF,calculatePF,editPF,packPF,beginDay,endEncounter,takeBreak,heroRecovery,normalizePF,takePartnerAction,takeAction,castPF,undoAction,nextTurn,healthPF,recoverPF,recoveryDC,degrees} from './pf2.js'
 import {invest} from './pf2-wear.js'
@@ -125,7 +126,9 @@ function readArticle(key,previous){
     trail.push({key:reader.dataset.key,scroll,expanded:reader.querySelector('details')?.open,child:key})
   }
   reader.dataset.key=key
-  reader.innerHTML=view.article(key,trail.length>0,shelf.saved.has(key),isPF(h)?(key==='pf/class/'+h.profession?h.level:undefined):d?.jobs?.find(j=>key==='class/'+j.id)?.levels,h&&isPF(h)===key.startsWith('pf/')?h.refs.includes(key):undefined,h?.magicItems?.some(m=>m.key===key))
+  const sameSystem=h&&isPF(h)===key.startsWith('pf/')
+  const level=isPF(h)?(key==='pf/class/'+h.profession?h.level:undefined):d?.jobs?.find(j=>key==='class/'+j.id)?.levels
+  reader.innerHTML=view.article(key,trail.length>0,shelf.saved.has(key),level,sameSystem?h.refs.includes(key):undefined,h?.magicItems?.some(m=>m.key===key),sameSystem?d:undefined)
   dictionary.localDescription(entryFor(key),$('pfLocal'))
   if(!reader.open)reader.showModal()
   if(previous?.expanded===false)reader.querySelector('details').open=false
@@ -1161,6 +1164,12 @@ document.addEventListener('change',e=>{
   if(el.dataset.refFilter)return updateGuide()
   if(!el.dataset.key||el.closest('#mapping'))return
   const key=el.dataset.key
+  if(isPF(h)&&key.startsWith('trained.')&&el.value==='@lore'){
+    const i=Number(key.split('.')[1])
+    el.value=h.trained[i]
+    show('Своё Знание',pfView.loreForm(h,i))
+    return $('pfLore').elements.lore.focus()
+  }
   update(key,el.hasAttribute('data-number')?Number(el.value):el.value)
   if(key==='experience'||key==='exhaustion'){el.value=h[key];return}
   if(modal.open)showEdit()
@@ -1168,6 +1177,15 @@ document.addEventListener('change',e=>{
 document.addEventListener('submit',e=>{
   e.preventDefault()
   const data=new FormData(e.target)
+  if(e.target.id==='pfLore'){
+    const i=Number(e.target.dataset.slot),value=loreChoice(data.get('lore'))
+    const error=e.target.querySelector('[role=alert]')
+    if(!value)return error.textContent='Укажите название области без угловых скобок.'
+    if(d.checks.some(t=>t.key!==h.trained[i]&&t.key.toLowerCase()===value.toLowerCase()))return error.textContent='Герой уже знает эту область.'
+    const known=d.trainingInfo.available.find(k=>k.toLowerCase()===value.toLowerCase())
+    modal.close()
+    return update('trained.'+i,known||value)
+  }
   if(e.target.id==='guest'){
     const max=clamp(data.get('hp'),1,9999)
     if(encounter.rows.length<60){

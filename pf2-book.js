@@ -5,6 +5,7 @@ import {classes} from './pf2-data.js'
 import {spells} from './pf2-spells.js'
 
 import {translated} from './pf2-aliases.js'
+import {linkSkillActions} from './pf2-skill-actions.js'
 const {book,sections}=pfGuide
 for(const id of translated)if(book.has(key(id)))book.get(key(id)).hasText=true
 // Preserve author-written articles and their bookmark IDs when a pack also lists them.
@@ -35,6 +36,7 @@ for(const [type,id,name,en,pack,source,group,level,detail,brief,fields,links,ext
   }
   attach(book.get(key(id)),pack,en,source)
 }
+linkSkillActions(book)
 const choices=[...book.values()]
 const byType=sections.map(()=>[])
 const classesByName=new Map(choices.filter(e=>e.type===7).map(e=>[e.name,e]))
@@ -99,7 +101,7 @@ const level=t=>options(t,'level','Все уровни',n=>typeof n==='number'?n+
 const access=t=>options(t,'access','Все наборы')
 const spellRank=t=>options(t,'rank','Все ранги',n=>n?n+' ранг':'Заговоры')
 const filters={
-  0:[group(0)],1:[group(1),job(1)],2:[group(2)],3:[options(3,'stat','Все характеристики')],
+  0:[group(0)],1:[group(1),options(1,'skillNames','Любой навык'),options(1,'training','Любое обучение'),job(1)],2:[group(2)],3:[options(3,'stat','Все характеристики')],
   4:[options(4,'group','Любая редкость'),access(4)],
   5:[options(5,'folk','Все народы'),access(5)],
   6:[options(6,'stats','Характеристика'),options(6,'training','Любой навык'),options(6,'group','Любая редкость'),access(6)],

@@ -293,12 +293,23 @@ function boosts(h,d){
       ${tags(modifiers(h,r,Number(n)).map((v,i)=>short[i]+' '+sign(Math.floor(v))+(v%1?' ½':'')))}`).join('')}
     ${h.level>=5?info('Частичное повышение','Начиная с +4 для следующего полного пункта нужны два повышения. Половина пока не добавляется к броскам.'):''}`
 }
+const skillRef=name=>'skill/'+name.split(' · ')[0]
+export function loreForm(h,i){
+  const current=h.trained[i],value=current.startsWith('Знание · ')?current.slice('Знание · '.length):''
+  return `<form id="pfLore" data-slot="${i}">
+    <label class="field"><span>Область Знания</span><input required name="lore" maxlength="70" value="${esc(value)}" placeholder="Например, Геральдика"></label>
+    <p>Выберите узкую область по согласованию с ведущим. Она займёт место навыка «${esc(current)}».</p>
+    <p role="alert"></p><button class="primary wide">Выбрать Знание</button></form>`
+}
 function training(h,d){
   const {available,count}=d.trainingInfo
   return `<h2>Обучение навыкам</h2>${pfLink("rank","Как считается бонус")}
-    <p>Уже получены от происхождения, класса, родословной и черт</p>${tags(d.learned.trained.filter(k=>!h.trained.includes(k)))}
+    <p>Уже получены от происхождения, класса, родословной и черт</p>
+    <div class="row wrapRow pfLinks">${d.learned.trained.filter(k=>!h.trained.includes(k)).map(k=>pfLink(skillRef(k),k)).join('')}</div>
     <p>Дополнительные навыки с учётом Интеллекта и замен совпавших навыков · ${count}</p>
-    ${grid(h.trained.map((v,i)=>select('trained.'+i,'Навык '+(i+1),v,available.filter(x=>x===v||!h.trained.includes(x)))).join(''))}
+    ${grid(h.trained.map((v,i)=>`<div class="pfTrainingSlot">
+      ${select('trained.'+i,'Навык '+(i+1),v,[...available.filter(x=>x===v||!h.trained.includes(x)),['@lore','Своё Знание…']])}
+      ${ib('read','book-open','Правила · '+v,'pf/'+skillRef(v),'aria-haspopup="dialog"')}</div>`).join(''))}
     ${(rogue(h)||h.profession==='investigator')&&h.level>=2?select('expert','2-й уровень · Эксперт',h.expert,d.learned.experts):''}
     ${h.skilled?select('skilled','Умелый · эксперт с 5-го уровня',h.skilled,h.trained):''}
     ${grid(d.advanced.steps.map(({level,choices,rank})=>select('increases.'+level,level+' ур. · '+(rank?rankNames[rank]:'Повышение'),h.increases[level]||'',[['','Выберите навык'],...choices])).join(''))}

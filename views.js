@@ -1,3 +1,5 @@
+import {skillKey} from './dnd-skills.js'
+import {rankNames} from './pf2-advance.js'
 import {classes, backgrounds, equipment} from './catalog.js'
 import {book, dndGuide, guideFor, entryFor, categories, gearCategory, ALL, SAVED, speciesKey, featKey, featLabel} from './book.js'
 import {species,originalPortraitStyle} from './species.js'
@@ -230,8 +232,9 @@ function profStep(h,d){
       importedList(h,'known','Язык')+importedList(h,'toolList','Инструмент'),'two')+
     details('Все навыки',skillList(d),true)
 }
-function skillList(d){
-  return `<div class="skills">${skills.map(s=>`<button class="plain" data-action="skill" data-value="${s}"><span class="dot ${d.prof.expert.includes(s)?'double':d.prof.trained.includes(s)?'trained':''}"></span>${skillLabel(s)}<small>${short[skillStat[s]]}</small><b>${sign(d.skillBonus[s])}</b></button>`).join('')}</div>`
+function skillList(d,paper=false){
+  return `<div class="skills">${skills.map(s=>`<div class="skillLine"><button class="plain" data-action="skill" data-value="${s}"><span class="dot ${d.prof.expert.includes(s)?'double':d.prof.trained.includes(s)?'trained':''}"></span>${skillLabel(s)}<small>${short[skillStat[s]]}</small><b>${sign(d.skillBonus[s])}</b></button>
+    ${paper?'':ib('read','book-open','Правила · '+skillLabel(s),skillKey(s),'aria-haspopup="dialog"')}</div>`).join('')}</div>`
 }
 export function searchBar(placeholder,options=[],value='',filter='',key='query'){
   return `<div class="fields search"><label>${icon('search')}<input type="search" data-search="${key}" placeholder="${placeholder}" aria-label="${placeholder}" value="${esc(value)}"></label>${options.length?select(key+'Filter','',filter,options):''}</div>`
@@ -562,7 +565,7 @@ export function sheet(h,d,paper=false){
         </section>
         <section data-part="skills">
           <div class="between"><h3>Навыки</h3><small>● Владение · ◉ Экспертность</small></div>
-          ${skillList(d)}
+          ${skillList(d,paper)}
         </section>
         <section><h3>Владения</h3>${info('Языки',prof.known.join(', '))}${info('Инструменты',prof.toolList.join(', '))}${info('Доспехи',d.armor)}${info('Оружие',d.arms)}
     ${prof.mastery.length?`<div class="info"><strong>Оружейное мастерство</strong> ${prof.mastery.map(equipmentLink).join(', ')}</div>`:''}${d.activeStyles.length?`<div class="info"><strong>Боевой стиль</strong> ${d.activeStyles.map(featLink).join(', ')}</div>`:''}${d.jobs.map((j,i)=>orderNames[j.id]?info('Орден · '+j.c.name,orderNames[j.id][i?h.choices['order_'+j.id]||0:h.order]):'').join('')}</section>
@@ -727,6 +730,8 @@ function bookmark(e,saved){
 }
 const shortCasting=e=>e.fields['Сотворение'].length>26?e.spell.info.split(' · ')[0]:e.fields['Сотворение']
 function rowFacts(e){
+  if(e.pf&&e.skillActions)return {value:e.stat+' · '+e.skillActions.length+' действ.',preview:e.skillActions.map(k=>entryFor(k).name).join(' · ')}
+  if(e.pf&&e.time)return {value:e.time,preview:[e.skillNames.join(' / '),e.trained&&'Нужно обучение',e.target,e.brief].filter(Boolean).join(' · ')}
   if(e.pf&&e.type===6){
     const f=e.fields
     const preview=[e.group==='Редкое'&&e.group,f['Обучение'],f['Знание']&&'Знание · '+f['Знание'],f['Черты']].filter(Boolean).join(' — ')
@@ -886,7 +891,26 @@ function relatedLinks(keys){
     return heading+`<button class="plain" data-action="read" data-value="${esc(key)}" aria-haspopup="dialog"><span>${esc(item.name)}</span>${level?' <small>'+esc(level)+'</small>':icon('chevron-right',15)}</button>`
   }).join('')
 }
-export function article(key,back=false,saved=false,level,pinned,carried=false){
+function skillPanel(e,d){
+  if(e.skill&&d?.skillBonus){
+    const s=e.skill,passive=passiveSkills.indexOf(s)
+    const training=d.prof.expert.includes(s)?'Экспертность':d.prof.trained.includes(s)?'Владение':'Без владения'
+    return `<div class="skillSummary">${abilities[skillStat[s]]} <strong>${sign(d.skillBonus[s])}</strong> · ${training}${passive<0?'':' · Пассивно '+d.passive[passive]}</div>`
+  }
+  if(!e.pf||!e.skillActions&&!e.time)return ''
+  const names=e.skillActions?[e.name]:e.skillNames
+  const checks=d?.checks?.filter(t=>names.includes(t.key.split(' · ')[0]))||[]
+  const summary=checks.map(t=>`<div class="skillSummary">${esc(t.key)} <strong>${sign(t.bonus)}</strong> · СЛ ${10+t.bonus} · ${t.rank?rankNames[t.rank]:'Без обучения'}</div>`).join('')
+  if(!e.skillActions)return summary
+  const trained=checks.some(t=>t.rank)
+  return summary+`<div class="skillActions"><h4>Действия навыка</h4>${e.skillActions.map(key=>{
+    const a=entryFor(key)
+    return `<button type="button" class="plain" data-action="read" data-value="${esc(key)}" aria-haspopup="dialog">
+      <span>${esc(a.name)}<small>${esc(a.target)}${a.trained?` · <b class="${d&&!trained?'needsTraining':''}">Требуется обучение</b>`:''}</small></span>
+      <span>${esc(a.time)}</span>${icon('chevron-right',14)}</button>`
+  }).join('')}</div>`
+}
+export function article(key,back=false,saved=false,level,pinned,carried=false,d){
   const e=entryFor(key)
   const fields=Object.entries(e.fields)
   if(e.local&&e.background)fields.push(['Навыки',e.background.skills.map(skillLabel).join(', ')])
@@ -898,7 +922,7 @@ export function article(key,back=false,saved=false,level,pinned,carried=false){
   const repeated=new Set(fields.map(([k,v])=>(k==='Цена'?'Стоимость':k)+': '+v))
   const text=lines.filter(line=>!repeated.has(line)).join('\n')
   const feat=!e.pf&&e.type===5&&e.fields['Черта']
-  const keys=[...new Set(e.related)].filter(k=>!feat||k!==featKey(feat))
+  const keys=[...new Set(e.related)].filter(k=>(!feat||k!==featKey(feat))&&!e.skillActions?.includes(k))
   const sidebar=keys.length>1
   const related=keys.length?`<div class="related" tabindex="-1">${relatedLinks(keys)}</div>`:''
   return `<div class="readerBar row">
@@ -915,7 +939,7 @@ export function article(key,back=false,saved=false,level,pinned,carried=false){
         ${!e.pf&&e.cr?'<div class="pfReaderTools row">'+button('enemy','В бой','swords','small',key)+button('encounter','Сцена','','small')+button('toActions','Действия','chevron-down','small')+'</div>':''}
         ${key==='gm/encounter'?button('encounter','Составить сцену','swords','small'):''}
         ${key==='bastion/'&&pinned!==undefined?button('bastion','Мой бастион','home','small'):''}
-        <p class="brief">${inlineRule(e.brief)}</p>
+        <p class="brief">${inlineRule(e.brief)}</p>${skillPanel(e,d)}
         ${e.pack?'<div id="pfLocal" aria-live="polite"></div>':''}
         ${fields.length?`<dl>${fields.map(([name,value])=>feat&&name==='Черта'?
           `<div><dt>${featLabel(value)}</dt><dd>${featLink(value)}</dd></div>`:

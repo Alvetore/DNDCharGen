@@ -246,7 +246,11 @@ li::marker{color:var(--gold)}
 .scoreTable select,.scoreTable input{max-width:90px;min-height:36px;padding:6px 8px}
 .scoreTable .select{max-width:90px;margin:auto}
 .skills{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px;margin-top:10px}
-.skills button{font-size:13px;text-align:left;justify-content:flex-start;padding:8px 0;gap:6px;border-bottom:1px solid var(--line);border-radius:0}
+.skillLine{display:flex;align-items:center;gap:4px;min-width:0;border-bottom:1px solid var(--line)}
+.skills .plain{flex:1;min-width:0;font-size:13px;text-align:left;justify-content:flex-start;padding:8px 0;gap:6px;border-radius:0;overflow-wrap:anywhere}
+.skills .square{background:transparent;color:var(--muted);width:30px;min-height:32px;padding:4px;border:0}
+.skills .square:hover{color:var(--gold)}
+.skills .square svg{width:15px}
 .skills small{margin-left:auto}
 .skills b{color:var(--gold);min-width:24px;text-align:right}
 .dot{width:7px;height:7px;border-radius:50%;border:1px solid var(--muted);flex-shrink:0}
@@ -599,6 +603,15 @@ button.readLink svg{margin-left:2px;opacity:.76;vertical-align:-2px}
 .readerBody,.readerPages>.related{overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
 .readerBody{min-width:0;flex:1;padding:14px var(--inset)}
 .readerBody .brief{color:var(--text);font-size:15px;line-height:1.55;border-left:3px solid var(--gold);padding-left:12px;margin:0 0 12px}
+.skillSummary{font-size:14px;color:var(--sub);margin:7px 0}
+.skillSummary strong,.skillActions button>span:nth-child(2){color:var(--gold)}
+.skillActions{margin:14px 0 10px}
+.skillActions h4{margin:0 0 4px}
+.skillActions button{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,max-content) 15px;gap:7px;width:100%;text-align:left;border-bottom:1px solid var(--line);padding:7px 0;font-size:14px;border-radius:0;line-height:1.35}
+.skillActions button>span:nth-child(2){font-size:12px;font-weight:600;max-width:92px;text-align:right}
+.skillActions small{display:block;color:var(--sub);font-weight:400;font-size:12px}
+.skillActions b{font-weight:500}
+.skillActions .needsTraining{color:#f0bb83}
 .readerBody dl{
   display:flex;flex-wrap:wrap;gap:9px 18px;margin:0 0 8px;padding:10px 13px;
   background:#101723;border:1px solid var(--line);border-radius:10px
@@ -929,7 +942,7 @@ details.expanded{margin:0;border:0}
 .trainedSave:before,.saveKey:before{content:'✓';margin-right:4px}
 .playing .sheet .skills{grid-template-columns:1fr;margin:0}
 .playing .skills button{padding:6px 0;min-height:32px}
-.playing .skills button:last-child{border:0}
+.playing .skillLine:last-child{border:0}
 .playing .sheet .info,.playing .sheet li,.playing .sheet p{font-size:13px;line-height:1.55;margin-block:5px}
 .playing .sheet .info:last-child,.playing .sheet ul:last-child{margin-bottom:0}
 .playing .attackList{container-type:inline-size}

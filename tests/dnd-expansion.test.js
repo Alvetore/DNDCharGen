@@ -14,7 +14,7 @@ const ring=key('Ring of Protection'),cloak=key('Cloak of Protection')
 const bracers=key('Bracers of Defense'),stone=key('Stone of Good Luck (Luckstone)')
 const apply=(h,k,...actions)=>actions.forEach(a=>assert.ok(changeMagicItem(h,k,a),a+' '+k))
 test('reference snapshot, optional Warcraft search and usable stats',()=>{
-  assert.deepEqual(sectionCounts,[444,195,197,14,32,70,91,789,566,155,11,657,6,216])
+  assert.deepEqual(sectionCounts,[444,195,197,14,32,70,91,789,566,155,29,657,6,216])
   for(const k of Object.keys(conditions))assert.ok(book.has('glossary/'+k),k)
   for(const e of book.values()){
     if(e.cr){

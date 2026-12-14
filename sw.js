@@ -1,14 +1,14 @@
 // Bump the revision when publishing changed app files.
 const prefix='forge24:'+self.registration.scope+':'
-const version=prefix+'2026-12-14.11'
+const version=prefix+'2026-12-14.12'
 const root=new URL(self.registration.scope)
 const files=[
   './','style.css','app.js','views.js','book.js','book-data.js','catalog.js',
   'rules.js','species.js','lss.js','lss-cards.js','portrait.js',
   'dnd-facts.js','dnd-atlas.js','dnd-glossary.js','dnd-options.js','dnd-reference.js','assets/portraits-expansion.webp',
-  'dnd-career.js','dnd-effects.js','dnd-azeroth.js','dnd-table.js',
+  'dnd-career.js','dnd-effects.js','dnd-azeroth.js','dnd-table.js','dnd-skills.js',
   'pf2.js','pf2-data.js','pf2-options.js','pf2-training.js','pf2-views.js','pf2.css','assets/leshy.webp',
-  'pf2-folk.js','pf2-feats.js','pf2-licenses.js',
+  'pf2-folk.js','pf2-feats.js','pf2-licenses.js','pf2-skill-actions.js',
   'pf2-spells.js','pf2-magic.js','pf2-magic-views.js','pf2-sheet.js',
   'pf2-play.js','pf2-tables.js','pf2-aliases.js','pf2-advance.js','pf2-combat.js','pf2-wear.js','pf2-spellcasting.js',
   'pf2-tactics.js','pf2-companions.js','pf2-companion-data.js','pf2-companion-views.js',

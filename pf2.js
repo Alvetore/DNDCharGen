@@ -13,7 +13,7 @@ import {spellBonus,curseLimit,psiCost,psiDice,isTouch,spiritShield} from './pf2-
 import {normalizeMagic,editMagic,castReaction,magicDay,magicInfo,activeAnthem,canSpellstrike,canCast,spellCost,paySpell,refundSpell,readCast,validateFocusLog,castingFeats} from './pf2-magic.js'
 import {senses,skills,talents} from './pf2-data.js'
 
-import {normalizeOrigin,originInfo,generalOptions,grantedLore,skillProgress,talentLine} from './pf2-training.js'
+import {normalizeOrigin,originInfo,generalOptions,grantedLore,loreChoice,skillProgress,talentLine} from './pf2-training.js'
 
 export const isPF=h=>h?.system==='pf2e'
 const int=(n,lo,hi)=>Math.max(lo,Math.min(hi,Number.isSafeInteger(n)?n:lo))
@@ -171,6 +171,14 @@ function training(h,intelligence,feat=featOf(h)){
   const locked=[...new Set(sources)]
   const lores=feat?grantedLore(h,heritageOf(h)):[]
   const available=allSkills.filter(k=>!locked.includes(k)&&!lores.includes(k))
+  // Custom Lore occupies an ordinary training slot. Only retain canonical
+  // names and never grant a second slot for the same field of knowledge.
+  const taken=new Set([...allSkills,...lores,...classLore(h).map(([skill])=>skill)].map(k=>k.toLowerCase()))
+  for(const name of h.trained){
+    if(typeof name!=='string'||!name.startsWith('Знание · ')||loreChoice(name)!==name||taken.has(name.toLowerCase()))continue
+    available.push(name)
+    taken.add(name.toLowerCase())
+  }
   const count=Math.min(available.length,Math.max(1,c.trained+intelligence)+(h.heritage==='skilled'?1:0)+(feat?.extraSkills||0)+sources.length-locked.length)
   return {locked,available,count}
 }
