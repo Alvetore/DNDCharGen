@@ -132,6 +132,7 @@ export function toLss(input){
   }
   for(const [k,v] of Object.entries(bio))lines[k]=[h[v]]
   for(const block of h.blocks)if(/^[a-z0-9-]+$/i.test(block.key))lines[block.key]=[block.text]
+  lines.items.push(...d.magicGear.items.map(m=>m.entry.name+(m.equipped?' (надето)':'')))
   lines.prof=[proficiencyText(lines.prof.join('\n'),prof,true)]
   const text=Object.fromEntries(Object.entries(lines).map(([key,values])=>[key,makeText(key,values)]))
   const magic=makeMagic(h,d,text)

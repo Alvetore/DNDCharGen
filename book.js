@@ -1,13 +1,14 @@
+import {options,expandBook} from './dnd-reference.js'
 import {pfGuide} from './pf2-base.js'
 import {classes, spells, equipment, backgrounds, feats, specialOptions} from './catalog.js'
 import {species} from './species.js'
 import {articles} from './book-data.js'
 
-export const sections=['Заклинания','Черты','Снаряжение','Классы','Виды','Предыстории','Подклассы','Умения']
-export const sectionOrder=[0,3,4,2,1,7,6,5]
+export const sections=['Заклинания','Черты','Снаряжение','Классы','Виды','Предыстории','Подклассы','Умения','Магические предметы','Глоссарий','Механики','Бестиарий','Ведущему','World of Warcraft']
+export const sectionOrder=[0,3,4,2,1,7,6,5,8,9,10,11,12,13]
 export const categories={weapon:'Оружие',armor:'Доспехи',tool:'Инструменты',item_pack:'Наборы',equipment:'Предметы',spellcasting_focus:'Фокусировки',ammunition:'Боеприпасы'}
 export const gearCategory=group=>group==='shield'?'armor':Object.keys(categories).find(key=>group.includes(key))
-const kinds={origin:'Черта происхождения',general:'Универсальная черта',dragonmark:'Драконья метка',epic_boon:'Эпический дар',fighting_style:'Боевой стиль'}
+const kinds={dark_gift:'Тёмный дар',origin:'Черта происхождения',general:'Универсальная черта',dragonmark:'Драконья метка',epic_boon:'Эпический дар',fighting_style:'Боевой стиль'}
 const paths={warlock:'invocations',fighter:'maneuvers',sorcerer:'metamagic'}
 const choices={warlock:'Таинственные воззвания',fighter:'Приёмы',sorcerer:'Метамагия'}
 export const book=new Map()
@@ -18,8 +19,10 @@ export const featKey=name=>{
 }
 export const featLabel=name=>kinds[book.get(featKey(name))?.kind]||'Черта'
 function add(type,key,name,detail,source=key,related=[]){
-  const [brief,full,fields={}]=articles[key]
+  const own=options.get(key)
+  const [brief,full,fields={}]=articles[key]||[]
   const entry={type,key,name,detail,source,brief,full,fields,related}
+  if(own)Object.assign(entry,own,{local:true,shortText:true})
   book.set(key,entry)
   return entry
 }
@@ -67,11 +70,22 @@ for(const r of species){
   add(4,speciesKey(r),r.name,r.id?'Вид':'Вид · адаптация 5e14',r.id?speciesKey(r):null,related).species=r
 }
 for(const b of backgrounds){
-  add(5,'backgrounds/'+b.id,b.name,'Предыстория · '+featLabel(b.feat)+' — '+b.feat,undefined,[featKey(b.feat)]).background=b
+  const e=add(5,'backgrounds/'+b.id,b.name,'Предыстория · '+featLabel(b.feat)+' — '+b.feat,undefined,[featKey(b.feat)])
+  e.background=b
+  if(b.darkGift)e.related.push(...feats.filter(f=>f.kind==='dark_gift'&&f.name!==b.feat).map(f=>featKey(f.name)))
 }
 
+expandBook(book)
 export const sectionCounts=sections.map((_,i)=>[...book.values()].filter(e=>e.type===i).length)
 const classFilter=['job','Все классы',classes.map(c=>c.name)]
+function choicesFor(type,key,title){
+  const values=[...new Set([...book.values()].filter(e=>e.type===type).map(e=>e[key]))]
+  const rating=n=>n.includes('/')?1/Number(n.slice(2)):Number(n)
+  values.sort(key==='cr'?(a,b)=>rating(a)-rating(b):(a,b)=>a.localeCompare(b,'ru'))
+  return [key,title,values]
+}
+const groupFor=i=>choicesFor(i,'group','Все категории')
+const booksFor=i=>choicesFor(i,'publication','Все книги')
 export const filters={
   0:[
     ['level','Все уровни',[[0,'Заговоры'],...Array.from({length:9},(_,i)=>[i+1,(i+1)+' ур.'])]],
@@ -80,7 +94,10 @@ export const filters={
   ],
   1:[['kind','Все черты',Object.entries(kinds)]],
   2:[['category','Все категории',Object.entries(categories)]],
-  6:[classFilter],7:[classFilter]
+  6:[classFilter],7:[classFilter],
+  8:[groupFor(8),choicesFor(8,'rarity','Любая редкость'),['attune','Любая настройка',[[true,'С настройкой'],[false,'Без настройки']]],booksFor(8)],
+  9:[groupFor(9)],10:[groupFor(10)],11:[groupFor(11),choicesFor(11,'cr','Любой ПО'),booksFor(11)],
+  12:[groupFor(12)],13:[groupFor(13)]
 }
 const normalize=s=>s.toLowerCase().replaceAll('ё','е').replace(/[-_./\s]+/g,' ').trim()
 export const dndGuide={book,sections,sectionOrder,sectionCounts,filters}
@@ -91,18 +108,19 @@ function index(e){
   if(!indexes.has(e)){
     const names=[e.name,e.spell?.en,e.en,e.packName].filter(Boolean).map(normalize)
     const text=normalize([e.name,e.detail,e.key,e.job,categories[e.category],...(e.spell?.classes||[]),
-      ...(e.pf?[e.en,e.alias,e.brief,e.indexCard?'':e.full,e.publication,e.packName,...Object.values(e.fields)]:[])].join(' '))
+      ...(e.pf||e.local?[e.en,e.alias,e.brief,e.indexCard?'':e.full,e.publication,e.packName,...Object.values(e.fields)]:[])].join(' '))
     indexes.set(e,{names,text})
   }
   return indexes.get(e)
 }
 export const ALL=-1, SAVED=-2
-export function findEntries(type,q,filter={},saved=new Set(),guide=dndGuide){
+export function findEntries(type,q,filter={},saved=new Set(),guide=dndGuide,includeWow=false){
   const query=normalize(q),terms=query.split(' ')
   const filters=Object.entries(filter).filter(([,v])=>v!=null&&v!=='')
   const hits=[[],[],[],[]]
   const entries=guide.byType?.[type]||guide.all||guide.book.values()
   for(const e of entries){
+    if(type===ALL&&e.wow&&!includeWow)continue
     if(type===SAVED?!saved.has(e.key):type!==ALL&&e.type!==type)continue
     if(!filters.every(([key,v])=>{
       const value=key==='job'&&e.spell?e.spell.classes:(e.spell||e)[key]

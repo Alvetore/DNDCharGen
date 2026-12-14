@@ -5,7 +5,7 @@ import {attributes,short,peoples,skills,versatileHeritages,backgrounds,classes,a
 import {senseChoices,heritageOptions,moves,canAct,check,degrees,recoveryDC,limit} from './pf2.js'
 import {talentOf} from './pf2-training.js'
 import {pfGuide} from './pf2-base.js'
-import {esc,icon,button,ib,select,info,link,textField,editHero,nameOf,portrait,portraitChoices,standardPortrait,sprite,stepNav as nav} from './views.js'
+import {pinnedRules,esc,icon,button,ib,select,info,link,textField,editHero,nameOf,portrait,portraitChoices,standardPortrait,sprite,stepNav as nav} from './views.js'
 import {sign} from './rules.js'
 
 const labels=['Народ','Происхождение','Класс','Характеристики','Навыки','Черты','Снаряжение','Личность','Лист персонажа','Магия']
@@ -352,10 +352,7 @@ export function sheet(h,d,paper=false){
   const notes=`<section data-part="notes">${edit('Личность',7)}
     ${lines([['Игрок',h.player],['Размер',h.size],['Движение',moveLabels(d).filter(Boolean).join(' · ')],['Зрение',d.vision],['Языки',[d.languages,h.languages].filter(Boolean).join(', ')],['Внешность',h.appearance],['История',h.past]].filter(([,v])=>v))}
     ${paper?info('Заметки',h.notes):textField(h,'notes','Заметки','',true)}</section>`
-  const refs=h.refs?.map(k=>pfGuide.book.get(k)).filter(Boolean)||[]
-  const savedRules=refs.length?`<section data-part="refs" class="pfPinned"><h3>Памятки героя</h3>${refs.map(e=>
-    `<div>${link(e.key)}<small>${esc(e.detail)}</small>${paper?`<p>${esc(e.brief)}</p>`:''}</div>`).join('')}</section>`:''
-  const features=savedRules+`<section data-part="features">${edit('Черты и умения',5)}${d.r.trait?info(d.r.name,d.r.trait):''}${lines(d.features)}</section>`
+  const features=pinnedRules(h,pfGuide,paper)+`<section data-part="features">${edit('Черты и умения',5)}${d.r.trait?info(d.r.name,d.r.trait):''}${lines(d.features)}</section>`
   const magic=magicSheet(h,d,paper,h.log.at(-1)?.id==='cast'?event(h.log.at(-1)):'')
   if(paper)return `<div class="sheet pfPaper"><h3>Pathfinder 2e · Remaster</h3>${profile}${info('Состояния',[condition(h,d),'Ранение '+h.wounded,'Испуг '+h.fear,'Временные ПЗ '+h.temp].filter(Boolean).join(' · '))}${inventory}${magic}${checks(h,d,true)}${features}${notes}</div>`
   return `<div class="sheet pfSheet">${profile}<div class="sheetColumns">${checks(h,d,false)}
@@ -366,6 +363,6 @@ export const notice=[orc,ogl].map(body=>{
   return `<details><summary>Pathfinder · ${esc(title.slice(2))} ${icon('chevron-down')}</summary>${paragraphs.map(p=>`<p>${esc(p)}</p>`).join('')}</details>`
 }).join('')
 export const systems=()=>`<div class="pfSystems">
-  <button data-action="createDnd">${icon('swords',26)}<span><b>D&amp;D 5e24</b><small>Уровни 1–20 · 13 классов · Long Story Short</small></span>${icon('chevron-right')}</button>
+  <button data-action="createDnd">${icon('swords',26)}<span><b>D&amp;D 5e24</b><small>Уровни 1–20 · 14 классов · Long Story Short</small></span>${icon('chevron-right')}</button>
   <button data-action="createPF">${icon('stars',26)}<span><b>Pathfinder 2e · Remaster</b><small>Уровни 1–2 · ${folkOrder.length} народов · ${Object.keys(classes).length} классов</small></span>${icon('chevron-right')}</button>
   </div><p>Система закрепляется за новым героем. Оба вида героев доступны в общей библиотеке.</p>`

@@ -102,6 +102,14 @@ header{height:60px;background:#0e121cf7;border-bottom:1px solid #ffffff1a}
 .card{position:relative;display:block;aspect-ratio:1.18;overflow:hidden;padding:0;isolation:isolate;background:#252e41;border:1px solid #485263;border-radius:10px;box-shadow:0 3px 8px #0003}
 .art{position:absolute;inset:-1.6%;background:url(assets/portraits.webp) var(--x) var(--y)/500% 400% no-repeat;z-index:-2;transition:scale .3s ease}
 .art.alternate{background-image:url(assets/portraits-alt.webp)}
+.art.expansion{background-image:url(assets/portraits-expansion.webp);background-size:600% 400%}
+.magicItem{border-top:1px solid #ffffff20;padding:8px 0;overflow-wrap:anywhere}
+.magicItem small{display:block;margin:3px 0 6px}
+.magicItem .row{gap:5px}
+.magicItem .small{min-height:34px;padding:5px 9px}
+.magicItem [aria-pressed=true],[data-action=wowPack][aria-pressed=true]{color:var(--gold);border-color:#d6af75}
+[data-action=wowPack]{margin:8px 0}
+.pfPinned p{margin:2px 0 6px;line-height:1.4}
 .art.classes{background-image:url(assets/classes.webp);background-size:400% 400%}
 .card .art:not(.classes){background-size:510% 585%;background-position:var(--x) calc(var(--y)*.89 + 3%)}
 .card .classes{background-size:405% 480%;background-position:var(--x) calc(var(--y)*.94 + 1%)}
@@ -628,7 +636,7 @@ details.expanded{margin:0;border:0}
   .readerFoot button.plain{display:flex;font-size:13px;min-height:36px;color:var(--gold)}
   .readerFoot button+small{display:none}
   .readerFoot:has(button) a[href^="https://next.dnd.su/"] span{display:none}
-  .readerFoot:has(button) a[href^="https://next.dnd.su/"]:before{content:"Перевод DnD.su"}
+  .readerFoot:has(button) a[href^="https://next.dnd.su/"]:before{content:"На next.dnd.su"}
 }
 @media(max-width:620px){
   footer{flex-wrap:wrap;gap:10px}

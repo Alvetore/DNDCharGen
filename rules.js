@@ -1,5 +1,6 @@
 import {classes, backgrounds, spells, equipment, feats, specialOptions} from './catalog.js'
 import {species,originalPortraitStyle} from './species.js'
+import {book} from './book.js'
 import {articles} from './book-data.js'
 
 export const abilities = ['Сила','Ловкость','Телосложение','Интеллект','Мудрость','Харизма']
@@ -26,10 +27,11 @@ const games = ['Кости','Игральные карты','Драконьи ш
 const allTools = equipment.filter(i=>['artisan_tool','toolkit'].includes(i.group) && !['Игровой набор','Музыкальный инструмент'].includes(i.name)).map(i=>i.name)
 export const proficiencyOptions={known:['Общий',...languages,'Воровской жаргон','Друидический'],toolList:allTools}
 export const armors = equipment.filter(i=>i.group.endsWith('_armor'))
-export const origins = feats.filter(f=>f.kind==='origin' && parseInt(f.id)<=319).map(f=>f.name)
+export const origins = feats.filter(f=>f.kind==='origin').map(f=>f.name)
 export const styles = feats.filter(f=>f.kind==='fighting_style').map(f=>f.name)
 export const standard = [15,14,13,12,10,8]
 const priorities = {
+  pugilist:'021435',
   barbarian:'021435',bard:'512430',fighter:'021435',wizard:'312450',druid:'421350',cleric:'421053',
   warlock:'521430',monk:'142053',paladin:'052413',rogue:'142350',ranger:'142035',sorcerer:'521430',artificer:'321405'
 }
@@ -43,7 +45,7 @@ export const rollStat = ()=>Array.from({length:4},()=>dice(6)).sort((a,b)=>a-b).
 export const randomName = ()=>pick('Лиора Кай Орин Нивея Исса Астер Марек Брин Эйрин Фарен Мира Ольгерд Тави Элвин Кира Торин Элин Лаэрт'.split(' '))+' '+pick('Рейн Дрейк Сильвер Вейл Ривен Нокс Эмбер Сторм Грей Роан Таль Эверин Винд Скай'.split(' '))
 export function createHero(random=false){
   return {
-    version:1, name:random?randomName():'Элира Вейл', level:1, race:random?dice(10)-1:1, job:random?dice(13)-1:10,
+    version:1, name:random?randomName():'Элира Вейл', level:1, race:random?dice(10)-1:1, job:random?dice(classes.length)-1:10,
     bg:random?dice(16)-1:9, line:0, size:'Средний', origin:'Везучий', subclass:0, style:'Стрельба', order:0,
     mode:'auto', scores:[...standard], scheme:'pair', plus2:-1, plus1:-1, choices:{}, picks:{},
     gear:0, goldBg:false, armor:'auto', shield:'auto', extra:'', custom:'', cart:[], extraGold:0,
@@ -51,7 +53,7 @@ export function createHero(random=false){
     portraitStyle:random?pick(['male','female']):'female',portraitHidden:false,
     damage:0, temp:0, massiveDamage:false, spent:{}, resources:[], adjustments:{}, noBgPack:false,
     experience:0,inspiration:false,exhaustion:0,deathSuccesses:0,deathFails:0,conditions:[],
-    attacks:[],attunements:[],coins:null,blocks:[],unmappedCards:[],...Object.fromEntries(Object.keys(physical).map(k=>[k,'']))
+    attacks:[],attunements:[],refs:[],magicItems:[],coins:null,blocks:[],unmappedCards:[],...Object.fromEntries(Object.keys(physical).map(k=>[k,'']))
   }
 }
 
@@ -78,6 +80,10 @@ export function readHero(input){
   const clean=(v,n=250)=>typeof v==='string'?v.slice(0,n):''
   if(Array.isArray(input.conditions))h.conditions=[...new Set(input.conditions.map(v=>clean(v,80)).filter(Boolean))].slice(0,40)
   h.attunements=rows('attunements',30).map(a=>({name:clean(a.name),checked:a.checked===true}))
+  if(Array.isArray(input.refs))h.refs=[...new Set(input.refs.filter(k=>book.has(k)))].slice(0,100)
+  for(const row of rows('magicItems',100)){
+    if(changeMagicItem(h,row.key,'take'))h.magicItems.at(-1).equipped=row.equipped===true
+  }
   h.blocks=rows('blocks',80).map(b=>({key:clean(b.key,80),title:clean(b.title),text:clean(b.text,30000)})).filter(b=>b.text)
   h.unmappedCards=rows('unmappedCards',500).filter(c=>['prepared','book'].includes(c.list)&&typeof c.id==='string'&&/^[a-f0-9]{24}$/i.test(c.id))
     .map(({list,id})=>({list,id}))
@@ -124,6 +130,74 @@ export function readHero(input){
 }
 
 // Each slot belongs to one source. Preserve existing choices while excluding duplicates.
+export const darkGifts=feats.filter(f=>f.kind==='dark_gift').map(f=>f.name)
+export function backgroundFeats(b){
+  if(!b.darkGift)return [b.feat]
+  return [b.feat,...darkGifts.filter(name=>name!==b.feat)]
+}
+
+export function attunementLimit(h){
+  return classes[h.job].id==='artificer'?3+[10,14,18].filter(n=>h.level>=n).length:3
+}
+const sameName=(a,b)=>a.trim().toLowerCase().replaceAll('ё','е')===b.trim().toLowerCase().replaceAll('ё','е')
+export function changeMagicItem(h,key,action){
+  const entry=book.get(key)
+  if(!entry?.magicItem)return false
+  const item=h.magicItems.find(m=>m.key===key)
+  if(action==='take'){
+    if(item||h.magicItems.length>=100)return false
+    h.magicItems.push({key,equipped:false})
+    return true
+  }
+  if(!item)return false
+  const slot=h.attunements.find(a=>sameName(a.name,entry.name)&&a.checked)
+  if(action==='remove'){
+    if(slot&&entry.attune)return false
+    h.magicItems.splice(h.magicItems.indexOf(item),1)
+  }else if(action==='equip')item.equipped=!item.equipped
+  else if(action==='attune'&&entry.attune){
+    if(slot)slot.checked=false
+    else{
+      if(h.attunements.filter(a=>a.checked).length>=attunementLimit(h))return false
+      const available=h.attunements.find(a=>sameName(a.name,entry.name))||h.attunements.find(a=>!a.checked&&!a.name)
+      if(available)Object.assign(available,{name:entry.name,checked:true})
+      else if(h.attunements.length<30)h.attunements.push({name:entry.name,checked:true})
+      else return false
+    }
+  }else return false
+  return true
+}
+function itemEffects(h,inv){
+  const limit=attunementLimit(h)
+  const checked=h.attunements.filter(a=>a.checked)
+  const bonuses={ac:0,checks:0,saves:0}
+  const items=h.magicItems.map(({key,equipped})=>{
+    const entry=book.get(key)
+    const index=checked.findIndex(a=>sameName(entry.name,a.name))
+    const attuned=entry.attune&&index!==-1
+    const active=equipped&&(!entry.attune||attuned&&index<limit)
+    let effect='Эффекты вручную'
+    if(active)switch(entry.en){
+      case 'Ring of Protection':
+      case 'Cloak of Protection':
+        bonuses.ac++;bonuses.saves++
+        effect='+1 КЗ и спасброски'
+        break
+      case 'Bracers of Defense':
+        if(inv.free)bonuses.ac+=2
+        effect=inv.free?'+2 КЗ':'Снимите доспех и щит для бонуса'
+        break
+      case 'Stone of Good Luck (Luckstone)':
+        bonuses.checks++;bonuses.saves++
+        effect='+1 проверки и спасброски'
+        break
+    }
+    if(!active)effect=!equipped?'В рюкзаке':attuned?'Сверх лимита настройки':'Нужна настройка'
+    return {entry,equipped,attuned,effect}
+  })
+  return {limit,count:checked.length,items,...bonuses}
+}
+
 function proficiencies(h,c,b,r,sub,traits,row,training){
   const groups=[], fixed=[...b.skills], granted=[]
   const prof=[...fixed]
@@ -144,8 +218,10 @@ function proficiencies(h,c,b,r,sub,traits,row,training){
   if(school==='Воин милосердия') fixed.push('Медицина','Проницательность')
   if(school==='Чародейный стрелок') fixed.push('Природа','Тайная магия')
   for(const s of fixed.slice(2)) if(!prof.includes(s)) prof.push(s); else add('Замена навыка','replace'+prof.length,skills)
+  if(r.id==='lupin')add('Инстинкты оборотня','lupin',['Восприятие','Выживание','Скрытность'])
+  if(r.id==='lorwyn-changeling')add('Очаровательный подражатель','lorwyn',['Выступление','Обман'])
   if(r.id==='elf') add('Обострённые чувства','elf',['Восприятие','Выживание','Проницательность'])
-  if(['human','warforged'].includes(r.id)||r.name==='Полуэльф') add('Вид','race',skills,r.name==='Полуэльф'?2:1)
+  if(['human','warforged','kalashtar','reborn'].includes(r.id)||r.name==='Полуэльф') add('Вид','race',skills,r.name==='Полуэльф'?2:1)
   if(r.id==='shifter') add('Звериные инстинкты','shift',['Акробатика','Атлетика','Выживание','Запугивание'])
   if(r.id==='changeling') add('Инстинкты подменыша','change',['Выступление','Запугивание','Обман','Проницательность','Убеждение'],2)
   const pool=c.skills.length?c.skills:skills
@@ -169,6 +245,10 @@ function proficiencies(h,c,b,r,sub,traits,row,training){
   if(traits.includes('Шеф-повар')) granted.push('Инструменты повара')
   if(traits.includes('Отравитель')&&!granted.includes('Инструменты отравителя')) granted.push('Инструменты отравителя')
   const skillTools=allTools.filter(t=>t!==b.tool&&!granted.includes(t)&&(!h.adjustments.toolList||h.adjustments.toolList.includes(t)))
+  if(r.id==='khoravar')add('Универсальные умения','khoravar',[...skills,...skillTools])
+  if(traits.includes('Эхо прошлых жизней'))add('Эхо прошлых жизней','echo',skills,2)
+  if(traits.includes('Аберрантная анатомия')&&!prof.includes('Восприятие'))prof.push('Восприятие')
+  if(id==='pugilist'&&school==='Бретёр'&&!prof.includes('Запугивание'))prof.push('Запугивание')
   add('Одарённый','skilled',[...skills,...skillTools],traits.filter(t=>t==='Одарённый').length*3)
   if(traits.includes('Эксперт в навыке'))add('Эксперт в навыке','extraSkill',skills)
   for(const [name,key,options] of [
@@ -181,6 +261,12 @@ function proficiencies(h,c,b,r,sub,traits,row,training){
     if(choice.length)(prof.includes(choice[0])?expert:prof).push(choice[0])
   }
   const expertise={ranger:l>=9?3:l>=2?1:0,bard:l>=9?4:l>=2?2:0,rogue:l>=6?4:2}
+  if(id==='pugilist'&&school==='Борец ринга'){
+    const selected=[]
+    add('Мышечная масса','mass',['Акробатика','Атлетика'],1,selected)
+    if(prof.includes(selected[0]))expert.push(selected[0])
+    else prof.push(selected[0])
+  }
   const trained=prof.filter(s=>skills.includes(s))
   add('Экспертность','expert',trained,expertise[id]||0,expert)
   if(id==='wizard'&&l>=2) add('Академические знания','academic',trained.filter(s=>skillStat[s]===3||s==='Медицина'),1,expert)
@@ -194,7 +280,7 @@ function proficiencies(h,c,b,r,sub,traits,row,training){
   if(!h.adjustments.known){
     if(id==='rogue') known.push('Воровской жаргон')
     if(id==='druid'||school==='Коллегия луны') known.push('Друидический')
-    add('Язык','lang',languages,2+(id==='ranger'&&l>=2?2:id==='rogue'?1:0),known)
+    add('Язык','lang',languages,2+Number(traits.includes('Эхо прошлых жизней'))+(id==='ranger'&&l>=2?2:id==='rogue'?1:0),known)
   }
   const toolList=h.adjustments.toolList??prof.filter(s=>!skills.includes(s))
   if(!h.adjustments.toolList){
@@ -204,6 +290,7 @@ function proficiencies(h,c,b,r,sub,traits,row,training){
     else if(b.tool.includes('емесленны')) add('Ремесло','craft',tools,1,toolList)
     else if(toolList.includes(b.tool)) add('Замена инструмента','swap',allTools,1,toolList)
     else toolList.push(b.tool)
+    if(id==='pugilist')add('Игровой набор кулачника','pugilist',games,1,toolList)
     if(id==='bard') add('Инструмент барда','bard',instruments,3,toolList)
     if(id==='monk') add('Инструмент монаха','monk',[...tools,...instruments],1,toolList)
     if(id==='artificer') add('Инструмент артефактора','art',tools,1,toolList)
@@ -235,7 +322,8 @@ function growth(h,c,b,r,priority,sub){
   if(!order.includes(h.plus1)||h.plus1===h.plus2) h.plus1=order.find(i=>i!==h.plus2)
   const bonus=abilities.map((_,i)=>Math.min(Math.max(0,20-base[i]),h.scheme==='triple'?Number(b.stats.includes(i)):i===h.plus2?2:i===h.plus1?1:0))
   const scores=base.map((v,i)=>v+bonus[i])
-  const traits=[b.feat], advances=[]
+  const origin=backgroundFeats(b).includes(h.choices.darkGift)?h.choices.darkGift:b.feat
+  const traits=[origin], advances=[]
   const saveProfs=[...c.saves]
   let ironMind=[]
   function grantSaves(level){
@@ -249,7 +337,7 @@ function growth(h,c,b,r,priority,sub){
     if(level===15&&c.id==='rogue')saveProfs.push(4,5)
   }
   if(r.id==='human'){
-    if(!origins.includes(h.origin)||h.origin===b.feat) h.origin=origins.find(o=>o!==b.feat)
+    if(!origins.includes(h.origin)||h.origin===origin) h.origin=origins.find(o=>o!==origin)
     traits.push(h.origin)
   }
   const levels=[4,8,12,16,19,...(c.id==='fighter'?[6,14]:c.id==='rogue'?[10]:[])].sort((a,b)=>a-b)
@@ -279,6 +367,7 @@ function growth(h,c,b,r,priority,sub){
   if(h.level===20 && ['barbarian','monk'].includes(c.id)){
     for(const i of c.id==='monk'?[1,4]:[0,2]) scores[i]+=clamp(25-scores[i],0,4)
   }
+  if(h.level===20&&c.id==='pugilist')for(const i of [0,2])scores[i]+=clamp(23-scores[i],0,2)
   if(h.adjustments.scores)scores.forEach((v,i)=>scores[i]=clamp(v+h.adjustments.scores[i],1,30))
   return {base,bonus,scores,advances,traits,saveProfs:[...new Set(saveProfs)],ironMind}
 }
@@ -344,13 +433,16 @@ function attackRows(h,d){
       mastered:!!w&&d.prof.mastery.includes(w.item.name)})
   }
   for(const a of h.attacks)add(weapons.find(w=>w.name===itemName(a.name)),a)
+  const pugilist=d.c.id==='pugilist'&&!d.shield&&(!d.worn||d.worn.group==='light_armor')
+  if(pugilist&&!rows.some(a=>a.name==='Безоружный удар'))add(null,{name:'Безоружный удар',stat:0,trained:true,bonus:0,
+    damage:d.row['Кулачный бой']+plus(d.mods[0]),type:d.r.id==='lupin'?'Рубящий':'Дробящий',notes:'Кулачный бой'})
   for(const w of weapons){
     if(!d.carried.includes(w.name)||rows.some(a=>a.item===w.item))continue
     const {item,properties}=w
     const ranged=item.group.startsWith('ranged')
     const monk=d.c.id==='monk'&&d.free&&!ranged&&(item.group.includes('simple')||properties.includes('Лёгкое'))
     const stat=properties.includes('Фехтовальное')||monk?Number(d.mods[1]>d.mods[0]):Number(ranged)
-    const die=monk&&Number(w.die.slice(2))<Number(d.row['Боевые искусства'].slice(2))?d.row['Боевые искусства']:w.die
+    const die=pugilist&&!ranged&&item.group.includes('simple')?d.row['Кулачный бой']:monk&&Number(w.die.slice(2))<Number(d.row['Боевые искусства'].slice(2))?d.row['Боевые искусства']:w.die
     add(w,{name:item.name,stat,trained:hasWeaponTraining(d.training,item),
       bonus:ranged&&d.activeStyles.includes('Стрельба')?2:0,
       damage:die+plus(d.mods[stat]),type:w.type,notes:''})
@@ -417,6 +509,7 @@ function inventory(h,c,b,r,mods,scores,styles,sub,traits){
   else if(c.id==='barbarian') ac+=Math.max(0,mods[2])
   else if(free&&c.id==='monk') ac+=Math.max(0,mods[4])
   else if(sub?.name==='Драконье чародейство'||free&&sub?.name==='Коллегия танца') ac+=Math.max(0,mods[5])
+  if(c.id==='pugilist'&&!shield&&(!worn||worn.group==='light_armor'))ac=Math.max(ac,12+mods[2])
   ac+=(shield&&training.shield?2:0)+(r.id==='warforged'?1:0)+(worn&&styles.includes('Оборона')?1:0)
   const heavy=worn?.group==='heavy_armor'
   const noisy=heavy||['Стёганый доспех','Чешуйчатый доспех','Полулаты'].includes(worn?.name)
@@ -561,12 +654,25 @@ function magic(h,c,r,sub,row,traits,mods,pb,style,special,advances){
     gift(src,byName('Speak with Animals'))
     if(l>=10)gift(src,byName('Commune with Nature'))
   }
+  if(id==='pugilist'&&sub?.name==='Десница ужаса'){
+    const src=source('Чёрная магия','blackMagic',2)
+    const pool=spells.filter(s=>s.classes.includes('Колдун'))
+    group(src,'blackCantrips','Заговоры колдуна',pool.filter(s=>!s.level),2)
+    group(src,'blackSpell','Заклинание колдуна',pool.filter(s=>s.level===1),1,true)
+  }
   if(r.spells||r.id==='aasimar'){
     const src=source(r.name,'innate',5,r.id!=='aasimar')
     if(r.id==='aasimar') gift(src,byName('Light'))
     if(r.id==='tiefling') gift(src,byName('Thaumaturgy'))
     if(r.id==='gnome') gift(src,byName(h.line?'Prestidigitation':'Speak with Animals'),h.line?0:pb)
     r.spells?.[h.line].forEach((n,i)=>{
+      if(r.id==='hexblood')return gift(src,byName(n),1)
+      if(r.id==='khoravar'){
+        const pool=spells.filter(s=>!s.level&&s.classes.some(c=>['Волшебник','Друид','Жрец'].includes(c)))
+        group(src,'feyGift','Дар фей',pool,1)
+        if(!h.picks.feyGift)src.groups[0].selected=[byName(n)]
+        return
+      }
       if(l<i*2+1)return
       if(r.id==='elf'&&!h.line&&!i){
         const pool=spells.filter(s=>s.classes.includes('Волшебник')&&!s.level)
@@ -611,6 +717,19 @@ function counters(h,d){
   add('Кости хитов · к'+c.die,l,'long','hitDice')
   const ability=(n)=>Math.max(1,mods[n])
   switch(c.id){
+    case 'pugilist':
+      if(l>=2){
+        add('Очки удали',+row['Очки удали'],'short','moxie')
+        add('Окровавлен но не сломлен',1,'short','bloodied')
+      }
+      if(d.sub?.name==='Святой улиц')add('Возложение рук',3*l,'long','streetHeal')
+      if(l>=4)add('Глубокий резерв',1,'long','reserve')
+      if(l>=7)add('Побит но не выбит',1,'long','bruised')
+      if(l>=10)add('Встал-встряхнулся',1,'long','shakeOff')
+      if(l>=13)add('Глубочайший резерв',l===20?2:1,'long','deepReserve')
+      if(l>=15)add('Напористый',1,'long','pushOn')
+      if(l>=18)add('Боевой дух',1,'long','spirit')
+      break
     case 'barbarian':add('Ярость',+row['Ярость'],'one');break
     case 'bard':add('Бардовское вдохновение',ability(5),l>=5?'short':'long');break
     case 'fighter':
@@ -643,7 +762,7 @@ function counters(h,d){
   if(d.sub?.name==='Заводное чародейство')add('Восстановление баланса',ability(5),'long','balance')
   if(traits.includes('Ритуальный заклинатель'))add('Быстрый ритуал',1,'long','quickRitual')
   if(traits.includes('Везучий')) add('Очки удачи',pb,'long','luck')
-  const racial={dragonborn:'Оружие дыхания',goliath:'Наследие великанов',dwarf:'Знание камня',shifter:'Переворот',orc:'Прилив адреналина'}
+  const racial={lupin:'Вой',reborn:'Знание прошлой жизни',boggart:'Мелкая ярость',dragonborn:'Оружие дыхания',goliath:'Наследие великанов',dwarf:'Знание камня',shifter:'Переворот',orc:'Прилив адреналина'}
   if(racial[r.id]) add(racial[r.id],pb,r.id==='orc'?'short':'long','race'+r.id)
   if(r.id==='aasimar'){add('Исцеляющие руки',1,'long','heal');if(l>=3)add('Небесное откровение',1,'long','reveal')}
   if(r.id==='goliath'&&l>=5)add('Большая форма',1,'long','large')
@@ -683,14 +802,15 @@ export function calculate(h){
   const size=r.small||r.sizes&&h.size==='Маленький'?'Маленький':'Средний'
   const adj=h.adjustments
   const shadow=['Сумрачный охотник','Воин тени'].includes(sub?.name)
-  const dark=Math.max(0,(sub?.name==='Теневое чародейство'||r.id==='elf'&&h.line===2?120:r.dark||0)+(shadow?60:0)+(adj.dark||0))
+  const dark=Math.max(0,(sub?.name==='Теневое чародейство'||r.id==='elf'&&h.line===2||r.id==='kithkin'&&h.line===1?120:r.dark||0)+(shadow?60:0)+(adj.dark||0))
   const combatStyles=id==='fighter'?[...styles]:l>=2&&['ranger','paladin'].includes(id)?[...styles,id==='ranger'?'Воин-друид':'Благословенный воитель']:[]
   const style=combatStyles.includes(h.style)?h.style:combatStyles[0]
   const extraStyles=sub?.name==='Чемпион'&&l>=7?combatStyles.filter(s=>s!==style):[]
   const extraStyle=extraStyles.includes(h.choices.extraStyle)?h.choices.extraStyle:extraStyles[0]
   const activeStyles=[style,extraStyle].filter(Boolean)
   const inv=inventory(h,c,b,r,mods,scores,activeStyles,sub,traits)
-  inv.ac+=adj.ac||0
+  const magicGear=itemEffects(h,inv)
+  inv.ac+=(adj.ac||0)+magicGear.ac
   const healthBonus=(r.id==='dwarf'?1:0)+(traits.includes('Крепкий')?2:0)
   const draconic=sub?.name==='Драконье чародейство'
   const baseHp=Math.max(1,c.die+mods[2])+(l-1)*Math.max(1,c.die/2+1+mods[2])
@@ -707,7 +827,7 @@ export function calculate(h){
   speed=Math.max(0,speed+(adj.speed||0)-5*h.exhaustion)
   const prof=proficiencies(h,c,b,r,sub,traits,row,inv.training)
   for(const key of ['trained','expert','mastery']) if(adj[key])prof[key]=adj[key]
-  const checks=mods.slice()
+  const checks=mods.map(mod=>mod+magicGear.checks)
   if(sub?.name==='Странник фей')checks[5]+=Math.max(1,mods[4])
   const skillBonus=Object.fromEntries(skills.map(s=>[s,checks[skillStat[s]]+(prof.expert.includes(s)?2*pb:prof.trained.includes(s)?pb:id==='bard'&&l>=2?Math.floor(pb/2):0)]))
   const priest=['cleric','druid'].includes(id)
@@ -719,9 +839,9 @@ export function calculate(h){
   const passive=passiveSkills.map((k,i)=>10+skillBonus[k]+(adj.passive?.[i]||0))
   const aura=id==='paladin'&&l>=6?Math.max(1,mods[5]):0
   const auraBonus=h.choices.aura==='off'?0:aura
-  const saves=mods.map((mod,i)=>mod+(saveProfs.includes(i)?pb:0)+auraBonus+(adj.saving?.[i]||0))
-  const initiative=mods[1]+(traits.includes('Бдительный')?pb:0)+(sub?.name==='Сумрачный охотник'?mods[4]:0)+
-    (sub?.name==='Бретёр'?mods[5]:0)+(adj.initiative||0)
+  const saves=mods.map((mod,i)=>mod+(saveProfs.includes(i)?pb:0)+auraBonus+magicGear.saves+(adj.saving?.[i]||0))
+  const initiative=mods[1]+magicGear.checks+(traits.includes('Бдительный')?pb:0)+(sub?.name==='Сумрачный охотник'?mods[4]:0)+
+    (id==='rogue'&&sub?.name==='Бретёр'?mods[5]:0)+(adj.initiative||0)
   const features=[...c.features,...(sub?.features||[])].filter(x=>x[0]<=l).sort((a,b)=>a[0]-b[0])
   const special=classChoices(h,c,sub,row)
   const magicData=magic(h,c,r,sub,row,traits,mods,pb,style,special,stats.advances)
@@ -734,9 +854,9 @@ export function calculate(h){
     src.dc=8+src.attack+(src.key==='job'?adj.spellDC||0:0)
     if(src.key==='job')src.attack+=adj.spellAttack||0
   }
-  const result={c,r,b,sub,level:l,row,pb,...stats,...inv,prof,special,skillBonus,checks,saveProfs,saves,aura,auraBonus,
+  const result={c,r,b,sub,magicGear,level:l,row,pb,...stats,...inv,prof,special,skillBonus,checks,saveProfs,saves,aura,auraBonus,
     initiative,features,magic:magicData,combatStyles,style,extraStyles,extraStyle,activeStyles,hp,speed,size,dark,mods,passive,
-    exhaustion:h.exhaustion,carry:scores[0]*15*(r.traits.some(t=>t.includes('Могучее телосложение'))?2:1),
+    exhaustion:h.exhaustion,carry:scores[0]*15*(id==='pugilist'&&l>=10?2:1)*(r.traits.some(t=>t.includes('Могучее телосложение'))?2:1),
     jumpHigh:Math.max(0,3+mods[0]),jumpLong:scores[0]}
   result.attacks=attackRows(h,result)
   result.cantrips=combatCantrips(result)
@@ -761,7 +881,7 @@ export function d20Test(d,kind,key,roll=dice){
   const barbarian=c.id==='barbarian'
   const advantage=initiative&&(barbarian&&level>=7||['Чемпион','Убийца'].includes(sub?.name))||
     skill&&key==='Атлетика'&&sub?.name==='Чемпион'||
-    save&&(stat===1&&barbarian&&level>=2||stat>=3&&d.r.id==='gnome')
+    save&&(stat<=2&&c.id==='pugilist'&&level>=14||stat>=4&&d.r.id==='kalashtar'||stat===1&&barbarian&&level>=2||stat>=3&&d.r.id==='gnome')
   const disadvantage=!!attack?.heavy||d.untrained&&stat>=0&&stat<=1||skill&&key==='Скрытность'&&d.noisy
   const mode=Number(advantage)-Number(disadvantage)
   const rolls=[roll(20)],notes=[]
@@ -770,10 +890,10 @@ export function d20Test(d,kind,key,roll=dice){
     rolls.push(roll(20))
     notes.push(mode>0?'Преимущество':'Помеха')
   }
-  if(d.r.id==='halfling'&&rolls.includes(1)){
+  if(['halfling','kithkin'].includes(d.r.id)&&rolls.includes(1)){
     const reroll=roll(20)
     rolls[rolls.indexOf(1)]=reroll
-    notes.push('Удача полурослика · 1 → '+reroll)
+    notes.push((d.r.id==='kithkin'?'Удача свояка':'Удача полурослика')+' · 1 → '+reroll)
   }
   let value=mode<0?Math.min(...rolls):Math.max(...rolls)
   if(skill&&c.id==='rogue'&&level>=7&&d.prof.trained.includes(key)&&value<10){
@@ -826,12 +946,14 @@ export function changeHitPoints(h,d,delta,critical=false){
 
 export function rest(h,d,long,recover=false){
   if(isDead(h,d))return
+  const peak=d.c.id==='pugilist'&&h.level===20
   if(long){
     h.spent=Object.fromEntries(d.resources.filter(r=>r.reset==='manual'&&h.spent[r.key]).map(r=>[r.key,h.spent[r.key]]))
     h.damage=h.temp=h.deathSuccesses=h.deathFails=0
-    h.exhaustion=Math.max(0,h.exhaustion-1)
+    h.exhaustion=peak?0:Math.max(0,h.exhaustion-1)
     return
   }
+  if(peak)changeHitPoints(h,d,40)
   if(recover&&d.resources.some(r=>r.key==='sorceryRecovery'&&r.left)){
     const points=d.resources.find(r=>r.name==='Очки чародейства')
     if(points&&points.left<points.max){

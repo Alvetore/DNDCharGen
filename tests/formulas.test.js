@@ -36,7 +36,7 @@ test('point buy, ability modifiers, background limit, ASI and level 20 features'
 })
 
 test('hit dice with fixed gains, Constitution, toughness and draconic resilience',()=>{
-  const dice={barbarian:12,fighter:10,paladin:10,ranger:10,wizard:6,sorcerer:6}
+  const dice={barbarian:12,fighter:10,paladin:10,ranger:10,pugilist:10,wizard:6,sorcerer:6}
   for(const c of classes)for(let l=1;l<=20;l++){
     const d=build(c.id,l),die=dice[c.id]??8
     assert.equal(d.hp,die+(l-1)*(die/2+1)+l*d.mods[2],c.id+' '+l)

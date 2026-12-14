@@ -20,11 +20,12 @@ test('offline references use sheet skill names and preserve unrelated magic term
 })
 
 test('all catalog cards have a local preview, full reading and correct source',()=>{
-  assert.equal(book.size,Object.keys(articles).length)
+  assert.deepEqual([...book.values()].filter(e=>!e.local).map(e=>e.key).sort(),Object.keys(articles).sort())
   for(const [key,e] of book){
     const html=article(key)
     assert.ok(e.brief&&e.full&&e.brief!==e.full,key)
-    if(html.includes('<details'))assert.match(html,/<details class="expanded" open><summary><span>Полное описание/)
+    if(e.local)assert.match(html,/<details class="expanded" open><summary><span>(Подробнее|Описание · SRD|Параметры и источник|Характеристики и действия)/,key)
+    else if(html.includes('<details'))assert.match(html,/<details class="expanded" open><summary><span>Полное описание/)
     else{
       assert.equal(e.category,'ammunition')
       for(const value of Object.values(e.fields))assert.ok(html.includes(value))
@@ -36,7 +37,7 @@ test('all catalog cards have a local preview, full reading and correct source',(
       assert.doesNotMatch(html,/next\.dnd\.su/)
     }else{
       assert.ok(html.includes('https://next.dnd.su/'+e.source),key)
-      assert.match(html,/Перевод — команда DnD\.su/)
+      assert.match(html,e.local?/Кузница · .*DnD\.su/:/Перевод — команда DnD\.su/)
       assert.doesNotMatch(e.source,/@/)
     }
   }

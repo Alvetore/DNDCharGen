@@ -1,10 +1,11 @@
 // Bump the revision when publishing changed app files.
 const prefix='forge24:'+self.registration.scope+':'
-const version=prefix+'2026-12-14.2'
+const version=prefix+'2026-12-14.3'
 const root=new URL(self.registration.scope)
 const files=[
   './','style.css','app.js','views.js','book.js','book-data.js','catalog.js',
   'rules.js','species.js','lss.js','lss-cards.js','portrait.js',
+  'dnd-atlas.js','dnd-glossary.js','dnd-options.js','dnd-reference.js','assets/portraits-expansion.webp',
   'pf2.js','pf2-data.js','pf2-options.js','pf2-training.js','pf2-views.js','pf2.css','assets/leshy.webp',
   'pf2-folk.js','pf2-feats.js','pf2-licenses.js',
   'pf2-spells.js','pf2-magic.js','pf2-magic-views.js',
