@@ -80,6 +80,13 @@
 .pfBagLine>.between{flex-wrap:wrap;gap:6px}
 .pfActiveBonus{color:#8edfc1}
 .pfProgression{min-width:0}
+.pfIncomplete .pfSpellChoice{border-color:var(--gold)}
+.pfReason{color:#ffb798;overflow-wrap:anywhere;line-height:1.4}
+.pfProgression .pfReason{display:block;margin:4px 2px}
+.pfProgression:has(.pfReason){grid-column:1/-1}
+.pfSpellList [data-state=blocked]>div{grid-column:1/-1}
+.pfSpellList [data-state=review] small{color:#e0c58f}
+.pfSpellFilters [data-advance-filter]{max-width:100%}
 .pfProgression:has(.field){grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:5px 8px;align-items:center}
 .pfProgression .field,.pfBagLine .field,.pfDamageChoice{margin:5px 0;font-size:12px}
 .pfProgression .field select,.pfBagLine .field select,.pfDamageChoice select{min-height:36px;font-size:14px;padding-block:5px}

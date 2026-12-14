@@ -1,7 +1,7 @@
 import {sheetCounters,sheetHero} from './pf2-sheet.js'
 import {spells,peoples,versatileHeritages,backgrounds,classes,kit,armor,inventory,abilities,flexible,traditions,saves} from './pf2-play.js'
 import {advancement,modifiers,rankNames} from './pf2-advance.js'
-import {benefits,archetypeRules} from './pf2-tables.js'
+import {benefits,archetypeRules,featRules} from './pf2-tables.js'
 import {damageNames,damageAdjustment,defenseNotes,senseLabels,talents as combatFeats} from './pf2-effects.js'
 import {wearable,itemBonuses,limitInvested} from './pf2-wear.js'
 import {canChooseInstinct,animalAttacks} from './pf2-combat.js'
@@ -219,45 +219,80 @@ function classPaths(h,d){
   }
   return fields+`<p class="muted">Уникальные эффекты, дополнительные выборы и особые требования сверяйте по ссылкам. Их можно записать в заметки.</p>`
 }
+function studyField({id,key,list,label,feat,lore,path}){
+  if(lore)return `<label class="field"><span>${label}</span><input data-key="study.${id}" maxlength="70" value="${esc(key.slice('Знание · '.length))}" placeholder="Например, Геральдика"></label>`
+  const values=feat?list.map(k=>[k,abilities[k][0]]).sort((a,b)=>a[1].localeCompare(b[1],'ru')):list
+  return select('study.'+id,label,key,[['',path?'Выберите специализацию':feat?'Выберите черту':'Выберите навык'],...values])+((feat||path)&&key?pfLink(key):'')
+}
 function laterFeats(h,d){
   if(h.level<2)return ''
-  return `<h3>Развитие и архетипы</h3><p class="muted">Посвящение занимает место черты класса. Для нового посвящения нужны ещё две черты этого архетипа. Варианты с признаком «Навык» ищите в ячейках навыков или общих черт.</p>
-    <div class="pfSpellGrid">${d.advanced.timeline.map(({level,label,id})=>{
-      const k=h.picks[id]
-      const study=d.advanced.training.filter(row=>row.slot===id).map(({id,key,list,label,feat})=>{
-        const values=feat?list.map(k=>[k,abilities[k][0]]).sort((a,b)=>a[1].localeCompare(b[1],'ru')):list
-        return select('study.'+id,label,key,[['',feat?'Выберите черту':'Выберите навык'],...values])+(feat&&key?pfLink(key):'')
-      }).join('')
-      return `<div class="pfProgression"><div class="pfSpellChoice"><button data-action="pfChooseAdvance" data-value="${id}">
-        <small>${level} ур. · ${level===2?'Вместо черты класса':label}</small>
-        <b>${k?esc(abilities[k][0]):level===2?'Выбрать посвящение':'Выбрать черту'}</b></button>${k?ib('read','book-open','Подробнее','pf/'+k):''}</div>${study}</div>`
-    }).join('')}</div>`
+  const {timeline,training,review,pending}=d.advanced
+  let filled=0
+  const slots=timeline.map(({level,label,id})=>{
+    const k=h.picks[id],second=level===2&&!k
+    const fields=training.filter(row=>row.slot===id)
+    const complete=(k||second&&h.secondFeat)&&!pending[id]&&fields.every(x=>x.key)
+    if(complete)filled++
+    const title=k?abilities[k][0]:second?'Заменить посвящением':'Выбрать черту'
+    return `<div class="pfProgression${complete?'':' pfIncomplete'}"><div class="pfSpellChoice"><button data-action="pfChooseAdvance" data-value="${id}">
+      <small>${level} ур. · ${second?esc(d.c.feats[h.secondFeat]?.[0]||'Черта класса'):label}${!complete&&fields.length?' · Уточните выбор':''}</small>
+      <b>${esc(title)}</b></button>${k?ib('read','book-open','Подробнее','pf/'+k):''}</div>
+      ${pending[id]?`<small class="pfReason">Снято · ${pfLink(pending[id],abilities[pending[id]][0])}. ${esc(review[id])}</small>`:''}
+      ${fields.map(studyField).join('')}</div>`
+  })
+  return `<div class="between"><h3>Развитие и архетипы</h3><b>${filled} / ${timeline.length}</b></div>
+    <p class="muted">Посвящение занимает место черты класса. Для нового посвящения обычно нужны ещё две черты этого архетипа. Черты с признаком «Навык» доступны в ячейках навыков или общих черт.</p>
+    <div class="pfSpellGrid">${slots.join('')}</div>`
+}
+function featStatus({k,reason}){
+  return reason?'blocked':featRules[k]?.manual||abilities[k][5]?'review':'ready'
 }
 export function advancePicker(h,d,id){
-  const ids=advancement(h,d.c,d.learned,d.folk,id).sort((a,b)=>abilities[b][1]-abilities[a][1]||abilities[a][0].localeCompare(abilities[b][0],'ru'))
-  return `<input type="search" class="pfSpellSearch" data-search="pfAdvance" placeholder="Название, архетип, требование" aria-label="Поиск черты">
-    <small role="status" id="advanceCount">Вариантов · ${ids.length}</small>
-    ${h.picks[id]?button('pfAdvance','Снять выбор','','small',id+'.'):''}
-    <p class="muted">Проверены уровень, простые требования к характеристикам, навыкам и предыдущим чертам. Особые условия и доступ проверьте с ведущим.</p>
-    <div class="pfSpellList">${ids.map(k=>{
-      const [name,n,kind,tag,req,rare]=abilities[k]
+  const slot=d.advanced.timeline.find(s=>s.id===id)
+  if(!slot)return ''
+  const rows=advancement(h,d.c,d.learned,d.folk,id,true)
+  const counts={ready:0,review:0,blocked:0}
+  for(const row of rows)counts[featStatus(row)]++
+  const available=counts.ready+counts.review
+  const priority=row=>row.reason?(abilities[row.k][1]>slot.level?2:1):0
+  rows.sort((a,b)=>priority(a)-priority(b)||(priority(a)===2?1:-1)*(abilities[a.k][1]-abilities[b.k][1])||abilities[a.k][0].localeCompare(abilities[b.k][0],'ru'))
+  return `<input type="search" class="pfSpellSearch" data-search="pfAdvance" placeholder="Поиск по всем чертам и требованиям" aria-label="Поиск черты">
+    <div class="pfSpellFilters"><select data-advance-filter aria-label="Доступность черты">
+      <option value="auto">Можно выбрать · ${available}</option><option value="ready">Без уточнений · ${counts.ready}</option>
+      <option value="review">Уточнить у ведущего · ${counts.review}</option><option value="blocked">Недоступные · ${counts.blocked}</option>
+      <option value="all">Все · ${rows.length}</option></select>
+      <small role="status" id="advanceCount">Показано · ${available}</small>
+      ${h.picks[id]||h.pendingFeats[id]?button('pfAdvance',h.picks[id]?'Снять выбор':'Убрать пометку','','small',id+'.'):''}</div>
+    <small>${slot.level} ур. · ${slot.level===2?'Посвящение':slot.label}. Учитываются навыки и черты на этом уровне.</small>
+    <div class="pfSpellList">${rows.map(row=>{
+      const {k,reason}=row
+      const [name,n,kind,tag,,rare]=abilities[k]
       const e=pfGuide.book.get('pf/'+k)
       const rule=archetypeRules[k]
       const path=rule?.paths?.map(key=>abilities[key][0]).join(' / ')||tag
-      const hints=[n+' ур.',kind,kind==='Архетип'&&path,rule?.skill&&'Навык',rare&&'Ограниченный доступ',req.some(x=>!x.length)&&'Проверить вручную',e.fields['Требования']].filter(Boolean)
-      return `<div data-advance="${k}"><div>${pfLink(k,name)}<small>${esc(hints.join(' · '))}</small></div>
-        ${button('pfAdvance',k===h.picks[id]?'Выбрано':'Выбрать','','small',id+'.'+k)}</div>`
-    }).join('')}</div>`
+      const hints=[n+' ур.',kind,kind==='Архетип'&&path,rule?.skill&&'Навык',rare&&'Ограниченный доступ',featRules[k]?.manual&&'Уточните условия у ведущего',(!reason||n>slot.level||featRules[k]?.manual)&&e.fields['Требования']].filter(Boolean)
+      return `<div data-advance="${k}" data-state="${featStatus(row)}"${reason?' hidden':''}><div>${pfLink(k,name)}<small>${esc(hints.join(' · '))}</small></div>
+        ${reason?`<p class="pfReason">${esc(reason)}</p>`:button('pfAdvance',k===h.picks[id]?'Выбрано':'Выбрать','','small',id+'.'+k)}</div>`
+    }).join('')}</div>
+    <p id="advanceEmpty"${available?' hidden':''}>Подходящих черт нет. Измените фильтр или запрос.</p>`
 }
 export function filterAdvances(input){
-  const terms=fold(input.value).split(/\s+/)
+  const terms=fold(input.value).split(/\s+/).filter(Boolean)
+  const root=input.parentElement,filter=root.querySelector('[data-advance-filter]')
+  if(terms.length&&filter.value==='auto'&&!filter.dataset.custom)filter.value='all'
+  if(!terms.length&&filter.value==='all'&&!filter.dataset.custom)filter.value='auto'
+  const mode=filter.value
   let count=0
-  for(const row of input.parentElement.querySelectorAll('[data-advance]')){
-    const name=fold(row.textContent+' '+pfGuide.book.get('pf/'+row.dataset.advance).en)
-    row.hidden=!terms.every(t=>name.includes(t))
+  for(const row of root.querySelectorAll('[data-advance]')){
+    const state=row.dataset.state
+    const match=mode==='all'||(mode==='auto'?state!=='blocked':mode===state)
+    if(match&&terms.length)row.dataset.searchText??=fold(row.textContent+' '+pfGuide.book.get('pf/'+row.dataset.advance).en)
+    row.hidden=!match||!terms.every(t=>row.dataset.searchText.includes(t))
     if(!row.hidden)count++
   }
-  input.parentElement.querySelector('#advanceCount').textContent='Найдено · '+count
+  root.querySelector('#advanceEmpty').hidden=count>0
+  root.querySelector('#advanceCount').textContent='Показано · '+count
+  root.querySelector('.pfSpellList').scrollTop=0
 }
 function profession(h,d){
   return `<div class="between"><h2>Класс</h2>${level(h)}</div>
@@ -308,12 +343,16 @@ function training(h,d){
     <div class="row wrapRow pfLinks">${d.learned.trained.filter(k=>!h.trained.includes(k)).map(k=>pfLink(skillRef(k),k)).join('')}</div>
     <p>Дополнительные навыки с учётом Интеллекта и замен совпавших навыков · ${count}</p>
     ${grid(h.trained.map((v,i)=>`<div class="pfTrainingSlot">
-      ${select('trained.'+i,'Навык '+(i+1),v,[...available.filter(x=>x===v||!h.trained.includes(x)),['@lore','Своё Знание…']])}
+      ${select('trained.'+i,'Навык '+(i+1)+lateLabel(d,v),v,[...available.filter(x=>x===v||!h.trained.includes(x)),['@lore','Своё Знание…']])}
       ${ib('read','book-open','Правила · '+v,'pf/'+skillRef(v),'aria-haspopup="dialog"')}</div>`).join(''))}
     ${(rogue(h)||h.profession==='investigator')&&h.level>=2?select('expert','2-й уровень · Эксперт',h.expert,d.learned.experts):''}
-    ${h.skilled?select('skilled','Умелый · эксперт с 5-го уровня',h.skilled,h.trained):''}
+    ${h.skilled?select('skilled','Умелый · эксперт с 5-го уровня',h.skilled,h.trained.filter(k=>d.learned.first.trained.includes(k))):''}
     ${grid(d.advanced.steps.map(({level,choices,rank})=>select('increases.'+level,level+' ур. · '+(rank?rankNames[rank]:'Повышение'),h.increases[level]||'',[['','Выберите навык'],...choices])).join(''))}
     ${info('Языки',d.languages)}${textField(h,'languages','Дополнительные языки · '+d.extraLanguages,'Запишите выбранные языки')}`
+}
+function lateLabel(d,key){
+  const added=d.learned.late.find(([,skill])=>skill===key)
+  return added?' · с '+added[0]+' ур.':''
 }
 function feats(h,d){
   const all=d.c.feats
@@ -334,6 +373,7 @@ function feats(h,d){
     ${d.c.fixedFeat?feature(...all[h.classFeat].slice(0,2),h.classFeat):h.classFeat?cls('classFeat','1-й уровень · Черта класса',([k])=>d.initial.first.includes(k)):''}
     ${rogue(h)?skill('skillFeat','1-й уровень · Черта навыка'):''}
     ${h.level>=2?(h.picks.classFeat2?'':cls('secondFeat','2-й уровень · Черта класса',([k])=>d.initial.second.includes(k)&&k!==h.classFeat&&k!==h.bonusClass&&!d.c.grants.some(g=>g[0]===k)))+
+      (!h.picks.classFeat2&&d.initial.blocked.length?`<details class="pfBlocked"><summary>Недоступные черты класса · ${d.initial.blocked.length}</summary>${d.initial.blocked.map(([k,reason])=>feature(abilities[k][0],reason,k)).join('')}</details>`:'')+
       skill('secondSkill','2-й уровень · Черта навыка')+
       (rogue(h)?button('step','Выбрать навык эксперта','award','small',4):''):'<p>На 2-м уровне откроются ещё одна черта класса и черта навыка.</p>'}
     ${laterFeats(h,d)}`

@@ -118,7 +118,8 @@ export function classInfo(h){
   const traits=defaultPath?c.traits:[]
   const fixedTradition=traditions[['arcane','divine','occult','primal'].indexOf(paths[0]?.[5])]
   const magic=fixedTradition||(flexible.includes(h.profession)?h.tradition:c.magic)
-  return {...c,magic,fixedTradition,primary,chosen:paths,path,traits,grants,impulses,fixedFeat,keys,skills:trained,ranks,features,specialization}
+  const maestro=h.profession==='bard'&&(primary==='Maestro'||Object.values(h.study||{}).includes('maestro'))
+  return {...c,magic,fixedTradition,primary,maestro,chosen:paths,path,traits,grants,impulses,fixedFeat,keys,skills:trained,ranks,features,specialization}
 }
 
 export const kit={},armor={none:{...base.armor.none,category:'unarmored'}}

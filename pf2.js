@@ -8,7 +8,7 @@ import {benefits} from './pf2-tables.js'
 import {talents as combatFeats,equipmentRanks,hpBonus,passives,visionNames,finishMovement,damageAdjustment} from './pf2-effects.js'
 import {normalizeWorn,wornBonuses} from './pf2-wear.js'
 import {spells,folkFeats,peoples,versatileHeritages,backgrounds,classes,kit,armor,classInfo,saves as saveKeys,traditions,inventory,abilities} from './pf2-play.js'
-import {modifiers as rawModifiers,milestones,advancement,meetsRequirements} from './pf2-advance.js'
+import {modifiers as rawModifiers,milestones,advancement,requirementsAt,classGrants} from './pf2-advance.js'
 import {spellBonus,curseLimit,psiCost,psiDice,isTouch,spiritShield} from './pf2-spellcasting.js'
 import {normalizeMagic,editMagic,castReaction,magicDay,magicInfo,activeAnthem,canSpellstrike,canCast,spellCost,paySpell,refundSpell,readCast,validateFocusLog,castingFeats} from './pf2-magic.js'
 import {senses,skills,talents} from './pf2-data.js'
@@ -58,6 +58,7 @@ function setProfession(h,key){
   h.battle=battleState(key)
   h.paths={}
   h.picks={}
+  h.pendingFeats={}
   h.study={}
   h.quickBlockSpent=false
   h.profession=key
@@ -161,7 +162,7 @@ function normalizeFolk(h){
   h.folkSkill=choose(h.folkSkill,feat.training||[''])
   h.folkLore=choose(h.folkLore,feat.lore||[''])
 }
-const modifiers=h=>rawModifiers(h,folkStats(h)).map(Math.floor)
+const modifiers=(h,n=h.level)=>rawModifiers(h,folkStats(h),n).map(Math.floor)
 function training(h,intelligence,feat=featOf(h)){
   const bg=backgrounds[h.background],c=classInfo(h)
   const sources=[...bg.trained,...(h.originSkill?[h.originSkill]:[]),...(c.skills||[h.baseSkill])]
@@ -182,12 +183,25 @@ function training(h,intelligence,feat=featOf(h)){
   const count=Math.min(available.length,Math.max(1,c.trained+intelligence)+(h.heritage==='skilled'?1:0)+(feat?.extraSkills||0)+sources.length-locked.length)
   return {locked,available,count}
 }
-function progress(h,mods,locked,b,normalize=false){
-  return skillProgress(h,locked,b,heritageOf(h),mods,normalize)
+function progress(h,locked,b,normalize=false){
+  const first=modifiers(h,1)
+  const late=[]
+  const c=classes[h.profession]
+  let base=Math.max(1,c.trained+first[3])
+  for(const n of milestones){
+    if(n>h.level)break
+    const count=Math.max(1,c.trained+modifiers(h,n)[3])
+    if(count>base)late.push(n)
+    base=count
+  }
+  const start=Math.max(0,h.trained.length-late.length)
+  const learned=skillProgress(h,locked,b,heritageOf(h),first,normalize,h.trained.slice(0,start))
+  learned.late=late.map((n,i)=>[n,h.trained[start+i]])
+  return learned
 }
 export function skillOptions(h,level=h.level){
   const mods=modifiers(h)
-  const {slots}=progress(h,mods,training(h,mods[3]).locked,originInfo(h))
+  const {slots}=progress(h,training(h,mods[3]).locked,originInfo(h))
   return slots[level===1?'skillFeat':'secondSkill'].options
 }
 export function limit(h){
@@ -203,22 +217,32 @@ export function maxHP(h,con=modifiers(h)[2]){
   return folkHP(h)+hpBonus(h)+(classes[h.profession].hp+con+Number(!!tough(h)))*h.level
 }
 function initialFeats(h,c,learned){
-  const trained=Object.fromEntries(learned.trained.map(k=>[k,1]))
-  const mods=modifiers(h),taken=new Set([h.ancestryFeat,...learned.lines.map(x=>x[2]),...c.grants.map(x=>x[0])])
-  const first=[],second=[]
-  const expert=learned.expert?{...trained,[learned.expert]:2}:trained
+  const mods=modifiers(h,1)
+  const taken=new Set([h.ancestryFeat,h.bonusGeneral,...learned.first.feats,...classGrants(h,c,1)])
+  if(h.heritage==='versatile')taken.add(h.general)
+  const ranks=Object.fromEntries(learned.first.trained.map(k=>[k,1]))
+  const first=[],second=[],blocked=[]
   const allowed=k=>!c.impulses||!abilities[k]?.[3].includes('impulse')||c.impulses.elements.some(t=>abilities[k][3].includes(t))
+  const checkFirst=requirementsAt(h,c,1,taken,ranks,mods)
   for(const [k,f] of Object.entries(c.feats)){
-    if(!allowed(k)||taken.has(k)&&k!==c.fixedFeat)continue
-    if(!f[2]&&(!abilities[k]||meetsRequirements(k,taken,trained,mods)))first.push(k)
+    if(f[2]||!allowed(k)||taken.has(k)&&k!==c.fixedFeat)continue
+    if(!abilities[k]||!checkFirst(k))first.push(k)
   }
-  const main=c.fixedFeat||(first.includes(h.classFeat)?h.classFeat:first[0])
+  const levelOne=c.schedule.classFeat.includes(1)||h.profession==='wizard'&&c.primary==='School of Unified Magical Theory'
+  const main=c.fixedFeat||(levelOne?choose(h.classFeat,first):'')
   if(main)taken.add(main)
+  if(h.ancestryFeat==='feat4478')taken.add(choose(h.bonusClass,first.filter(k=>k!==main)))
+  for(const key of [...learned.lines.map(x=>x[2]),...classGrants(h,c,2)])taken.add(key)
+  for(const key of learned.trained)ranks[key]=1
+  if(learned.expert)ranks[learned.expert]=2
+  const checkSecond=requirementsAt(h,c,2,taken,ranks,mods)
   for(const k of Object.keys(c.feats)){
-    if(!allowed(k))continue
-    if(!abilities[k]||meetsRequirements(k,taken,expert,mods))second.push(k)
+    if(!allowed(k)||taken.has(k)||abilities[k]?.[1]>2)continue
+    const reason=abilities[k]&&checkSecond(k)
+    if(reason)blocked.push([k,reason])
+    else second.push(k)
   }
-  return {first,second}
+  return {first,second,blocked,levelOne}
 }
 export function normalizePF(h){
   h.heritage=pick(heritageOptions(h.ancestry),h.heritage)
@@ -242,7 +266,7 @@ export function normalizePF(h){
   h.baseSkill=choose(h.baseSkill,['Атлетика','Акробатика'])
   h.advances=Object.fromEntries(milestones.filter(n=>h.level>=n).map(n=>[n,unique(Array.isArray(h.advances?.[n])?h.advances[n].slice(0,6):[h.key,...h.free],4,stats)]))
   normalizeFolk(h)
-  const mods=modifiers(h),general=generalOptions(h,mods,heritageOf(h))
+  const mods=modifiers(h),general=generalOptions(h,modifiers(h,1),heritageOf(h))
   h.general=pick(general,h.general)
   h.bonusGeneral=h.ancestryFeat==='feat4476'?choose(h.bonusGeneral,Object.keys(general).filter(k=>h.heritage!=='versatile'||k!==h.general)):''
   const {locked,count,available}=training(h,mods[3])
@@ -250,16 +274,16 @@ export function normalizePF(h){
   const required=featOf(h).skill
   if(required&&h.trained.includes(required)&&!locked.includes(required)&&h.trained.indexOf(required)>=count)h.trained.unshift(required)
   h.trained=unique(h.trained,count,available)
-  const learned=progress(h,mods,locked,originInfo(h),true)
-  h.skilled=h.heritage==='skilled'?choose(h.skilled,h.trained)||'':''
-  const {first:firstFeats,second:secondFeats}=initialFeats(h,c,learned)
-  const levelOne=c.schedule.classFeat.includes(1)||h.profession==='wizard'&&c.primary==='School of Unified Magical Theory'
+  const learned=progress(h,locked,originInfo(h),true)
+  h.skilled=h.heritage==='skilled'?choose(h.skilled,h.trained.filter(k=>learned.first.trained.includes(k)))||'':''
+  const {first:firstFeats,second:secondFeats,levelOne}=initialFeats(h,c,learned)
   h.classFeat=c.fixedFeat||(levelOne?choose(h.classFeat,firstFeats)||'':'')
   h.bonusClass=h.ancestryFeat==='feat4478'?choose(h.bonusClass,firstFeats.filter(k=>k!==h.classFeat))||'':''
   h.secondFeat=choose(h.secondFeat,secondFeats.filter(k=>k!==h.classFeat&&k!==h.bonusClass&&!c.grants.some(g=>g[0]===k)))||''
   const advanced=advancement(h,c,learned,r)
   h.increases=advanced.increases
   h.picks=advanced.picks
+  h.pendingFeats=advanced.pending
   h.study=advanced.study
   normalizePartners(h,c,h.partners)
   if(disciplines.includes(h.profession))normalizeDiscipline(h,c,castingFeats(h))
@@ -314,7 +338,7 @@ export function readPF(input){
   }
   for(const key of ['folk','origin','free','trained'])if(Array.isArray(input[key]))h[key]=input[key].slice(0,20)
   if(Array.isArray(input.refs))h.refs=[...new Set(input.refs.slice(0,100).filter(k=>typeof k==='string'&&k.length<140&&/^pf\/[\p{L}\d /_-]+$/u.test(k)))]
-  for(const key of ['advances','paths','increases','picks','itemChoices','study'])h[key]=input[key]||{}
+  for(const key of ['advances','paths','increases','picks','pendingFeats','itemChoices','study'])h[key]=input[key]||{}
   for(const key of ['potency','striking','defense','resilient'])h[key]=input[key]
   for(const [key,n] of Object.entries(input.bag||{}).slice(0,200)){
     if(Object.hasOwn(inventory,key)&&Number.isSafeInteger(n)&&n>0)h.bag[key]=int(n,1,999)
@@ -395,7 +419,7 @@ export function editPF(h,key,value){
   if(['folk','origin','free','trained'].includes(field)&&/^\d{1,2}$/.test(slot)&&Number(slot)<h[field].length)h[field][Number(slot)]=value
   else if(['special','variant','heighten','signature','spiritHeight'].includes(field))editMagic(h,field,slot,value)
   else if(field==='itemChoices'&&h.bag[slot]&&benefits[slot]?.choice)h.itemChoices[slot]=value
-  else if(field==='study'&&/^classFeat\d{1,2}_(?:\d|feat)$/.test(slot))h.study[slot]=value
+  else if(field==='study'&&/^(?:class|skill|general|ancestry)Feat\d{1,2}_(?:\d|feat|focus|path|extra)$/.test(slot))h.study[slot]=value
   else if(field==='tactic')editTactic(h,slot,value)
   else if(field==='discipline'&&disciplines.includes(h.profession))selectDiscipline(h,classInfo(h),slot,Number(index),value)
   else if(field==='evolution'&&h.profession==='summoner'&&!h.log.length)h.evolution=value
@@ -410,7 +434,10 @@ export function editPF(h,key,value){
       h.log=[]
       h.reaction=true
     }
-    if(field==='picks'&&h.picks[slot]!==value)for(const id of Object.keys(h.study))if(id.startsWith(slot+'_'))delete h.study[id]
+    if(field==='picks'){
+      delete h.pendingFeats[slot]
+      if(h.picks[slot]!==value)for(const id of Object.keys(h.study))if(id.startsWith(slot+'_'))delete h.study[id]
+    }
     h[field][slot]=value
   }
   else if(['skilled','perfection','secondPath','lastPath','weaponGroup','potency','striking','defense','resilient','tradition'].includes(field)){
@@ -426,7 +453,10 @@ export function editPF(h,key,value){
   else if(['acumen','originSkill','originLore','craft','skillFocus','secondFocus','size','adaptation','heritageSkill','bonusGeneral','bonusClass','elfHeritage','featChoice','folkSkill','folkLore','kit','armor','baseSkill','ancestryFeat','heritage','classFeat','skillFeat','expert','general','secondFeat','secondSkill','key','level'].includes(field)){
     if(field==='level'&&(!Number.isInteger(value)||value<1||value>20))return
     if(field==='level'&&h.level!==value){expireWood(h);h.log=[];h.reaction=true}
-    if(field==='secondFeat')delete h.picks.classFeat2
+    if(field==='secondFeat'){
+      delete h.picks.classFeat2
+      delete h.pendingFeats.classFeat2
+    }
     if(field==='skillFeat'&&value!==h.skillFeat)h.skillFocus=''
     if(field==='secondSkill'&&value!==h.secondSkill)h.secondFocus=''
     h[field]=value
@@ -463,8 +493,8 @@ export function calculatePF(h){
   const r=peoples[h.ancestry],b=originInfo(h),c=classInfo(h)
   const mods=modifiers(h),[str,dex,con,intel,wis]=mods
   const trainingInfo=training(h,intel)
-  const {has,assured,...learned}=progress(h,mods,trainingInfo.locked,b)
-  const general=generalOptions(h,mods,heritageOf(h))
+  const {has,...learned}=progress(h,trainingInfo.locked,b)
+  const general=generalOptions(h,modifiers(h,1),heritageOf(h))
   const heritage=heritageOf(h),{feats,blocked}=featOptions(h),feat=feats[h.ancestryFeat],elf=elfOf(h)
   const advanced=advancement(h,c,learned,folkStats(h))
   const protection=armorRanks(h,c)
@@ -494,7 +524,7 @@ export function calculatePF(h){
   const speed=move.speed?Math.max(5,move.speed+5*speedBonus+statusSpeed+(equipment['land-speed']||0)-slow-penaltySpeed):0
   finishMovement(passive,move,speed)
   const penalty=str<a.str?(a.penalty??(a.medium?2:1)):0
-  const entries=[...Object.entries(skills),...learned.trained.filter(k=>!Object.hasOwn(skills,k)).map(k=>[k,3])]
+  const entries=[...Object.entries(skills),...Object.keys(advanced.ranks).filter(k=>!Object.hasOwn(skills,k)).map(k=>[k,3])]
   for(const [key,rank] of classLore(h)){
     if(!entries.some(t=>t[0]===key))entries.push([key,3])
     advanced.ranks[key]=Math.max(rank,advanced.ranks[key]||0)
@@ -505,7 +535,7 @@ export function calculatePF(h){
     const prof=rank?proficiency(rank,h.level):improvise
     const armorPenalty=attr>1?0:key==='Скрытность'&&has(6461)?Math.max(0,penalty-1):penalty
     const bonus=mods[attr]+Number(!rank&&h.ancestry==='samsaran')+prof-(attr===1?dexPenalty:attr>=3?mental:h.fear)-armorPenalty+(equipment[key]||0)
-    return {key,rank,attr,bonus,assurance:assured(key)?10+prof:null}
+    return {key,rank,attr,bonus,assurance:advanced.assured.includes(key)?10+prof:null}
   })
   const hp=maxHP(h,con)
   const attacks=h.log.reduce((n,m)=>n+(m.id==='partner'?m.attacks:m.id==='cast'?(m.spellstrike?2:Number(!!spells[m.key].attack)):moves[m.id].attacks||0),0)

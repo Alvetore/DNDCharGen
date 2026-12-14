@@ -1139,6 +1139,10 @@ document.addEventListener('change',e=>{
     return
   }
   if(el.hasAttribute('data-spell-filter'))return filterSpells(modal.querySelector('[data-search="pfSpells"]'))
+  if(el.hasAttribute('data-advance-filter')){
+    el.dataset.custom='1'
+    return pfView.filterAdvances(modal.querySelector('[data-search="pfAdvance"]'))
+  }
   if(el.dataset.actor!==undefined){
     const row=encounter.rows[Number(el.dataset.actor)],k=el.dataset.stat
     if(!row||!['hp','init'].includes(k))return
@@ -1169,6 +1173,17 @@ document.addEventListener('change',e=>{
   if(el.dataset.refFilter)return updateGuide()
   if(!el.dataset.key||el.closest('#mapping'))return
   const key=el.dataset.key
+  if(isPF(h)&&key.startsWith('study.')&&el.tagName==='INPUT'){
+    const current=h.study[key.slice(6)],value=loreChoice(el.value)
+    const duplicate=value&&d.checks.some(t=>t.key!==current&&t.key.toLowerCase()===value.toLowerCase())
+    if(el.value.trim()&&(!value||duplicate)){
+      el.value=current?.slice('Знание · '.length)||''
+      el.setCustomValidity(duplicate?'Эта область уже изучена.':'Укажите название области без угловых скобок.')
+      el.reportValidity()
+      el.addEventListener('input',()=>el.setCustomValidity(''),{once:true})
+      return
+    }
+  }
   if(isPF(h)&&key.startsWith('trained.')&&el.value==='@lore'){
     const i=Number(key.split('.')[1])
     el.value=h.trained[i]

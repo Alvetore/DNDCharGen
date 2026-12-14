@@ -89,8 +89,8 @@ function choices(known,taken,mods,level,expert){
 }
 
 // Resolve in acquisition order. A later slot cannot qualify an earlier one.
-export function skillProgress(h,locked,b,heritage,mods,normalize=false){
-  const trained=[...locked,...h.trained,...grantedLore(h,heritage)]
+export function skillProgress(h,locked,b,heritage,mods,normalize=false,initialSkills=h.trained){
+  const trained=[...locked,...initialSkills,...grantedLore(h,heritage)]
   const taken=new Set(b.lines.map(([name])=>name))
   const lines=[...b.lines]
   if(heritage.feat&&!taken.has(heritage.feat)){
@@ -127,6 +127,7 @@ export function skillProgress(h,locked,b,heritage,mods,normalize=false){
   }
   const rogue=h.profession==='rogue'
   slot('skillFeat','skillFocus',1,'',rogue)
+  const first={trained:[...trained],feats:lines.map(row=>row[2])}
   const experts=[...trained]
   const selected=choose(h.expert,experts)
   if(normalize)h.expert=selected
@@ -135,5 +136,5 @@ export function skillProgress(h,locked,b,heritage,mods,normalize=false){
   const has=id=>taken.has(talents[id].name)
   const budget=15+2*Number(b.feats.includes(5123)||rogue&&h.skillFeat===talents[5123].name)
   const languages=2*lines.filter(line=>line[2]===talents[5181].key).length
-  return {trained,experts,expert,slots,lines,has,budget,languages,assured:key=>taken.has(assurance(key))}
+  return {trained,experts,expert,slots,lines,first,has,budget,languages}
 }

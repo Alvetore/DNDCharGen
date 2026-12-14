@@ -151,7 +151,7 @@ export function spellEditor(h,d){
       `${grid('known','Заговоры')}${grid('book','Заклинания')}
       <p>Заклинания репертуара расходуют общие ячейки. Меняйте репертуар при создании, повышении уровня или переобучении.</p>`}
     <h3>Особая магия</h3>
-    <div class="row wrapRow pfLinks">${d.magic.rows.filter(r=>['composition','focus','link','hex','grave','apparition'].includes(r.source)).map(r=>name(r.key)).join('')}${d.c.primary==='Maestro'?name('spell1769'):''}</div>`
+    <div class="row wrapRow pfLinks">${d.magic.rows.filter(r=>['composition','focus','link','hex','grave','apparition'].includes(r.source)).map(r=>name(r.key)).join('')}${d.c.maestro?name('spell1769'):''}</div>`
 }
 export function spellPicker(h,value){
   const [field,n]=value.split('.')
@@ -246,7 +246,7 @@ export function magicSheet(h,d,paper,{last,assist,counters}={}){
     const rankPicker=r.levels?.length>1&&!paper?select((spirit?'spiritHeight.':'heighten.')+r.field,'Ранг ячейки',r.rank,r.levels.map(n=>[n,n+' · '+ranks.filter((rank,i)=>rank===n&&!spent[i]).length+' своб.']),true):''
     if(assist&&canSpellstrike(h,d,r,2))buttons+=action(2,'◆◆ Зачарованный удар','strike')
     if(assist&&!r.exhausted&&r.key==='spell1565')buttons+=action(1,'Вблизи','melee')
-    if(assist&&r.source==='composition'&&d.c.primary==='Maestro')buttons+=action(1,'Продлить','linger')
+    if(assist&&r.source==='composition'&&d.c.maestro)buttons+=action(1,'Продлить','linger')
     const meta=[r.source==='prepared'&&schoolSlot(h.magic,'prepared',r.slot)&&'Школа',r.levels&&'Коронное',r.rank+' ранг',details(r.key),free&&time,
       free&&r.source==='prepared'&&r.exhausted&&'Потрачено',
       !free&&r.key==='shield'&&h.magic.shieldCooldown&&'Недоступно ещё '+h.magic.shieldCooldown+' раунд.'].filter(Boolean)
@@ -271,7 +271,7 @@ export function magicSheet(h,d,paper,{last,assist,counters}={}){
     ${paper?'':free?'<p class="muted">Название открывает правила. Броски не расходуют ячейки.</p>':controls+`<p class="muted">Название открывает правила. ◆ тратит действия. Заклинания за минуты доступны вне хода при пустом журнале.</p>`}
     ${!paper&&last?`<ol class="pfLog" role="status">${last}</ol>`:''}
     ${rows}
-    ${!assist||h.profession!=='wizard'&&d.c.primary!=='Maestro'?'':m.wizard?info('Магическая связь',h.magic.bondUsed?'Использована':'Раз за день повторите потраченное заклинание со связанным предметом.'):
+    ${!assist||h.profession!=='wizard'&&!d.c.maestro?'':m.wizard?info('Магическая связь',h.magic.bondUsed?'Использована':'Раз за день повторите потраченное заклинание со связанным предметом.'):
       `<p>${name('spell1769')} · «Продлить» проверяет Исполнение против СЛ ${h.dc} и тратит очко только при успехе.</p>`}
     ${!assist?'':`<div class="row wrapRow pfRest">${button('pfRefocus','Перерыв · 10 мин','','small','',h.dead||h.dying||h.log.length||!(h.magic.focusUsed||h.magic.shieldCooldown||h.battle.curse)?'disabled':'')}
       ${button('pfDay','Новый день','','small')}</div>

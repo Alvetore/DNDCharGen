@@ -272,7 +272,7 @@ const choices=(h,slot)=>{
 }
 test('shared paths resolve to real dedications and skill slots unlock later dedications',()=>{
   const rules=Object.values(archetypeRules)
-  assert.equal(rules.filter(x=>x.paths).length,24)
+  assert.equal(rules.filter(x=>x.paths).length,33)
   assert.equal(rules.filter(x=>x.skill).length,107)
   for(const rule of rules)for(const path of rule.paths||[])assert.equal(abilities[path][2],'Посвящение')
   const h=build('champion')

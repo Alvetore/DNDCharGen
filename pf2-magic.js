@@ -46,7 +46,7 @@ export function schoolSlot(m,field,i){
   return r<10&&i>=ranks.lastIndexOf(r)-Number(field==='book'&&r===1)
 }
 function specialSpells(h,extra=classSpells(h)){
-  const {primary:path,chosen}=classInfo(h)
+  const {primary:path,chosen,maestro}=classInfo(h)
   if(path==='Cloistered Cleric')return ['spell1836']
   if(path==='Storm Order')return ['spell1860']
   if(path==='School of Unified Magical Theory')return ['spell1906']
@@ -59,7 +59,7 @@ function specialSpells(h,extra=classSpells(h)){
   if(h.profession==='summoner')return ['db/HStu2Yhw3iQER9tY',...(feats.includes('db/DxcjEcxTbjlOA2C0')?['db/TYbCj4dgXDOZou9k']:[]),
     'db/lV8FkHZtzZu7Cy6j',...(feats.includes('db/YYTZFBT2WZMU14om')?['db/lOZhcvtej10TqlQm']:[])]
   if(h.profession!=='bard')return [...new Set([...chosen.flatMap(x=>x[7]),extra.special].filter(Boolean))]
-  return ['spell1763',...(path==='Maestro'?['spell1769']:[]),'spell1762',...(feats.includes('hymn')?['spell1768']:[]),...(feats.includes('overture')?['spell1779']:[])]
+  return ['spell1763',...(maestro?['spell1769']:[]),'spell1762',...(feats.includes('hymn')?['spell1768']:[]),...(feats.includes('overture')?['spell1779']:[])]
 }
 const maxFocus=(h,extra)=>h.profession==='psychic'?2+Number(h.level>=5):Math.min(3,specialSpells(h,extra).filter(k=>spells[k].rank).length)
 const fontMax=h=>4+Number(h.level>=5)+Number(h.level>=15)
@@ -313,7 +313,7 @@ export function canCast(h,d,row,cost,linger=false,amp=false){
   if(row.key==='shield'&&h.magic.shieldCooldown)return false
   const actions=amp?psiCost(row.key):spellCost(s,cost)
   if(actions===null||actions>d.left)return false
-  if(linger&&(d.c.primary!=='Maestro'||!d.magic.focus||!['spell1763','spell1779'].includes(row.key)))return false
+  if(linger&&(!d.c.maestro||!d.magic.focus||!['spell1763','spell1779'].includes(row.key)))return false
   if((amp?psiReaction(row.key):s.time==='Реакция')&&(!h.reaction||h.log.some(castReaction)))return false
   if(s.composition&&h.log.some(a=>a.id==='cast'&&spells[a.key].composition))return false
   if(row.key==='spell1906'&&h.kit!=='dagger')return false

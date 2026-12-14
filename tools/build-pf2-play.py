@@ -2,6 +2,7 @@
 import hashlib, json, re, subprocess, tarfile, zipfile
 from pathlib import Path
 from pf2_effects import benefits, archetype_rules
+from pf2_requirements import feat_rules
 
 def checked(name, sha):
     path = Path('.work/pfsource') / name
@@ -72,6 +73,7 @@ def grantedSkills(s):
     return out
 
 results={k:{} for k in 'jobs paths peoples heritages origins abilities magic weapons armor inventory wear pathMagic curses healing benefits archetypeRules'.split()}
+feat_sources={}
 groups='barbarian-instinct witch-patron sorcerer-bloodline wizard-arcane-school wizard-arcane-thesis rogue-racket bard-muse cleric-doctrine druid-order magus-hybrid-study summoner-eidolon kineticist-kinetic-gate swashbuckler-style ranger-hunters-edge oracle-mystery psychic-conscious-mind psychic-subconscious-mind alchemist-research-field champion-cause animistic-practice inventor-innovation investigator-methodology gunslinger-way necromancer-grim-fascination thaumaturge-implement exemplar-ikon animist-apparition'.split()
 for p,en,key,name,t,group,fields,jobs,audience,archetype,level in rows:
     if p not in packs.values():continue
@@ -164,6 +166,7 @@ for p,en,key,name,t,group,fields,jobs,audience,archetype,level in rows:
         results['origins'][key]=dict(name=name,ref=key,options=boosts[0] if boosts else list(range(6)),
             trained=trained(s),choice=skillChoices(s),lore=lore.split(' / ') if lore else [],grants=grants,rare=tr['rarity']!='common',boosts=len(boosts) or 2)
     if t in [8,12] and group not in ('Особая','Мифическая'):
+        feat_sources[key]=s
         if t==12 and (binding:=archetype_rules(en,s,archetype,lambda label:get(p,label))):
             results['archetypeRules'][key]=binding
         if (group=='Класс' or t==12) and (bonus:=benefits(en,s,skills)):results['benefits'][key]=bonus
@@ -227,6 +230,7 @@ for p,en,key,name,t,group,fields,jobs,audience,archetype,level in rows:
             results['weapons'][key]=dict(**item,die=int(die[1:]),range=s.get('range'),traits=tr['value'],reload=s.get('reload',{}).get('value'))
         elif s['category'] in ['light','medium','heavy']:
             results['armor'][key]=dict(**item,bonus=s['acBonus'],cap=s['dexCap'],str=s.get('strength') or 0,penalty=-s['checkPenalty'],slow=-s['speedPenalty'])
+results['featRules']=feat_rules(results,refs,feat_sources,skills)
 print({k:len(v) for k,v in results.items()},len(translated))
 for name,values in [('pf2-tables',results),('pf2-aliases',dict(translated=translated))]:
     with Path(name+'.js').open('w',encoding='utf8',newline='\n') as f:
