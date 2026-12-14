@@ -325,6 +325,28 @@ for(const [key,name] of Object.entries(lore))checks[key+' lore']='Знание �
 const terms=new RegExp('\\b('+Object.keys(checks).sort((a,b)=>b.length-a.length).join('|')+')\\b','gi')
 const localCheck=text=>text.replace(terms,k=>checks[k.toLowerCase()]).replaceAll('; ',', ').replaceAll(', или ',' или ')
 const costs={
+  'Confound the Eye and Confuse the Mind':'Костюмы, реквизит, реагенты и ткань · 10 зм × уровень цели',
+  'Resolute Obliteration':'Драгоценные металлы для круга · 10 зм × ранг ритуала',
+  'Sweep and Soap':'Фрукты, орехи и напитки на 5 зм',
+  'Festive Finery':'Кристаллы, украшения, еда и напитки на 15 зм',
+  'Glance of the Divine':'От каждого заклинателя — подношение большой личной ценности',
+  'Release the Ego to Restore the Soul':'Благовония и духи · 20 зм × ранг ритуала',
+  'Still Life Storage':'Подготовленный холст и краски · 10 зм × наибольший уровень цели',
+  'Beckon the Blasphemous Brethren':'Редкие благовония и подношения на 20 зм',
+  'Rolling Boulders':'Драгоценный камень за 50 зм',
+  'Sculpt Appearance':'Редкая глина и пигменты · 20 зм × ранг ритуала',
+  'Divine Keystone':'Святая вода, серебряный порошок и очищенный мел на 200 зм',
+  'Unsealing of Secrets':'Качественные чернила, перья и бумага на 150 зм',
+  'Fey Sidekick':'Редкости и дары · 2 × ранг ритуала × уровень цели',
+  "Loyalty's Ward":'Талисманы, начертанные редкими чернилами, на 500 зм',
+  'Peer Into the Past':'Предметы с места событий · 50 зм × ранг ритуала × уровень основного заклинателя',
+  'Curse of True Form':'Частица тела цели, травы Первого мира на 50 зм × уровень цели и сердце существа нужного вида',
+  'Faerie Circle Hop':'Диковинки и сладости на 500 зм',
+  'Uncouple Memory':'Хирургические принадлежности на 400 зм',
+  'Cloudborne Haven':'Кварцевая копия замкового камня здания за 4 500 зм',
+  'Create Faerie Circle':'Музыкальные инструменты, редкие грибы и диковинки на 1 000 зм',
+  'Haven in the Ether':'Стройматериалы на 25 000 зм',
+  'Separation':'Защитные эмблемы на 5 000 зм',
   'Animate Object':'Редкие масла по таблице создания существ','Create Undead':'Чёрный оникс по таблице создания существ',
   'Awaken Animal':'Травы на 1/5 стоимости по таблице создания существ',
   'Rune Trap':'Пигменты и масла · 5 зм × ранг вложенного заклинания',
@@ -369,7 +391,7 @@ export function describeMagic(e){
       delete f['Усиление на рангах']
     }
     if(spells[e.en])e.brief=spells[e.en]
-    else if(e.indexCard){
+    else if(e.indexCard&&!e.playerNote){
       const short=[f['Кости'],f['Цель'],f['Область'],f['Спасбросок'],f['Признаки']].filter(Boolean)
       if(short.length)e.brief=short.join(' · ')
     }

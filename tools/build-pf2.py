@@ -11,6 +11,7 @@ import re
 import subprocess
 import tarfile
 import zipfile
+import pf2_player as player
 
 root = Path('.work/pfsource')
 def checked(name, digest):
@@ -135,6 +136,7 @@ for p in sorted(data):
         if t==4:name={'Faun':'Фавн','Gremlin':'Гремлин','Nymph':'Нимфа'}.get(en,name)
         if key in seen:key+='-'+p
         assert key not in seen and re.fullmatch(r'[\w/-]+',key),key
+        if key in player.notes:name=player.notes[key][1]
         seen.add(key)
         ids[path]=key
         labels_by_id[key]=name
@@ -270,11 +272,17 @@ def prepare(p,path,t,a,x):
         req=[]
         for i,v in enumerate(val(s,'prerequisites') or []):
             text=v.get('value','')
+            label=''
             for pack in ['feats-srd','classfeatures']:
-                connect(lookup.get((pack,text)))
+                target=lookup.get((pack,text))
+                connect(target)
+                if target:label=labels_by_id[target]
             translated=x.get('prerequisites') or {}
             item=translated.get(str(i),{}) if isinstance(translated,dict) else {}
-            req.append(clean(value(item)) or text)
+            localized=clean(value(item))
+            if key in player.notes and not re.search('[а-яё]',localized,re.I):
+                localized=label or player.prerequisite(text,skills,ranks)
+            req.append(localized or text)
         field('Требования',join(req,' · '))
         if jobs:field('Класс',join(jobs))
         if t==12:field('Архетип',extra['archetype'])
@@ -310,7 +318,8 @@ def prepare(p,path,t,a,x):
         add_skills(sk['value'])
         field('Обучение',join(map(term,sk['value'])))
         lore=x.get('lore') or {}
-        field('Знание',join((clean(lore.get(str(i))) if isinstance(lore,dict) else '') or n for i,n in enumerate(sk.get('lore',[]))))
+        lore_names=[(clean(lore.get(str(i))) if isinstance(lore,dict) else '') or n for i,n in enumerate(sk.get('lore',[]))]
+        field('Знание',join(player.lores.get(n,n) for n in lore_names))
         grant('Черты',[uuid(v.get('uuid','')) for v in s.get('items',{}).values()])
         detail=join([group,boosts(s)],' · ')
     elif t==7:
@@ -354,6 +363,8 @@ def prepare(p,path,t,a,x):
         field('Сотворение',time(val(s,'time')))
         for label,k in [('Цель','target'),('Дальность','range'),('Длительность','duration')]:
             text=clean(x.get(k)) or time(val(s,k))
+            if en=='Turnip Lantern' and k=='target':continue  # Pack repeats duration as target.
+            if key in player.notes:text=player.spell_fields.get(text,text)
             if k=='duration' and s['duration']['sustained'] and 'поддерж' not in text.lower():text=('Поддержание · '+text).strip(' ·')
             field(label,text)
         if s.get('area'):
@@ -401,7 +412,7 @@ def prepare(p,path,t,a,x):
         if damage.get('die'):field('Урон',die(str(damage.get('dice',1))+damage['die'])+' '+term(damage.get('damageType')))
         if damage.get('formula'):field('Кости',die(damage['formula'])+' '+term(damage.get('type')))
         if s.get('range'):field('Дистанция',str(s['range'])+' фт.')
-        if s.get('group'):field('Группа',term(s['group']))
+        if s.get('group'):field('Группа',player.groups.get(s['group'],term(s['group'])))
         if cat in ['simple','martial','advanced','light','medium','heavy']:field('Категория',{'simple':'Простое','martial':'Воинское','advanced':'Сложное','light':'Лёгкая','medium':'Средняя','heavy':'Тяжёлая'}[cat])
         if s.get('uses',{}).get('max'):field('Заряды',s['uses']['max'])
         field('Параметры',impact(s))
@@ -418,7 +429,7 @@ def prepare(p,path,t,a,x):
             for k in s.get('weapons',[]):
                 label=k.replace('-',' ').title()
                 connect(lookup.get(('equipment-srd',label)))
-            field('Предпочтение',join(map(term,s['weapons'])))
+            field('Предпочтение',join(player.weapons.get(k,term(k)) for k in s['weapons']))
             for rank,v in s['spells'].items():
                 spell=uuid(v)
                 connect(spell)
@@ -461,6 +472,7 @@ def prepare(p,path,t,a,x):
             brief=join([label+' '+str(fields[label]) for label in ['КБ','ПЗ','Внимание','Скрытность','Спасброски'] if label in fields],' · ')
         detail=join([group,str(lvl)+' ур.'],' · ')
         for typ,item,r,original in actor_items(a,x):
+            if t==16:item=player.vehicles.get(item,item)
             if typ=='melee':
                 dmg=join([die(v['damage'])+' '+term(v.get('damageType')) for v in r.get('damageRolls',{}).values()],' + ')
                 lines.append('• '+join([item,bonus(val(r,'bonus')),dmg],' · '))
@@ -475,6 +487,7 @@ def prepare(p,path,t,a,x):
     for k in candidates[:20]:connect(k)
     if t!=7 and tr:field('Признаки',join(map(term,tr)))
     if t not in [19,20,21,23]:field('Модификаторы при выполнении условий',join(mechanics(s),' · '))
+    if t==16:fields={k:player.vehicles.get(v,v) for k,v in fields.items()}
     if t in [8,9,12,14,15,22,23,1] and candidates:
         brief=join([fields.get('Требования'),fields.get('Частота'),fields.get('Модификаторы при выполнении условий'),fields.get('Параметры'),join(labels_by_id[k] for k in candidates[:4])],' · ')
     if not brief:
@@ -530,6 +543,7 @@ for i,(category,a) in ac.items():
         ac_gloss[pack]=json.loads(glossary.read(path).decode('utf-8-sig'))['entries']
     en=a['name']
     name=clean(ac_gloss[pack].get(en,{}).get('name')) or en
+    if 'ac/'+i in player.notes:name=player.notes['ac/'+i][1]
     s=a['system']
     pub=profile(s)
     ref=['companion-guide']
@@ -587,8 +601,28 @@ with tarfile.open(kingdom) as tar:
                      ['gm-camp'] if cat in ['camping-activities','recipes'] else ['gm-kingdom'])
 
 known=seen|stable|{'gm-encounter','gm-kingdom','companion-guide','gm-camp'}
+pending=set(player.notes)
 for row in rows:
     assert all(k in known for k in row[11]),(row[1],row[11])
+    t,key,name,en=row[:4]
+    if key not in player.notes:continue
+    original,title,note=player.notes[key]
+    if (original,title)!=(en,name) or t>=18 or (note=='-')!=(t==13):
+        raise ValueError(f'Player entry mismatch: {key} {en}')
+    pending.remove(key)
+    if note!='-':
+        row[9]=note
+        row[12]['playerNote']=True
+    fields=row[10]
+    if t==10:fields.update(player.item_rules(en))
+    if fields.get('Параметры')=='type':del fields['Параметры']
+    for k,v in fields.items():
+        if not isinstance(v,str):continue
+        if k=='Признаки':fields[k]=v.replace('fadrim','Фадрим').replace('shroud','Саван')
+        if k=='Частота':fields[k]=v.replace('P1W','неделю')
+        if k=='Параметры':fields[k]=v.replace('flat СЛ','Чистая проверка СЛ').replace('Games СЛ','Знание игр СЛ').replace('legal lore','Юридические знания')
+        if k=='Модификаторы при выполнении условий':fields[k]=v.replace('custom','особое')
+if pending:raise ValueError(f'Unknown player entries: {pending}')
 rows.sort(key=lambda r:(r[0],r[7] or 0,r[2].lower(),r[1]))
 print(len(rows),collections.Counter(r[0] for r in rows),len(aliases),len(sources))
 def local_text(entry):

@@ -27,16 +27,25 @@ export const stepNav=(active,d)=>nav(active,labels,['scan-face','scroll-text','s
 const grid=body=>`<div class="fields two">${body}</div>`
 const list=map=>Object.entries(map).map(([k,x])=>[k,x.name||x[0]])
 const pfLink=(id,label)=>link('pf/'+id,label)
+function playerNote(id,fallback=''){
+  const entry=pfGuide.book.get('pf/'+id)
+  if(!entry?.playerNote)return fallback
+  const rare=['Необычная','Редкая','Уникальная'].includes(entry.fields['Редкость'])
+  return (rare?'Согласуйте доступ с ведущим. ':'')+entry.brief
+}
 const featureKeys=new Map([...pfGuide.book.values()].filter(e=>!e.indexCard&&[5,8,9].includes(e.type)).map(e=>[e.name,e.key]))
 function feature(name,text,id){
   const key=typeof id==='string'?'pf/'+id:featureKeys.get(name.split(' · ')[0])
   return key?`<div class="info">${link(key,name)} ${esc(text)}</div>`:info(name,text)
 }
-const lines=items=>items.map(([name,text,id])=>feature(name,text,id)).join('')
+const lines=(items,hero)=>items.map(([name,text,id])=>{
+  const selected=hero&&(id===hero.heritage||id===hero.ancestryFeat)
+  return feature(name,selected?playerNote(id,text):text,id)
+}).join('')
 const equipmentLinks=(h,d)=>`<div class="row wrapRow pfLinks">${pfLink(d.w.ref)}${d.natural?pfLink(d.natural,d.a.name):pfLink(d.a.ref||'gear/none')}${h.shield?pfLink('gear/shield'):''}</div>`
 const tag=text=>`<span>${esc(text)}</span>`
 const tags=items=>`<div class="tags">${items.filter(Boolean).map(tag).join('')}</div>`
-const choice=(h,key,map,title)=>!map[h[key]]?'':select(key,title,h[key],list(map))+feature(map[h[key]][0],map[h[key]][1],h[key])
+const choice=(h,key,map,title)=>!map[h[key]]?'':select(key,title,h[key],list(map))+feature(map[h[key]][0],playerNote(h[key],map[h[key]][1]),h[key])
 const level=h=>select('level','Уровень',h.level,Array.from({length:20},(_,i)=>[i+1,(i+1)+' ур.']),true)
 const rogue=h=>h.profession==='rogue'
 const originKey=k=>backgrounds[k].ref||'origin/'+k
@@ -96,6 +105,8 @@ export function filterSkills(input,d){
 }
 function ancestryChoice(h,d){
   const {feat,feats,blocked}=d
+  const entry=pfGuide.book.get('pf/'+h.ancestryFeat)
+  const req=entry?.playerNote?entry.fields['Требования']||feat.req:feat.req
   const sorted=list(feats).sort((a,b)=>a[1].localeCompare(b[1],'ru'))
   const unavailable=Object.entries(blocked)
   const search=`<input type="search" data-search="pfFeats" aria-label="Поиск черты народа" placeholder="Поиск черты · Рус / Eng">
@@ -103,13 +114,13 @@ function ancestryChoice(h,d){
       ${[...sorted.map(([k])=>k),...Object.keys(blocked)].map(k=>{
         const f=feats[k]||blocked[k].feat
         return `<div data-feat="${k}">${pfLink(k)}${blocked[k]?'':button('pfFeat',h.ancestryFeat===k?'Выбрано':'Выбрать','','small',k)}
-          <small>${esc(blocked[k]?'Требуется · '+blocked[k].reason:f.brief)}</small></div>`
+          <small>${esc(blocked[k]?'Требуется · '+blocked[k].reason:playerNote(k,f.brief))}</small></div>`
       }).join('')}
     </div>`
   return `<div class="pfFeatSelect">${select('ancestryFeat','Черта народа',h.ancestryFeat,sorted)}
     <div>${search}</div></div>
-    ${feature(feat.name,feat.brief,h.ancestryFeat)}
-    ${feat.req?info('Требования',feat.req):''}
+    ${feature(feat.name,playerNote(h.ancestryFeat,feat.brief),h.ancestryFeat)}
+    ${req?info('Требования',req):''}
     ${feat.access?info('Доступ',feat.access+' · согласуйте с ведущим'):''}
     ${feat.training?select('folkSkill','Навык от черты',h.folkSkill,feat.training):''}
     ${feat.lore?.length>1?select('folkLore','Знание от черты',h.folkLore,feat.lore):''}
@@ -140,7 +151,7 @@ function folk(h,d){
     ${tags([r.rarity,h.size,d.folkHP+' ПЗ народа',...moveLabels(d),d.vision==='Обычное'?'Обычное зрение':d.vision,d.languages])}
     ${r.trait?`<p class="muted">${esc(r.trait)}</p>`:''}
     ${grid(textField(h,'name','Имя героя','Без имени')+heritageField)}
-    ${feature(heritage.name,heritage.brief,h.heritage)}
+    ${feature(heritage.name,playerNote(h.heritage,heritage.brief),h.heritage)}
     ${r.sizes.length>1?select('size','Размер',h.size,r.sizes):''}
     ${h.adaptation?select('adaptation','Приспособление',h.adaptation,h.heritage==='h372'?[['climb','Лазание'],['swim','Плавание']]:[['land','С выходом на сушу'],['aquatic','Водное']]):''}
     ${h.heritage==='h374'?select('mighty','Стандартные повышения',Number(h.mighty),[[0,'Кобольд'],[1,'Великое падение']],true):''}
@@ -165,6 +176,7 @@ export function filterOrigins(root){
 }
 function background(h,d){
   const b=d.b,source=backgrounds[h.background]
+  const entry=pfGuide.book.get('pf/'+originKey(h.background))
   const filter=(id,title,items)=>`<span class="select"><select id="${id}" aria-label="${title}"><option value="">${title}</option>${items.map(x=>`<option>${x}</option>`).join('')}</select>${icon('chevron-down',15)}</span>`
   return `<h2>Происхождение</h2>
     <div class="pfFind pfOriginFilters">
@@ -179,7 +191,7 @@ function background(h,d){
         <small>${e.group==='Редкое'?'Редкое · ':''}${(e.stats||backgrounds[k].options.map(n=>short[n])).join(' / ')}</small><small>${training}</small></span></button>`
     }).join('')}</div>
     <div class="between pfFolkTitle">${pfLink(originKey(h.background))}<small id="pfCount" role="status">Всего · ${originOrder.length}</small></div>
-    <p>${b.rare?'<strong>Согласуйте с ведущим.</strong> ':''}${b.text}</p>
+    <p>${b.rare?'<strong>Согласуйте с ведущим.</strong> ':''}${entry?.playerNote?esc(entry.brief):b.text}</p>
     ${tags([...b.trained,...(!b.custom&&b.lore?['Знание · '+b.lore]:[]),...h.origin.map(i=>'+'+short[i])])}
     ${b.choice?select('originSkill',b.id===468?'Навык духа · выбор ведущего':b.id===438?'Навык божества':'Обучение на выбор',h.originSkill,b.choice):''}
     ${source.lore?.length>1?select('originLore','Область Знания',h.originLore,source.lore):''}
@@ -418,7 +430,9 @@ const weapon=(h,d)=>d.w.name+' · '+damageFormula(h,d)
 const damageFormula=(h,d)=>(1+h.striking)+'к'+d.w.die+(d.dmg?sign(d.dmg):'')+(h.battle.boost&&boostAllowed(h,d.c,d.w)?' + 1к6':'')+(h.sneak?' + '+sneak(d):'')+(d.combat.precision?' + '+d.combat.precision+'к'+d.combat.precisionDie:'')
 function backpack(h,paper=false){
   const rows=Object.entries(h.bag).map(([k,n])=>{
-    const [price,,per]=inventory[k]
+    const [price,bulk,per]=inventory[k]
+    const load=bulk*n,units=Math.floor(load/10),light=load%10
+    const weight=[units,light&&light+'Л'].filter(Boolean).join(' + ')||'—'
     const qty=per>1?n+' × '+per:n
     const name=pfGuide.book.get('pf/'+k)?.name||k
     const worn=h.worn.includes(k)
@@ -426,7 +440,7 @@ function backpack(h,paper=false){
     const picker=choice&&!paper?select('itemChoices.'+k,energy?'Сопротивление · тип энергии':'Бонус предмета · навык',h.itemChoices[k]||'',
       [['','Уточните вариант'],...choice[2].map(v=>[v,energy?damageNames[v]:v])]):''
     const equip=wearable(k)?(paper?worn?' · Надето':'':button('pfWear',worn?'Снять':'Надеть','','small',k,`aria-pressed="${worn}" ${unavailable(!worn&&h.invested>=limitInvested(h))}`)):''
-    return `<div class="pfBagLine"><div class="between"><div>${pfLink(k)} <small>× ${qty} · ${price?(price*n/100).toLocaleString('ru')+' зм':'без цены'}</small></div>
+    return `<div class="pfBagLine"><div class="between"><div>${pfLink(k)} <small>× ${qty} · ${price?(price*n/100).toLocaleString('ru')+' зм':'без цены'} · Нагрузка ${weight}</small></div>
       ${paper?equip:`<div class="row">${equip}${ib('pfUnpack','minus','Убрать · '+name,k)}${ib('pfPack','plus','Добавить · '+name,k)}</div>`}</div>
       ${wearable(k)?`<small class="${worn?'pfActiveBonus':''}">${esc(itemBonuses(k,h.itemChoices[k])||'Особый эффект · по описанию')}</small>`:''}${picker}</div>`
   }).join('')
@@ -757,7 +771,7 @@ export function sheet(hero,d,paper=false,assist=false){
   const notes=`<section data-part="notes">${edit('Личность',7)}
     ${lines([['Игрок',h.player],['Размер',h.size],['Движение',moveLabels(d).filter(Boolean).join(' · ')],['Чувства',[d.vision,...senseLabels(d.passive.senses)].join(' · ')],['Сопротивления и слабости',defenseNotes(d.passive)],['Языки',[d.languages,h.languages].filter(Boolean).join(', ')],['Внешность',h.appearance],['История',h.past]].filter(([,v])=>v))}
     ${paper?info('Заметки',h.notes):textField(h,'notes','Заметки','',true)}</section>`
-  const features=pinnedRules(h,pfGuide,paper)+`<section data-part="features">${edit('Черты и умения',5)}${d.r.trait?info(d.r.name,d.r.trait):''}${lines(d.features)}</section>`
+  const features=pinnedRules(h,pfGuide,paper)+`<section data-part="features">${edit('Черты и умения',5)}${d.r.trait?info(d.r.name,d.r.trait):''}${lines(d.features,h)}</section>`
   const magic=magicSheet(h,d,paper,{
     assist,last:assist&&h.log.at(-1)?.id==='cast'?event(h.log.at(-1)):'',
     counters:d.magic&&!assist&&!paper?counterControls(h,d):''

@@ -948,7 +948,7 @@ export function article(key,back=false,saved=false,level,pinned,carried=false,d,
           `<div><dt>${featLabel(value)}</dt><dd>${featLink(value)}</dd></div>`:
           `<div><dt>${esc(name)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`:''}
         ${sidebar?'':related}
-        ${text?`<details class="expanded" open><summary><span>${!e.pf&&e.cr?'Характеристики и действия':e.shortText?'Подробнее':e.pf&&e.type===8&&e.group==='Народ'||e.indexCard&&[11,13].includes(e.type)?'Подробности и источник':'Полное описание'}</span>${icon('chevron-down')}</summary>
+        ${text?`<details class="expanded" open><summary><span>${!e.pf&&e.cr?'Характеристики и действия':e.shortText?'Подробнее':e.pf&&e.type===8&&e.group==='Народ'||e.indexCard?'Подробности и источник':'Полное описание'}</span>${icon('chevron-down')}</summary>
           ${paragraphs(text,level,!e.pf&&e.cr)}
           ${e.spell?info('Классы',e.spell.classes.join(', ')):''}
         </details>`:''}

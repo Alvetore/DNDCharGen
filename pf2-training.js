@@ -23,6 +23,19 @@ export function talentLine(name,focus=''){
 
 export function normalizeOrigin(h,b){
   h.originSkill=choose(h.originSkill,b.choice||[])
+  // Older saves also use the granted Lore's display name as a skill key.
+  if(b.legacyLore&&h.originLore===b.legacyLore){
+    const old=loreKey(b.legacyLore),current=loreKey(b.lore[0])
+    const rename=value=>value===old?current:value
+    h.expert=rename(h.expert)
+    h.trained=h.trained.map(rename)
+    for(const slot of ['skillFeat','secondSkill']){
+      if(h[slot]===assurance(old))h[slot]=assurance(current)
+    }
+    for(const field of ['increases','study']){
+      h[field]=Object.fromEntries(Object.entries(h[field]).map(([slot,value])=>[slot,rename(value)]))
+    }
+  }
   h.originLore=b.custom?h.originLore.slice(0,70):choose(h.originLore,b.lore||[])
   h.craft=choose(h.craft,b.feats.includes(5216)?craft:[])
 }

@@ -3,6 +3,7 @@ import hashlib, json, re, subprocess, tarfile, zipfile
 from pathlib import Path
 from pf2_effects import benefits, archetype_rules
 from pf2_requirements import feat_rules
+from pf2_player import lores
 
 def checked(name, sha):
     path = Path('.work/pfsource') / name
@@ -165,6 +166,9 @@ for p,en,key,name,t,group,fields,jobs,audience,archetype,level in rows:
         if en=='Keys to Destiny':lore=' / '.join(['Искусство','Инженерия','Земледелие','Травничество','Тяжёлый труд','Торговля','Письменность','Театр','Война'])
         results['origins'][key]=dict(name=name,ref=key,options=boosts[0] if boosts else list(range(6)),
             trained=trained(s),choice=skillChoices(s),lore=lore.split(' / ') if lore else [],grants=grants,rare=tr['rarity']!='common',boosts=len(boosts) or 2)
+        old=s['trainedSkills'].get('lore',[])
+        if len(old)==1 and lores.get(old[0])==lore:
+            results['origins'][key]['legacyLore']=old[0]
     if t in [8,12] and group not in ('Особая','Мифическая'):
         feat_sources[key]=s
         if t==12 and (binding:=archetype_rules(en,s,archetype,lambda label:get(p,label))):

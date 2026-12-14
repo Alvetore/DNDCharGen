@@ -14,9 +14,15 @@ for(const [id,p] of Object.entries(tables.peoples)){
   const old=base.peoples[id]
   peoples[id]={...p,art:old?.art??base.peoples[portraitSource[id]].art,...old,heritages:{...old?.heritages},feats:{...old?.feats}}
 }
+// These choices use the same fixed bonuses as the original heritage cards.
+const heritageStats={
+  'Mitflit Gremlin':{hp:8,size:'Небольшой'},'Towering Bugbear':{size:'Большой'},
+  'Haniver Gremlin':{swim:10},'Murd Bugbear':{swim:10},'Oceanid Nymph':{swim:15},
+  Fadrim:{vision:'up'}
+}
 for(const [id,[name,en,parent,trained,rarity]] of Object.entries(tables.heritages)){
   const dest=parent?peoples[parent].heritages:versatileHeritages
-  dest[id]??={name,en,trained,brief:(rarity==='common'?'':'Согласуйте доступ с ведущим. ')+'Особенности и дополнительные выборы — в статье.'}
+  dest[id]??={name,en,trained,...heritageStats[en],brief:(rarity==='common'?'':'Согласуйте доступ с ведущим. ')+'Особенности и дополнительные выборы — в статье.'}
 }
 export const backgrounds={...base.backgrounds}
 const talents=new Map(Object.values(base.talents).map(t=>[t.key,t.id]))
@@ -46,6 +52,8 @@ for(const [id,j] of Object.entries(tables.jobs)){
     paths:Object.entries(tables.paths).filter(([tag])=>tag.startsWith(id+'-')||id==='animist'&&tag==='animistic-practice')}
 }
 export const byKind={}
+// The packs reference versatile heritages by trait, while saves use their db/ IDs.
+const byHeritageTrait=new Map(Object.values(versatileHeritages).map(v=>[v.en.toLowerCase(),v]))
 for(const [key,[name,level,kind,tags,req,rare,trained]] of Object.entries(abilities)){
   ;(byKind[kind]??=[]).push(key)
   if(level>2||!Array.isArray(tags))continue
@@ -54,7 +62,7 @@ for(const [key,[name,level,kind,tags,req,rare,trained]] of Object.entries(abilit
     if(c&&!c.feats[key])c.feats[key]=[name,rare?'Согласуйте доступ с ведущим.':'Условия и применение — в статье.',level===1?undefined:level]
   }
   if(kind==='Народ'&&level===1)for(const tag of tags){
-    const target=peoples[tag]||versatileHeritages[tag]
+    const target=peoples[tag]||versatileHeritages[tag]||byHeritageTrait.get(tag)
     if(!target)continue
     target.feats??={}
     if(!folkFeats[key])folkFeats[key]={name,level,trained,brief:rare?'Согласуйте доступ с ведущим.':'Подробности в статье.',req:req.length?'Уточните требования в статье.':''}
