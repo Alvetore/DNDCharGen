@@ -317,14 +317,92 @@ def item_rules(en):
     return {}
 
 
+def vehicle_checks(raw, skills):
+    # Keep DCs paired with their source skills. Translated lists can reorder them.
+    lore={'Driving Lore':'Знания вождения','Sailing Lore':'Мореходные знания',
+          'Engineering Lore':'Инженерные знания','Piloting Lore':'Знания пилотирования',
+          'Warfare Lore':'Знания военного дела'}
+    checks=[]
+    links=[]
+    # Bone Ship's propulsion clause is covered in its note.
+    raw=raw.partition(';')[0].replace('Initimidation','Intimidation')
+    for skill,dc,upper in re.findall(r'([A-Z][a-z]+(?: Lore)?) \(DC *(\d+)(?: to (?:DC )?(\d+))?',raw):
+        key='lore' if skill in lore else skill.lower()
+        links.append(key)
+        if upper:dc+=f'–{upper} по упряжке'
+        checks.append(f'{lore.get(skill,skills[key])} (СЛ {dc})')
+    if raw.endswith(' or Crafting'):
+        # Titanic Stomper lists Crafting without a DC.
+        links.append('crafting')
+        checks.append('Ремесло (СЛ не указана)')
+    if re.findall(r'\d+',raw)!=re.findall(r'\d+',' '.join(checks)):
+        raise ValueError(f'Unrecognized vehicle check: {raw}')
+    if len(checks)>2:checks=[', '.join(checks[:-1]),checks[-1]]
+    return ' или '.join(checks) or 'В источнике не указано',links
+
+
+def vehicle_team(raw):
+    sizes={'Small':'Маленьких','Medium':'Средних','Large':'Больших','Huge':'Огромных'}
+    single={'Large':'Большое','Huge':'Огромное','Gargantuan':'Исполинское'}
+    choices=[]
+    for n,size in re.findall(r'(\d+) (\w+) creatures?',raw):
+        choices.append('1 '+single[size]+' существо' if n=='1' else n+' '+sizes[size])
+    return ' или '.join(choices)
+
+
+def vehicle_motion(en, raw):
+    # Include alternate modes granted by actions and terrain-specific movement.
+    travel={
+        'Adaptable Paddleboat':['Вода','Суша'], 'Apparatus of the Octopus':['Вода','Под водой','Суша'],
+        'Atakebune':['Вода'], 'Bathysphere':['Под водой'], 'Bunta':['Вода','Воздух'],
+        'Flying Submersible':['Вода','Под водой','Воздух'], 'Iceboat':['Вода','Лёд'],
+        'Sand Barge':['Суша','Вода'], 'Siege Barge':['Вода'], 'Siege Dragon':['Суша','Воздух'],
+    }.get(en)
+    speed=raw.lower().strip()
+    if not travel:
+        if 'burrow' in speed:travel=['Суша','Под землёй']
+        elif 'fly' in speed:travel=['Воздух']
+        elif en in ('Shadow Chaser','Shark Diver','Two-Person Submersible','Undersurf Boat'):travel=['Вода','Под водой']
+        elif 'swim' in speed:travel=['Вода']
+        else:travel=['Суша']
+    if en in ('Sled','Sleigh','Armored Sleigh','Ice Breaker'):travel.append('Лёд')
+    if 'pulling creature' in speed:
+        mode='Скорость полёта' if 'fly' in speed else 'Скорость'
+        return mode+(' самого медленного в упряжке' if 'slowest' in speed else ' тяглового существа'),travel
+    special={
+        'Adaptable Paddleboat':'Плавание 15 фт. (завод) · На колёсах 20 фт., плавание 5 фт.',
+        'Atakebune':'Плавание 30 фт. (вёсла)', 'Bathysphere':'Погружение и подъём 20 фт. (алхимия)',
+        'Firework Pogo':'Прыжок 20 фт. вперёд или 10 фт. вверх (алхимия)',
+        'Flying Submersible':'Плавание или полёт 30 фт. (алхимия, завод)',
+        'Ice Breaker':'Плавание 40 фт., в тяжёлых льдах 20 фт. (завод, магия)',
+        'Iceboat':'По льду 50 фт., плавание 30 фт. (ветер)',
+        'Combat Catamaran':'Плавание 30 фт., со спинакерами 50 фт. (ветер)',
+        'Second Kiss':'Полёт 30 фт.', 'Shadow Chaser':'Плавание 40 фт. (магия)',
+        'Siege Dragon':'40 фт., полёт 120 фт. (завод, магия, ветер)',
+        'Siege Tower':'10 фт. (толкает команда)', 'Skimmer':'Плавание 30 фт., на крыльях 60 фт. (ветер)',
+        'Velocipede':'Скорость пилота (педали, по правилам гребли)',
+    }
+    if en in special:return special[en],travel
+    for token,label in [('speed ',''),('feet, (','feet ('),('feet','фт.'),('fly','полёт'),('swim','плавание'),
+                        ('hover','парение'),('climb','карабканье'),('burrow','рытьё'),('rowed','вёсла'),
+                        ('clockwork','завод'),('alchemical','алхимия'),('magical','магия'),('wind','ветер'),
+                        ('electrical','электричество'),('thasteron','тастерон'),('pushed, turned','толчки и ворот'),
+                        ('ignores difficult terrain','игнорирует труднопроходимую местность')]:
+        speed=speed.replace(token,label)
+    return speed.capitalize(),travel
+
+
 vehicles = {
+    '1 пилот, 4 членов экипажа':'1 пилот, 4 члена экипажа',
     '1 pilot':'1 пилот', '1 pilot, 20 rowers':'1 пилот, 20 гребцов',
-    'fly 10 feet (magical)':'Полёт 10 фт. (магия)', 'swim 15 feet (magical)':'Плавание 15 фт. (магия)',
-    'swim 30 feet (rowed, wind)':'Плавание 30 фт. (вёсла, ветер)', 'wim 40 feet (magical)':'Плавание 40 фт. (магия)',
-    'Arcana (DC 24), Sailing Lore (DC 22), or Stealth (DC 24)':'Мистицизм (СЛ 24), Мореходные знания (СЛ 22) или Скрытность (СЛ 24)',
-    'Arcana (DC 29) or Sailing Lore (DC 27)':'Мистицизм (СЛ 29) или Мореходные знания (СЛ 27)',
-    'Arcana (DC 30), Religion (DC 32), Occultism (DC 30), or Piloting Lore (DC 29)':'Мистицизм (СЛ 30), Религия (СЛ 32), Оккультизм (СЛ 30) или Пилотирование (СЛ 29)',
-    'Sailing Lore (DC 25), Diplomacy (DC 27), or Intimidation (DC 27)':'Мореходные знания (СЛ 25), Дипломатия (СЛ 27) или Запугивание (СЛ 27)',
+    '1 (the passenger can optionally act as crew but more crew isn\'t necessary)':'1 (может помогать экипажу)',
+    '3 (can hold up to 5 by stripping accommodations)':'3 (до 5 без части удобств)',
+    'precision':'Точный урон', 'secret of souls':'Тайна душ',
+    'critical hits, object immunities, precision':'Критические попадания, иммунитеты объектов, точный урон',
+    'object immunities, critical hits, precision':'Иммунитеты объектов, критические попадания, точный урон',
+    'death effects, Болезнь, object immunities, paralyzed, яд, unconscious':'Эффекты смерти, болезни, иммунитеты объектов, паралич, яд, потеря сознания',
+    '9к10 bludgeoning + 5к6 negative':'9к10 дробящего + 5к6 негативного',
+    '6к10 piercing':'6к10 колющего', '10к6 bludgeoning and 6к6 fire':'10к6 дробящего + 6к6 огнём',
     'critical hits, precision':'Критические попадания, точный урон', 'object immunities':'Иммунитеты объектов',
     'Koukouvagian Figurehead':'Носовая фигура кукувагии', 'Warning Cry':'Предупреждающий крик',
     'Maneuverable':'Манёвренность', 'Extend Blockade':'Расширить блокаду', 'Hunker Down':'Укрепить оборону',

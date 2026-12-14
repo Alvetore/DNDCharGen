@@ -8,7 +8,7 @@ import {animals,familiar} from '../pf2-companion-data.js'
 import {giftForPatron} from '../pf2-bonds.js'
 import {calculatePF,createPF,editPF,packPF,readPF,recoveryDC} from '../pf2.js'
 import {advancePicker,editor,sheet} from '../pf2-views.js'
-import {article} from '../views.js'
+import {article,referenceRows} from '../views.js'
 
 const rows=readFileSync(new URL('../tools/pf2_player.tsv',import.meta.url),'utf8').trim().split(/\r?\n/).map(line=>line.split('\t'))
 const entry=id=>pfGuide.book.get('pf/'+id)
@@ -613,8 +613,57 @@ test('all companion profiles, support benefits and maneuvers have searchable loc
   assert.match(profile('Cave Pterosaur').fields['Базовые атаки'],/Клюв 1к6.*Коготь 1к4/)
 })
 
+const vehicles=pfGuide.byType[16]
+const vehicle=name=>vehicles.find(e=>e.en===name)
+test('all vehicle cards have offline notes, dimensions, controls and localized mechanics',()=>{
+  assert.equal(vehicles.length,103)
+  for(const e of vehicles){
+    assert.ok(e.playerNote&&e.brief.length>60,e.en)
+    assert.ok(e.fields.Экипаж&&e.fields.Скорость&&e.fields.Управление,e.en)
+    assert.equal(e.fields.Среда,e.travel.join(', '))
+    assert.match(e.fields['Д × Ш × В'],/^\d+ × \d+ × \d+ фт\.$/,e.en)
+    assert.doesNotMatch([...Object.values(e.fields),e.full.split('Источник')[0]].join(' '),/[a-z]|КС \d|@UUID|<|>|\[\[/i,e.en)
+    const links=e.related.map(key=>pfGuide.book.get(key).en)
+    for(const action of ['Take Control','Drive','Stop'])assert.ok(links.includes(action),e.en)
+  }
+  assert.equal(vehicle('Battle Dirigible').fields['Д × Ш × В'],'100 × 50 × 50 фт.')
+  assert.equal(vehicle('Firework Pogo').fields.Управление,'Ремесло (СЛ 21) или Знания пилотирования (СЛ 19)')
+  assert.equal(vehicle('Shark Diver').fields.Управление,'Ремесло (СЛ 30) или Знания пилотирования (СЛ 28)')
+  assert.match(vehicle('Titanic Stomper').fields.Управление,/Знания вождения \(СЛ 34\) или Ремесло \(СЛ не указана\)/)
+  assert.equal(vehicle('Medical Wagon').fields.Управление,'В источнике не указано')
+  assert.match(vehicle('Sky Chariot (Heavy)').fields.Управление,/СЛ 33–41/)
+  assert.equal(vehicle('Sky Chariot (Heavy)').fields.Тяга,'6 Больших или 2 Огромных или 1 Исполинское существо')
+  assert.equal(vehicle('Sled').fields.Тяга,'2 Средних или 4 Маленьких')
+  assert.ok(vehicle('Airship').related.includes('pf/skill/Мистицизм'))
+  assert.equal(vehicle('Sailing Ship').key,'pf/db/R2ga1eyeSQA9w6KF-vehicles')
+  assert.notEqual(vehicle('Sled').name,vehicle('Sleigh').name)
+  assert.match(vehicle('Clunkerjunker').full,/Чистая проверка СЛ 11/)
+})
+
+test('vehicle filters combine alternate travel modes with standard passenger capacity excluding crew',()=>{
+  const list=(travel,seats,q='')=>findEntries(16,q,{travel,seats},new Set(),pfGuide)
+  const ice=vehicle('Ice Breaker'),sub=vehicle('Flying Submersible')
+  assert.deepEqual(list('Лёд','100'),[ice])
+  assert.deepEqual(list('Под водой','20'),[sub])
+  assert.ok(list('Воздух','20').includes(sub))
+  assert.ok(list('Вода','20').includes(sub))
+  assert.ok(list('Суша','1','катамаран').includes(vehicle('Adaptable Paddleboat')))
+  assert.ok(list('Под землёй','2','бур').includes(vehicle('Clockwork Borer')))
+  assert.ok(!list('Воздух','1').includes(vehicle('Glider')))
+  assert.ok(list('Воздух','unknown').includes(vehicle('Glider')))
+  assert.deepEqual(list('Воздух','0'),[vehicle('Combat Kite')])
+  assert.ok(!list('Вода','10').includes(vehicle('Galley')))
+  assert.ok(!list('Суша','4').includes(vehicle('Mobile Inn')))
+  assert.ok(list('Воздух','10').includes(vehicle('Bunta')))
+  assert.ok(search(16,'тяжёлых льдах').includes(ice))
+  assert.ok(search(16,'Ice Breaker').includes(ice))
+  const row=referenceRows([ice],new Set())
+  for(const text of ['270000 зм','Пасс. 100','Плавание 40 фт.'])assert.ok(row.includes(text))
+  assert.ok(article(sub.key).includes('Плавание или полёт 30 фт.'))
+})
+
 test('all player titles are localized and authored summaries keep stable pack identifiers',()=>{
-  assert.equal(new Set(rows.map(([id])=>id)).size,7324)
+  assert.equal(new Set(rows.map(([id])=>id)).size,7422)
   for(const e of pfGuide.book.values()){
     if(e.scope==='Игрокам'&&/[a-z]/i.test(e.name))assert.match(e.name,/[а-яё]/i,e.key)
   }

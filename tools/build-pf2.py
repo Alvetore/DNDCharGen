@@ -488,9 +488,18 @@ def prepare(p,path,t,a,x):
             group=size.get(val(tag,'size'),'Транспорт')
             if d.get('price'):field('Цена',str(d['price'])+' зм')
             field('Экипаж',clean(x.get('crew')) or d.get('crew'))
-            field('Пассажиры',d.get('passengers'))
-            field('Скорость',clean(x.get('speedVehicle')) or d.get('speed'))
-            field('Управление',clean(x.get('piloting')) or clean(d.get('pilotingCheck')))
+            field('Пассажиры','12 (в душе пилота)' if en=='Bunta' else d.get('passengers'))
+            speed,extra['travel']=player.vehicle_motion(en,d['speed'])
+            field('Скорость',speed)
+            field('Тяга',player.vehicle_team(d['speed']))
+            checks,training=player.vehicle_checks(d['pilotingCheck'],skills)
+            field('Управление',checks)
+            field('Среда',join(extra['travel']))
+            space=d['space']
+            field('Д × Ш × В',' × '.join(str(space[k]) for k in ('long','wide','high'))+' фт.')
+            for action in ('Take Control','Drive','Stop'):connect(lookup['actionspf2e',action])
+            add_skills(training)
+            connect('bulk')
             field('СЛ столкновения',val(att,'collisionDC'))
             field('Урон столкновения',die(val(att,'collisionDamage')) if val(att,'collisionDamage') else '')
         elif t==21:
@@ -516,14 +525,23 @@ def prepare(p,path,t,a,x):
             brief=join([label+' '+str(fields[label]) for label in ['КБ','ПЗ','Внимание','Скрытность','Спасброски'] if label in fields],' · ')
         detail=join([group,str(lvl)+' ур.'],' · ')
         for typ,item,r,original in actor_items(a,x):
-            if t==16:item=player.vehicles.get(item,item)
+            if t==16:
+                # The explicit Space entry overrides token dimensions in some packs.
+                if original=='Space':
+                    dims=re.findall(r'(\d+) feet (?:long|wide|high)',val(r,'description'))
+                    if len(dims)!=3:raise ValueError(f'Invalid dimensions: {en}')
+                    fields['Д × Ш × В']=' × '.join(dims)+' фт.'
+                    continue
+                item=player.vehicles.get(item,item)
             if typ=='melee':
                 dmg=join([die(v['damage'])+' '+term(v.get('damageType')) for v in r.get('damageRolls',{}).values()],' + ')
                 lines.append('• '+join([item,bonus(val(r,'bonus')),dmg],' · '))
             elif typ in ['action','spellcastingEntry','spell']:
                 if typ=='spell':
                     connect(lookup.get(('spells-srd',original)))
-                lines.append('• '+join([item,costs(r),impact(r) if typ=='action' else ''],' · '))
+                effects=impact(r) if typ=='action' else ''
+                if t==16:effects=effects.replace('flat СЛ','Чистая проверка СЛ')
+                lines.append('• '+join([item,costs(r),effects],' · '))
         if lines:lines.insert(0,'Действия и способности')
     else:raise ValueError(t)
 

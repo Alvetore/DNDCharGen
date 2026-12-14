@@ -742,6 +742,12 @@ function rowFacts(e){
     const req=e.fields['Требования']
     return {value:e.detail,preview:req?req+' — '+e.brief:e.brief}
   }
+  if(e.pf&&e.type===16){
+    const f=e.fields
+    const places=e.passengers===null?f.Экипаж:e.passengers?'Пасс. '+e.passengers:'Без пассажиров'
+    return {value:[e.level+' ур.',f.Цена].filter(Boolean).join(' · '),
+      preview:[places,f.Тяга&&'Тяга — '+f.Тяга,f.Скорость,e.group,e.brief].filter(Boolean).join(' · ')}
+  }
   if(e.cr)return {value:'ПО '+e.cr+' · КЗ '+e.ac+' · '+e.hp+' хитов',detail:e.group+' · '+e.en,end:e.fields['Скорость']}
   if(e.magicItem)return {value:e.rarity,detail:e.kind+(e.attune?' · настройка':''),end:e.en}
   if(e.pf)return {value:e.detail,preview:e.brief}

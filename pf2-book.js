@@ -44,6 +44,7 @@ for(const [type,id,name,en,pack,source,group,level,detail,brief,fields,links,ext
 }
 linkSkillActions(book)
 const choices=[...book.values()]
+const passengerLimits=['1','2','4','6','10','20','50','100']
 const byType=sections.map(()=>[])
 const classesByName=new Map(choices.filter(e=>e.type===7).map(e=>[e.name,e]))
 const backLinks=(parent,child)=>{
@@ -105,6 +106,11 @@ for(const e of choices){
   if([8,9,10,12,16,19,20,21].includes(e.type)&&e.level==null)e.level=e.indexCard?'Особые':e.type===9?1:0
   if(e.type===8)e.audience??=['Без привязки к народу']
   if(e.type===15)e.domain??=['Без домена']
+  if(e.type===16){
+    // The leading number is standard passenger capacity, excluding crew and refits.
+    e.passengers=e.fields.Пассажиры==null?null:parseInt(e.fields.Пассажиры,10)
+    e.seats=e.passengers===null?['unknown']:e.passengers===0?['0']:passengerLimits.filter(n=>e.passengers>=Number(n))
+  }
   if(e.type===11&&e.fields['Спасбросок']?.includes('базовый'))backLinks(e,book.get('pf/basic-save'))
   if(e.type===11&&e.fields['Область'])backLinks(e,book.get('pf/area'))
   if(e.type===11&&e.group==='Фокусировка')backLinks(e,book.get('pf/focus-guide'))
@@ -171,7 +177,11 @@ const filters={
   9:[group(9),job(9),level(9)],10:[group(10),level(10)],
   11:[options(11,'tradition','Все традиции'),spellRank(11),group(11),options(11,'defense','Любая защита'),job(11)],
   12:[options(12,'archetype','Все архетипы'),group(12),level(12)],13:[spellRank(13),options(13,'helpers','Любой состав')],14:[group(14)],
-  15:[group(15),options(15,'domain','Все домены')],16:[group(16),level(16)],17:[group(17)],18:[group(18)],
+  15:[group(15),options(15,'domain','Все домены')],
+  16:[options(16,'travel','Любая среда'),
+    ['seats','Пассажиры',[...passengerLimits.map(n=>[n,'От '+n+(n==='1'?' места':' мест')]),['0','Без пассажиров'],['unknown','Не указано']]],
+    options(16,'group','Любой размер'),level(16)],
+  17:[group(17)],18:[group(18)],
   19:[group(19),level(19)],20:[group(20),level(20)],21:[group(21),level(21)],
   22:[group(22)],23:[group(23)],24:[group(24)]
 }
