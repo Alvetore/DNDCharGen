@@ -1,10 +1,10 @@
 import {craftRank} from './pf2-tactics.js'
 import {classLore} from './pf2-disciplines.js'
 import {equipmentRanks} from './pf2-effects.js'
-import {benefits,archetypeRules,featRules} from './pf2-tables.js'
+import {benefits,archetypeRules,featRules,heritages} from './pf2-tables.js'
 import {attributes,skills,talents} from './pf2-data.js'
 import {loreChoice} from './pf2-training.js'
-import {abilities,byKind,classInfo,classes,heritageOf,heritageRequirement,isClassSlot,archetypeTags} from './pf2-play.js'
+import {abilities,byKind,classInfo,classes,peoples,heritageOf,heritageRequirement,isClassSlot,archetypeTags} from './pf2-play.js'
 
 export const rankNames=['—','Обучен','Эксперт','Мастер','Легенда']
 export const milestones=[5,10,15,20]
@@ -79,6 +79,7 @@ export function requirementsAt(h,c,level,taken,ranks,mods,picks={},paths=new Set
   function missing([type,key,min]){
     switch(type){
       case 'feat':return taken.has(key)?'':'Нужна черта «'+abilities[key][0]+'»'
+      case 'heritage':return h.heritage===key?'':'Родословная «'+heritages[key][0]+'»'
       case 'path':return paths.has(key)||c.chosen.some(x=>x[0]===key)?'':'Специализация «'+min+'»'
       case 'feature':return c.features.some(([n,k])=>n<=level&&k===key)?'':'Умение класса «'+min+'»'
       case 'stat':return mods[key]>=min?'':attributes[key]+' '+signed(min)+' (сейчас '+signed(Math.floor(mods[key]))+')'
@@ -175,7 +176,12 @@ export function advancement(h,c,learned,race,query,explain=false){
   }
   function unavailable(k,check){
     const [,,kind,tag]=abilities[k],bonus=benefits[k]
-    if(taken.has(k)&&!bonus?.mastery&&!repeatable.has(k)&&!archetypeRules[k]?.advanced)return 'Уже получено'
+    if(taken.has(k)&&!bonus?.mastery&&!repeatable.has(k)&&!archetypeRules[k]?.advanced){
+      let limit=featRules[k]?.limit||1
+      if(bonus?.seaGremlin&&heritageOf(h).en==='Fuath Gremlin')limit=2
+      if(bonus?.improveVision&&!peoples[h.ancestry].sight)limit=2
+      if(limit===1||Number(h.ancestryFeat===k)+Object.values(picks).filter(v=>v===k).length>=limit)return 'Уже получено'
+    }
     const reason=check(k)
     if(reason)return reason
     if(extraPaths[k]&&(!pathOptions(k).length||extraPaths[k]==='bard-muse'&&Object.values(picks).filter(id=>id===k).length>=3))return 'Нет доступной дополнительной специализации'

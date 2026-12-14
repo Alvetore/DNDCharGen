@@ -173,7 +173,8 @@ for p,en,key,name,t,group,fields,jobs,audience,archetype,level in rows:
         feat_sources[key]=s
         if t==12 and (binding:=archetype_rules(en,s,archetype,lambda label:get(p,label))):
             results['archetypeRules'][key]=binding
-        if (group=='Класс' or t==12) and (bonus:=benefits(en,s,skills)):results['benefits'][key]=bonus
+        if (group=='Класс' or t==12 or group=='Народ' and key.startswith('db/')) and (bonus:=benefits(en,s,skills)):
+            results['benefits'][key]=bonus
         if 'cursebound' in tr['value'] and 'oracle' in tr['value']:
             results['curses'][key]=[s['actions']['value'] or 0,slug(en)]
         req=[]

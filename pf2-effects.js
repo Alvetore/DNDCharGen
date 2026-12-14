@@ -9,9 +9,9 @@ export const talents={
   shieldStride:'db/tHqlcgcxHXzqLHPZ',nimble:'db/dNH8OHEvx3vI9NBQ',sneak:'db/bCAvo59b5RyW12iI',
   reactiveStrike:'db/OqU6QXkMrZqToEEi',monk:'db/renUpSO6MJXPSXow'
 }
-export const damageNames={...damageTypes,mental:'ментальный',bleed:'кровотечение',precision:'точный урон',
+export const damageNames={...damageTypes,mental:'ментальный',bleed:'кровотечение',precision:'точный урон','cold-iron':'холодное железо',
   'persistent-damage':'продолжительный урон','all-damage':'любой урон'}
-const senses={scent:'Обоняние',lifesense:'Чувство жизни',tremorsense:'Виброчувствительность',wavesense:'Чувство волн'}
+const senses={scent:'Обоняние',lifesense:'Чувство жизни',tremorsense:'Виброчувствительность',wavesense:'Чувство волн',motion:'Чувство движения'}
 export const visionNames=['Обычное','Сумеречное зрение','Ночное зрение','Высшее ночное зрение']
 const strongest=(map,key,v)=>{if(v>0)map[key]=Math.max(map[key]||0,v)}
 const each=(o,fn)=>{for(const [k,v] of Object.entries(o||{}))fn(k,v)}
@@ -63,9 +63,10 @@ export function equipmentRanks(h,c,armorTraining){
 const distance=(value,speed)=>value==='speed'?speed:value==='min30'?Math.max(30,speed):value==='half'?Math.floor(speed/2):value
 const magnitude=(v,n,con)=>v==='level'?n:v==='half'?Math.floor(n/2):v==='halfMin'?Math.max(1,Math.floor(n/2)):v==='con3'?3+con:v
 export function passives(h,feats,armor,con){
-  const keys=[...feats,...h.worn],n=h.level
+  const ancestry=[h.ancestryFeat,...Object.values(h.picks).filter(k=>abilities[k]?.[2]==='Народ')]
+  const keys=[...feats,...new Set(ancestry),...h.worn],n=h.level
   const summary={resistances:{},weak:{},senses:{},movement:[],vision:0,perception:0,saves:0,poisonSave:0,
-    speed:0,improvise:0,languages:0,language:[],reactiveShield:feats.includes(talents.reactiveShield)}
+    speed:0,ancestrySpeed:0,initiative:0,improvise:0,languages:0,language:[],reactiveShield:feats.includes(talents.reactiveShield)}
   strongest(summary.resistances,'physical',resist(h,armor))
   const heritage=heritageOf(h)
   each(heritage.resist,(key,v)=>strongest(summary.resistances,key,magnitude(v,n,con)))
@@ -74,17 +75,21 @@ export function passives(h,feats,armor,con){
   for(const k of keys){
     const b=benefits[k]
     if(!b)continue
-    for(const key of ['vision','perception','saves','poisonSave','speed'])strongest(summary,key,b[key])
+    for(const key of ['vision','perception','saves','poisonSave','speed','initiative','ancestrySpeed'])strongest(summary,key,b[key])
+    const repeated=ancestry.indexOf(k)!==ancestry.lastIndexOf(k)
+    if(b.improveVision)summary.improveVision=repeated?2:1
     if(b.unarmoredSpeed&&armor.category==='unarmored')strongest(summary,'speed',b.unarmoredSpeed)
     if(b.reactiveShield)summary.reactiveShield=true
     if(b.heavyRage)summary.heavyRage=true
     if(b.improvise)summary.improvise=n
     if(b.languages)summary.languages+=b.languages
     if(b.language)summary.language.push(b.language)
-    if(b.move)summary.movement.push(b.move)
+    if(b.seaGremlin&&(heritage.en==='Haniver Gremlin'||repeated))summary.movement.push({swim:25})
+    else if(b.repeatFlight&&repeated)summary.movement.push({fly:35})
+    else if(b.move)summary.movement.push(b.move)
     each(b.senses,(key,v)=>strongest(summary.senses,key,v))
     each(b.resist,(key,v)=>strongest(summary.resistances,key,magnitude(v,n,con)))
-    each(b.weak,(key,v)=>strongest(summary.weak,key,v))
+    each(b.weak,(key,v)=>strongest(summary.weak,key,magnitude(v,n,con)))
     if(b.choice?.[0]==='energy'&&b.choice[2].includes(h.itemChoices[k]))strongest(summary.resistances,h.itemChoices[k],b.choice[1])
   }
   return summary

@@ -38,9 +38,12 @@ function feature(name,text,id){
   const key=typeof id==='string'?'pf/'+id:featureKeys.get(name.split(' · ')[0])
   return key?`<div class="info">${link(key,name)} ${esc(text)}</div>`:info(name,text)
 }
-const lines=(items,hero)=>items.map(([name,text,id])=>{
-  const selected=hero&&(id===hero.heritage||id===hero.ancestryFeat)
-  return feature(name,selected?playerNote(id,text):text,id)
+const lines=(items,hero,advanced)=>items.map(row=>{
+  const [name,text,id]=row
+  if(abilities[id]?.[2]==='Народ'&&advanced?.includes(row))
+    return feature(name,[text,pfGuide.book.get('pf/'+id)?.brief].filter(Boolean).join(' · '),id)
+  if(hero&&(id===hero.heritage||id===hero.ancestryFeat))return feature(name,playerNote(id,text),id)
+  return feature(name,text,id)
 }).join('')
 const equipmentLinks=(h,d)=>`<div class="row wrapRow pfLinks">${pfLink(d.w.ref)}${d.natural?pfLink(d.natural,d.a.name):pfLink(d.a.ref||'gear/none')}${h.shield?pfLink('gear/shield'):''}</div>`
 const tag=text=>`<span>${esc(text)}</span>`
@@ -321,7 +324,8 @@ export function advancePicker(h,d,id){
       const path=rule?.paths?.map(key=>abilities[key][0]).join(' / ')||tag
       const hints=[n+' ур.',kind,kind==='Архетип'&&path,rule?.classFeat&&('Черта класса · '+classes[rule.classFeat].name+' до '+(rule.advanced?Math.floor(slot.level/2):2)+' ур.'),rule?.skill&&'Навык',rare&&'Ограниченный доступ',featRules[k]?.manual&&'Уточните условия у ведущего',(!reason||n>slot.level||featRules[k]?.manual)&&e.fields['Требования']].filter(Boolean)
       return `<div data-advance="${k}" data-state="${featStatus(row)}"${reason?' hidden':''}><div>${pfLink(k,name)}<small>${esc(hints.join(' · '))}</small></div>
-        ${reason?`<p class="pfReason">${esc(reason)}</p>`:button('pfAdvance',k===h.picks[id]?'Выбрано':'Выбрать','','small',id+'.'+k)}</div>`
+        ${reason?`<p class="pfReason">${esc(reason)}</p>`:button('pfAdvance',k===h.picks[id]?'Выбрано':'Выбрать','','small',id+'.'+k)}
+        ${kind==='Народ'&&e.brief?`<p>${esc(e.brief)}</p>`:''}</div>`
     }).join('')}</div>
     <p id="advanceEmpty"${available?' hidden':''}>Подходящих черт нет. Измените фильтр или запрос.</p>`
 }
@@ -775,7 +779,7 @@ export function sheet(hero,d,paper=false,assist=false){
   const notes=`<section data-part="notes">${edit('Личность',7)}
     ${lines([['Игрок',h.player],['Размер',h.size],['Движение',moveLabels(d).filter(Boolean).join(' · ')],['Чувства',[d.vision,...senseLabels(d.passive.senses)].join(' · ')],['Сопротивления и слабости',defenseNotes(d.passive)],['Языки',[d.languages,h.languages].filter(Boolean).join(', ')],['Внешность',h.appearance],['История',h.past]].filter(([,v])=>v))}
     ${paper?info('Заметки',h.notes):textField(h,'notes','Заметки','',true)}</section>`
-  const features=pinnedRules(h,pfGuide,paper)+`<section data-part="features">${edit('Черты и умения',5)}${d.r.trait?info(d.r.name,d.r.trait):''}${lines(d.features,h)}</section>`
+  const features=pinnedRules(h,pfGuide,paper)+`<section data-part="features">${edit('Черты и умения',5)}${d.r.trait?info(d.r.name,d.r.trait):''}${lines(d.features,h,d.advanced.lines)}</section>`
   const magic=magicSheet(h,d,paper,{
     assist,last:assist&&h.log.at(-1)?.id==='cast'?event(h.log.at(-1)):'',
     counters:d.magic&&!assist&&!paper?counterControls(h,d):''

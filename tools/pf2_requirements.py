@@ -10,21 +10,33 @@ from collections import defaultdict
 def feat_rules(tables, refs, raw, skills):
     feats = tables['abilities']
     heritages = {en.lower():key for key,(_,en,*_) in tables['heritages'].items()}
-    def heritage_rule(text):
-        # Match complete, unambiguous requirements only. The last alternative
-        # may supply a shared ancestry name (e.g. "dryad or lampad nymph").
-        words=text.lower().strip().rstrip('.')
-        excluded=words.startswith('any heritage except ')
-        if excluded:
+    def ancestry_rule(text, level):
+        words=' '.join(text.lower().split()).rstrip('.')
+        if words.startswith('any heritage except '):
             short=words.removeprefix('any heritage except ')
             choices=[key for name,key in heritages.items() if name==short or name.startswith(short+' ')]
             if len(choices)==1:return {'exceptHeritage':choices[0]}
             return
-        if not words.endswith(' heritage') and words!='athamasi or xyloshi':return
-        names=[s.removesuffix(' heritage') for s in words.split(' or ')]
-        suffix=names[-1].partition(' ')[2]
-        keys=[heritages.get(name) or heritages.get(name+' '+suffix) for name in names]
-        if all(keys):return {'heritages':keys}
+        if words=='you have a versatile heritage':return {'versatile':True}
+        if words=='low-light vision' and level==1:return {'lowLight':True}
+        sizes={'tiny size':['Крошечный'],'medium size':['Средний'],'medium or small size':['Средний','Небольшой']}
+        if words in sizes:return {'sizes':sizes[words]}
+        # A shared suffix applies only to a short option in an explicit
+        # heritage list (e.g. "dryad or lampad nymph heritage").
+        parts=re.split(r', (?:or )?| or ',words)
+        if len(parts)>1 and ' or ' not in words:return
+        suffix=parts[-1].removesuffix(' heritage').partition(' ')[2] if words.endswith(' heritage') else ''
+        options=[]
+        for part in parts:
+            name=part.removesuffix(' heritage')
+            key=heritages.get(name)
+            if not key and suffix and ' ' not in part:key=heritages.get(part+' '+suffix)
+            if key:options.append(['heritage',key])
+            elif level>1 and (feat:=single(part.removesuffix(' skill feat'),None)) and feat[0]=='feat':
+                options.append(feat)
+            else:return
+        if all(kind=='heritage' for kind,_ in options):return {'heritages':[key for _,key in options]}
+        if any(kind=='heritage' for kind,_ in options):return {'groups':[options]}
     names = defaultdict(set)
     labels = {}
     for (pack, name), (key, label) in refs.items():
@@ -74,6 +86,11 @@ def feat_rules(tables, refs, raw, skills):
 
     def parse(text,job):
         v = ' '.join(text.lower().split()).strip('.')
+        # Some packs omit "in" before a single skill. Do not mistake
+        # feature names like "Expert Overdrive" for a rank requirement.
+        rank,_,subject=v.partition(' ')
+        if rank in ranks[1:] and subject in skills:
+            return [[['skill',skills[subject],ranks.index(rank)]]]
         match = re.fullmatch(r'(trained|expert|master|legendary) (?:in|at) (?:(?:either|one of) )?(.+)',v)
         if match:
             rank = ranks.index(match[1])
@@ -94,12 +111,19 @@ def feat_rules(tables, refs, raw, skills):
             if all(atoms):
                 return [atoms]
 
+    # The second benefit of a trogloshi's Crystal Luminescence uses one
+    # selection, since the first is already supplied by the heritage.
+    limits = {'Animal Senses':3, 'Greater Animal Senses':4, 'Living Weapon':5,
+              'Ceremony of the Evened Hand':2, 'Debilitating Venom':2,
+              'Stronger Debilitating Venom':4, 'Fighting Horn':2, 'Fully Flighted':2}
+    repeat = {refs['feats-srd',name][0]:n for name,n in limits.items()}
     result = {}
     for key, s in raw.items():
-        _, _, kind, tags, base, *_ = feats[key]
+        _, level, kind, tags, base, *_ = feats[key]
         jobs = [j for j in tags if j in tables['jobs']] if kind=='Класс' else []
         job = jobs[0] if len(jobs)==1 else None
         rule = {}
+        if key in repeat:rule['limit']=repeat[key]
         if s.get('onlyLevel1'):
             rule['first'] = True
         for known, condition in zip(base,s.get('prerequisites',{}).get('value',[])):
@@ -108,9 +132,12 @@ def feat_rules(tables, refs, raw, skills):
             if key=='talent5122' and condition['value']=='Assurance in that skill':
                 # The builder checks both requirements against the same skill.
                 continue
-            if kind=='Народ' and key.startswith('db/') and (heritage:=heritage_rule(condition['value'])):
-                rule.update(heritage)
-                continue
+            if kind=='Народ' and (level>1 or key.startswith('db/')):
+                ancestry=ancestry_rule(condition['value'],level)
+                if ancestry:
+                    if 'groups' in ancestry:rule.setdefault('groups',[]).extend(ancestry['groups'])
+                    else:rule.update(ancestry)
+                    continue
             groups=parse(condition['value'],job)
             if groups and not any(a[:2]==['feat',key] for g in groups for a in g):
                 rule.setdefault('groups',[]).extend(groups)

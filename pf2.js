@@ -532,8 +532,9 @@ export function calculatePF(h){
   const protection=armorRanks(h,c)
   c.ranks=protection
   const move=movements(h,feat)
-  const natural=heritage.natural?h.heritage:feat.id===3095?h.ancestryFeat:''
-  const a=heritage.natural?{...armor.breastplate,name:heritage.natural,price:0,bulk:0}:
+  const plate=heritage.natural||(benefits[h.ancestryFeat]?.natural&&feat.name)
+  const natural=heritage.natural?h.heritage:(plate||feat.id===3095?h.ancestryFeat:'')
+  const a=plate?{...armor.breastplate,name:plate,price:0,bulk:0}:
     feat.id===3095?{...armor.none,name:feat.name,medium:true,bonus:3,cap:1}:
     h.armor==='none'&&[8051,5735].includes(feat.id)?{...armor.none,bonus:1,cap:3}:armor[h.armor]
   const equipment=wornBonuses(h)
@@ -549,13 +550,13 @@ export function calculatePF(h){
   const fatigue=Number(!!h.battle.fatigued)
   const clumsy=Number(activePath(h,c)==='Giant Instinct')
   const dexPenalty=Math.max(h.fear,clumsy)
-  const speedBonus=Number([4409,4552].includes(feat.id))+Number(hasGeneral(h,'fleet'))
+  const speedBonus=Math.max([4409,4552].includes(feat.id)?5:0,passive.ancestrySpeed)+(hasGeneral(h,'fleet')?5:0)
   const monk=h.profession==='monk'&&a.category==='unarmored'&&h.level>=3?10+5*Math.floor((h.level-3)/4):0
   const slow=Math.max(0,(a.slow||0)-(str>=a.str?5:0)-(h.ancestryFeat==='iron'?5:0))
   const ikon=activeIkon(h)
   const penaltySpeed=h.profession==='barbarian'&&activePath(h,c)==='Ligneous Instinct'?10:0
   const statusSpeed=Math.max(monk,classSpeed(h),passive.speed,ikon==='db/6dtTNqL4SdPFKOrh'?10:0)
-  const speed=move.speed?Math.max(5,move.speed+5*speedBonus+statusSpeed+(equipment['land-speed']||0)-slow-penaltySpeed):0
+  const speed=move.speed?Math.max(5,move.speed+speedBonus+statusSpeed+(equipment['land-speed']||0)-slow-penaltySpeed):0
   finishMovement(passive,move,speed)
   const penalty=str<a.str?(a.penalty??(a.medium?2:1)):0
   const entries=[...Object.entries(skills),...Object.keys(advanced.ranks).filter(k=>!Object.hasOwn(skills,k)).map(k=>[k,3])]
@@ -620,7 +621,7 @@ export function calculatePF(h){
       t.bonus+=t.strategy
     }
   }
-  const initiative=Math.max(heritage.initiative||0,hasGeneral(h,talents[5160].key)?2:Number(feat.id===1424))
+  const initiative=Math.max(passive.initiative,heritage.initiative||0,hasGeneral(h,talents[5160].key)?2:Number(feat.id===1424))
   if(initiative)checks.push({key:'Инициатива · Внимание',bonus:perception+initiative,rank:attention})
   if(h.profession==='commander'&&h.level>=3){
     const lore=checks.find(t=>t.key==='Знание · Военное дело')
@@ -657,6 +658,7 @@ export function calculatePF(h){
     else sight=Math.max(sight,entry.vision||0)
   }
   if(feat.id===5302)sight=Math.max(sight,senses.indexOf(h.featChoice))
+  if(passive.improveVision)sight=Math.max(sight,Math.min(2,r.sight+passive.improveVision))
   if(passive.perception)sight=Math.min(2,sight+1)
   const vision=visionNames[Math.max(sight,passive.vision)],languages=[r.languages,...passive.language,heritage.language,feat.id===4542?'Небесный':'',h.profession==='druid'?'Песнь дикой природы':''].filter(Boolean).join(', ')
   const dc=10+proficiency(c.magic?c.ranks.spellcasting:c.ranks[h.profession],h.level)+mods[h.key]-(h.key>=3?mental:h.fear)
@@ -962,7 +964,11 @@ export function healthPF(h,delta,critical=false,block=false,physical=false,inter
   normalizePF(h)
   return true
 }
-export const recoveryDC=h=>10-Math.max(0,...h.worn.map(k=>benefits[k]?.recovery||0))+(heritageOf(h).nine?0:h.dying)-Number(!!tough(h))
+export function recoveryDC(h){
+  const hide=Object.values(h.picks).some(k=>benefits[k]?.gremlinHide)
+  const base=hide?(tough(h)?6:9):(tough(h)?9:10)
+  return base-Math.max(0,...h.worn.map(k=>benefits[k]?.recovery||0))+(heritageOf(h).nine?0:h.dying)
+}
 export function recoverPF(h,die){
   if(!h.dying||h.dead)return
   const result=check(die,0,recoveryDC(h))

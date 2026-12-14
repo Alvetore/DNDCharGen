@@ -5,8 +5,8 @@ import {pfGuide} from '../pf2-book.js'
 import {findEntries} from '../book.js'
 import {abilities,inventory,backgrounds,spells,peoples,versatileHeritages} from '../pf2-play.js'
 import {animals} from '../pf2-companion-data.js'
-import {calculatePF,createPF,editPF,packPF,readPF} from '../pf2.js'
-import {editor,sheet} from '../pf2-views.js'
+import {calculatePF,createPF,editPF,packPF,readPF,recoveryDC} from '../pf2.js'
+import {advancePicker,editor,sheet} from '../pf2-views.js'
 import {article} from '../views.js'
 
 const rows=readFileSync(new URL('../tools/pf2_player.tsv',import.meta.url),'utf8').trim().split(/\r?\n/).map(line=>line.split('\t'))
@@ -36,6 +36,106 @@ test('ancestry restrictions preserve incompatible old choices for review and res
   editPF(restored,'ancestryFeat',restored.ancestryFeat)
   assert.equal(restored.pendingFeats.ancestryFeat1,undefined)
   assert.equal(restored.pendingFeats.ancestryFeat5,sea)
+})
+
+test('a heritage or a feat unlocks the same choice at the correct level, including on import',()=>{
+  const horn=idOf('Fighting Horn'),skin=idOf('Tough Skin')
+  const h=build({ancestry:'kashrishi',heritage:idOf('Xyloshi'),level:13,ancestryFeat:skin,
+    'picks.ancestryFeat5':horn,'picks.ancestryFeat9':horn,'picks.ancestryFeat13':horn})
+  const d=calculatePF(h)
+  assert.equal(d.natural,skin)
+  assert.deepEqual([d.a.category,d.a.bonus,d.a.cap,d.a.penalty,d.a.slow,d.a.str],['medium',4,1,2,5,3])
+  assert.equal(h.picks.ancestryFeat5,horn)
+  assert.equal(h.picks.ancestryFeat9,horn)
+  assert.deepEqual(h.pendingFeats,{ancestryFeat13:horn})
+  const restored=readPF({...h,heritage:idOf('Athamasi')})
+  assert.equal(restored.pendingFeats.ancestryFeat5,horn)
+  assert.equal(calculatePF(restored).natural,'')
+  const blocked=advancePicker(restored,calculatePF(restored),'ancestryFeat5')
+  assert.match(blocked,/Прокалывающий рог» или .*Зилоши/)
+  assert.ok(!blocked.includes('data-value="ancestryFeat5.'+horn+'"'))
+  editPF(restored,'ancestryFeat',idOf('Puncturing Horn'))
+  editPF(restored,'picks.ancestryFeat5',horn)
+  assert.equal(readPF(restored).picks.ancestryFeat5,horn)
+})
+
+test('size and versatile heritage constraints apply separately to a saved awakened animal',()=>{
+  const h=build({ancestry:'awakened-animal',level:9,size:'Крошечный',heritage:idOf('Undine'),
+    'picks.ancestryFeat5':'feat5310','picks.ancestryFeat9':'feat5308'})
+  assert.deepEqual(h.picks,{ancestryFeat5:'feat5310',ancestryFeat9:'feat5308'})
+  editPF(h,'size','Средний')
+  assert.deepEqual(h.pendingFeats,{ancestryFeat5:'feat5310'})
+  editPF(h,'heritage','h288')
+  assert.deepEqual(readPF(h).pendingFeats,{ancestryFeat5:'feat5310',ancestryFeat9:'feat5308'})
+})
+
+test('higher-level notes appear at selection and on the sheet with the acquisition level',()=>{
+  const sea=idOf('Sea Gremlin')
+  const h=build({ancestry:'gremlin',heritage:idOf('Fuath Gremlin'),level:13})
+  assert.ok(advancePicker(h,calculatePF(h),'ancestryFeat5').includes(entry(sea).brief))
+  editPF(h,'picks.ancestryFeat5',sea)
+  assert.equal(calculatePF(h).swim,15)
+  assert.ok(sheet(h,calculatePF(h)).includes('5 ур. · Народ · '+entry(sea).brief))
+  editPF(h,'picks.ancestryFeat9',sea)
+  editPF(h,'picks.ancestryFeat13',sea)
+  assert.equal(calculatePF(readPF(h)).swim,25)
+  assert.deepEqual(h.pendingFeats,{ancestryFeat13:sea})
+  editPF(h,'heritage',idOf('Haniver Gremlin'))
+  assert.deepEqual(h.picks,{ancestryFeat5:sea})
+  assert.equal(calculatePF(h).swim,25)
+  editPF(h,'heritage',idOf('Mitflit Gremlin'))
+  assert.deepEqual(h.picks,{})
+  assert.ok(!calculatePF(readPF(h)).swim)
+})
+
+test('Gremlin Hide stacks with Toughness for HP and recovery, its weakness rounds down',()=>{
+  const h=build({ancestry:'gremlin',level:9})
+  const base=calculatePF(h).hp
+  editPF(h,'picks.ancestryFeat9',idOf('Gremlin Hide'))
+  assert.equal(calculatePF(h).hp,base+9)
+  assert.equal(calculatePF(h).passive.weak['cold-iron'],4)
+  assert.equal(recoveryDC({...h,dying:2}),11)
+  editPF(h,'picks.generalFeat3','tough')
+  assert.equal(calculatePF(readPF(h)).hp,base+18)
+  assert.equal(recoveryDC({...h,dying:2}),8)
+  editPF(h,'picks.ancestryFeat9','')
+  assert.deepEqual(calculatePF(h).passive.weak,{})
+  assert.equal(recoveryDC({...h,dying:2}),11)
+})
+
+test('repeated flight needs both earlier choices and stops at 35 feet',()=>{
+  const flight=idOf('Fully Flighted')
+  const h=build({ancestry:'strix',level:17,ancestryFeat:idOf('Fledgling Flight'),
+    'picks.ancestryFeat5':idOf('Juvenile Flight'),'picks.ancestryFeat9':flight})
+  assert.equal(calculatePF(h).fly,25)
+  editPF(h,'picks.ancestryFeat13',flight)
+  editPF(h,'picks.ancestryFeat17',flight)
+  assert.equal(calculatePF(readPF(h)).fly,35)
+  assert.deepEqual(h.pendingFeats,{ancestryFeat17:flight})
+  editPF(h,'picks.ancestryFeat5','')
+  assert.deepEqual(h.picks,{})
+  assert.ok(!calculatePF(h).fly)
+})
+
+test('vision checks exclude the benefit being selected and repeat only without innate vision',()=>{
+  const eyes=idOf('Pierce the Darkness'),h=build({ancestry:'goloma',ancestryFeat:eyes})
+  assert.equal(h.pendingFeats.ancestryFeat1,eyes)
+  editPF(h,'heritage',idOf('Farsight Goloma'))
+  assert.equal(calculatePF(h).vision,'Ночное зрение')
+  editPF(h,'level',5)
+  editPF(h,'picks.ancestryFeat5',idOf('Ambush Awareness'))
+  const d=calculatePF(h)
+  assert.equal(d.checks.find(c=>c.key==='Инициатива · Внимание').bonus,d.perception+2)
+  const aquatic=idOf('Aquatic Eyes')
+  for(const ancestry of ['human','elf']){
+    const hero=build({ancestry,heritage:idOf('Undine'),level:9,ancestryFeat:aquatic})
+    assert.equal(calculatePF(hero).vision,ancestry==='human'?'Сумеречное зрение':'Ночное зрение')
+    editPF(hero,'picks.ancestryFeat5',aquatic)
+    assert.equal(hero.picks.ancestryFeat5,ancestry==='human'?aquatic:undefined)
+    assert.equal(calculatePF(readPF(hero)).vision,'Ночное зрение')
+    editPF(hero,'picks.ancestryFeat9',idOf('Strong Swimmer'))
+    assert.equal(calculatePF(hero).swim,calculatePF(hero).speed)
+  }
 })
 
 test('heritage choices survive loading, follow level and leave no stale effects',()=>{
@@ -80,8 +180,18 @@ test('polyglot android gets three languages per Multilingual feat, including lat
   assert.equal(calculatePF(readPF(h)).extraLanguages,start+6)
 })
 
+test('all ancestry cards include offline summaries, including the 434 supplemental feats',()=>{
+  const cards=[...pfGuide.book.values()].filter(e=>e.type===8&&e.group==='Народ')
+  assert.equal(cards.length,1671)
+  assert.equal(cards.filter(e=>e.indexCard).length,434)
+  for(const card of cards){
+    if(card.indexCard)assert.equal(card.playerNote,true,card.key)
+    assert.match(card.brief,/[а-яё]{3,}/i,card.key)
+  }
+})
+
 test('all player titles are localized and authored summaries keep stable pack identifiers',()=>{
-  assert.equal(new Set(rows.map(([id])=>id)).size,639)
+  assert.equal(new Set(rows.map(([id])=>id)).size,974)
   for(const e of pfGuide.book.values()){
     if(e.scope==='Игрокам'&&/[a-z]/i.test(e.name))assert.match(e.name,/[а-яё]/i,e.key)
   }

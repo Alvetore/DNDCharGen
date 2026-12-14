@@ -30,6 +30,21 @@ def benefits(name, system, skills, worn=False):
         if name=='Peerless Form':out['saves']=2
         if name=='Superior Sight':out['perception']=2
         if name=='Become Thought':out['weak']={'mental':5}
+        if name in ('Alabaster Eyes','Deep Vision','Nightvision Adaptation','Pierce the Darkness'):out['vision']=2
+        if name=='Canopy Sight':out['vision']=1
+        if name in ('Aquatic Eyes',"Ember's Eyes"):out['improveVision']=True
+        if name=='Uncanny Awareness':out['senses']={'motion':30}
+        if name=='Fearsense':out['senses']={'scent':30}
+        if name=='Earthsense':out['senses']={'tremorsense':30}
+        if name=='Stormsoul':out['resist']={'electricity':'halfMin'}
+        if name=='Swift':out['ancestrySpeed']=5
+        if name in ('Ambush Awareness','Proximity Alert'):out['initiative']=2
+        if name=='Tough Skin':out['natural']=True
+        if name=='Gremlin Hide':
+            out['gremlinHide']=True
+            out['weak']={'cold-iron':'half'}
+        if name=='Sea Gremlin':out['seaGremlin']=True
+        if name=='Fully Flighted':out['repeatFlight']=True
         if name in ('Poison Resistance','Timeless Body'):
             out['poisonSave']=1 if name=='Poison Resistance' else 2
         for cond in system.get('prerequisites',{}).get('value',[]):

@@ -40,6 +40,10 @@ for(const [id,[name,en,parent,trained,rarity]] of Object.entries(tables.heritage
 export const heritageOf=h=>peoples[h.ancestry].heritages[h.heritage]||versatileHeritages[h.heritage]
 export function heritageRequirement(h,key){
   const rule=tables.featRules[key]
+  if(rule?.sizes&&!rule.sizes.includes(h.size))return 'Нужен размер · '+rule.sizes.join(' или ')
+  if(rule?.versatile&&!Object.hasOwn(versatileHeritages,h.heritage))return 'Нужна универсальная родословная'
+  if(rule?.lowLight&&!peoples[h.ancestry].sight&&!heritageOf(h).vision&&!backgrounds[h.background].vision)
+    return 'Нужно сумеречное зрение'
   if(rule?.heritages&&!rule.heritages.includes(h.heritage))
     return 'Нужна родословная · '+rule.heritages.map(k=>tables.heritages[k][0]).join(' или ')
   if(rule?.exceptHeritage&&rule.exceptHeritage===h.heritage)
