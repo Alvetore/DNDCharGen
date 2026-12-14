@@ -152,7 +152,11 @@ for p in sorted(data):
         lookup[pack_name.get(p,p),a['_id']]=key
         if t==7:classes[en.lower()]=key
         if t==4:ancestries[en.lower().replace(' ','-')]=key
-        if t==12 and 'dedication' in a['system']['traits']['value']:archetypes[path.split('/')[2]]=key
+        if t==12 and ('dedication' in a['system']['traits']['value'] or en.endswith(' Dedication')):
+            archetypes[path.split('/')[2]]=key
+# These archetype feats belong to artifacts, not to ordinary dedication slots.
+for slug,title in [('gelid-shard','Gelid Shard'),('splinter-of-finality','Splinter of Finality'),('ursine-avenger-hood','Ursine Avenger Hood')]:
+    archetypes[slug]=lookup['equipment-srd',title]
 for k,t,n,en in base:
     if t==2:lookup['conditionitems',en]=k
     labels_by_id[k]=n
@@ -269,9 +273,11 @@ def prepare(p,path,t,a,x):
                 if folkkeys:extra['audience']=[labels_by_id[k] for k in folkkeys]
         if t==9:group='Народ' if p=='ancestry-features' else 'Мифическое призвание' if cat=='calling' else 'Класс'
         if t==12:
-            parent=archetypes.get(path.split('/')[2])
+            slug=path.split('/')[2]
+            parent=archetypes.get(slug)
             group='Посвящение' if 'dedication' in tr else 'Навык' if cat=='skill' else 'Черта архетипа'
-            extra['archetype']=labels_by_id.get(parent,path.split('/')[2].replace('-',' ').title())
+            fallback_name='Сигнифер Адских Рыцарей' if slug=='hellknight-signifer' else slug.replace('-',' ').title()
+            extra['archetype']=labels_by_id.get(parent,fallback_name)
             connect(parent)
         if t==14:group='Хозяин' if 'master' in tr else 'Фамильяр'
         if t==22:group='Общая' if p.endswith('srd') else 'Семейство'
@@ -299,7 +305,7 @@ def prepare(p,path,t,a,x):
         if t==8 and extra.get('audience'):field('Народ',join(extra['audience']))
         field('Применение',costs(s))
         freq=s.get('frequency')
-        if freq:field('Частота',str(freq['max'])+' / '+{'day':'день','turn':'ход','round':'раунд','PT1M':'минуту','PT10M':'10 мин.','PT1H':'час','P1D':'день','P1W':'неделю','P1Y':'год'}.get(freq['per'],freq['per']))
+        if freq:field('Частота',str(freq['max'])+' / '+{'day':'день','turn':'ход','round':'раунд','PT1M':'минуту','PT10M':'10 мин.','PT1H':'час','P1D':'день','P1W':'неделю','P1M':'месяц','P1Y':'год'}.get(freq['per'],freq['per']))
         grant('Даёт',[uuid(i.get('uuid','')) for i in s.get('rules',[]) if i.get('key')=='GrantItem'])
         field('Параметры',impact(s))
         detail=join([group if not jobs else join(jobs,' / '),str(lvl)+' ур.' if lvl!=None else costs(s)],' · ')
@@ -631,14 +637,23 @@ for row in rows:
         row[12]['playerNote']=True
     fields=row[10]
     if t==10:fields.update(player.item_rules(en))
-    if fields.get('Параметры')=='type':del fields['Параметры']
+    if 'Параметры' in fields:
+        params=' · '.join(part for part in fields['Параметры'].split(' · ') if part!='type')
+        if params:fields['Параметры']=params
+        else:del fields['Параметры']
     for k,v in fields.items():
         if not isinstance(v,str):continue
         if k=='Признаки':fields[k]=v.replace('fadrim','Фадрим').replace('shroud','Саван')
         if k=='Требования':fields[k]=v.replace('Эксперт Арканы или Оккультизма','Эксперт Мистицизма или Оккультизма')
-        if k=='Параметры':fields[k]=v.replace('flat СЛ','Чистая проверка СЛ').replace('Games СЛ','Знание игр СЛ').replace('legal lore','Юридические знания')
+        if k=='Параметры':
+            for term_en,term_ru in [('flat СЛ','Чистая проверка СЛ'),('Games СЛ','Знание игр СЛ'),('legal lore','Юридические знания'),
+                ('warfare lore','Знание военного дела'),('incarnation lore','Знание воплощений'),('cooking lore','Знание кулинарии'),('dueling lore','Знание дуэлей')]:
+                v=v.replace(term_en,term_ru)
+            fields[k]=v
         if k=='Модификаторы при выполнении условий':
-            fields[k]=v.replace('custom','особое').replace('{item|flags.system.rulesSelections.damageType}','выбранная энергия')
+            fields[k]=(v.replace('custom','особое')
+                .replace('{item|flags.system.rulesSelections.damageType}','выбранная энергия')
+                .replace('{item|flags.system.rulesSelections.featSpellmastersResilience}','урон выбранной традиции'))
 if pending:raise ValueError(f'Unknown player entries: {pending}')
 if pending_gm:raise ValueError(f'Unknown GM entries: {pending_gm}')
 rows.sort(key=lambda r:(r[0],r[7] or 0,r[2].lower(),r[1]))

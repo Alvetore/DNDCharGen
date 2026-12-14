@@ -313,8 +313,49 @@ test('lowering level removes later class notes from both the class step and the 
   }
 })
 
+test('archetype summaries cover the entire pack and preserve special sources outside ordinary dedications',()=>{
+  const cards=[...pfGuide.book.values()].filter(e=>e.type===12)
+  assert.equal(cards.length,2413)
+  assert.equal(cards.filter(e=>e.group==='Посвящение').length,238)
+  assert.equal(cards.filter(e=>e.group==='Навык').length,114)
+  for(const card of cards){
+    assert.equal(card.playerNote,true,card.key)
+    assert.match(card.brief,/[а-яё]{3,}/i,card.key)
+    assert.match(card.fields['Архетип'],/[а-яё]{3,}/i,card.key)
+  }
+  for(const [name,source] of [['Warshard Rune','Warshard Warrior Dedication'],['Soul Bleed','Splinter of Finality'],['Ursine Avenger Form','Ursine Avenger Hood']]){
+    const card=entry(idOf(name,12))
+    const parent=card.related.map(key=>pfGuide.book.get(key)).find(e=>e.en===source)
+    assert.equal(card.fields['Архетип'],parent.name)
+    if(parent.type===12)assert.notEqual(abilities[parent.key.slice(3)][2],'Посвящение')
+    else assert.equal(parent.type,10)
+  }
+})
+
+test('regular and free archetypes show the selected effects and action cost before and after reload',()=>{
+  for(const free of [false,true]){
+    const h=build({profession:'fighter',level:6,freeArchetype:Number(free)})
+    const prefix=free?'archetypeFeat':'classFeat'
+    for(const [level,name] of [[2,'Acrobat Dedication'],[4,'Contortionist'],[6,'Dodge Away']]){
+      const id=idOf(name,12),slot=prefix+level
+      const picker=advancePicker(h,calculatePF(h),slot)
+      assert.ok(picker.includes('data-value="'+slot+'.'+id+'"'))
+      assert.ok(picker.includes(entry(id).brief))
+      assert.ok(!picker.includes('Посвящение акробата · Посвящение акробата'))
+      editPF(h,'picks.'+slot,id)
+      assert.equal(h.picks[slot],id)
+    }
+    const saved=readPF(JSON.parse(JSON.stringify(h)))
+    assert.deepEqual(saved.picks,h.picks)
+    const html=sheet(saved,calculatePF(saved))
+    const label=free?'Свободный архетип':'Архетип'
+    assert.ok(html.includes('4 ур. · '+label+' · '+entry(h.picks[prefix+4]).brief))
+    assert.ok(html.includes('6 ур. · '+label+' · Реакция · '+entry(h.picks[prefix+6]).brief))
+  }
+})
+
 test('all player titles are localized and authored summaries keep stable pack identifiers',()=>{
-  assert.equal(new Set(rows.map(([id])=>id)).size,3320)
+  assert.equal(new Set(rows.map(([id])=>id)).size,5666)
   for(const e of pfGuide.book.values()){
     if(e.scope==='Игрокам'&&/[a-z]/i.test(e.name))assert.match(e.name,/[а-яё]/i,e.key)
   }

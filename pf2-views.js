@@ -27,22 +27,22 @@ export const stepNav=(active,d)=>nav(active,labels,['scan-face','scroll-text','s
 const grid=body=>`<div class="fields two">${body}</div>`
 const list=map=>Object.entries(map).map(([k,x])=>[k,x.name||x[0]])
 const pfLink=(id,label)=>link('pf/'+id,label)
-function classNote(e){
+function featNote(e){
   if(!e||e.indexCard&&!e.playerNote)return ''
-  if(e.type!==9&&!(e.type===8&&e.group==='Класс'))return ''
+  if(e.type!==9&&e.type!==12&&!(e.type===8&&e.group==='Класс'))return ''
   const cost=e.fields['Применение'],frequency=e.fields['Частота']
-  const limit=frequency&&!/раз в (?:ход|раунд|минуту|10 минут|час|день|неделю|год)/i.test(e.brief)&&frequency
+  const limit=frequency&&!/раз в (?:ход|раунд|минуту|10 минут|час|день|неделю|месяц|год)/i.test(e.brief)&&frequency
   return [cost!=='Пассивное'&&cost,limit,e.brief].filter(Boolean).join(' · ')
 }
 function classLink(id){
-  const note=classNote(pfGuide.book.get('pf/'+id))
+  const note=featNote(pfGuide.book.get('pf/'+id))
   return pfLink(id)+(note?`<small>${esc(note)}</small>`:'')
 }
 function playerNote(id,fallback=''){
   const entry=pfGuide.book.get('pf/'+id)
   if(!entry?.playerNote)return fallback
   const rare=['Необычная','Редкая','Уникальная'].includes(entry.fields['Редкость'])
-  return (rare?'Согласуйте доступ с ведущим. ':'')+(classNote(entry)||entry.brief)
+  return (rare?'Согласуйте доступ с ведущим. ':'')+(featNote(entry)||entry.brief)
 }
 const featureKeys=new Map([...pfGuide.book.values()].filter(e=>!e.indexCard&&[5,8,9].includes(e.type)).map(e=>[e.name,e.key]))
 function feature(name,text,id){
@@ -54,7 +54,7 @@ const lines=(items,hero,d)=>items.map(row=>{
   if(!d||d.c.traits.includes(row))return feature(name,text,id)
   const advanced=d.advanced.lines.includes(row)
   const card=id&&pfGuide.book.get('pf/'+id)
-  const note=classNote(card)
+  const note=featNote(card)
   if(note){
     if(!advanced&&[hero.classFeat,hero.bonusClass,hero.secondFeat].includes(id))return feature(name,playerNote(id,text),id)
     return feature(name,[text,note].filter(Boolean).join(' · '),id)
@@ -133,7 +133,7 @@ function classChoice(h,d,key,title,options,blocked=[]){
     const e=pfGuide.book.get('pf/'+k)
     const hint=[abilities[k][1]+' ур.',abilities[k][5]&&'Ограниченный доступ',reason||e.fields['Требования'],featRules[k]?.manual&&'Уточните условия у ведущего'].filter(Boolean)
     return `<div data-feat="${k}">${pfLink(k)}${reason?'':button(action,id===k?'Выбрано':'Выбрать','','small',k)}
-      <small${reason?' class="pfReason"':''}>${esc(hint.join(' · '))}</small><small>${esc(classNote(e)||all[k][1])}</small></div>`
+      <small${reason?' class="pfReason"':''}>${esc(hint.join(' · '))}</small><small>${esc(featNote(e)||all[k][1])}</small></div>`
   })
   return `<div class="pfFeatSelect">${select(key,title,id,options.map(k=>[k,all[k][0]]))}
     <div><input type="search" data-search="pfClassFeats" data-slot="${key}" aria-label="Поиск · ${title}" placeholder="Название или эффект">
@@ -354,10 +354,11 @@ export function advancePicker(h,d,id){
       const {k,reason}=row
       const [name,n,kind,tag,,rare]=abilities[k]
       const e=pfGuide.book.get('pf/'+k)
-      const note=kind==='Народ'?e.brief:classNote(e)
+      const note=kind==='Народ'?e.brief:featNote(e)
       const rule=archetypeRules[k]
       const path=rule?.paths?.map(key=>abilities[key][0]).join(' / ')||tag
-      const hints=[n+' ур.',kind,kind==='Архетип'&&path,rule?.classFeat&&('Черта класса · '+classes[rule.classFeat].name+' до '+(rule.advanced?Math.floor(slot.level/2):2)+' ур.'),rule?.skill&&'Навык',rare&&'Ограниченный доступ',featRules[k]?.manual&&'Уточните условия у ведущего',(!reason||n>slot.level||featRules[k]?.manual)&&e.fields['Требования']].filter(Boolean)
+      const requirements=(!reason||n>slot.level||featRules[k]?.manual)&&e.fields['Требования']
+      const hints=[n+' ур.',kind,kind==='Архетип'&&path!==requirements&&path,rule?.classFeat&&('Черта класса · '+classes[rule.classFeat].name+' до '+(rule.advanced?Math.floor(slot.level/2):2)+' ур.'),rule?.skill&&'Навык',rare&&'Ограниченный доступ',featRules[k]?.manual&&'Уточните условия у ведущего',requirements].filter(Boolean)
       return `<div data-advance="${k}" data-state="${featStatus(row)}"${reason?' hidden':''}><div>${pfLink(k,name)}<small>${esc(hints.join(' · '))}</small></div>
         ${reason?`<p class="pfReason">${esc(reason)}</p>`:button('pfAdvance',k===h.picks[id]?'Выбрано':'Выбрать','','small',id+'.'+k)}
         ${note?`<p>${esc(note)}</p>`:''}</div>`
