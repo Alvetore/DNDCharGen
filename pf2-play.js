@@ -1,5 +1,6 @@
 // Join the pinned compendium to legacy builder IDs without changing the guide's base set.
 import * as base from './pf2-data.js'
+import {firstEvolutions} from './pf2-bonds.js'
 import {folkFeats as original} from './pf2-folk.js'
 import {spells as classic} from './pf2-spells.js'
 import * as tables from './pf2-tables.js'
@@ -82,6 +83,10 @@ export function classInfo(h){
   const primary=paths[0]?.[2],defaultPath=!paths.length||paths[0]===c.paths[0][1][0]
   const features=c.gains.filter(([level,,,,condition])=>level<=h.level&&(!condition||condition===primary||condition==='standard'&&primary!=='Battle Creed'))
   const ranks={...c.base}
+  if(h.profession==='necromancer'&&h.battle?.method==='reaper'){
+    ranks.martial=h.level>=11?2:1
+    ranks.medium=h.level>=13?2:1
+  }
   let specialization=0
   for(const [,,,changes,,bonus] of features){
     for(const [key,rank] of Object.entries(changes))ranks[key]=Math.max(ranks[key]||0,rank)
@@ -102,7 +107,9 @@ export function classInfo(h){
   const trained=[...c.skills,...grantsFrom.flatMap(x=>x[3])]
   if(h.profession==='fighter')trained.push(h.baseSkill)
   if(h.profession==='cleric')trained.push('Медицина')
-  const grants=grantsFrom.flatMap(x=>x[4])
+  const grants=grantsFrom.flatMap(x=>x[2]==='Shaman'?x[4].slice(0,1+Number(h.level>=2)+Number(h.level>=9)):x[4])
+  if(h.profession==='runesmith'&&h.level>=2)grants.push(['talent5178','Магическое ремесло'])
+  if(h.profession==='summoner'&&firstEvolutions.includes(h.evolution))grants.push([h.evolution,abilities[h.evolution][0]])
   const impulses=h.profession==='kineticist'?gateImpulses(h,primary):null
   if(impulses)for(const id of impulses.chosen)grants.push([id,abilities[id][0]])
   const fixedFeat=defaultPath?c.fixedFeat:''

@@ -7,7 +7,8 @@ import {changeMagicItem,createHero, calculate, rest, dice, sign, rollStat, rando
 import * as view from './views.js'
 import {importFile, readNative, toLss} from './lss.js'
 import {kinds,configurePartner,changePartnerHealth,partnerInfo} from './pf2-companions.js'
-import {partnerChecks,partnerForm,partnerInputs,filterFamiliar} from './pf2-companion-views.js'
+import {runeForm,applyRunes} from './pf2-discipline-views.js'
+import {partnerChecks,partnerForm,partnerInputs,filterFamiliar,refreshFamiliar} from './pf2-companion-views.js'
 import {changePlan} from './pf2-combat.js'
 import {isPF,createPF,calculatePF,editPF,packPF,beginDay,endEncounter,takeBreak,heroRecovery,normalizePF,takePartnerAction,takeAction,castPF,undoAction,nextTurn,healthPF,recoverPF,recoveryDC,degrees} from './pf2.js'
 import {invest} from './pf2-wear.js'
@@ -726,7 +727,12 @@ document.addEventListener('click',e=>{
     case 'pfClass':return update('profession',v)
     case 'pfBackground':return update('background',v)
     case 'pfFist':return update('kit','fist')
-    case 'pfPartnerEdit':return show(kinds[v],partnerForm(h,d,v))
+    case 'pfRunes':return show('Рунный репертуар',runeForm(h))
+    case 'pfInvoke':return update('discipline.invoke',v)
+    case 'pfGraveFocus':if(refocus(h,true))render();return
+    case 'pfPartnerEdit':
+      show(kinds[v],partnerForm(h,d,v))
+      return refreshFamiliar($('pfPartnerEdit'))
     case 'pfPartnerCheck':{
       const [kind,index]=v.split(':')
       const [name,bonus]=partnerChecks(partnerInfo(h,d,kind))[index]
@@ -740,7 +746,8 @@ document.addEventListener('click',e=>{
     case 'pfPartnerDamage':case 'pfPartnerHeal':{
       const input=target.closest('.pfHealth').querySelector('input')
       if(!input.value||!input.checkValidity()){input.focus();input.reportValidity();return}
-      if(changePartnerHealth(h,d,v,Number(input.value)*(action==='pfPartnerDamage'?-1:1)))render()
+      const type=target.closest('.pfPet').querySelector('[name=damageType]')?.value
+      if(changePartnerHealth(h,d,v,Number(input.value)*(action==='pfPartnerDamage'?-1:1),type,healthPF))render()
       return
     }
     case 'pfMode':{
@@ -749,6 +756,7 @@ document.addEventListener('click',e=>{
       else if(v==='instinct'&&h.profession==='barbarian'&&!b.rage)b.instinct=!b.instinct
       else if(v==='other'&&b.prey)b.other=!b.other
       else if(h.profession==='investigator')changePlan(h,d.combat.plan,v)
+      else if(['banner','immediate','sacrifice'].includes(v))editPF(h,'discipline.'+v)
       else editPF(h,'tactic.'+v)
       return render()
     }
@@ -1111,7 +1119,7 @@ document.addEventListener('change',e=>{
     save()
     return showBastion()
   }
-  if(el.name==='ability'&&el.form?.id==='pfPartnerEdit')$('pfPetCount').textContent=el.form.querySelectorAll('[name=ability]:checked').length
+  if(el.form?.id==='pfPartnerEdit')return refreshFamiliar(el.form)
   if(el.id==='pfWard'&&el.checked&&$('pfBlock'))$('pfBlock').checked=false
   if(el.id==='pfBlock'&&el.checked&&$('pfWard'))$('pfWard').checked=false
   if(el.dataset.pfNumber){el.value=h[el.dataset.pfNumber]||'';return}
@@ -1135,6 +1143,13 @@ document.addEventListener('submit',e=>{
       encounter.round=encounter.turn=0
     }
     return showScene()
+  }
+  if(e.target.id==='pfRunes'){
+    const error=applyRunes(h,data)
+    if(error)return e.target.querySelector('[role=alert]').textContent=error
+    normalizePF(h)
+    modal.close()
+    return render()
   }
   if(e.target.id==='pfPartnerEdit'){
     const kind=e.target.dataset.kind

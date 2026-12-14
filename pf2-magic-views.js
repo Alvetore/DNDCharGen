@@ -13,6 +13,8 @@ const name=k=>link('pf/'+k)
 const summary=(h,d)=>`<div class="tags pfPool">
   <span>СЛ ${d.magic.dc}</span><span>Атака ${sign(d.magic.currentAttack)}</span>
   ${h.magic.spent.length?'<span>Ячейки '+d.magic.left+'/'+h.magic.spent.length+'</span>':''}<span>Фокус ${d.magic.focus}/${d.magic.focusMax}</span>
+  ${h.magic.spiritRanks?'<span>Явления '+h.magic.spiritSpent.filter(k=>!k).length+'/'+h.magic.spiritRanks.length+'</span>':''}
+  ${h.profession==='necromancer'?'<span>Трэллы '+h.battle.thralls+'</span>':''}
   ${d.magic.font!==null?`<span>Источник ${d.magic.font}/${d.magic.fontMax}</span>`:''}
   ${h.profession==='oracle'?`<span>Проклятие ${h.battle.curse}/${curseLimit(h)}</span>`:''}
   ${h.battle.psyche?`<span>Психика · ${h.battle.psyche} раунд.</span>`:h.battle.strain?`<span>Одурманен 1 · ${h.battle.strain} раунд.</span>`:''}
@@ -64,7 +66,7 @@ export function spellEditor(h,d){
       `${grid('known','Заговоры')}${grid('book','Заклинания')}
       <p>Заклинания репертуара расходуют общие ячейки. Меняйте репертуар при создании, повышении уровня или переобучении.</p>`}
     <h3>Особая магия</h3>
-    <div class="row wrapRow pfLinks">${d.magic.rows.filter(r=>['composition','focus','link','hex'].includes(r.source)).map(r=>name(r.key)).join('')}${d.c.primary==='Maestro'?name('spell1769'):''}</div>`
+    <div class="row wrapRow pfLinks">${d.magic.rows.filter(r=>['composition','focus','link','hex','grave','apparition'].includes(r.source)).map(r=>name(r.key)).join('')}${d.c.primary==='Maestro'?name('spell1769'):''}</div>`
 }
 export function spellPicker(h,value){
   const [field,n]=value.split('.')
@@ -90,7 +92,7 @@ export function filterSpells(input){
   }
   input.parentElement.querySelector('#pfSpellCount').textContent=count?'Найдено · '+count:'Ничего не найдено'
 }
-const groups={psi:'Пси-заговоры',link:'Связь с эйдолоном',hex:'Заговоры-сглазы',font:'Божественный источник',cantrip:'Заговоры',prepared:'Подготовлено',slot:'Репертуар',bond:'Повторить через связь',composition:'Заговоры-композиции',focus:'Фокусировка'}
+const groups={apparition:'Магия явлений',grave:'Могильные заговоры',psi:'Пси-заговоры',link:'Связь с эйдолоном',hex:'Заговоры-сглазы',font:'Божественный источник',cantrip:'Заговоры',prepared:'Подготовлено',slot:'Репертуар',bond:'Повторить через связь',composition:'Заговоры-композиции',focus:'Фокусировка'}
 export function magicSheet(h,d,paper,last){
   if(!d.magic)return ''
   const m=d.magic
@@ -105,14 +107,16 @@ export function magicSheet(h,d,paper,last){
       return `<button type="button" class="small" data-action="pfCast" data-value="${i}.${cost}.${mode}" title="${title}" aria-label="${title}" ${canCast(h,d,r,cost,mode==='linger',amp)?'':'disabled'}>${label}</button>`
     }
     const time=castingTime(s)
-    let buttons=paper?time:r.exhausted?(r.source==='prepared'?'Потрачено':r.source==='slot'||r.source==='font'?'Нет ячеек':'Нет очков'):
+    let buttons=paper?time:r.exhausted?(r.source==='prepared'?'Потрачено':r.source==='slot'||r.source==='font'||r.source==='apparition'?'Нет ячеек':'Нет очков'):
       variableActions(s)?variableActions(s).map(n=>action(n,'◆'.repeat(n))).join(''):action(1,time)
     if(!paper&&r.source==='psi'){
       const cost=psiCost(r.key)
       buttons+=action(cost,(psiReaction(r.key)?'↶':'◆'.repeat(cost))+' Усилить','amp')
       if(r.key==='spell1565')buttons+=action(cost,'Усилить вблизи','ampMelee')
     }
-    const rankPicker=r.levels?.length>1&&!paper?select('heighten.'+r.field,'Ранг ячейки',r.rank,r.levels.map(n=>[n,n+' · '+h.magic.ranks.filter((rank,i)=>rank===n&&!h.magic.spent[i]).length+' своб.']),true):''
+    const spirit=r.source==='apparition'
+    const ranks=spirit?h.magic.spiritRanks:h.magic.ranks,spent=spirit?h.magic.spiritSpent:h.magic.spent
+    const rankPicker=r.levels?.length>1&&!paper?select((spirit?'spiritHeight.':'heighten.')+r.field,'Ранг ячейки',r.rank,r.levels.map(n=>[n,n+' · '+ranks.filter((rank,i)=>rank===n&&!spent[i]).length+' своб.']),true):''
     if(!paper&&canSpellstrike(h,d,r,2))buttons+=action(2,'◆◆ Зачарованный удар','strike')
     if(!paper&&!r.exhausted&&r.key==='spell1565')buttons+=action(1,'Вблизи','melee')
     if(!paper&&r.source==='composition'&&d.c.primary==='Maestro')buttons+=action(1,'Продлить','linger')

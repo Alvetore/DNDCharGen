@@ -1,5 +1,7 @@
 import {tacticState,tactics,tacticMoves,tacticAllowed} from './pf2-tactics.js'
 import {abilities} from './pf2-play.js'
+import {disciplines,disciplineState,disciplineMoves,disciplineActions,disciplineAllowed,disciplineBonus,grave} from './pf2-disciplines.js'
+import {familiarHas} from './pf2-bonds.js'
 import {curses} from './pf2-tables.js'
 import {curseLimit,isHealing} from './pf2-spellcasting.js'
 
@@ -15,10 +17,12 @@ export function battleState(job,s={}){
     case 'psychic':return {psyche:s?.strain?0:bounded(s?.psyche,2),strain:bounded(s?.strain,2),ready:s?.ready===true}
     case 'magus':return {discharged:s?.discharged===true}
     case 'alchemist':return {vials:bounded(s?.vials,20),prepared:bounded(s?.prepared,30)}
-    default:return tacticState(job,s||{})
+    default:return disciplines.includes(job)?disciplineState(job,s||{}):tacticState(job,s||{})
   }
 }
 export const classMoves={
+  ...disciplineMoves,
+  teamwork:{job:'necromancer',name:'Совместный удар',cost:0,attacks:1},
   ...tactics,
   ...Object.fromEntries(Object.entries(curses).map(([id,[cost,curse]])=>[id,{job:'oracle',name:abilities[id][0],cost,curse}])),
   unleash:{job:'psychic',name:'Раскрытие психики',cost:0},
@@ -38,6 +42,7 @@ export const animalAttacks=[
   ['Жало',6],['Парирующая атака',4],['Челюсти тираннозавра',8,'deadly-d12'],['Жало осы',4,'deadly-d8']
 ]
 export function unarmed(h,c,w,fist){
+  if(h.profession==='exemplar'&&w.category==='simple')return {...w,die:Math.min(12,w.die+2)}
   if(activePath(h,c)==='Animal Instinct'){
     const [name,die,trait]=animalAttacks[h.battle.animal]
     return {...fist,name,die:die+(h.level>=7?2:0),agile:trait==='agile',finesse:false,traits:trait?[trait]:[],ref:c.chosen[0][0]}
@@ -103,9 +108,10 @@ export function classRank(h,c,w,feats){
   return base
 }
 export function classCombat(h,c,w,rank,feats){
-  const n=h.level,b=h.battle,actions=tacticMoves(h),path=activePath(h,c)
+  const n=h.level,b=h.battle,actions=disciplines.includes(h.profession)?disciplineActions(h):tacticMoves(h),path=activePath(h,c)
+  if(h.profession==='necromancer'&&b.method==='reaper'&&!w.range&&h.log.at(-1)?.key===grave.create&&!h.log.some(x=>x.id==='teamwork'))actions.push('teamwork')
   let penalty=w.agile?(feats.includes('db/BJKTUGplI9nwhJxg')?3:4):5
-  let extra=0,precision=0,precisionDie=6,finisher=0,strategy=null,plan=null
+  let extra=disciplineBonus(h,w,rank),precision=0,precisionDie=6,finisher=0,strategy=null,plan=null
   const precise=agileAttack(w)
   const finished=h.log.some(m=>m.id==='finisher')
   const usedFlourish=h.log.some(m=>classMoves[m.id]?.flourish||m.id==='sudden')
@@ -192,7 +198,7 @@ export function preyDice(n,hits){
 export function classResources(h,intelligence,feats){
   if(h.profession!=='alchemist')return null
   const vials=2+intelligence
-  const prepared=(feats.includes('db/bGCQg3XAF0twCU9w')?(h.level>=16?10:8):feats.includes('db/c7jNms3ZQ8eaMUqv')?6:4)+intelligence
+  const prepared=(feats.includes('db/bGCQg3XAF0twCU9w')?(h.level>=16?10:8):feats.includes('db/c7jNms3ZQ8eaMUqv')?6:4)+intelligence+Number(familiarHas(h,null,'alchemy'))
   return {vials,prepared}
 }
 export function classActionAllowed(h,d,id){
@@ -200,6 +206,7 @@ export function classActionAllowed(h,d,id){
   if((classMoves[id]?.flourish||id==='sudden')&&d.combat.usedFlourish)return false
   if(id==='reactive'||classMoves[id]){
     if(!d.combat.actions.includes(id))return false
+    if(disciplineMoves[id])return disciplineAllowed(h,id)&&(id!=='consumeThrall'||d.magic.focus===0)
     if(tactics[id])return tacticAllowed(h,id)
     if(id==='quickRage'&&(h.log.length||h.turn!==1||d.a.category==='heavy'||d.bulk>d.bulkLimit))return false
     if(classMoves[id]?.curse){

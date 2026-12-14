@@ -4,6 +4,9 @@ import {wearable,itemBonuses,limitInvested} from './pf2-wear.js'
 import {canChooseInstinct,animalAttacks} from './pf2-combat.js'
 import {blastInfo,boostAllowed,driveBonus,exposed,gates,guardReaction,levelDC,resist,tactics,unstableDC} from './pf2-tactics.js'
 import {partnerSheets,partnerMenu,partnerEvent} from './pf2-companion-views.js'
+import {firstEvolutions} from './pf2-bonds.js'
+import {disciplineMoves} from './pf2-disciplines.js'
+import {disciplinePanel,disciplineEvent,disciplineFields,graveEvent} from './pf2-discipline-views.js'
 import {weaponGroups} from './pf2.js'
 import {curseLimit,isTouch,isHealing,spiritShield} from './pf2-spellcasting.js'
 import {magicSheet,spellEditor} from './pf2-magic-views.js'
@@ -190,7 +193,13 @@ function gatePicker(h,c){
 function classPaths(h,d){
   const c=d.c
   let fields=c.paths.map(([tag,items],i)=>select('paths.'+tag,'Специализация '+(i+1),h.paths[tag],items.map(([id,n])=>[id,n]))+pfLink(h.paths[tag])).join('')
+  fields+=disciplineFields(h,d)
   if(!c.fixedTradition&&flexible.includes(h.profession))fields+=select('tradition','Традиция от специализации',h.tradition,traditions)
+  if(h.profession==='summoner'){
+    fields+=h.log.length?'<p>Завершите ход для смены эволюции.</p>':
+      select('evolution','1-й уровень · Эволюция эйдолона',h.evolution,[['','Выберите эволюцию'],...firstEvolutions.map(k=>[k,abilities[k][0]])])
+    if(h.evolution)fields+=pfLink(h.evolution)
+  }
   if(c.impulses){
     fields+=gatePicker(h,c)+grid(c.impulses.options.map((list,i)=>
       select('impulse.'+i,'Импульс врат '+(i+1),c.impulses.chosen[i],list.map(k=>[k,abilities[k][0]]))+pfLink(c.impulses.chosen[i])).join(''))
@@ -367,10 +376,13 @@ export function result(die,bonus,dc){
   return `<b class="degree${grade}">${degrees[grade]}</b> · ${die} ${sign(bonus)} = ${total} против ${dc}${shift?' · '+sign(shift)+' ступ.':''}`
 }
 function event(m){
+  if(disciplineMoves[m.id])return disciplineEvent(m)
   if(m.id==='cast'){
     const s=spells[m.key]
     const parts=[s.name+(m.melee?' · вблизи':''),m.cost?'◆'.repeat(m.cost):s.time,m.bond&&'Магическая связь']
     if(m.amp)parts.push('Пси-усиление')
+    if(m.spirit>=0)parts.push('Ячейка явления')
+    if(m.thralls||m.key==='db/NWDTNTpfPEc821pu')parts.push(graveEvent(m))
     if(m.rank)parts.push(m.rank+' ранг')
     if(m.flat)parts.push('Простая проверка '+m.flat+' против 6')
     if(m.spellBonus)parts.push('Бонус +'+m.spellBonus+' учтён')
@@ -420,6 +432,8 @@ function classPanel(h,d){
   const b=h.battle,c=d.combat
   const toggle=(id,text,on)=>button('pfMode',text,'','small',id,`aria-pressed="${!!on}"`)
   const rest=button('pfBreak','Перерыв · 10 мин','','plain small','',unavailable(h.log.length||b.rage||h.dead||h.dying))
+  const special=disciplinePanel(h,d,toggle,rest)
+  if(special)return special
   let title='',line='',controls=''
   switch(h.profession){
     case 'kineticist':{
