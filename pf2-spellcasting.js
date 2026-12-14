@@ -1,0 +1,62 @@
+// Class-specific spells that do not come from the standard tradition list.
+import {classInfo,spells,traditions} from './pf2-play.js'
+import {pathMagic,healing} from './pf2-tables.js'
+
+export const hands='db/zNN9212H2FGfM7VS',voidTouch='db/jFmWSIpJGGebim6y',spiritShield='db/ZL97DcoJ8us6EwAF'
+const choices={champion:[hands,voidTouch,spiritShield],witch:['db/aq1yonHeYpbaj3XI','db/rMOI8JFJ0nT2mrCF']}
+const influences={
+  'Bloodline: Elemental':['Воздух','Земля','Огонь','Металл','Вода','Дерево'],
+  'Bloodline: Genie':['Джанни','Джаатум','Ифрит','Файдаан','Джабали']
+}
+export const isHealing=k=>!!healing[k]
+export const isTouch=k=>k===hands||k===voidTouch
+export const isHex=(h,k)=>h.profession==='witch'&&(choices.witch.includes(k)||classInfo(h).chosen[0][7].includes(k))
+export const spellRank=h=>Math.ceil(h.level/2)
+export function classSpells(h,c=classInfo(h)){
+  const {primary,chosen}=c,job=h.profession
+  const path=pathMagic[chosen[0]?.[0]]||{}
+  const options=choices[job]||[]
+  const special=options.includes(h.magic?.special)?h.magic.special:options[0]||''
+  const labels=influences[primary]||path.lessons?.map(k=>spells[k].name)||[]
+  const variant=primary==='Bloodline: Draconic'?traditions.indexOf(c.magic):
+    Number.isInteger(h.magic?.variant)&&labels[h.magic.variant]?h.magic.variant:0
+  const lesson=path.lessons?.[variant]
+  const psi=path.psi?.slice(0,3+Number(h.level>=6)+Number(h.level>=10))||[]
+  const list=[...path.granted||[],...path.variants?.[variant]||[]]
+  const granted=list.map((key,i)=>{
+    // Some lists grant a heightened spell (Sending, Cleanse Affliction).
+    const rank=job==='psychic'?i+1:job==='sorcerer'&&!path.variants?i:spells[key].rank
+    return {key,rank}
+  }).filter(x=>x.rank<=spellRank(h))
+  return {options,special,variant,labels,lesson,psi,granted}
+}
+export const curseLimit=h=>2+Number(h.level>=11)+Number(h.level>=17)
+export function spellBonus(h,row){
+  if(h.profession==='sorcerer'&&row.source==='slot')return row.rank
+  if(h.battle.psyche&&!isHealing(row.key))return 2*row.rank
+  return 0
+}
+export function psiCost(key){
+  if(key==='guidance')return 0 // The amp is a reaction to a failed check.
+  if(key==='db/sX2g6WFSQPNW9jzx')return 1
+  return spellCostOfCantrip(key)
+}
+function spellCostOfCantrip(key){
+  const time=spells[key].time
+  return time==='Реакция'?0:time
+}
+export const psiReaction=key=>key==='guidance'||spells[key].time==='Реакция'
+export function psiDice(key,rank,amp,melee){
+  if(key==='db/yyz029C9eqfY38PT')return [Math.ceil(rank/2)*(amp?2:1)+'d6']
+  if(!amp)return null
+  switch(key){
+    case 'spell1718':case 'db/sUr5KCpeE6AXfvPp':return [2*rank+'d6']
+    case 'frost':return [2*rank+1+'d4']
+    case 'spell1565':return [rank+(melee?'d12':'d10')]
+    case 'spell1482':return [1+2*Math.floor((rank-1)/2)+'d10']
+    case 'db/5gophZ4AOKW4VW27':return [2*rank+1+'d4']
+    case 'db/BqJAOPimCq5uCcEJ':return [rank+'d10']
+    case 'db/ViqzVEprQVzCXZ9f':return [3+Math.floor((rank-5)/2)+'d10']
+    default:return null
+  }
+}

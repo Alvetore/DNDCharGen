@@ -784,7 +784,7 @@ document.addEventListener('click',e=>{
     }
     case 'pfCast':{
       const [n,cost,mode]=v.split('.')
-      if(castPF(h,Number(n),{cost:Number(cost),linger:mode==='linger',melee:mode==='melee',spellstrike:mode==='strike'},dice)){
+      if(castPF(h,Number(n),{cost:Number(cost),linger:mode==='linger',melee:mode==='melee'||mode==='ampMelee',amp:mode==='amp'||mode==='ampMelee',spellstrike:mode==='strike'},dice)){
         render()
         toast(document.querySelector('.pfMagic .pfLog').textContent)
       }

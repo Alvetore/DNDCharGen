@@ -1,3 +1,7 @@
+import {abilities} from './pf2-play.js'
+import {curses} from './pf2-tables.js'
+import {curseLimit,isHealing} from './pf2-spellcasting.js'
+
 // Class state that survives the end of the turn. Per-turn uses are derived from the log.
 const bounded=(n,max)=>Number.isInteger(n)?Math.min(max,Math.max(0,n)):0
 export function battleState(job,s={}){
@@ -6,12 +10,16 @@ export function battleState(job,s={}){
       instinct:s?.instinct!==false,fatigued:s?.fatigued===true}
     case 'ranger':return {prey:s?.prey===true,other:s?.prey===true&&s?.other===true}
     case 'swashbuckler':return {panache:bounded(s?.panache,2)}
+    case 'oracle':return {curse:bounded(s?.curse,4),trance:bounded(s?.trance,10)}
+    case 'psychic':return {psyche:s?.strain?0:bounded(s?.psyche,2),strain:bounded(s?.strain,2),ready:s?.ready===true}
     case 'magus':return {discharged:s?.discharged===true}
     case 'alchemist':return {vials:bounded(s?.vials,20),prepared:bounded(s?.prepared,30)}
     default:return {}
   }
 }
 export const classMoves={
+  ...Object.fromEntries(Object.entries(curses).map(([id,[cost,curse]])=>[id,{job:'oracle',name:abilities[id][0],cost,curse}])),
+  unleash:{job:'psychic',name:'Раскрытие психики',cost:0},
   rage:{job:'barbarian',name:'Ярость',cost:1},quickRage:{job:'barbarian',name:'Вспыльчивый',cost:0},
   furious:{job:'barbarian',name:'Яростный последний удар',cost:1,attacks:1},
   hunt:{job:'ranger',name:'Выследить добычу',cost:1},swiftHunt:{job:'ranger',name:'Быстрая добыча',cost:0},
@@ -50,6 +58,9 @@ export function endRage(h,atBoundary=false){
   b.temporary=false
   b.lock=h.level>=17?(atBoundary?1:2):10
 }
+export function endPsyche(b){
+  if(b.psyche){b.psyche=0;b.strain=2}
+}
 export function tickBattle(h,c){
   const b=h.battle
   const decay=activePath(h,c)==='Decay Instinct'?[1,5,10][tier(h.level)]:0
@@ -57,9 +68,17 @@ export function tickBattle(h,c){
   if(b.rage===1)endRage(h,true)
   else if(b.rage)b.rage--
   if(b.panache===1)b.panache=0
+  if(b.trance)b.trance--
+  if(h.profession==='psychic'){
+    b.ready=h.log.some(m=>m.id==='cast'&&!m.disrupted)
+    if(b.strain)b.strain--
+    if(b.psyche===1)endPsyche(b)
+    else if(b.psyche)b.psyche--
+  }
   return decay
 }
 export function classSpeed(h,c){
+  if(h.battle.trance)return 5*h.battle.curse
   if(h.profession==='barbarian'){
     const bonus=h.level<3?0:h.battle.rage?10:5
     return bonus-(activePath(h,c)==='Ligneous Instinct'?10:0)
@@ -134,6 +153,12 @@ export function classCombat(h,c,w,rank,feats){
       }
       break
     }
+    case 'psychic':
+      if(b.ready&&!b.psyche&&!b.strain&&!h.log.length)actions.push('unleash')
+      break
+    case 'oracle':
+      for(const key of new Set([...c.grants.map(x=>x[0]),...feats]))if(curses[key])actions.push(key)
+      break
     case 'magus':if(b.discharged)actions.push('recharge');break
     case 'alchemist':actions.push('alchemy');break
     case 'gunslinger':
@@ -174,6 +199,15 @@ export function classActionAllowed(h,d,id){
   if(id==='reactive'||classMoves[id]){
     if(!d.combat.actions.includes(id))return false
     if(id==='quickRage'&&(h.log.length||h.turn!==1||d.a.category==='heavy'||d.bulk>d.bulkLimit))return false
+    if(classMoves[id]?.curse){
+      if(b.curse>=curseLimit(h))return false
+      if(!classMoves[id].cost&&h.log.some(x=>x.id===id))return false
+      if(classMoves[id].curse==='oracular-warning'&&(h.log.length||h.turn!==1))return false
+      if(classMoves[id].curse==='foretell-harm'){
+        const last=h.log.at(-1)
+        if(last?.id!=='cast'||last.disrupted||last.slot<0&&!last.focus||last.amount===0||isHealing(last.key))return false
+      }
+    }
     if(id==='finisher'&&!b.panache)return false
     if(id==='alchemy'&&b.vials>=d.resources.vials)return false
   }
@@ -182,7 +216,19 @@ export function classActionAllowed(h,d,id){
 }
 export function startClassAction(h,d,item,roll,grade){
   const b=h.battle
+  const curse=classMoves[item.id].curse
+  if(curse){
+    if(curse==='trance-of-celerity'){
+      item.previous=b.trance
+      b.trance=10
+    }
+    if(curse==='oracular-warning')item.previous=b.curse
+    if(curse==='foretell-harm')item.amount=2*(h.log.at(-1).rank||1)
+    if(curse==='nudge-the-scales')item.amount=2*(1+h.level)
+    b.curse++
+  }
   switch(item.id){
+    case 'unleash':b.psyche=2;break
     case 'quickRage':case 'rage':{
       b.rage=10
       const amount=h.level+d.mods[2]
@@ -223,7 +269,12 @@ export function startClassAction(h,d,item,roll,grade){
 }
 export function undoClassAction(h,m){
   const b=h.battle
+  if(classMoves[m.id]?.curse){
+    b.curse=Math.max(0,b.curse-1)
+    if(classMoves[m.id].curse==='trance-of-celerity')b.trance=m.previous
+  }
   switch(m.id){
+    case 'unleash':b.psyche=0;break
     case 'quickRage':case 'rage':
       if(b.temporary&&m.granted&&h.temp===m.granted)h.temp=m.previous
       else if(b.temporary)h.temp=0
@@ -253,6 +304,10 @@ export function finishClassAction(h,item){
   b.fatigued=true
 }
 export function readClassFields(item,raw){
+  if(classMoves[item.id]?.curse){
+    if(raw.previous!=null)item.previous=bounded(raw.previous,10)
+    if(raw.amount)item.amount=bounded(raw.amount,42)
+  }
   switch(item.id){
     case 'rage':case 'quickRage':
       if(raw.granted){item.granted=bounded(raw.granted,40);item.previous=bounded(raw.previous,item.granted)}

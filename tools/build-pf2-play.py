@@ -70,7 +70,7 @@ def grantedSkills(s):
         if m and m[1] in skills and rule.get('value')==1:out.append(skills[m[1]])
     return out
 
-results={k:{} for k in 'jobs paths peoples heritages origins abilities magic weapons armor inventory wear'.split()}
+results={k:{} for k in 'jobs paths peoples heritages origins abilities magic weapons armor inventory wear pathMagic curses healing'.split()}
 groups='barbarian-instinct witch-patron sorcerer-bloodline wizard-arcane-school wizard-arcane-thesis rogue-racket bard-muse cleric-doctrine druid-order magus-hybrid-study summoner-eidolon kineticist-kinetic-gate swashbuckler-style ranger-hunters-edge oracle-mystery psychic-conscious-mind psychic-subconscious-mind alchemist-research-field champion-cause animistic-practice inventor-innovation investigator-methodology gunslinger-way necromancer-grim-fascination thaumaturge-implement exemplar-ikon animist-apparition'.split()
 for p,en,key,name,t,group,fields,jobs,audience,archetype,level in rows:
     if p not in packs.values():continue
@@ -113,6 +113,7 @@ for p,en,key,name,t,group,fields,jobs,audience,archetype,level in rows:
             grants=[g for rule in s.get('rules',[]) if rule.get('key')=='GrantItem' and (g:=grant(rule))]
             desc=s['description']['value']
             tradition=re.search(r'(?:Tradition|Spell List)</strong>\s*(arcane|divine|occult|primal)',desc,re.I)
+            if en=='Bloodline: Draconic':tradition=None  # The first listed exemplar is only one of four choices.
             spells=[]
             for n in re.findall(r'Compendium\.pf2e\.spells-srd\.Item\.([^\]]+)',desc):
                 if ('spells-srd',n) not in refs:continue
@@ -120,6 +121,28 @@ for p,en,key,name,t,group,fields,jobs,audience,archetype,level in rows:
                 traits=spell['traits']['value']
                 if spell['level']['value']==1 and ('focus' in traits or 'hex' in traits and 'cantrip' in traits):
                     spells.append(refs['spells-srd',n][0])
+            # Keep each class's spell grants separate from focus spells and free picks.
+            if tag in ('psychic-conscious-mind','sorcerer-bloodline','oracle-mystery','bard-muse','witch-patron'):
+                names=re.findall(r'Compendium\.pf2e\.spells-srd\.Item\.([^\]]+)',desc)
+                ids=[refs['spells-srd',n][0] for n in names]
+                item={}
+                if tag=='psychic-conscious-mind':
+                    assert len(ids)==14
+                    item.update(psi=ids[9:],granted=ids[:9])
+                elif tag=='sorcerer-bloodline':
+                    # Variable gifts are grouped in source order by bloodline variant.
+                    width=4 if en=='Bloodline: Elemental' else 3
+                    common={'Bloodline: Elemental':6,'Bloodline: Draconic':7,'Bloodline: Genie':7}.get(en,10)
+                    assert len(ids)>=common+3 and (len(ids)-common-3)%width==0
+                    item['granted']=ids[:common]
+                    if common<10:item['variants']=[ids[i:i+width] for i in range(common+3,len(ids),width)]
+                elif tag=='oracle-mystery':
+                    assert len(ids)==7
+                    item['granted']=ids[:4]
+                elif tag=='witch-patron':
+                    item['lessons']=ids[1:]
+                else:item['granted']=ids
+                results['pathMagic'][key]=item
             results['paths'].setdefault(tag,[]).append([key,name,en,grantedSkills(s),grants,
                 tradition[1].lower() if tradition else None,attrs(s.get('subfeatures',{}).get('keyOptions',[])),spells])
     if t==4:
@@ -140,6 +163,8 @@ for p,en,key,name,t,group,fields,jobs,audience,archetype,level in rows:
         results['origins'][key]=dict(name=name,ref=key,options=boosts[0] if boosts else list(range(6)),
             trained=trained(s),choice=skillChoices(s),lore=lore.split(' / ') if lore else [],grants=grants,rare=tr['rarity']!='common',boosts=len(boosts) or 2)
     if t in [8,12] and group not in ('Особая','Мифическая'):
+        if 'cursebound' in tr['value'] and 'oracle' in tr['value']:
+            results['curses'][key]=[s['actions']['value'] or 0,slug(en)]
         req=[]
         for cond in s.get('prerequisites',{}).get('value',[]):
             v=cond['value'].strip()
@@ -158,6 +183,7 @@ for p,en,key,name,t,group,fields,jobs,audience,archetype,level in rows:
         time=s['time']['value']
         d=s['damage']
         ht=s.get('heightening',{})
+        if d and all(v.get('kinds')==['healing'] for v in d.values()):results['healing'][key]=1
         def dice(vals):
             items=[v.replace(' ','') for v in vals]
             return items if items and all(re.fullmatch(r'\d{1,2}d\d{1,2}(\+\d+)?',v) for v in items) else None

@@ -3,6 +3,7 @@ import {advancement,modifiers,rankNames} from './pf2-advance.js'
 import {wearable,itemBonuses,limitInvested} from './pf2-wear.js'
 import {canChooseInstinct,animalAttacks} from './pf2-combat.js'
 import {weaponGroups} from './pf2.js'
+import {curseLimit,isTouch,isHealing,spiritShield} from './pf2-spellcasting.js'
 import {magicSheet,spellEditor} from './pf2-magic-views.js'
 import {orc,ogl} from './pf2-licenses.js'
 import {attributes,short,skills} from './pf2-data.js'
@@ -358,17 +359,32 @@ function event(m){
   if(m.id==='cast'){
     const s=spells[m.key]
     const parts=[s.name+(m.melee?' · вблизи':''),m.cost?'◆'.repeat(m.cost):s.time,m.bond&&'Магическая связь']
+    if(m.amp)parts.push('Пси-усиление')
+    if(m.rank)parts.push(m.rank+' ранг')
+    if(m.flat)parts.push('Простая проверка '+m.flat+' против 6')
+    if(m.spellBonus)parts.push('Бонус +'+m.spellBonus+' учтён')
     if(m.die)parts.push(m.target?result(m.die,m.bonus,m.target):'Исполнение '+(m.die+m.bonus))
     if(m.spellstrike)parts.push('Зачарованный удар · '+m.damage+' физ. урона')
     if(m.disrupted)parts.push('Заклинание сорвано')
     if(m.recharged)parts.push('Удар перезаряжен')
     if(m.font)parts.push('Божественный источник')
+    if(isTouch(m.key))parts.push('<strong>'+6*(m.rank||1)+' ПЗ лечения</strong> или')
+    if(m.key===spiritShield)parts.push('Щит поднят · союзникам в ауре +1 КБ · урон атакующему')
+    if(m.amp&&m.key==='spell1565')parts.push('Дополнительно '+(m.rank||1)+' урона брызг при попадании или обычном промахе')
     if((m.key==='heal'||m.key==='harm')&&m.amount!=null)parts.push('<strong>'+(m.amount+(m.cost===2?8*(m.rank||1):0))+' ПЗ лечения</strong> или')
-    if(m.amount!=null)parts.push('<strong>'+m.amount+(m.key==='spell1678'?' ПЗ лечения':s.save?' урона до спасброска':' урона')+'</strong>')
+    if(m.amount!=null)parts.push('<strong>'+m.amount+(isHealing(m.key)?' ПЗ лечения':s.save||isTouch(m.key)?' урона до спасброска':' урона')+'</strong>')
+    if(isTouch(m.key))parts.push('Стойкость')
     if(s.save&&!m.disrupted)parts.push(s.save)
-    if(s.basic&&m.amount!=null&&!m.disrupted)parts.push(`крит. успех 0, успех ${Math.floor(m.amount/2)}, провал ${m.amount}, крит. провал ${m.amount*2}`)
+    if((s.basic||isTouch(m.key))&&m.amount!=null&&!m.disrupted)parts.push(`крит. успех 0, успех ${Math.floor(m.amount/2)}, провал ${m.amount}, крит. провал ${m.amount*2}`)
     if(s.composition&&!s.rank)parts.push(m.rounds+' раунд.')
     return '<li>'+parts.filter(Boolean).join(' · ')+'</li>'
+  }
+  if(moves[m.id].curse){
+    const type=moves[m.id].curse
+    const effect=type==='oracular-warning'?' · союзникам +'+Math.max(2,m.previous+1)+' к инициативе':
+      type==='nudge-the-scales'?' · '+m.amount+' ПЗ лечения':type==='foretell-harm'?' · '+m.amount+' урона в начале хода цели':
+      type==='whispers-of-weakness'?' · примените +2 к следующей атаке по цели':''
+    return '<li>'+pfLink(m.id)+effect+'</li>'
   }
   if(m.id==='devise'||m.id==='lead')return '<li>'+moves[m.id].name+' · '+(m.skill?'Навык':'к20 → '+m.die)+'</li>'
   if(m.second)return `<li>${moves[m.id].name} · <strong>${m.damage+m.second.damage} урона</strong>${[m,m.second].map(x=>'<br>'+result(x.die,x.bonus,x.target)+' · '+x.damage).join('')}</li>`
@@ -422,6 +438,18 @@ function classPanel(h,d){
       }
       break
     }
+    case 'oracle':
+      title=pfLink('db/ibX2EhKkyUtbOHLj','Проклятие')
+      line=b.curse+' / '+curseLimit(h)+(b.trance?' · скорость +'+5*b.curse+' фт. ещё '+b.trance+' раунд.':'')
+      controls=c.actions.filter(k=>moves[k].curse).map(k=>pfLink(k)).join('')
+      if(b.curse)controls+=button('pfRefocus','Перерыв · 10 мин','','plain small','',unavailable(h.log.length||h.dead||h.dying))
+      break
+    case 'psychic':
+      title=pfLink('db/HwUps0waR29bwlTI','Психика')
+      line=b.psyche?'Раскрыта · ещё '+b.psyche+' раунд. · урон +2 за ранг':
+        b.strain?'Одурманен 1 · ещё '+b.strain+' раунд. · проверка СЛ 6':
+        c.actions.includes('unleash')?'Можно раскрыть сейчас':'Сотворите заклинание и раскройте в начале следующего хода'
+      break
     case 'magus':
       title=pfLink('db/QDW9H8XLIjuW2fE4','Зачарованный удар')
       line=b.discharged?'Нужна перезарядка':d.w.range&&d.c.primary!=='Starlit Span'?'Нужна ближняя атака':'Готов · выберите заклинание'
@@ -498,7 +526,7 @@ export function sheet(h,d,paper=false){
   const profile=`<div class="sheetTop" data-part="top"><div class="profile"><div class="portrait">${portrait(h)}</div><div>
     <button class="plain hero-name" data-action="edit"><span>${esc(nameOf(h))}</span>${icon('pencil',15)}</button>
     <p>${pfLink(d.r.ref)} · ${pfLink(d.c.ref)}${d.c.path?' · '+d.c.path:''} · ${h.level} ур.</p><small>${pfLink(h.heritage)} · Происхождение — ${pfLink(originKey(h.background))}</small></div></div>
-    ${combat(h,d)}<div class="passive"><div class="between"><span>${d.magic?'СЛ заклинаний':'СЛ класса'}</span><b>${d.dc}</b></div>
+    ${combat(h,d)}<div class="passive"><div class="between"><span>${d.c.magic?'СЛ заклинаний':'СЛ класса'}</span><b>${d.dc}</b></div>
     <div class="between"><span>Очки героя</span><b>${h.heroPoints}/3</b></div><div class="between"><span>Опыт</span><b>${h.xp}</b></div></div></div>`
   const inventory=`<section data-part="inventory">${edit('Снаряжение',6)}
     ${equipmentLinks(h,d)}${info('Удар '+sign(d.baseAttack),weapon(h,d))}${h.shield?info('ПЗ щита',h.shieldHP+'/20'):''}

@@ -1,9 +1,10 @@
 import {battleState,classMoves,classCombat,classRank,classActionAllowed,classSpeed,classResources,activePath,preyDice,unarmed,animalAttacks,
-  startClassAction,finishClassAction,undoClassAction,readClassFields,endRage,tickBattle} from './pf2-combat.js'
+  startClassAction,finishClassAction,undoClassAction,readClassFields,endRage,endPsyche,tickBattle} from './pf2-combat.js'
 import {normalizeWorn,wornBonuses} from './pf2-wear.js'
 import {spells,folkFeats,peoples,versatileHeritages,backgrounds,classes,kit,armor,classInfo,saves as saveKeys,traditions,inventory,abilities} from './pf2-play.js'
 import {modifiers as rawModifiers,milestones,advancement,meetsRequirements} from './pf2-advance.js'
-import {normalizeMagic,magicDay,magicInfo,activeAnthem,canSpellstrike,canCast,spellCost,paySpell,refundSpell,readCast,castingFeats} from './pf2-magic.js'
+import {spellBonus,curseLimit,psiCost,psiDice,isTouch,spiritShield} from './pf2-spellcasting.js'
+import {normalizeMagic,editMagic,castReaction,magicDay,magicInfo,activeAnthem,canSpellstrike,canCast,spellCost,paySpell,refundSpell,readCast,castingFeats} from './pf2-magic.js'
 import {senses,skills,talents} from './pf2-data.js'
 
 import {normalizeOrigin,originInfo,generalOptions,grantedLore,skillProgress,talentLine} from './pf2-training.js'
@@ -52,13 +53,13 @@ function setProfession(h,key){
   h.picks={}
   h.profession=key
   const c=classes[key]
-  h.key=c.keys[0]
+  h.key=classInfo(h).keys[0]
   h.folk=[h.key,2]
   h.origin=[backgrounds[h.background].options[0],h.key]
   h.free=c.daily?[1,2,3,4]:c.magic?[1,2,3,5]:key==='rogue'?[1,2,3,4]:unique([h.key,0,1,2,4],4,stats)
   h.kit=key==='monk'?'fist':key==='fighter'?'sword':c.base.martial?'short':'dagger'
   h.armor=['wizard','cleric'].includes(key)?'none':['fighter','druid'].includes(key)?'breastplate':'leather'
-  h.shield=key==='fighter'||key==='druid'
+  h.shield=['fighter','druid','champion'].includes(key)
   h.tradition=c.magic||''
   h.magic=null
   h.log=[]
@@ -252,6 +253,7 @@ export function normalizePF(h){
     h.battle.prepared=int(h.battle.prepared,0,max.prepared)
   }
   h.acumen=hasGeneral(h,talents[5130].key)?choose(h.acumen,acumenOptions(c))||'':''
+  if(h.profession==='oracle')h.battle.curse=Math.min(h.battle.curse,curseLimit(h))
   normalizeMagic(h)
   if(!Object.hasOwn(kit,h.kit))h.kit='dagger'
   if(!Object.hasOwn(armor,h.armor))h.armor='none'
@@ -264,7 +266,7 @@ export function normalizePF(h){
   h.dying=int(h.dying,0,limit(h))
   if(h.dying>=limit(h))h.dead=true
   if(h.dying||h.dead)h.damage=maxHP(h)
-  if(h.damage>=maxHP(h))endRage(h)
+  if(h.damage>=maxHP(h)){endRage(h);endPsyche(h.battle)}
   return h
 }
 
@@ -323,7 +325,7 @@ export function readPF(input){
       h.log.push(item)
     }
   }
-  if(h.log.some(item=>item.id==='cast'&&spells[item.key].time==='Реакция'))h.reaction=false
+  if(h.log.some(castReaction))h.reaction=false
   return h
 }
 
@@ -343,6 +345,7 @@ export function packPF(h,key,delta){
 export function editPF(h,key,value){
   const [field,slot,index]=key.split('.')
   if(['folk','origin','free','trained'].includes(field)&&/^\d{1,2}$/.test(slot)&&Number(slot)<h[field].length)h[field][Number(slot)]=value
+  else if(['special','variant','heighten','signature'].includes(field))editMagic(h,field,slot,value)
   else if(field==='animal'&&h.profession==='barbarian')h.battle.animal=int(value,0,animalAttacks.length-1)
   else if(field==='advances'&&Object.hasOwn(h.advances,slot)&&/^[0-3]$/.test(index))h.advances[slot][index]=value
   else if(['paths','increases','picks'].includes(field)&&/^[a-zA-Z0-9-]+$/.test(slot)){
@@ -411,6 +414,7 @@ export function calculatePF(h){
   const attackRank=classRank(h,c,w,classFeats)
   const combat=classCombat(h,c,w,attackRank,classFeats)
   const resources=classResources(h,intel,classFeats)
+  const mental=Math.max(h.fear,Number(!!h.battle.strain))
   const fatigue=Number(!!h.battle.fatigued)
   const clumsy=Number(activePath(h,c)==='Giant Instinct')
   const dexPenalty=Math.max(h.fear,clumsy)
@@ -424,14 +428,14 @@ export function calculatePF(h){
     const rank=advanced.ranks[key]||0
     const prof=proficiency(rank,h.level)
     const armorPenalty=attr>1?0:key==='Скрытность'&&has(6461)?Math.max(0,penalty-1):penalty
-    const bonus=mods[attr]+Number(!rank&&h.ancestry==='samsaran')+prof-(attr===1?dexPenalty:h.fear)-armorPenalty+(equipment[key]||0)
+    const bonus=mods[attr]+Number(!rank&&h.ancestry==='samsaran')+prof-(attr===1?dexPenalty:attr>=3?mental:h.fear)-armorPenalty+(equipment[key]||0)
     return {key,rank,attr,bonus,assurance:assured(key)?10+prof:null}
   })
   const hp=maxHP(h,con)
   const attacks=h.log.reduce((n,m)=>n+(m.id==='cast'?(m.spellstrike?2:Number(!!spells[m.key].attack)):moves[m.id].attacks||0),0)
   const left=3-actionsUsed(h)
-  const raised=h.shield&&h.shieldHP>10&&h.damage<hp&&h.log.some(m=>m.id==='raise')
-  const ward=!!h.magic&&!h.magic.shieldCooldown&&h.log.some(m=>m.id==='cast'&&m.key==='shield')
+  const raised=h.shield&&h.shieldHP>10&&h.damage<hp&&h.log.some(m=>m.id==='raise'||m.key===spiritShield)
+  const ward=!!h.magic&&!h.magic.shieldCooldown&&h.log.some(m=>m.id==='cast'&&m.key==='shield'&&!m.disrupted)
   const armorRank=protection[a.medium?'medium':a.category]
   const outwit=h.battle.prey&&!h.battle.other&&c.primary==='Outwit'?1+Number(h.level>=17&&armorRank>=3):0
   const ac=10+proficiency(armorRank,h.level)+Math.min(dex,a.cap)+Math.max(a.bonus+h.defense,equipment.ac||0)+Math.max(outwit,raised?2:Number(ward))-Math.max(dexPenalty,fatigue)
@@ -444,9 +448,9 @@ export function calculatePF(h){
   const dmg=damageMod+anthem+combat.extra+(attackRank>=2?attackRank*c.specialization:0)
   const sneakDice=1+Number(h.level>=5)+Number(h.level>=11)+Number(h.level>=17)
   const attention=Math.max(c.ranks.perception,h.acumen==='Внимание'?(h.level>=17?3:2):0)
-  const perception=wis+proficiency(attention,h.level)-h.fear+(equipment.perception||0)
+  const perception=wis+proficiency(attention,h.level)-mental+(equipment.perception||0)
   const ranks=saveKeys.map((key,i)=>Math.max(c.ranks[key],h.acumen===saveNames[i]?(h.level>=17?3:2):0))
-  const saves=[con,dex,wis].map((mod,i)=>mod+proficiency(ranks[i],h.level)-Math.max(i===1?dexPenalty:h.fear,fatigue)+Math.max(h.resilient,equipment['saving-throw']||0,equipment[saveKeys[i]]||0))
+  const saves=[con,dex,wis].map((mod,i)=>mod+proficiency(ranks[i],h.level)-Math.max(i===1?dexPenalty:i===2?mental:h.fear,fatigue)+Math.max(h.resilient,equipment['saving-throw']||0,equipment[saveKeys[i]]||0))
   saves[1]+=heritage.reflex||0
   const checks=[{key:'Внимание',bonus:perception,rank:attention},...saveNames.map((key,i)=>({key,bonus:saves[i],rank:ranks[i]})),...skillList]
   const plan=combat.plan
@@ -486,8 +490,9 @@ export function calculatePF(h){
   }
   if(feat.id===5302)sight=Math.max(sight,senses.indexOf(h.featChoice))
   const vision=senses[sight],languages=[r.languages,heritage.language,feat.id===4542?'Небесный':'',h.profession==='druid'?'Песнь дикой природы':''].filter(Boolean).join(', ')
-  const dc=10+proficiency(c.magic?c.ranks.spellcasting:c.ranks[h.profession],h.level)+mods[h.key]-h.fear
-  return {r,b,c,mods,learned,general,equipment,combat,resources,initial:initialFeats(h,c,learned),bulkLimit,canBlock,magic:magicInfo(h,dc,attacks),acumenOptions:acumenOptions(c),protection,advanced,attackRank,sneakDice,lightTrained:!!protection.light,mediumTrained:!!protection.medium,heritage,feat,feats,blocked,natural,folk:folkStats(h),folkHP:folkHP(h),swim:move.swim,climb:move.climb,languages,trainingInfo,checks,hp,ac,raised,perception,saves,dc,baseAttack,map,dmg,attacks,left,features,classFeats,vision,
+  const dc=10+proficiency(c.magic?c.ranks.spellcasting:c.ranks[h.profession],h.level)+mods[h.key]-(h.key>=3?mental:h.fear)
+  const spellDC=h.profession==='champion'?10+proficiency(c.ranks.spellcasting,h.level)+mods[5]-mental:dc
+  return {r,b,c,mods,learned,general,equipment,combat,resources,initial:initialFeats(h,c,learned),bulkLimit,canBlock,magic:magicInfo(h,spellDC,attacks),acumenOptions:acumenOptions(c),protection,advanced,attackRank,sneakDice,lightTrained:!!protection.light,mediumTrained:!!protection.medium,heritage,feat,feats,blocked,natural,folk:folkStats(h),folkHP:folkHP(h),swim:move.swim,climb:move.climb,languages,trainingInfo,checks,hp,ac,raised,perception,saves,dc,baseAttack,map,dmg,attacks,left,features,classFeats,vision,
     w,a,speed,gold,bulk,ward,penalty,attack:baseAttack-map,extraLanguages:learned.languages+Math.max(0,intel)+Number(h.ancestry==='human')+(heritage.languages||0)+(feat.languages||0)}
 }
 
@@ -562,13 +567,23 @@ export function takeAction(h,id,roll=sides){
 }
 export function castPF(h,index,options={},roll=sides){
   const d=calculatePF(h),row=d.magic?.rows[index]
-  const {cost=1,linger=false,melee=false,spellstrike=false}=options
-  if(!Number.isInteger(index)||(spellstrike?!canSpellstrike(h,d,row,cost):!canCast(h,d,row,cost,linger)))return false
+  const {cost=1,linger=false,melee=false,spellstrike=false,amp=false}=options
+  if(!Number.isInteger(index)||(spellstrike?amp||!canSpellstrike(h,d,row,cost):!canCast(h,d,row,cost,linger,amp)))return false
   const {key,source}=row,s=spells[key]
   const slot=row.slot
   const item={id:'cast',key,slot,cost:spellCost(s,cost),focus:source==='focus',bond:source==='bond',rounds:1}
   if(row.rank>1)item.rank=row.rank
   if(source==='font')item.font=true
+  if(amp){item.amp=true;item.cost=psiCost(key);item.focus=true}
+  if(h.battle.strain){
+    item.flat=h.manual||roll(20)
+    if(item.flat<6){
+      item.disrupted=true
+      paySpell(h,item)
+      h.log.push(item)
+      return true
+    }
+  }
   let grade=2
   if(spellstrike){
     const hit=rollHit(h,d,'strike',roll)
@@ -605,6 +620,8 @@ export function castPF(h,index,options={},roll=sides){
     const steps=Math.floor((row.rank-Math.max(1,s.rank))/s.interval)
     dice=[...dice,...Array(Math.max(0,steps)).fill(s.heighten).flat()]
   }
+  if(isTouch(key))dice=[row.rank+'d6']
+  if(row.source==='psi')dice=psiDice(key,row.rank,amp,item.melee)||dice
   if(dice){
     let amount=0
     if(grade>=2||grade===1&&key==='spell2008'){
@@ -614,7 +631,9 @@ export function castPF(h,index,options={},roll=sides){
         amount+=add
       }
       if(key==='spell1906')amount=Math.max(1,amount+d.mods[h.key])
-      if(d.magic.anthem&&key!=='spell1678')amount++
+      const bonus=spellBonus(h,row)
+      if(bonus)item.spellBonus=bonus
+      amount+=Math.max(bonus,Number(!!d.magic.anthem&&key!=='spell1678'))
       if(grade===3)amount*=2
     }
     item.amount=amount
@@ -636,6 +655,7 @@ export function undoAction(h){
 export function endEncounter(h){
   endRage(h,true)
   if(h.profession==='swashbuckler')h.battle.panache=0
+  if(h.profession==='psychic'){h.battle.ready=false;endPsyche(h.battle)}
   if(h.magic)h.magic.anthem=0
   h.log=[]
   h.turn=1

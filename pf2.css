@@ -209,6 +209,10 @@
 .pfCastBtns,.pfRest{display:flex;gap:5px;flex-wrap:wrap}
 .pfCastBtns{justify-content:flex-end;max-width:175px}
 .pfCastBtns button{color:var(--gold);min-height:34px}
+.pfCastRow .field{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0 0;font-size:12px}
+.pfCastRow .field select{min-height:32px;font-size:13px;padding-block:4px}
+.pfCastRow:has([data-value$=".amp"]) .pfCastBtns{grid-column:1/-1;max-width:none;justify-content:flex-start}
+.pfSpellGrid .field{min-width:0}
 .pfCastRow .readLink,.pfSpellList .readLink{overflow-wrap:anywhere}
 .pfRest{margin-block:12px 0}
 @media(max-width:530px){
