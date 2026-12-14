@@ -1,6 +1,9 @@
 import {classes, backgrounds, equipment} from './catalog.js'
 import {book, dndGuide, guideFor, entryFor, categories, gearCategory, ALL, SAVED, speciesKey, featKey, featLabel} from './book.js'
 import {species,originalPortraitStyle} from './species.js'
+import {capacity,facilities,budget,xpTotal} from './dnd-table.js'
+import {damageTypes,wardLabels,durations} from './dnd-effects.js'
+import {classRequirement,wowFolk,wowJobs,wowFeats,jobFor,raceFor} from './dnd-career.js'
 import {backgroundFeats,abilities, short, skills, skillStat, skillLabel, sign, armors, standard, origins, cost, points, shopPrice, passiveSkills, coinLabels, conditions, physical, damageRoll, packContents, codes, proficiencyOptions, isDead} from './rules.js'
 import {proficiencyText} from './lss.js'
 import {peoples,classes as pfClasses} from './pf2-data.js'
@@ -75,7 +78,7 @@ export function standardPortrait(i,style){
   }
   return sprite(i,portraitAtlas(i,style))
 }
-export const portrait=(h,style=portraitMode(h))=>style==='custom'?`<img src="${esc(h.portrait)}" alt="">`:standardPortrait(isPF(h)?peoples[h.ancestry].art:h.race,style)
+export const portrait=(h,style=portraitMode(h))=>style==='custom'?`<img src="${esc(h.portrait)}" alt="">`:standardPortrait(isPF(h)?peoples[h.ancestry].art:h.wow?wowFolk[h.race].art:h.race,style)
 export function portraitChoices(h){
   const options=[['male','Мужской'],['female','Женский']]
   if(h.portrait)options.push(['custom','Свой'])
@@ -104,27 +107,49 @@ export function summary(h,d){
     <div class="between prof"><span>Бонус владения</span><b>${sign(d.pb)}</b></div>
     ${button('step','Лист персонажа','scroll-text','primary wide',8)}</div>`
 }
-const card=(x,i,current,atlas)=>`<button type="button" class="card ${x.name.length>12?'long':''}" aria-pressed="${i===current}" data-action="${atlas==='classes'?'job':'race'}" data-value="${i}">${sprite(i,atlas)}<strong>${x.name.replace("Драконо","Драконо<wbr>")}</strong>${i===current?`<i>${icon('check',14)}</i>`:''}</button>`
+const card=(x,i,current,atlas)=>`<button type="button" class="card ${x.name.length>12?'long':''}" aria-pressed="${i===current}" data-action="${atlas==='classes'?'job':'race'}" data-value="${i}">${sprite(x.art??i,atlas)}<strong>${x.name.replace("Драконо","Драконо<wbr>")}</strong>${i===current?`<i>${icon('check',14)}</i>`:''}</button>`
 function raceStep(h,d,ui){
   const r=d.r
-  const filter=select('filter','',ui.filter,[[0,'Книга игрока'],[1,'Все виды'],[2,'Дополнения']],true)
+  const filter=h.wow?'<span class="fact">Азерот</span>':select('filter','',ui.filter,[[0,'Книга игрока'],[1,'Все виды'],[2,'Дополнения']],true)
   return `<div class="between speciesHeading"><h2>Выберите вид</h2>${filter}${portraitChoices(h)}</div>`+
-    `<div class="gallery">${species.map((x,i)=>ui.filter===0&&i>=10||ui.filter===2&&i<10?'':card(x,i,h.race,portraitAtlas(i,h.portraitStyle))).join('')}</div>`+
+    `<div class="gallery">${(h.wow?wowFolk:species).map((x,i)=>!h.wow&&(ui.filter===0&&i>=10||ui.filter===2&&i<10)?'':card(x,i,h.race,portraitAtlas(x.art??i,h.portraitStyle))).join('')}</div>`+
     line+title(r.name,link(speciesKey(r),'О виде'),'h3')+
     `<div class="facts">${fact('ruler',d.size)}${fact('footprints',d.speed+' фт.') }${d.dark?fact('moon','Тёмное зрение '+d.dark+' фт.'):''}</div><p>${r.story}</p>`+
     fieldset((r.options?select('line',r.lineage,h.line,byIndex(r.options),true):'')+
       (r.sizes?select('size','Размер',d.size,['Средний','Маленький']):'')+
+      (r.id==='reborn'?select('choices.rebornWard','Сопротивление',h.choices.rebornWard||'Некротический',['Некротический','Холод','Яд']):'')+
       (r.id==='human'?select('origin','Черта происхождения',h.origin,origins.filter(o=>o!==d.traits[0])):'')+
       (r.spells?select('choices.innate','Характеристика магии',d.magic.sources.find(s=>s.key==='innate').stat,[3,4,5].map(i=>[i,abilities[i]]),true):''))+
     (r.id==='human'?featLink(h.origin):'')+details('Особенности вида',lore(d,h),true)
 }
-const classFeatures=d=>`<div class="features">${d.features.map(([l,name,id])=>`<div><small>${l} ур.</small>${link('class/'+d.c.id+'#'+id,name)}</div>`).join('')}</div>`
+const classFeatures=d=>`<div class="features">${d.features.map(([l,name,id])=>`<div><small>${l} ур.</small>${link(d.c.path||'class/'+d.c.id+'#'+id,name)}</div>`).join('')}</div>`
 const orderNames={cleric:['Защитник','Чудотворец'],druid:['Страж','Ведун']}
 const rows=d=>Object.entries(d.row).map(([k,v])=>info(k,v)).join('')
+function careerPanel(h,d){
+  const summary=d.jobs.map(j=>j.c.name+' '+j.levels).join(' · ')
+  const choices=classes.map(c=>{
+    const reason=classRequirement(c,d.scores)
+    return [c.id,c.name+(reason?' · '+reason:'')]
+  })
+  const slots=Array.from({length:h.level-1},(_,i)=>select('track.'+(i+2),(i+2)+' уровень',h.path[i]||d.c.id,choices)).join('')
+  const extra=d.jobs.slice(1).map(j=>`<div class="source">${title(j.c.name+' · '+j.levels+' ур.',link('class/'+j.id,'О классе'),'h3')}
+    ${fieldset((j.sub?select('choices.sub_'+j.id,'Подкласс',j.subclass,byIndex(j.c.sub.map(s=>s.name)),true):'')+
+      (j.styles?select('choices.style_'+j.id,'Боевой стиль',j.style,j.styles):'')+
+      (orderNames[j.id]?select('choices.order_'+j.id,'Орден',h.choices['order_'+j.id]||0,byIndex(orderNames[j.id]),true):'')+
+      j.special.choices.map(g=>select('choices.'+g.key,g.label,g.value,g.options)).join(''))}
+    ${classFeatures(j)}</div>`).join('')
+  return `<div class="career"><div class="between"><strong>${esc(summary)}</strong>${link('mechanics/character-advancement-and-multiclassing','Правила')}</div>
+    ${d.warnings.map(warn).join('')}
+    <details${h.path.length?' open':''}><summary>Мультиклассирование</summary>
+      <p>Первый уровень определяет стартовые владения, спасброски и комплект. Выберите класс для каждого следующего уровня. Требования проверяются в порядке получения уровней.</p>
+      ${slots?fieldset(slots,'two'):''}
+      ${h.level<20?fieldset(select('track.'+(h.level+1),'Добавить уровень','',[['','Выберите класс'],...choices])):''}
+    </details>${extra}</div>`
+}
 function classStep(h,d){
   const c=d.c
-  return title('Выберите класс',levelControl(h))+`<div class="gallery">${classes.map((x,i)=>card(x,i,h.job,'classes')).join('')}</div>`+
-    line+title(c.name,link('class/'+c.id,'О классе'),'h3')+
+  return title('Выберите класс',levelControl(h))+`<div class="gallery">${(h.wow?wowJobs:classes).map((x,i)=>card(x,i,h.job,'classes')).join('')}</div>`+
+    line+(h.wow?'<p>Азерот · используется таблица класса «'+esc(c.baseName)+'». Особенности специализации сверяйте по карточке класса.</p>':careerPanel(h,d))+line+title(c.name,link(c.path||'class/'+c.id,'О классе'),'h3')+
     `<div class="facts">${fact('heart','Кость хитов к'+c.die)}${fact('stars',c.primary)}</div>`+
     info('Владение спасбросками',d.saveProfs.map(i=>abilities[i]).join(', ')||'—')+info('Доспехи',d.armor)+info('Оружие',d.arms)+
     fieldset((d.sub?select('subclass','Подкласс',h.subclass,byIndex(c.sub.map(s=>s.name)),true):'')+
@@ -133,8 +158,8 @@ function classStep(h,d){
     (d.ironMind.length?select('choices.ironMind','Железный разум',h.choices.ironMind??3,d.ironMind.map(i=>[i,abilities[i]]),true):'')+
     (orderNames[c.id]?select('order',c.id==='cleric'?'Божественный орден':'Природный орден',h.order,byIndex(orderNames[c.id]),true):''))+
     fieldset(d.special.choices.map(g=>select('choices.'+g.key,g.label,g.value,g.options)).join(''),'two')+
-    (d.sub?link('class/'+c.id+'@'+d.sub.name,'О подклассе'):'')+
-    (d.style?`<div class="info"><strong>Боевой стиль</strong> ${d.activeStyles.map(featLink).join(', ')}</div>`:'')+
+    (d.sub?link(c.path||'class/'+c.id+'@'+d.sub.name,'О подклассе'):'')+
+    (d.activeStyles.length?`<div class="info"><strong>Боевой стиль</strong> ${d.activeStyles.map(featLink).join(', ')}</div>`:'')+
     (d.special.choices.length&&d.special.path?`<div class="info">${link('class/'+c.id+'/'+d.special.path,'Правила выбора')} · ${specialLinks(d)}</div>`:'')+
     (d.sub?'':'<p class="muted">Подкласс станет доступен на 3-м уровне.</p>')+
     details('Умения на текущем уровне',rows(d)+classFeatures(d),true)+
@@ -152,6 +177,7 @@ function bgStep(h,d){
     `<p>Выберите, чем герой занимался до начала приключений.</p><div class="bgList">${backgrounds.map((x,i)=>x.source!==b.source?'':button('bg',x.name,h.bg===i?'check':'',h.bg===i?'picked':'',i)).join('')}</div>`+
     line+title(b.name,link('backgrounds/'+b.id,'Подробнее'),'h3')+info('Характеристики',b.stats.map(i=>abilities[i]).join(', '))+
     info('Навыки',b.skills.map(skillLabel).join(', '))+info('Инструменты',b.tool)+
+    (h.wow&&d.r.id==='wow/human'?select('choices.wowOrigin','Черта Азерота',h.choices.wowOrigin||'', [['','Из предыстории'],...wowFeats.filter(f=>f.kind==='origin').map(f=>f.name)]):'')+
     (b.darkGift?select('choices.darkGift','Стартовая черта или Тёмный дар',d.traits[0],backgroundFeats(b)):'')+featInfo(d.traits[0])+
     info('Снаряжение',b.gear+' или 50 ЗМ')
 }
@@ -167,9 +193,9 @@ function statsStep(h,d){
     }).join('')}</div>`+line+title('Бонусы предыстории','','h3')+
     fieldset(select('scheme','Схема',h.scheme,[['pair','+2 и +1'],['triple','+1, +1 и +1']])+
     (h.scheme==='pair'?[2,1].map(n=>select('plus'+n,'Бонус +'+n,h['plus'+n],d.b.stats.map(i=>[i,abilities[i]]),true)).join(''):''))+
-    (d.advances.length?line+title('Черты по уровням','','h3')+'<p>Числовые прибавки показаны в итоге. Особые требования и эффекты проверьте по ссылке на черту.</p>':'')+
-    d.advances.map(a=>fieldset(select('choices.feat'+a.level,a.level+' уровень',a.feat.name,a.options.map(f=>f.name))+
-    a.changes.map(x=>select('choices.'+x.key,'Бонус +1',x.value,x.available.map(i=>[i,abilities[i]]),true)).join(''))+featLink(a.feat.name)).join('')
+    (d.advances.length?line+title('Черты по уровням','','h3')+'<p>Для недоступных черт указаны требования на момент повышения. Особые условия кампании уточните у ведущего.</p>':'')+
+    d.advances.map(a=>fieldset(select('choices.feat'+a.level,a.level+' уровень'+(h.path.length?' · '+a.job+' '+a.classLevel:''),a.feat.name,a.options.map(f=>a.blocked.has(f.name)?[f.name,f.name+' · '+a.blocked.get(f.name),f!==a.feat]:f.name))+
+    a.changes.map(x=>select('choices.'+x.key,'Бонус +1',x.value,x.available.map(i=>[i,abilities[i]]),true)).join(''))+featLink(a.feat.name)+(a.blocked.has(a.feat.name)?warn(a.blocked.get(a.feat.name)):'')).join('')
 }
 function adjustmentPanel(h){
   const keys={hp:'Хиты',ac:'КЗ',speed:'Скорость',dark:'Тёмное зрение',initiative:'Инициатива',pb:'Бонус владения',
@@ -228,6 +254,7 @@ function spellStep(h,d,ui){
   const {slots,groups,sources}=d.magic
   const active=groups.find(g=>g.key===ui.group)||groups[0]
   return title('Заклинания')+
+    (d.magic.pact?info('Магия договора',d.magic.pact.length+' ур. × '+d.magic.pact.at(-1)):'')+
     (slots.length?badges(slots.flatMap((n,i)=>n?[`${i+1} ур. × ${n}`]:[])):'')+
     (sources.length?'':'<p>На этом уровне выбранные класс, вид и предыстория не дают заклинаний.</p>'+button('reference','Открыть справочник','book-open'))+
     sources.map(src=>`<div class="source">${magicTitle(src)}${src.options?fieldset(select('choices.'+src.key,'Характеристика магии',src.stat,[3,4,5].map(i=>[i,abilities[i]]),true)+(src.chooseList?select('choices.'+src.chooseList.key,'Список',src.chooseList.value,src.chooseList.options):'')):''}${gifts(src)}
@@ -301,6 +328,7 @@ function personalStep(h){
 export const armorResult=d=>info('Класс Защиты',d.ac)+gearWarnings(d)
 export const missing=d=>d.magic.groups.reduce((n,g)=>n+g.max-g.selected.length,0)
 const notices=(h,d)=>[
+  ...d.warnings,
   !h.name.trim()&&'Укажите имя в разделе «Личность».',
   missing(d)>0&&'Не выбрано заклинаний — '+missing(d)+'.',
   d.gold<0&&'Покупки превышают доступное золото.',
@@ -320,11 +348,11 @@ function hitPoints(h,d,paper){
       <input id="hpAmount" inputmode="numeric" autocomplete="off" placeholder="Сумма" aria-label="Количество урона или лечения" required>
       ${button('applyHp','Урон','minus','harm','damage')}
       ${button('applyHp','Лечение','plus','heal','healing',hp===d.hp?'disabled':'')}
-    </div>${hp?'':'<label class="hpCritical"><input id="hpCritical" type="checkbox">Критическое попадание · 2 провала</label>'}`)+
+    </div><label class="field damageType"><span>Тип урона</span><select id="damageType" aria-label="Тип урона"><option value="">Итоговый урон</option>${damageTypes.map(t=>option(t,t+(d.wards.immune.includes(t)?' · иммунитет':(d.wards.resist.includes(t)?' · ½':'')+(d.wards.weak.includes(t)?' · ×2':'')))).join('')}</select></label>${hp?'':'<label class="hpCritical"><input id="hpCritical" type="checkbox">Критическое попадание · 2 провала</label>'}`)+
     '<div id="hpResult" role="status"></div>'
 }
 function counters(h,d,paper){
-  const recover=d.resources.some(r=>r.key==='sorceryRecovery'&&r.left)&&d.resources.some(r=>r.name==='Очки чародейства'&&r.left<r.max)
+  const recover=d.resources.some(r=>r.key.endsWith('sorceryRecovery')&&r.left)&&d.resources.some(r=>r.name.endsWith('Очки чародейства')&&r.left<r.max)
   const stepper=(key,value,max)=>`<div class="counter">${paper?'':ib('spend','minus','Потратить',key,!value?'disabled':'')}<b>${value} / ${max}</b>${paper?'':ib('restore','plus','Вернуть',key,value===max?'disabled':'')}</div>`
   return `<section data-part="resources">${title('Хиты и ресурсы',paper?'':ib('resource','plus','Добавить ресурс'),'h3')}
     ${hitPoints(h,d,paper)}
@@ -377,8 +405,71 @@ export function statusEditor(h){
     <h4>Спасброски от смерти</h4>${marks('deathSuccesses','Успехи')}${marks('deathFails','Провалы')}
     </div><div class="stack"><h4>Состояния</h4>
     <div class="conditionGrid">${[...new Set([...Object.keys(conditions),...h.conditions])].map(k=>button('condition',conditionName(k),'','small',k,`aria-pressed="${h.conditions.includes(k)}"`)).join('')}</div>
-    </div></div><div class="modalFoot row"><small>Отмечайте состояния вручную. За уровень истощения −2 к тестам к20 и −5 футов скорости.</small>
+    </div></div><div class="modalFoot row"><small>Скорость, штрафы и безусловные эффекты на броски учитываются на листе. Влияние видимости и конкретной цели проверьте отдельно.</small>
     ${button('close','Готово','check','primary')}</div>`
+}
+export function bastionView(h){
+  const b=h.bastion,n=capacity(h.level),slots=Array.from({length:Math.max(n,b.rooms.length)},(_,i)=>i)
+  const choices=[[-1,'Свободно'],...facilities.map(([name,level],id)=>[id,name+' · '+level+' ур.',level>h.level])]
+  return `<div class="stack"><div class="between"><b>День ${b.day} · мест ${n}</b>${link('bastion/','Правила')}</div>
+    <label class="field">Название<input data-fort="name" maxlength="90" value="${esc(b.name)}" placeholder="Усадьба, башня, крепость…"></label>
+    ${!n?'<p>Особые помещения станут доступны с 5-го уровня.</p>':''}
+    ${slots.map(i=>{
+      const id=b.rooms[i]??-1,f=facilities[id],locked=i>=n||f&&f[1]>h.level
+      return `<div class="fortSpace">${select('room.'+i,'Помещение '+(i+1),id,choices,true)}
+        ${f?'<small>Наймиты · '+f[3]+(f[4]?' · Требуется '+esc(f[4]):'')+'</small>':''}
+        ${f&&!locked?button('order',f[2],b.orders[i]?'check':'plus','small',i,`aria-pressed="${!!b.orders[i]}"`):''}
+        ${locked?'<small>Пока недоступно по уровню</small>':''}</div>`
+    }).join('')}
+    <label class="field">Казна, защитники и ход работ<textarea data-fort="notes" maxlength="5000">${esc(b.notes)}</textarea></label>
+    ${n?button('week','Завершить ход · 7 дней','clock','primary wide'):''}
+    <small>Без приказов выполняется содержание и бросок события. Сроки, затраты и результаты приказов запишите сами. Сохраняются последние 30 ходов.</small>
+    ${b.log.map(s=>'<div class="info">'+esc(s)+'</div>').join('')}</div>`
+}
+export function encounterView(scene){
+  const {players,level,rows,round,turn}=scene
+  const limits=budget[level-1].map(n=>n*players),xp=xpTotal(scene,book)
+  const label=['Низкая','Средняя','Высокая','Сверх бюджета'][limits.filter(n=>xp>n).length]
+  return `<div class="stack">
+    ${fieldset(select('encounter.players','Героев',players,Array.from({length:12},(_,i)=>i+1),true)+select('encounter.level','Уровень группы',level,Array.from({length:20},(_,i)=>i+1),true),'two')}
+    <div class="facts">${fact('stars',xp+' опыта · '+label)}${fact('user',Math.floor(xp/players)+' на героя')}</div>
+    <small>Низкая / средняя / высокая · ${limits.join(' / ')} опыта</small>
+    <div class="row wrapRow">${button('pickEnemy','Бестиарий','plus','small')}${button('guest','Участник','user','small')}
+      ${rows.length?button('nextActor',round?'Далее · раунд '+round:'По инициативе','chevron-right','small primary'):''}
+    </div>
+    ${rows.map((r,i)=>{
+      const e=book.get(r.key)
+      const title=esc(r.name)
+      return `<div class="actor" ${round&&turn===i?'aria-current="true"':''}>
+        <div class="between">${e?link(e.key,r.name):'<b>'+title+'</b>'}${e?'<small>КЗ '+e.ac+' · ПО '+e.cr+'</small>':''}
+        ${ib('dropActor','trash-2','Убрать · '+r.name,i)}</div>
+        <div class="actorStats">
+          <label>Иниц.<input type="number" data-actor="${i}" data-stat="init" min="-50" max="100" value="${r.init}"></label>
+          <label>Хиты / ${r.max}<input type="number" data-actor="${i}" data-stat="hp" min="0" max="${r.max}" value="${r.hp}"></label>
+          <label>Сумма<input type="number" id="amount${i}" min="1" value="1"></label>
+          ${ib('hurtActor','minus','Урон · '+r.name,i)}${ib('healActor','plus','Лечение · '+r.name,i)}
+        </div></div>`
+    }).join('')}
+    ${rows.length?button('endEncounter','Завершить и очистить','','plain wide'):'<p>Откройте карточку существа и нажмите «В бой». Инициатива бросается при добавлении, результат можно изменить.</p>'}
+    <small>Сцена сохраняется на этом устройстве отдельно от листов персонажей.</small></div>`
+}
+export function effectEditor(h,d){
+  return `<div class="stack"><h4>Каждый эффект действует до отмены или конца срока</h4>
+    <div class="effectChoices">${Object.entries(durations).map(([k,[name,max,note]])=>button('effect',name+(h.effects[k]?' · '+h.effects[k]+' р.':''),h.effects[k]?'check':'plus','small',k,`aria-pressed="${!!h.effects[k]}"`)+
+      '<small>'+esc(note)+' · '+max+' р.</small>').join('')}</div>
+    <h4>Дополнительная защита и уязвимости</h4>
+    <p>Постоянные свойства вида и экипировки учитываются отдельно. Здесь отмечайте только дополнительные эффекты.</p>
+    ${damageTypes.map(t=>`<div class="wardLine"><b>${t}</b>${Object.keys(wardLabels).map((k,i)=>button('ward',['½','0','×2'][i],'','small',k+'_'+t,`aria-label="${t} · ${wardLabels[k]}" aria-pressed="${h.wards[k].includes(t)}"`)).join('')}</div>`).join('')}
+    ${button('close','Готово','check','primary wide')}</div>`
+}
+function battleSummary(h,d,paper){
+  const active=Object.entries(h.effects).map(([k,n])=>durations[k][0]+' · '+n+' р.').join(', ')
+  return `<div class="battleSummary">
+    ${Object.entries(d.wards).map(([k,arr])=>arr.length?info(wardLabels[k],arr.join(', ')):'').join('')}
+    ${d.magicGear.swim?info('Плавание',d.magicGear.swim+' фт.'):''}
+    ${active?info('Эффекты',active):''}
+    ${paper?'':'<div class="row wrapRow">'+button('effects','Эффекты и защита','shield','small')+(active?button('tick','Раунд прошёл','clock','small'):'')+'</div>'}
+  </div>`
 }
 function session(h,paper){
   const state=[...(paper?[h.inspiration?'Есть вдохновение':'Без вдохновения']:[]),'Истощение '+h.exhaustion,...h.conditions.map(conditionName)]
@@ -447,7 +538,7 @@ export function sheet(h,d,paper=false){
       <div class="profile">
         ${paper?'<div class="portrait">'+portrait(h)+'</div>':'<button class="portrait" data-action="edit" aria-label="Изменить портрет и имя">'+portrait(h)+'</button>'}
         <div><h2>${paper?esc(nameOf(h)):`<button class="plain hero-name" data-action="edit" title="Изменить имя, портрет и уровень"><span>${esc(nameOf(h))}</span>${icon('pencil',15)}</button>`}</h2>
-          <p>${[link(speciesKey(d.r)),esc(d.r.options?.[h.line]),link('class/'+d.c.id,d.c.name+' '+h.level+' ур.'),d.sub&&link('class/'+d.c.id+'@'+d.sub.name),link('backgrounds/'+d.b.id)].filter(Boolean).join(' · ')}</p>
+          <p>${[link(speciesKey(d.r)),esc(d.r.options?.[h.line]),...d.jobs.flatMap(j=>[link(j.c.path||'class/'+j.id,j.c.name+' '+j.levels+' ур.'),j.sub&&link(j.c.path||'class/'+j.id+'@'+j.sub.name,j.sub.name)]),link('backgrounds/'+d.b.id)].filter(Boolean).join(' · ')}</p>
           ${info('Бонус владения',sign(d.pb)+' · '+h.experience+' опыта')}
         </div>
       </div>
@@ -472,7 +563,7 @@ export function sheet(h,d,paper=false){
           ${skillList(d)}
         </section>
         <section><h3>Владения</h3>${info('Языки',prof.known.join(', '))}${info('Инструменты',prof.toolList.join(', '))}${info('Доспехи',d.armor)}${info('Оружие',d.arms)}
-    ${prof.mastery.length?`<div class="info"><strong>Оружейное мастерство</strong> ${prof.mastery.map(equipmentLink).join(', ')}</div>`:''}${d.style?`<div class="info"><strong>Боевой стиль</strong> ${d.activeStyles.map(featLink).join(', ')}</div>`:''}${orderNames[d.c.id]?info('Орден',orderNames[d.c.id][h.order]):''}</section>
+    ${prof.mastery.length?`<div class="info"><strong>Оружейное мастерство</strong> ${prof.mastery.map(equipmentLink).join(', ')}</div>`:''}${d.activeStyles.length?`<div class="info"><strong>Боевой стиль</strong> ${d.activeStyles.map(featLink).join(', ')}</div>`:''}${d.jobs.map((j,i)=>orderNames[j.id]?info('Орден · '+j.c.name,orderNames[j.id][i?h.choices['order_'+j.id]||0:h.order]):'').join('')}</section>
         <section data-part="origin"><h3>Вид и происхождение</h3>
     <div class="info"><strong>Предыстория</strong> ${link('backgrounds/'+d.b.id)}</div>${d.traits.map(featInfo).join('')}
     ${info('Размер',d.size)}${d.dark?info('Тёмное зрение',d.dark+' фт.'):''}
@@ -484,11 +575,11 @@ export function sheet(h,d,paper=false){
           ${attacks(d,paper)}
           ${d.magic.sources.length?'<section data-part="magic">'+title('Заклинания',paper?'':ib('step','pencil','Изменить заклинания',5),'h3')+sheetMagic(d)+'</section>':''}
           ${pinnedRules(h,dndGuide,paper)}
-          <section data-part="features">${title('Классовые умения',paper?'':ib('step','pencil','Изменить класс',1),'h3')}${rows(d)}${specialLinks(d)}${classFeatures(d)}${h.notes?info('Особенности',h.notes):''}</section>
+          <section data-part="features">${title('Классовые умения',paper?'':ib('step','pencil','Изменить класс',1),'h3')}${rows(d)}${specialLinks(d)}${classFeatures(d)}${d.jobs.slice(1).map(j=>'<h4>'+esc(j.c.name)+' · '+j.levels+' ур.</h4>'+rows(j)+specialLinks(j)+classFeatures(j)).join('')}${h.notes?info('Особенности',h.notes):''}</section>
         </div>
         <div class="sheetColumn">
           ${counters(h,d,paper)}
-          <section class="conditions">${session(h,paper)}</section>
+          <section class="conditions">${session(h,paper)}${battleSummary(h,d,paper)}</section>
           ${warnings?'<section class="notices">'+warnings+'</section>':''}
           ${paper?'':adjustmentPanel(h)}
           <section data-part="inventory"><div class="between"><h3>Снаряжение</h3>${paper?d.gold+' ЗМ':button('purse',d.gold+' ЗМ','coins','small')}</div><div class="info"><strong>Надето</strong> ${d.worn?equipmentLink(d.worn.name):'Без доспеха'}${d.shield?', '+equipmentLink('Щит'):''}</div>
@@ -497,6 +588,7 @@ export function sheet(h,d,paper=false){
             ${magicInventory(d,paper)}
             ${h.attunements.some(a=>a.name)?info('Записи настройки',h.attunements.filter(a=>a.name).map(a=>(a.checked?'✓ ':'○ ')+a.name).join(', ')):''}
           </section>
+          ${!paper&&(h.level>=5||h.bastion.name)?button('bastion',h.bastion.name||'Мой бастион','home','wide'):''}
           <div data-part="notes">
             ${sections||paper?sections:'<section><h3>Заметки</h3><p>Здесь появятся сведения о личности и истории героя.</p></section>'}
             ${paper?'':button('step','Изменить личность','feather','small',7)}
@@ -517,7 +609,7 @@ export function library(heroes,current,android=false,filter=''){
   const systems=new Set(heroes.map(([,h])=>system(h)))
   const selected=systems.has(filter)?filter:''
   const list=heroes.filter(([,h])=>!selected||selected===system(h))
-  const describe=h=>isPF(h)?peoples[h.ancestry].name+' · '+pfClasses[h.profession].name:species[h.race].name+' · '+classes[h.job].name
+  const describe=h=>isPF(h)?peoples[h.ancestry].name+' · '+pfClasses[h.profession].name:raceFor(h).name+' · '+jobFor(h).name+(h.wow?' · WoW':'')
   return `<div class="row libraryActions">${button('import','Импорт JSON','upload')}${button('new','Новый герой','plus','primary')}</div>
     <p>${android?'На устройстве':'В этом браузере'} · ${heroes.length}. Имя открывает лист, карандаш — конструктор.</p>
     ${systems.size>1?'<div class="tabs">'+['',...systems].map(s=>button('library',s||'Все','',s===selected?'picked':'',s,'aria-pressed="'+(s===selected)+'"')).join('')+'</div>':''}
@@ -597,7 +689,7 @@ export function scopeButtons(scope){
 }
 export function referenceHome(recent,saved=new Set(),guide=dndGuide,scope,wow=false){
   const pack=guide===dndGuide?button('wowPack','World of Warcraft в общем поиске',wow?'check':'plus','small', '',`aria-pressed="${wow}"`):''
-  return guideCovers(guide,scope)+pack+`<div id="favorites">${favoriteArticles(saved)}</div><div id="recent">${recentArticles(recent)}</div>`
+  return guideCovers(guide,scope)+(guide===dndGuide?'<div class="row wrapRow">'+button('encounter','Боевые сцены','swords','small')+pack+'</div>':'')+`<div id="favorites">${favoriteArticles(saved)}</div><div id="recent">${recentArticles(recent)}</div>`
 }
 const schoolIcons={
   Воплощение:['flame','#ffa379'],Призыв:['orbit','#bda2ff'],Очарование:['heart','#ff99b8'],
@@ -727,7 +819,18 @@ function ruleLine(line){
   return ruleProse(line)
 }
 const listItem=/^(?:[•-] |(?:или )?\([АБВ]\) )/
-function paragraphs(text,level){
+function monsterLine(s){
+  const [name,stats]=s.split(' — ')
+  if(!stats)return labeledRule(s)
+  const dice=/((?:Ближняя или дальняя|Ближняя|Дальняя) [+-]\d+|\d+к\d+(?:[+-]\d+)?)/g
+  const body=stats.split(dice).map((part,i)=>{
+    if(i%2===0)return inlineRule(part)
+    const expression=/^\d/.test(part)?part:'1к20'+part.split(' ').at(-1)
+    return button('monsterRoll',part,'dices','small',expression)
+  }).join('')
+  return '<strong>'+esc(name)+'</strong> · '+body+'<output class="monsterResult" aria-live="polite"></output>'
+}
+function paragraphs(text,level,monster=false){
   const lines=text.replace(/^(Снаряжение: Выберите А или Б:) (\(А\) .*?) (или \(Б\) )/gm,'$1\n$2\n$3').split('\n')
   let result=''
   for(let i=0;i<lines.length;i++){
@@ -759,7 +862,7 @@ function paragraphs(text,level){
     }else if(listItem.test(line)){
       const list=[line]
       while(listItem.test(lines[i+1]))list.push(lines[++i])
-      result+='<ul>'+list.map(s=>'<li>'+labeledRule(s.replace(/^[•-] /,''))+'</li>').join('')+'</ul>'
+      result+='<ul>'+list.map(s=>'<li>'+(monster?monsterLine:labeledRule)(s.replace(/^[•-] /,''))+'</li>').join('')+'</ul>'
     }else result+=ruleLine(line)
   }
   return result
@@ -805,16 +908,20 @@ export function article(key,back=false,saved=false,level,pinned,carried=false){
         ${pinned!==undefined||e.pf&&e.type===7?`<div class="pfReaderTools row">${pinned===undefined?'':button('pfPin',pinned?'На листе':'На лист',pinned?'check':'plus','small',key,`aria-pressed="${pinned}" title="Закрепить памятку у текущего героя"`)}
           ${e.magicItem?button('take',carried?'В рюкзаке':'В рюкзак',carried?'check':'backpack','small',key,carried?'disabled':''):''}
           ${e.pf&&e.type===7?button('pfClassList','Черты','','small',8)+button('pfClassList','Умения','','small',9):''}</div>`:''}
+        ${!e.pf&&e.cr?'<div class="pfReaderTools row">'+button('enemy','В бой','swords','small',key)+button('encounter','Сцена','','small')+button('toActions','Действия','chevron-down','small')+'</div>':''}
+        ${key==='gm/encounter'?button('encounter','Составить сцену','swords','small'):''}
+        ${key==='bastion/'&&pinned!==undefined?button('bastion','Мой бастион','home','small'):''}
         <p class="brief">${inlineRule(e.brief)}</p>
         ${e.pack?'<div id="pfLocal" aria-live="polite"></div>':''}
         ${fields.length?`<dl>${fields.map(([name,value])=>feat&&name==='Черта'?
           `<div><dt>${featLabel(value)}</dt><dd>${featLink(value)}</dd></div>`:
           `<div><dt>${esc(name)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`:''}
         ${sidebar?'':related}
-        ${text?`<details class="expanded" open><summary><span>${e.srd?(e.magicItem?'Описание · SRD 5.2 (EN)':'Характеристики и действия'):e.indexCard?'Параметры и источник':e.shortText?'Подробнее':e.pf&&e.type===8&&e.group==='Народ'?'Подробности и источник':'Полное описание'}</span>${icon('chevron-down')}</summary>
-          ${paragraphs(text,level)}
+        ${text?`<details class="expanded" open><summary><span>${!e.pf&&e.cr?'Характеристики и действия':e.shortText?'Подробнее':e.pf&&e.type===8&&e.group==='Народ'?'Подробности и источник':'Полное описание'}</span>${icon('chevron-down')}</summary>
+          ${paragraphs(text,level,!e.pf&&e.cr)}
           ${e.spell?info('Классы',e.spell.classes.join(', ')):''}
         </details>`:''}
+        ${e.srdText?`<details class="expanded"><summary><span>Описание · SRD 5.2 (EN)</span>${icon('chevron-down')}</summary>${paragraphs(e.srdText,level)}</details>`:''}
       </div>
       ${sidebar?related:''}
     </div>

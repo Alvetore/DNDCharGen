@@ -1,0 +1,123 @@
+import {classes,feats} from './catalog.js'
+
+import {azerothJobs,azerothFolk,azerothFeats} from './dnd-azeroth.js'
+import {warcraft} from './dnd-atlas.js'
+import {species} from './species.js'
+
+export const wowJobs=azerothJobs.map(job=>{
+  const base=classes.find(c=>c.id===job.id)
+  const name=warcraft.find(row=>row[0]===job.path)[1]
+  const sub=job.sub.map(s=>({...s,gifts:base.sub.find(t=>t.name===s.name)?.gifts||[]}))
+  return {...base,...job,sub,name,art:classes.indexOf(base),baseName:base.name,deathKnight:job.path.endsWith('death-knight')}
+})
+export const wowFolk=azerothFolk.map(r=>({...r,lineage:'Наследие Азерота',options:r.variants.length>1?r.variants.map(x=>x.name):undefined}))
+export const wowFeats=azerothFeats
+export const wowSpells=warcraft.filter(t=>t[2]==='Заклинания').map(([key,name,,detail,fields,text])=>({
+  id:key.slice(7),name,en:text.split(' · ')[0],level:parseInt(detail)||0,school:detail.split(' · ')[1],classes:fields.Класс?.split(', ')||[],
+  info:[fields.Сотворение,fields.Эффект].filter(Boolean).join(' · ')
+}))
+export const jobFor=h=>(h.wow?wowJobs:classes)[h.job]
+export function raceFor(h){
+  if(!h.wow)return species[h.race]
+  const r=wowFolk[h.race],line=r.variants[h.line]||r.variants[0]
+  return {...r,...line,name:r.name,story:'Азерот · '+line.name,traits:line.traits}
+}
+
+const requirements={barbarian:[0],bard:[5],fighter:[0,1],wizard:[3],druid:[4],cleric:[4],warlock:[5],monk:[1,4],
+  paladin:[0,5],rogue:[1],ranger:[1,4],sorcerer:[5],artificer:[3],pugilist:[0]}
+const stats=['Сил','Лов','Тел','Инт','Мдр','Хар']
+const anyStat=(c,scores)=>c.id==='fighter'?requirements[c.id].some(i=>scores[i]>=13):requirements[c.id]?.every(i=>scores[i]>=13)
+export function classRequirement(c,scores){
+  if(anyStat(c,scores))return ''
+  const list=requirements[c.id]
+  return list?list.map(i=>stats[i]).join(c.id==='fighter'?' или ':' и ')+' 13+':'Только основной класс'
+}
+export function normalizePath(h){
+  if(h.wow){h.path=[];return}
+  const id=classes[h.job].id
+  h.path=Array.isArray(h.path)?h.path.slice(0,h.level-1).map(k=>typeof k==='string'&&Object.hasOwn(requirements,k)?k:id):[]
+  while(h.path.at(-1)===id)h.path.pop()
+}
+export function progression(h){
+  const primary=jobFor(h),jobs=[],steps=[],counts={}
+  for(let i=0;i<h.level;i++){
+    const c=i&&h.path?.[i-1]?classes.find(c=>c.id===h.path[i-1]):primary
+    const id=c.id
+    counts[id]=(counts[id]||0)+1
+    let job=jobs.find(j=>j.c===c)
+    if(!job){
+      const choice=i?h.choices['sub_'+id]:h.subclass
+      job={c,id,subclass:Number.isInteger(choice)&&c.sub[choice]?choice:0,levels:0}
+      jobs.push(job)
+    }
+    const level=++job.levels
+    job.sub=level>=(c.deathKnight?1:3)?c.sub[job.subclass]:null
+    steps.push({c,level,sub:job.sub})
+  }
+  for(const job of jobs){
+    const {c,levels:l,sub}=job
+    job.row=Object.fromEntries(c.labels.filter(k=>!k.startsWith('Ячейки заклинаний на')).map((k,i)=>[k,c.levels[l-1][i]]))
+    job.features=[...c.features,...(sub?.features||[])].filter(x=>x[0]<=l).sort((a,b)=>a[0]-b[0])
+  }
+  return {jobs,steps,counts}
+}
+export const thirdCaster=sub=>['Мистический рыцарь','Мистический ловкач','Мистический воин'].includes(sub?.name)
+export function casterType(c,sub){
+  if(thirdCaster(sub))return 3
+  if(['ranger','paladin','artificer'].includes(c.id))return 2
+  if(c.id==='warlock')return 'pact'
+  if(c.labels.includes('Подготовленные заклинания'))return 1
+  return 0
+}
+export function combineMagic(jobs,parts){
+  const casters=jobs.filter(j=>j.type&&j.type!=='pact')
+  const pact=jobs.find(j=>j.type==='pact')
+  const main=parts[0]
+  for(const part of parts.slice(1)){
+    main.groups.push(...part.groups)
+    main.sources.push(...part.sources)
+  }
+  if(jobs.length===1)return main
+  if(pact)main.pact=pact.slots
+  if(casters.length<=1)main.slots=casters[0]?.slots||[]
+  else{
+    const level=casters.reduce((n,j)=>n+(j.type===3?Math.floor(j.levels/3):Math.ceil(j.levels/j.type)),0)
+    main.slots=classes.find(c=>c.id==='wizard').levels[level-1].slice(2).map(Number).filter(Boolean)
+  }
+  return main
+}
+export function extraTraining(training,c,sub,order){
+  // Only the proficiencies listed for a later class. Starting equipment and saves stay with the first.
+  if(['barbarian','fighter','paladin','ranger'].includes(c.id))training.martial=true
+  if(['bard','rogue','pugilist','fighter','paladin','ranger','artificer','cleric','druid'].includes(c.id))training.light_armor=true
+  if(['fighter','paladin','ranger','artificer','cleric'].includes(c.id))training.medium_armor=true
+  if(['barbarian','fighter','paladin','ranger','artificer','cleric','druid'].includes(c.id))training.shield=true
+  if(sub?.name==='Коллегия доблести')training.martial=training.medium_armor=training.shield=true
+  if(sub?.name==='Боевой кузнец')training.martial=true
+  if(sub?.name==='Бронник')training.heavy_armor=true
+  if(!order&&['cleric','druid'].includes(c.id)){
+    training.martial=true
+    training[c.id==='druid'?'medium_armor':'heavy_armor']=true
+  }
+}
+const armorNeeds={334:'medium_armor',335:'heavy_armor',341:'medium_armor',342:'light_armor',353:'shield'}
+const armorName={light_armor:'лёгкие доспехи',medium_armor:'средние доспехи',heavy_armor:'тяжёлые доспехи',shield:'щиты'}
+const featNeeds={394:'Посвящённый Культа дракона',395:'Птенец Изумрудного анклава',398:'Агент Арфистов',399:'Агент Альянса лордов',401:'Новичок Латной перчатки',
+  402:'Новобранец Пурпурного дракона',403:'Искра чаропламени',404:'Бандит Жентарима',523:'Друг-фамильяр',528:'Посвящённый в магию',529:'Друг-фамильяр',530:'Друг-фамильяр',533:'Друг-фамильяр'}
+const marks=feats.filter(f=>f.kind==='dragonmark').map(f=>f.name)
+const byNumber=new Map(feats.map(f=>[parseInt(f.id),f.name]))
+const abilityNames=['STR','DEX','CON','INT','WIS','CHA']
+export function featRequirement(f,scores,traits,training,magic){
+  const id=parseInt(f.id)
+  const indices=f.need.filter(k=>k.startsWith('requires.ability.')).map(k=>abilityNames.indexOf(k.slice(-3)))
+  if(indices.length&&!indices.some(i=>scores[i]>=13))return indices.map(i=>stats[i]).join(' или ')+' 13+'
+  if(id===382&&magic==='pact')return 'Сотворение заклинаний'
+  if((id===532||f.need.includes('requires.spellcasting'))&&!magic)return 'Сотворение заклинаний или Магия договора'
+  if(id>=544&&id<=547&&(scores[1]<13||scores[4]<13))return 'Лов и Мдр 13+'
+  if(armorNeeds[id]&&!training[armorNeeds[id]])return 'Тренированность · '+armorName[armorNeeds[id]]
+  if(id===402&&training.martial||id===403&&magic)return ''
+  if(id===465&&!marks.some(t=>traits.includes(t)))return 'Драконья метка'
+  const need=id>=452&&id<=464?byNumber.get(id-13):featNeeds[id]
+  if(need&&!traits.some(t=>t===need||t.startsWith(need+' (')))return need+(id===402?' или воинское оружие':id===403?' или магия класса':'')
+  return ''
+}

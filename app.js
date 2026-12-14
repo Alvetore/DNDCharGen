@@ -1,5 +1,8 @@
 import * as dictionary from './pf2-dictionary.js'
 import {classes, backgrounds, equipment} from './catalog.js'
+import {readEncounter,nextCombatant,advanceBastion} from './dnd-table.js'
+import {jobFor} from './dnd-career.js'
+import {damageAfter,damageTypes,durations,tickEffects} from './dnd-effects.js'
 import {changeMagicItem,createHero, calculate, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, shopPrice, d20Test, damageRoll, coinLabels, coinValue, proficiencyOptions, skillLabel, setHitPoints, changeHitPoints} from './rules.js'
 import * as view from './views.js'
 import {importFile, readNative, toLss} from './lss.js'
@@ -116,7 +119,7 @@ function readArticle(key,previous){
     trail.push({key:reader.dataset.key,scroll,expanded:reader.querySelector('details')?.open,child:key})
   }
   reader.dataset.key=key
-  reader.innerHTML=view.article(key,trail.length>0,shelf.saved.has(key),key===(isPF(h)?'pf/class/'+h.profession:'class/'+d?.c.id)?h?.level:undefined,h&&isPF(h)===key.startsWith('pf/')?h.refs.includes(key):undefined,h?.magicItems?.some(m=>m.key===key))
+  reader.innerHTML=view.article(key,trail.length>0,shelf.saved.has(key),isPF(h)?(key==='pf/class/'+h.profession?h.level:undefined):d?.jobs?.find(j=>key==='class/'+j.id)?.levels,h&&isPF(h)===key.startsWith('pf/')?h.refs.includes(key):undefined,h?.magicItems?.some(m=>m.key===key))
   dictionary.localDescription(entryFor(key),$('pfLocal'))
   if(!reader.open)reader.showModal()
   if(previous?.expanded===false)reader.querySelector('details').open=false
@@ -418,6 +421,25 @@ function show(title,body){
   if(!modal.open) modal.showModal()
   else modal.querySelector('[data-action=close]').focus({preventScroll:true})
 }
+let encounter=readEncounter(null,dndGuide.book)
+try{encounter=readEncounter(JSON.parse(localStorage.getItem(prefix+'encounter')),dndGuide.book)}catch{}
+function saveEncounter(){
+  try{localStorage.setItem(prefix+'encounter',JSON.stringify(encounter))}catch{toast('Не удалось сохранить сцену на устройстве')}
+}
+function showScene(){
+  if(reader.open)reader.close()
+  const scroll=modal.querySelector('.modalBody')?.scrollTop||0
+  saveEncounter()
+  show('Боевая сцена',view.encounterView(encounter))
+  modal.querySelector('.modalBody').scrollTop=scroll
+}
+function showBastion(){
+  if(!h||isPF(h))return
+  if(reader.open)reader.close()
+  const scroll=modal.querySelector('.modalBody')?.scrollTop||0
+  show('Бастион',view.bastionView(h))
+  modal.querySelector('.modalBody').scrollTop=scroll
+}
 function download(lss=false){
   const json=JSON.stringify(lss?toLss(h):h,null,2)
   const name=nameOf(h).replace(/[\\/:*?"<>|]/g,'-')+(lss?' — Long Story Short.json':'.json')
@@ -443,6 +465,7 @@ function showExport(){
 }
 function roll(label,sides,modifier,count,test){
   const check=test&&d20Test(d,test.kind,test.key)
+  if(check?.autoFail)return show(label,'<p>Автоматический провал из-за состояния.</p>'+button('close','Закрыть','check','primary'))
   const values=check?check.rolls:Array.from({length:count},()=>dice(sides))
   const bonus=check?check.modifier:modifier
   const result=check?check.total:values.reduce((a,b)=>a+b,modifier)
@@ -464,6 +487,17 @@ function update(key,value){
   if(isPF(h)){editPF(h,key,value);return render()}
   const [field,index]=key.split('.')
   if(field==='filter'){ui.filter=value;render();return}
+  if(field==='track'){
+    const level=Number(index)
+    if(!Number.isInteger(level)||level<2||level>20||level>h.level+1||!classes.some(c=>c.id===value))return
+    while(h.path.length<level-1)h.path.push(d.c.id)
+    h.path[level-2]=value
+    h.level=Math.max(level,h.level)
+    render()
+    const panel=document.querySelector('.career details')
+    if(panel)panel.open=true
+    return
+  }
   if(field==='world') return changeBg(backgrounds.findIndex(x=>x.source===value))
   if(field==='queryFilter'){ui.queryFilter=value;return showResults()}
   if(field==='choices') h.choices[index]=value
@@ -507,11 +541,17 @@ function showResults(){
   if(el) el.innerHTML=ui.step===6?view.shopRows(d,ui):view.spellRows(activeGroup(),ui)
 }
 function showEdit(){show('Персонаж',view.editHero(h)+button('close','Готово','check','primary wide'))}
-function applyHealth(delta,critical=false){
+function applyHealth(delta,critical=false,type=''){
+  const initial=delta
+  if(delta<0&&type){
+    delta=-damageAfter(d,-delta,type,dice)
+    if(!delta){$('hpResult').textContent=type+' · урон 0';return}
+  }
   const {damage,temp,deathSuccesses,deathFails,massiveDamage}=h
   if(!changeHitPoints(h,d,delta,critical))return
   const failures=h.deathFails-(deathSuccesses===3?0:deathFails)
   const changes=[
+    type&&initial<0&&type+' '+(-initial)+' → '+(-delta),
     temp!==h.temp&&'Временные '+sign(h.temp-temp),
     damage!==h.damage&&'Хиты '+sign(damage-h.damage),
     failures>0&&'Провалы '+sign(failures),
@@ -585,7 +625,7 @@ document.addEventListener('click',e=>{
     case 'attune':{
       if(!h||isPF(h))return
       if(!changeMagicItem(h,v,action==='removeMagic'?'remove':action)){
-        target.textContent=action==='take'?'Уже 100 предметов':'Проверьте настройки'
+        target.textContent=action==='take'?'Уже 100 предметов':d.magicGear.items.find(m=>m.entry.key===v)?.reason||'Проверьте лимит настройки'
         return
       }
       if(action==='take'){
@@ -640,6 +680,7 @@ document.addEventListener('click',e=>{
       return location.reload()
     case 'close':return modal.close()
     case 'new':return show('Выберите систему',pfView.systems())
+    case 'createWow':use(null,{...createHero(),wow:true,job:0,race:0,name:''});showEdit();return
     case 'createDnd':use(null,{...createHero(),name:''});showEdit();return
     case 'createPF':return use(null,createPF())
     case 'pfFolk':return update('ancestry',v)
@@ -706,6 +747,72 @@ document.addEventListener('click',e=>{
       if(v===current){current=null;switchSystem(system)}
       return show('Мои герои',view.library([...heroes].reverse(),current,!!android))
     case 'edit':return showEdit()
+    case 'toActions':{
+      const block=reader.querySelector('details')
+      if(block){block.open=true;block.querySelector('summary').focus();block.scrollIntoView({block:'start'})}
+      return
+    }
+    case 'monsterRoll':{
+      const expr=damageRoll(v)
+      if(!expr)return
+      const values=Array.from({length:expr.count},()=>dice(expr.sides))
+      const total=values.reduce((sum,n)=>sum+n,expr.bonus)
+      target.closest('li').querySelector('output').textContent=v+' → '+total+' · броски '+values.join(', ')
+      return
+    }
+    case 'encounter':return showScene()
+    case 'pickEnemy':
+      modal.close()
+      return guide.open?section(11,true):openGuide(dndGuide,11)
+    case 'enemy':{
+      const enemy=dndGuide.book.get(v)
+      if(!enemy?.cr)return
+      if(encounter.rows.length>=60){target.textContent='Уже 60 участников';return}
+      const count=encounter.rows.filter(r=>r.key===v).length
+      const init=dice(20)+(parseInt(enemy.fields.Инициатива)||0)
+      encounter.rows.push({name:enemy.name+(count?' '+(count+1):''),key:v,hp:enemy.hp,max:enemy.hp,init})
+      encounter.round=encounter.turn=0
+      return showScene()
+    }
+    case 'guest':return show('Участник сцены',`<form id="guest" class="stack"><label class="field">Имя<input name="name" required maxlength="60" value="Герой"></label><label class="field">Максимум хитов<input name="hp" type="number" min="1" max="9999" required value="10"></label><label class="field">Инициатива<input name="init" type="number" min="-50" max="100" required value="${dice(20)}"></label><button class="primary">Добавить в бой</button></form>`)
+    case 'nextActor':nextCombatant(encounter);return showScene()
+    case 'hurtActor':case 'healActor':{
+      const row=encounter.rows[i]
+      const n=Number($('amount'+i).value)
+      if(!row||!Number.isSafeInteger(n)||n<=0)return
+      row.hp=clamp(row.hp+(action==='hurtActor'?-n:n),0,row.max)
+      return showScene()
+    }
+    case 'dropActor':
+      encounter.rows.splice(i,1)
+      if(i<encounter.turn)encounter.turn--
+      if(encounter.turn>=encounter.rows.length)encounter.turn=0
+      if(!encounter.rows.length)encounter.round=0
+      return showScene()
+    case 'endEncounter':return show('Очистить сцену?',button('resetEncounter','Очистить список','','primary')+button('encounter','Отмена'))
+    case 'resetEncounter':encounter=readEncounter({level:encounter.level,players:encounter.players},dndGuide.book);return showScene()
+    case 'bastion':return showBastion()
+    case 'order':h.bastion.orders[i]=!h.bastion.orders[i];save();return showBastion()
+    case 'week':advanceBastion(h,dice(100));save();return showBastion()
+    case 'effects':return show('Эффекты и защита',view.effectEditor(h,d))
+    case 'tick':tickEffects(h);break
+    case 'effect':{
+      if(!Object.hasOwn(durations,v)||isPF(h))return
+      if(h.effects[v])delete h.effects[v]
+      else h.effects[v]=durations[v][1]
+      target.setAttribute('aria-pressed',!!h.effects[v])
+      target.querySelector('span').textContent=durations[v][0]+(h.effects[v]?' · '+h.effects[v]+' р.':'')
+      target.querySelector('use').setAttribute('href','./assets/icons.svg#'+(h.effects[v]?'check':'plus'))
+      return render()
+    }
+    case 'ward':{
+      const [k,type]=v.split('_')
+      if(isPF(h)||!Object.hasOwn(h.wards,k)||!damageTypes.includes(type))return
+      const active=h.wards[k].includes(type)
+      h.wards[k]=active?h.wards[k].filter(t=>t!==type):[...h.wards[k],type]
+      target.setAttribute('aria-pressed',!active)
+      return render()
+    }
     case 'playState':return show('Состояния и опыт',view.statusEditor(h))
     case 'inspire':
       h.inspiration=!h.inspiration
@@ -749,10 +856,11 @@ document.addEventListener('click',e=>{
     case 'race':if(h.race!==i){h.race=i;h.line=0}break
     case 'job':
       if(h.job===i)return
+      h.path=h.path.map(k=>k===d.c.id?classes[i].id:k)
       h.job=i;h.subclass=h.gear=h.order=0
       h.plus1=h.plus2=-1
       h.armor=h.shield='auto'
-      h.style=['fighter','paladin'].includes(classes[i].id)?'Оборона':'Стрельба'
+      h.style=['fighter','paladin'].includes(jobFor(h).id)?'Оборона':'Стрельба'
       h.choices=Object.fromEntries(Object.entries(h.choices).filter(([k])=>!k.startsWith('class')&&!k.startsWith('mastery')))
       for(const k of ['cantrip','book','prepared','style']) delete h.picks[k]
       for(const k of Object.keys(h.spent)) if(/^(r\d+|slot|hitDice)/.test(k)) delete h.spent[k]
@@ -774,7 +882,7 @@ document.addEventListener('click',e=>{
       const valid=/^\d+$/.test(input.value)&&Number.isSafeInteger(amount)&&amount>0
       input.setCustomValidity(valid?'':'Введите целое число больше нуля.')
       if(!input.reportValidity())return
-      return applyHealth(v==='damage'?-amount:amount,$('hpCritical')?.checked)
+      return applyHealth(v==='damage'?-amount:amount,$('hpCritical')?.checked,$('damageType').value)
     }
     case 'spend':case 'restore':return changeResource(v,action==='spend'?1:-1)
     case 'resource':
@@ -841,7 +949,13 @@ document.addEventListener('click',e=>{
   }
 })
 document.addEventListener('input',e=>{
-  const {text,search,pfNumber}=e.target.dataset
+  const {text,search,pfNumber,fort}=e.target.dataset
+  if(fort==='name'||fort==='notes'){
+    h.bastion[fort]=e.target.value
+    save()
+    if(fort==='name')$('editor').querySelector('[data-action=bastion] span')?.replaceChildren(h.bastion.name||'Мой бастион')
+    return
+  }
   if(pfNumber){
     const max=pfNumber==='manual'?20:99,min=pfNumber==='manual'?0:1
     h[pfNumber]=clamp(e.target.value,min,max)
@@ -875,6 +989,26 @@ document.addEventListener('input',e=>{
 })
 document.addEventListener('change',e=>{
   const el=e.target
+  if(el.dataset.actor!==undefined){
+    const row=encounter.rows[Number(el.dataset.actor)],k=el.dataset.stat
+    if(!row||!['hp','init'].includes(k))return
+    row[k]=clamp(el.value,Number(el.min),Number(el.max))
+    el.value=row[k]
+    saveEncounter()
+    return
+  }
+  if(el.dataset.key?.startsWith('encounter.')){
+    const name=el.dataset.key.split('.')[1]
+    if(['players','level'].includes(name))encounter[name]=Number(el.value)
+    return showScene()
+  }
+  if(el.dataset.key?.startsWith('room.')){
+    const i=Number(el.dataset.key.split('.')[1])
+    h.bastion.rooms[i]=Number(el.value)
+    h.bastion.orders[i]=false
+    save()
+    return showBastion()
+  }
   if(el.id==='pfWard'&&el.checked&&$('pfBlock'))$('pfBlock').checked=false
   if(el.id==='pfBlock'&&el.checked&&$('pfWard'))$('pfWard').checked=false
   if(el.dataset.pfNumber){el.value=h[el.dataset.pfNumber]||'';return}
@@ -891,6 +1025,14 @@ document.addEventListener('change',e=>{
 document.addEventListener('submit',e=>{
   e.preventDefault()
   const data=new FormData(e.target)
+  if(e.target.id==='guest'){
+    const max=clamp(data.get('hp'),1,9999)
+    if(encounter.rows.length<60){
+      encounter.rows.push({key:'',name:data.get('name').trim().slice(0,60)||'Герой',hp:max,max,init:clamp(data.get('init'),-50,100)})
+      encounter.round=encounter.turn=0
+    }
+    return showScene()
+  }
   if(e.target.id==='pfState'){
     for(const key of ['temp','wounded','dying','fear','heroPoints','xp','shieldHP'])if(data.has(key))h[key]=Number(data.get(key))
     h.damage=d.hp-Number(data.get('hp'))

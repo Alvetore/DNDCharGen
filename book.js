@@ -1,3 +1,4 @@
+import {azerothFeats} from './dnd-azeroth.js'
 import {options,expandBook} from './dnd-reference.js'
 import {pfGuide} from './pf2-base.js'
 import {classes, spells, equipment, backgrounds, feats, specialOptions} from './catalog.js'
@@ -14,7 +15,7 @@ const choices={warlock:'Таинственные воззвания',fighter:'П
 export const book=new Map()
 export const speciesKey=r=>'species/'+(r.id||'@'+r.name)
 export const featKey=name=>{
-  const feat=feats.find(f=>f.name===name.split(' (')[0])
+  const feat=feats.find(f=>f.name===name.split(' (')[0])||azerothFeats.find(f=>f.name===name)
   return feat&&'feats/'+feat.id
 }
 export const featLabel=name=>kinds[book.get(featKey(name))?.kind]||'Черта'
@@ -108,7 +109,7 @@ function index(e){
   if(!indexes.has(e)){
     const names=[e.name,e.spell?.en,e.en,e.packName].filter(Boolean).map(normalize)
     const text=normalize([e.name,e.detail,e.key,e.job,categories[e.category],...(e.spell?.classes||[]),
-      ...(e.pf||e.local?[e.en,e.alias,e.brief,e.indexCard?'':e.full,e.publication,e.packName,...Object.values(e.fields)]:[])].join(' '))
+      ...(e.pf||e.local?[e.en,e.alias,e.brief,e.full,e.publication,e.packName,...Object.values(e.fields)]:[])].join(' '))
     indexes.set(e,{names,text})
   }
   return indexes.get(e)

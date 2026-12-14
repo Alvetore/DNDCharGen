@@ -110,6 +110,29 @@ header{height:60px;background:#0e121cf7;border-bottom:1px solid #ffffff1a}
 .magicItem [aria-pressed=true],[data-action=wowPack][aria-pressed=true]{color:var(--gold);border-color:#d6af75}
 [data-action=wowPack]{margin:8px 0}
 .pfPinned p{margin:2px 0 6px;line-height:1.4}
+.career,.battleSummary{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.career details{margin-top:8px}
+.career .between{gap:6px;flex-wrap:wrap}
+.damageType{display:flex;align-items:center;gap:8px;margin-top:8px}
+.damageType select{flex:1;min-width:0}
+.effectChoices{display:grid;grid-template-columns:minmax(151px,1fr) minmax(120px,1.35fr);gap:8px;align-items:center}
+.effectChoices button{padding-inline:6px;gap:4px;line-height:1.3}
+.effectChoices small{line-height:1.35}
+.readerBody .monsterResult:not(:empty){display:block;color:var(--gold);font-weight:bold;padding-block:4px}
+.readerBody button[data-action=monsterRoll]{display:inline-flex;color:var(--gold);padding:3px 7px;min-height:32px;margin:2px 0;vertical-align:middle}
+@media(max-width:370px){.effectChoices button{font-size:12px}}
+.wardLine{display:grid;grid-template-columns:1fr repeat(3,46px);gap:5px;align-items:center}
+.wardLine b{font-size:14px;overflow-wrap:anywhere}
+.actor,.fortSpace{padding:10px;border:1px solid var(--line);border-radius:12px}
+.fortSpace small{display:block;margin:6px 0}
+.actor[aria-current],.fortSpace [aria-pressed=true]{border-color:var(--gold);background:#372f23}
+.actor .between{flex-wrap:wrap}
+.actorStats{display:grid;grid-template-columns:1fr 1.3fr 1fr 38px 38px;align-items:end;gap:4px}
+.actorStats label{font-size:12px;min-width:0}
+.actorStats input{display:block;width:100%;min-width:0;padding:4px}
+.actorStats .square{width:38px;min-height:38px}
+@media(max-width:440px){.actorStats{grid-template-columns:1fr 1.2fr 1fr 32px 32px}.actorStats .square{width:32px}}
+.effectChoices [aria-pressed=true],.wardLine [aria-pressed=true]{border-color:var(--gold);color:var(--gold);background:#392f25}
 .art.classes{background-image:url(assets/classes.webp);background-size:400% 400%}
 .card .art:not(.classes){background-size:510% 585%;background-position:var(--x) calc(var(--y)*.89 + 3%)}
 .card .classes{background-size:405% 480%;background-position:var(--x) calc(var(--y)*.94 + 1%)}

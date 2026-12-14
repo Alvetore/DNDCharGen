@@ -365,4 +365,5 @@ export const notice=[orc,ogl].map(body=>{
 export const systems=()=>`<div class="pfSystems">
   <button data-action="createDnd">${icon('swords',26)}<span><b>D&amp;D 5e24</b><small>Уровни 1–20 · 14 классов · Long Story Short</small></span>${icon('chevron-right')}</button>
   <button data-action="createPF">${icon('stars',26)}<span><b>Pathfinder 2e · Remaster</b><small>Уровни 1–2 · ${folkOrder.length} народов · ${Object.keys(classes).length} классов</small></span>${icon('chevron-right')}</button>
-  </div><p>Система закрепляется за новым героем. Оба вида героев доступны в общей библиотеке.</p>`
+  <button data-action="createWow">${icon('sparkles',26)}<span><b>World of Warcraft</b><small>D&amp;D 5e24 · Азерот · 9 классов и 16 видов</small></span>${icon('chevron-right')}</button>
+  </div><p>Система закрепляется за новым героем. Все герои доступны в общей библиотеке.</p>`

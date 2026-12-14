@@ -1,5 +1,6 @@
 import {classes, backgrounds, equipment, spells, specialOptions} from './catalog.js'
 import {species,originalPortraitStyle} from './species.js'
+import {jobFor,raceFor,progression,wowFolk,wowJobs} from './dnd-career.js'
 import {abilities, calculate, clamp, createHero, readHero, skillStat, skillLabel, skills, origins, codes, coinRates, physical, passiveSkills, packContents, trainingKeys, isDead} from './rules.js'
 import {cards} from './lss-cards.js'
 import {isPF,readPF} from './pf2.js'
@@ -48,16 +49,16 @@ function makeMagic(h,d,text){
   for(const src of d.magic.sources){
     for(const g of src.fixed)add(g.spell)
     for(const g of src.groups)for(const s of g.selected){
-      if(g.key!=='book')add(s)
-      if(d.c.id==='wizard'&&src.key==='job'&&s.level)add(s,true)
+      if(g.key!=='book'&&g.key!=='wizard_book')add(s)
+      if((d.c.id==='wizard'&&src.key==='job'||src.key==='wizard_job')&&s.level)add(s,true)
     }
   }
   for(const [key,names] of fallback) text[key]=makeText(key,[...names])
   const standard={},pact={}
-  d.magic.slots.forEach((value,i)=>{
+  for(const [key,values] of [['slot',d.magic.slots],['pact',d.magic.pact||[]]])values.forEach((value,i)=>{
     if(!value)return
-    const warlock=d.c.id==='warlock', slots=warlock?pact:standard, level=warlock?0:i
-    const filled=clamp(h.spent['slot'+i],0,value)
+    const warlock=key==='pact'||d.c.id==='warlock'&&d.jobs.length===1, slots=warlock?pact:standard, level=warlock?0:i
+    const filled=clamp(h.spent[key+i],0,value)
     slots[slotKey(level)]={value,filled}
     for(let n=0;n<value;n++)slots[checkKey(level,n)]={isChecked:n<filled}
   })
@@ -77,7 +78,7 @@ function makeMagic(h,d,text){
 function makeResources(d,text){
   const resources={},nodes=[]
   for(const r of d.resources){
-    if(r.key==='hitDice'||/^slot\d+$/.test(r.key))continue
+    if(r.key==='hitDice'||/^(slot|pact)\d+$/.test(r.key))continue
     const id=uid('resource'),location='traits'
     const short=r.reset==='short'
     resources[id]={id,name:r.name,current:r.left,resolvedMax:r.max,maxExpr:String(r.max),location,
@@ -101,7 +102,8 @@ export function toLss(input){
   // Use the same validation for local saves and the optional round-trip copy.
   const h=readHero(input),d=calculate(h)
   const {c,r,b,prof}=d
-  const info=named({charClass:c.name,charSubclass:d.sub?.name||'',level:h.level,background:b.name,
+  const charClass=d.jobs.length>1?d.jobs.map(j=>j.c.name+' '+j.levels).join(' / '):c.name
+  const info=named({charClass,charSubclass:d.sub?.name||'',level:h.level,background:b.name,
     playerName:h.player,race:r.name,alignment:h.alignment,experience:h.experience||''})
   info.size=field(d.size==='Маленький'?'small':'medium')
   const stats={},saves={},skillData={},bonuses=[]
@@ -125,7 +127,7 @@ export function toLss(input){
   const lines={
     prof:['Инструменты:','Языки:','Доспехи: '+d.armor,'Оружие: '+d.arms],
     equipment:[h.gear===-1?d.pack:packContents(d.pack),packContents(d.bgPack),...h.cart.map(i=>equipment[i].name),h.extra].filter(Boolean),
-    traits:[...d.features.map(([level,name])=>level+' ур. · '+name),...d.activeStyles,...d.special.choices.map(g=>g.value)].filter(Boolean),
+    traits:[...d.jobs.flatMap(j=>j.features.map(([level,name])=>(d.jobs.length>1?j.c.name+' ':'')+level+' ур. · '+name)),...d.activeStyles,...d.special.choices.map(g=>g.value)].filter(Boolean),
     allies:[r.options?.[h.line],r.details?.[h.line],...r.traits].filter(Boolean),feats:d.traits,
     attacks:[],items:[],ideals:[],bonds:[],'notes-1':[],'notes-2':[],
     'notes-3':d.magic.sources.map(s=>s.label+' · '+abilities[s.stat]+' · Сл '+s.dc+' · атака '+(s.attack>=0?'+':'')+s.attack)
@@ -308,11 +310,28 @@ const matches=[
 ]
 function matchIndex(key,items,raw,id){
   const cleaned=raw.replace(/\s*[\[(].*$/,'').replace(/\s+\d+\s*(?:ур\.?)?$/i,'')
+  const exact=items.findIndex(x=>norm(x.name)===norm(cleaned))
+  if(exact>=0)return exact
   const value=norm(aliases[key]?.[norm(raw)]||aliases[key]?.[norm(cleaned)]||cleaned)
   const byName=items.findIndex(x=>norm(x.name)===value||x.id&&norm(x.id.replace(/^\d+-/,''))===value)
   return byName>=0||!id?byName:items.findIndex(x=>x.id&&norm(x.id.replace(/^\d+-/,''))===norm(id.split(':').pop()))
 }
 const subNames={lifedomain:'Домен жизни',champion:'Чемпион',thief:'Вор',collegeoflore:'Коллегия знаний',pathoftheberserker:'Путь берсерка',evoker:'Воплотитель',circleoftheland:'Круг земли',warrioroftheopenhand:'Воин открытой ладони',oathofdevotion:'Клятва преданности',hunter:'Охотник',draconicsorcery:'Драконье чародейство',fiendpatron:'Исчадие'}
+
+// An explicit list such as "Воин 2 / Волшебник 3" conveys counts, not the order of level gains.
+function classList(raw){
+  const parts=raw.split(/\s*[/+,;]\s*/)
+  if(parts.length<2||parts.length>classes.length)return
+  const path=[]
+  for(const part of parts){
+    const match=part.match(/^(.+?)\s+(\d{1,2})\s*(?:ур\.?|lvl)?$/i)
+    if(!match||!Number(match[2])||path.length+Number(match[2])>20)return
+    const c=classes[matchIndex('job',classes,match[1])]
+    if(!c||path.includes(c.id))return
+    path.push(...Array(Number(match[2])).fill(c.id))
+  }
+  return path
+}
 
 function inferScores(h,totals,warnings){
   // LSS stores final scores. Work backwards through the background, ASIs and capstone.
@@ -323,8 +342,8 @@ function inferScores(h,totals,warnings){
   if(!order.includes(h.plus2))h.plus2=order[0]
   if(!order.includes(h.plus1)||h.plus1===h.plus2)h.plus1=order.find(i=>i!==h.plus2)
   const base=totals.slice()
-  const id=classes[h.job].id
-  if(h.level===20&&['monk','barbarian'].includes(id))for(const i of id==='monk'?[1,4]:[0,2])base[i]-=4
+  const id=jobFor(h).id
+  if(h.level===20&&!h.path.length&&['monk','barbarian'].includes(id))for(const i of id==='monk'?[1,4]:[0,2])base[i]-=4
   const {bonus,advances}=calculate({...h,scores:[2,2,2,2,2,2]})
   for(const a of advances){
     for(const x of a.changes){
@@ -416,7 +435,7 @@ function readProf(h,sheet,{apply,layers},choices){
     }
     // The order of the bonus rows is not the order of the builder's skill slots.
     // Use wizard choices only for skills still granted by the current sheet.
-    for(const [key,id] of [['race',species[h.race].id],['class',classes[h.job].id]]){
+    for(const [key,id] of [['race',raceFor(h).id],['class',jobFor(h).id]]){
       const granted=list(sheet.bonuses).filter(b=>b?.source?.refId==='skill-pick-'+key&&!b.disabled&&typeof b.target==='string'&&b.target.startsWith('prof.skill.'))
       const picked=granted.length?granted.map(b=>b.target.slice('prof.skill.'.length)):list(choices?.['srd-2024:'+id]?.skills)
       picked.slice(0,skills.length).forEach((code,i)=>{
@@ -520,14 +539,15 @@ function readCounters(h,sheet,{resolve}){
     if(amount||Object.hasOwn(h.spent,key))h.spent[key]=amount
   }
   const hitDice=number(sheet.vitality?.['hp-dice-current'])
-  if(hitDice!=null)setSpent('hitDice',h.level-hitDice,h.level)
-  d.magic.slots.forEach((max,i)=>{
+  const maximum=d.resources.find(r=>r.key==='hitDice').max
+  if(hitDice!=null)setSpent('hitDice',maximum-hitDice,maximum)
+  for(const [key,values] of [['slot',d.magic.slots],['pact',d.magic.pact||[]]])values.forEach((max,i)=>{
     if(!max)return
-    const pact=d.c.id==='warlock',slots=pact?sheet.spellsPact:sheet.spells,index=pact?0:i
+    const pact=key==='pact'||d.c.id==='warlock'&&d.jobs.length===1,slots=pact?sheet.spellsPact:sheet.spells,index=pact?0:i
     if(!slots?.[slotKey(index)])return
     const checks=Array.from({length:max},(_,j)=>slots[checkKey(index,j)]?.isChecked)
     const marked=checks.filter(Boolean).length
-    setSpent('slot'+i,marked||number(slots[slotKey(index)]?.filled)||0,max)
+    setSpent(key+i,marked||number(slots[slotKey(index)]?.filled)||0,max)
   })
   if(!sheet.resources||typeof sheet.resources!=='object')return
   const natural=d.resources.filter(r=>!r.key.startsWith('custom')&&!r.key.startsWith('slot')&&r.key!=='hitDice')
@@ -741,9 +761,13 @@ export function fromLss(file,resolved={}){
   let old=prior&&JSON.parse(prior.data)
   const fields=file.dndBratislavaBuilder?.fields??{}
   const warnings=[],notes=[],missing=[]
-  for(const [key,label,field,items] of matches){
+  const classText=string(info.charClass)
+  const levels=!h.wow&&resolved.job===undefined&&classText!==string(old?.info.charClass)&&classList(classText)
+  for(const [key,label,field,normal] of matches){
+    const items=h.wow&&key==='job'?wowJobs:h.wow&&key==='race'?wowFolk:normal
     const raw=string(info[field])||string(info[field]?.id)||string(fields[field])||string(old?.info[field])
-    const selected=resolved[key]??matchIndex(key,items,raw,string(info[field]?.id))
+    const kept=key==='job'&&old&&h.path.length&&raw===string(old.info.charClass)
+    const selected=resolved[key]??(kept?h.job:levels&&key==='job'?classes.findIndex(c=>c.id===levels[0]):matchIndex(key,items,raw,string(info[field]?.id)))
     if(!Number.isInteger(selected)||selected<0||selected>=items.length){
       missing.push({key,label,raw,items})
     }else{
@@ -754,12 +778,18 @@ export function fromLss(file,resolved={}){
   if(missing.length)return {missing}
   if(!prior)h.portraitStyle=originalPortraitStyle(h.race)
   if(old&&(h.job!==file.forge24.job||h.bg!==file.forge24.bg||h.race!==file.forge24.race)){
-    const {job,race,bg,portrait,portraitStyle,portraitHidden}=h
-    h={...createHero(),job,race,bg,portrait,portraitStyle,portraitHidden}
+    const {job,race,bg,portrait,portraitStyle,portraitHidden,wow}=h
+    h={...createHero(),job,race,bg,portrait,portraitStyle,portraitHidden,wow}
     old=prior=null
   }
   h.name=string(sheet.name)||string(info.charName)||string(info.name)||string(file.name)||string(fields.characterName)||string(old?.name)
   h.level=sheetLevel(sheet,file)
+  if(levels){
+    if(info.level==null||val(info.level)==='')h.level=levels.length
+    if(h.level!==levels.length)throw Error('Сумма уровней классов расходится с общим уровнем в файле LSS. Проверьте поля класса и уровня.')
+    h.path=levels.slice(1)
+    warnings.push('Классы распределены в порядке записи LSS. Проверьте последовательность уровней и подклассы.')
+  }
   if(info.level==null||val(info.level)==='')warnings.push('Нет отдельного поля уровня LSS. Проверьте уровень перед добавлением.')
   if(!h.name)warnings.push('В файле нет имени персонажа. Его можно задать в разделе «Личность».')
   h.player=string(info.playerName)
@@ -782,15 +812,15 @@ export function fromLss(file,resolved={}){
   h.alignment=string(info.alignment)
   if(!old||string(info.size)!==string(old.info.size))h.size=string(info.size)==='small'?'Маленький':'Средний'
   const sub=string(info.charSubclass)||string(info.charSubclass?.id)
-  const subkeys=[sub,string(info.charSubclass?.id)].filter(Boolean).map(s=>norm(s.split(':').pop().replace(new RegExp('^'+classes[h.job].id+'-','i'),'')))
-  const subIndex=classes[h.job].sub.findIndex(x=>subkeys.some(k=>norm(x.name)===k||x.name===subNames[k]))
-  if(subIndex<0&&(sub||h.level>=3)){
+  const subkeys=[sub,string(info.charSubclass?.id)].filter(Boolean).map(s=>norm(s.split(':').pop().replace(new RegExp('^'+jobFor(h).id+'-','i'),'')))
+  const subIndex=jobFor(h).sub.findIndex(x=>subkeys.some(k=>norm(x.name)===k||x.name===subNames[k]))
+  if(subIndex<0&&(sub||progression(h).jobs[0].levels>=3)){
     h.subclass=0
     warnings.push('Проверьте подкласс. Включён первый вариант выбранного класса.')
     if(sub)notes.push('Подкласс LSS: '+sub)
   }
   if(subIndex>=0)h.subclass=subIndex
-  const r=species[h.race]
+  const r=raceFor(h)
   const lineage=string(info.subrace)||string(fields.subrace)||getText(sheet,'allies').split('\n')[0]||string(info.race)
   const index=r.options?.findIndex(x=>norm(lineage).includes(norm(x.split(' · ')[0])))
   if(index>=0)h.line=index
@@ -821,7 +851,7 @@ export function fromLss(file,resolved={}){
     const [style,second]=traits.filter(s=>available.includes(s))
     if(style)h.style=style
     if(second)h.choices.extraStyle=second
-    if(classes[h.job].id==='warlock'){
+    if(jobFor(h).id==='warlock'){
       const names=new Map(specialOptions.warlock.map(([name])=>[norm(name),name]))
       names.set('маскатысячилиц','Маска многих лиц')
       const selected=unique(traits.map(t=>names.get(norm(t))).filter(Boolean))
