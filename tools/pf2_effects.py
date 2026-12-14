@@ -14,6 +14,8 @@ def benefits(name, system, skills, worn=False):
             out.pop('ranks',None)
             out['armor']=True
         if name in ('Fighter Dedication','Monk Dedication'):out['choose']=[['Акробатика','Атлетика']]
+        if name=='Investigator Dedication':out['choose']=[[]]
+        if name=='Thaumaturge Dedication':out['choose']=[['Мистицизм','Природа','Оккультизм','Религия']]
         if name=='Rogue Dedication':
             out['choose']=[['Скрытность','Воровство'],[]]
             out['skillFeat']=True
@@ -92,6 +94,15 @@ def benefits(name, system, skills, worn=False):
 def archetype_rules(name,system,group,lookup):
     out={}
     if 'skill' in system['traits']['value']:out['skill']=True
+    # Store only the granted class and level rule from multiclass feats.
+    text=' '.join(re.sub('<[^>]+>',' ',system['description']['value']).split())
+    basic=re.match(r'You gain a 1st- or 2nd-level (\w+) feat\b',text)
+    advanced=re.match(r'You gain (?:one|an?) (\w+) feat\. For .*?level is (?:equal to )?half your (?:character )?level\.',text)
+    if basic or advanced:
+        out['classFeat']=(basic or advanced)[1]
+        if advanced:
+            assert 'more than once' in text
+            out['advanced']=True
     requirements=[x['value'] for x in system.get('prerequisites',{}).get('value',[])]
     if group=='Shared Archetype Feats':
         # The snapshot groups shared feats in a directory, not a dedication.

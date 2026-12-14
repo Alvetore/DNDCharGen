@@ -1,5 +1,5 @@
 // Resolve validated choices only. Runtime data contains no executable rule expressions.
-import {benefits} from './pf2-tables.js'
+import {benefits,archetypeRules} from './pf2-tables.js'
 import {abilities,classes} from './pf2-play.js'
 import {damageTypes,physical,speeds} from './pf2-bonds.js'
 import {resist} from './pf2-tactics.js'
@@ -22,7 +22,8 @@ export function hpBonus(h){
     const bonus=benefits[key]
     if(bonus?.resiliency&&classes[h.profession].hp<=bonus.resiliency){
       const path=abilities[key][3]
-      hp+=3*feats.filter(k=>abilities[k]?.[3]===path).length
+      const count=feats.filter(k=>abilities[k]?.[3]===path&&!archetypeRules[k]?.skill).length
+      hp+=3*(h.freeArchetype?Math.min(count,Math.floor(h.level/2)):count)
     }
     if(bonus?.hp)hp+=bonus.hp==='level'?h.level:bonus.hp
   }
@@ -35,9 +36,9 @@ export function equipmentRanks(h,c,armorTraining){
     if(category)ranks[category]=h.level>=13?2:1
   }
   if(armorTraining&&!Object.values(h.picks).includes('talent5120'))trainArmor()
-  for(const key of Object.values(h.picks)){
+  for(const [id,key] of Object.entries(h.picks)){
     if(key==='talent5120')trainArmor()
-    const bonus=benefits[key]
+    const bonus=benefits[archetypeRules[key]?.classFeat?h.study?.[id+'_class']:key]
     each(bonus?.ranks,(stat,value)=>strongest(ranks,stat,value))
     if(bonus?.scaleArmor){
       const rank=bonus.heavyRage?c.ranks.medium:Math.max(c.ranks.light,c.ranks.medium,c.ranks.heavy)

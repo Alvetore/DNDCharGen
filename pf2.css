@@ -86,7 +86,17 @@
 .pfProgression:has(.pfReason){grid-column:1/-1}
 .pfSpellList [data-state=blocked]>div{grid-column:1/-1}
 .pfSpellList [data-state=review] small{color:#e0c58f}
-.pfSpellFilters [data-advance-filter]{max-width:100%}
+.pfSpellFilters [data-advance-filter],.pfSpellFilters [data-advance-kind]{max-width:100%}
+.pfArchetypes .between{flex-wrap:wrap;gap:3px 8px}
+.pfFreeSwitch{padding:5px 0;min-height:36px;border:none;background:none;display:inline-flex;align-items:center;gap:8px;font-size:14px}
+.pfFreeSwitch::before{content:"";box-sizing:border-box;width:32px;height:18px;border:1px solid #778293;border-radius:20px;background:radial-gradient(circle at 8px,#bec5d0 5px,transparent 6px) #303645;flex-shrink:0}
+.pfFreeSwitch[aria-checked=true]{color:#a7e6cb}
+.pfFreeSwitch[aria-checked=true]::before{border-color:#71c5a5;background:radial-gradient(circle at 22px,#c1ffe4 5px,transparent 6px) #245447}
+.pfFreeSlot .pfSpellChoice{background:#142c2b;border-color:#487e72}
+.pfFreeSlot .pfSpellChoice small{color:#a7e6cb}
+.pfFreeSlot.pfIncomplete .pfSpellChoice{border-color:var(--gold)}
+.pfArchetypeLine{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;border-top:1px solid var(--line);margin-top:7px;padding-top:6px}
+.pfArchetypeLine small{display:block}
 .pfProgression:has(.field){grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:5px 8px;align-items:center}
 .pfProgression .field,.pfBagLine .field,.pfDamageChoice{margin:5px 0;font-size:12px}
 .pfProgression .field select,.pfBagLine .field select,.pfDamageChoice select{min-height:36px;font-size:14px;padding-block:5px}

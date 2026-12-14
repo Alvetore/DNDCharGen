@@ -12,7 +12,7 @@ import {partnerForm,partnerInputs,filterFamiliar,refreshFamiliar} from './pf2-co
 import {changePlan} from './pf2-combat.js'
 import {loreChoice} from './pf2-training.js'
 import {sheetHero,sheetRoll,adjustSheet} from './pf2-sheet.js'
-import {isPF,createPF,calculatePF,editPF,packPF,beginDay,endEncounter,takeBreak,heroRecovery,normalizePF,takePartnerAction,takeAction,castPF,undoAction,nextTurn,healthPF,recoverPF,recoveryDC,degrees} from './pf2.js'
+import {isPF,createPF,calculatePF,editPF,packPF,beginDay,endEncounter,takeBreak,heroRecovery,normalizePF,takePartnerAction,takeAction,castPF,undoAction,nextTurn,healthPF,recoverPF,recoveryDC,degrees,moveArchetypes} from './pf2.js'
 import {invest} from './pf2-wear.js'
 import {selectSpell,refocus} from './pf2-magic.js'
 import {spellPicker,filterSpells,rankPreview} from './pf2-magic-views.js'
@@ -700,6 +700,14 @@ document.addEventListener('click',e=>{
       render()
       return
     }
+    case 'pfArchetypeList':{
+      const entry=pfGuide.book.get('pf/'+v)
+      if(entry?.type!==12||entry.group!=='Посвящение')return
+      reader.close()
+      openGuide(pfGuide,12)
+      guide.querySelector('[data-ref-filter=archetype]').value=entry.archetype
+      return updateGuide()
+    }
     case 'pfClassList':{
       const entry=entryFor(reader.dataset.key)
       const job=entry?.name
@@ -833,6 +841,29 @@ document.addEventListener('click',e=>{
       h.heroPoints--
       render()
       return show(t.key+' · Переброс','<p>'+pfView.result(dice(20),Number(target.dataset.bonus),h.dc)+'</p><p>Используйте второй результат. Очков героя осталось · '+h.heroPoints+'</p>')
+    }
+    case 'pfFreeArchetype':{
+      const confirm=h.freeArchetype&&pfView.disableFree(h)
+      if(confirm)return show('Отключить свободный архетип?',confirm)
+      return update('freeArchetype',Number(!h.freeArchetype))
+    }
+    case 'pfDisableFree':{
+      modal.close()
+      if(v==='copy'){
+        const copy=structuredClone(h)
+        copy.name=nameOf(h)+' · копия'
+        editPF(copy,'freeArchetype',0)
+        return use(null,copy,5)
+      }
+      return update('freeArchetype',0)
+    }
+    case 'pfMoveArchetypes':
+      if(!moveArchetypes(h))return show('Перенос не выполнен','<p>Возврат черты класса меняет другие выборы героя. Проверьте пересекающиеся требования. Исходные черты сохранены.</p>')
+      return render()
+    case 'pfSecondClass':{
+      const field=$('editor').querySelector('[data-key="secondFeat"]')
+      field?.scrollIntoView({block:'center'})
+      return field?.focus({preventScroll:true})
     }
     case 'pfChooseAdvance':return show('Развитие героя',pfView.advancePicker(h,d,v))
     case 'pfAdvance':{
@@ -1139,6 +1170,7 @@ document.addEventListener('change',e=>{
     return
   }
   if(el.hasAttribute('data-spell-filter'))return filterSpells(modal.querySelector('[data-search="pfSpells"]'))
+  if(el.hasAttribute('data-advance-kind'))return pfView.filterAdvances(modal.querySelector('[data-search="pfAdvance"]'))
   if(el.hasAttribute('data-advance-filter')){
     el.dataset.custom='1'
     return pfView.filterAdvances(modal.querySelector('[data-search="pfAdvance"]'))

@@ -933,7 +933,8 @@ export function article(key,back=false,saved=false,level,pinned,carried=false,d,
     ${bookmark(e,saved)}${ib('closeReader','x','Закрыть описание')}</div>
     <div class="readerPages${sidebar?' withLinks':''}">
       <div class="readerBody">
-        ${pinned!==undefined||e.pf&&e.type===7?`<div class="pfReaderTools row">${pinned===undefined?'':button('pfPin',pinned?'На листе':'На лист',pinned?'check':'plus','small',key,`aria-pressed="${pinned}" title="Закрепить памятку у текущего героя"`)}
+        ${pinned!==undefined||e.pf&&(e.type===7||e.type===12&&e.group==='Посвящение')?`<div class="pfReaderTools row">${pinned===undefined?'':button('pfPin',pinned?'На листе':'На лист',pinned?'check':'plus','small',key,`aria-pressed="${pinned}" title="Закрепить памятку у текущего героя"`)}
+          ${e.pf&&e.type===12&&e.group==='Посвящение'?button('pfArchetypeList','Все черты архетипа','','small',key.slice(3)):''}
           ${e.pf&&e.type===10&&pinned!==undefined&&Object.hasOwn(pfInventory,key.slice(3))?button('pfPack','В рюкзак','backpack','small',key.slice(3)):''}
           ${e.magicItem?button('take',carried?'В рюкзаке':'В рюкзак',carried?'check':'backpack','small',key,carried?'disabled':''):''}
           ${e.pf&&e.type===7?button('pfClassList','Черты','','small',8)+button('pfClassList','Умения','','small',9):''}</div>`:''}

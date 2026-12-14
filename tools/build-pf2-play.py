@@ -16,7 +16,7 @@ import {pfGuide as g} from './pf2-book.js'
 import {aliases,packs} from './pf2-atlas.js'
 console.log(JSON.stringify([Object.entries(aliases).map(([k,[i,en]])=>[k,packs[i],en]),
  [...g.book.values()].filter(e=>e.pack&&e.type>=4&&e.type<=12)
- .map(e=>[e.pack,e.packName,e.key.slice(3),e.name,e.type,e.group,e.fields,e.job,e.audience,e.archetype,e.level])]))
+ .map(e=>[e.pack,e.packName,e.key.slice(3),e.name,e.type,e.group,e.fields,e.job,e.audience,e.packArchetype||e.archetype,e.level])]))
 """
 aliases, rows = json.loads(subprocess.check_output(['node','--input-type=module','-e',source]))
 translated = []
@@ -183,6 +183,11 @@ for p,en,key,name,t,group,fields,jobs,audience,archetype,level in rows:
             else:req.append([])
         multiclass=slug(en[:-11]) if en.endswith(' Dedication') and 'multiclass' in tr['value'] else None
         kind='Посвящение' if group=='Посвящение' else 'Архетип' if t==12 else group
+        if archetype=='Gray Gardener':
+            # This organization uses Vigilante Dedication, not a separate dedication.
+            parent=get(p,'Vigilante Dedication')
+            assert [parent[0]] in req
+            archetype=parent[1]
         results['abilities'][key]=[name,s['level']['value'],kind,
             archetype if t==12 else tr['value'] if kind in ('Класс','Народ') else None,req,
             tr.get('rarity','common')!='common',grantedSkills(s),multiclass]

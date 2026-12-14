@@ -1,5 +1,5 @@
 import {classSpells,spellRank,isHex,psiReaction,psiCost,spiritShield} from './pf2-spellcasting.js'
-import {classes,spells,classInfo} from './pf2-play.js'
+import {classes,spells,classInfo,isClassSlot} from './pf2-play.js'
 import {familiarHas} from './pf2-bonds.js'
 import {grave,payGrave,spiritMagic} from './pf2-disciplines.js'
 
@@ -10,7 +10,8 @@ const defaults={
     ['barrage','fright','spell1611','spell1457','spell1561','spell1463','spell1721','spell1709']],
   bard:[['spell1718','shield','guidance','spell1598','light','detect','spell1528'],['fright','bless','barrage']]
 }
-export const castingFeats=h=>[h.classFeat,h.bonusClass,h.level>=2&&!h.picks.classFeat2?h.secondFeat:'',...Object.entries(h.picks).filter(([id])=>id.startsWith('classFeat')).map(([,k])=>k)]
+export const castingFeats=h=>[h.classFeat,h.bonusClass,h.level>=2&&!h.picks.classFeat2?h.secondFeat:'',
+  ...Object.entries(h.picks).filter(([id])=>isClassSlot(id)).flatMap(([id,k])=>[k,h.study?.[id+'_class']].filter(Boolean))]
 const spellLists=new Map()
 function lists(h,extra=classSpells(h)){
   const c=classInfo(h),key=h.profession+c.magic+extra.curriculum.join(',')

@@ -1,6 +1,6 @@
 import {sheetCounters,sheetHero} from './pf2-sheet.js'
-import {spells,peoples,versatileHeritages,backgrounds,classes,kit,armor,inventory,abilities,flexible,traditions,saves} from './pf2-play.js'
-import {advancement,modifiers,rankNames} from './pf2-advance.js'
+import {spells,peoples,versatileHeritages,backgrounds,classes,kit,armor,inventory,abilities,flexible,traditions,saves,archetypeTags} from './pf2-play.js'
+import {advancement,modifiers,rankNames,movableArchetypes} from './pf2-advance.js'
 import {benefits,archetypeRules,featRules} from './pf2-tables.js'
 import {damageNames,damageAdjustment,defenseNotes,senseLabels,talents as combatFeats} from './pf2-effects.js'
 import {wearable,itemBonuses,limitInvested} from './pf2-wear.js'
@@ -221,28 +221,55 @@ function classPaths(h,d){
 }
 function studyField({id,key,list,label,feat,lore,path}){
   if(lore)return `<label class="field"><span>${label}</span><input data-key="study.${id}" maxlength="70" value="${esc(key.slice('Знание · '.length))}" placeholder="Например, Геральдика"></label>`
-  const values=feat?list.map(k=>[k,abilities[k][0]]).sort((a,b)=>a[1].localeCompare(b[1],'ru')):list
+  const values=feat?[...list].sort((a,b)=>abilities[a][1]-abilities[b][1]||abilities[a][0].localeCompare(abilities[b][0],'ru'))
+    .map(k=>[k,abilities[k][1]+' ур. · '+abilities[k][0]+(abilities[k][5]||featRules[k]?.manual?' · уточнить':'')]):list
   return select('study.'+id,label,key,[['',path?'Выберите специализацию':feat?'Выберите черту':'Выберите навык'],...values])+((feat||path)&&key?pfLink(key):'')
 }
+function archetypePanel(h,d){
+  const {timeline,archetypes}=d.advanced
+  const free=timeline.filter(t=>t.free)
+  const move=h.freeArchetype?movableArchetypes(h):[]
+  const progress=free.length?'Занято дополнительных ячеек · '+free.filter(t=>h.picks[t.id]).length+' из '+free.length:'Первая ячейка откроется на 2-м уровне.'
+  const unlocked=archetypes.every(t=>t.count>=2)
+  return `<section class="pfClassPanel pfArchetypes">
+    <div class="between"><button type="button" class="pfFreeSwitch" role="switch" aria-checked="${h.freeArchetype}" data-action="pfFreeArchetype">Свободный архетип</button>
+      ${pfLink('gm-variants','Правило')}</div>
+    <small>${h.freeArchetype?progress:'С разрешения ведущего · по одной дополнительной черте архетипа на каждом чётном уровне.'}</small>
+    ${move.length?`<div class="row">${button('pfMoveArchetypes','Перенести из класса · '+move.length,'','small')}</div><small>Освободит ячейки класса. Переносится выбор того же уровня вместе с навыками.</small>`:''}
+    ${archetypes.map(({k,count})=>`<div class="pfArchetypeLine"><div>${pfLink(k,abilities[k][0])}
+      <small>${unlocked?'Доступно новое посвящение':count>=2?'Условие выполнено':'Для перехода · '+count+' из 2 черт'}</small></div>
+      ${button('pfArchetypeList','Все черты','','small',k)}</div>`).join('')}
+    </section>`
+}
+export function disableFree(h){
+  const chosen=Object.entries(h.picks).filter(([id])=>id.startsWith('archetypeFeat'))
+  if(!chosen.length)return ''
+  return `<p>Из дополнительных ячеек будут сняты черты и их бонусы. Зависимые выборы могут стать недоступны.</p>
+    <ul>${chosen.map(([id,k])=>`<li>${id.slice('archetypeFeat'.length)} ур. · ${esc(abilities[k][0])}</li>`).join('')}</ul>
+    ${button('pfDisableFree','Создать копию без варианта','copy','primary wide','copy')}
+    <div class="row wrapRow">${button('pfDisableFree','Отключить у героя','','small','off')}${button('close','Отмена','','small')}</div>`
+}
 function laterFeats(h,d){
-  if(h.level<2)return ''
   const {timeline,training,review,pending}=d.advanced
   let filled=0
-  const slots=timeline.map(({level,label,id})=>{
-    const k=h.picks[id],second=level===2&&!k
+  const slots=timeline.map(({level,label,id,free})=>{
+    const k=h.picks[id],second=id==='classFeat2'&&!k
     const fields=training.filter(row=>row.slot===id)
     const complete=(k||second&&h.secondFeat)&&!pending[id]&&fields.every(x=>x.key)
     if(complete)filled++
-    const title=k?abilities[k][0]:second?'Заменить посвящением':'Выбрать черту'
-    return `<div class="pfProgression${complete?'':' pfIncomplete'}"><div class="pfSpellChoice"><button data-action="pfChooseAdvance" data-value="${id}">
-      <small>${level} ур. · ${second?esc(d.c.feats[h.secondFeat]?.[0]||'Черта класса'):label}${!complete&&fields.length?' · Уточните выбор':''}</small>
-      <b>${esc(title)}</b></button>${k?ib('read','book-open','Подробнее','pf/'+k):''}</div>
+    const regular=second&&h.picks.archetypeFeat2&&h.secondFeat&&!pending[id]
+    const ref=regular?h.secondFeat:k
+    const title=ref?abilities[ref][0]:second?'Заменить посвящением':free&&level===2?'Выбрать посвящение':'Выбрать черту'
+    return `<div class="pfProgression${complete?'':' pfIncomplete'}${free?' pfFreeSlot':''}"><div class="pfSpellChoice"><button data-action="${regular?'pfSecondClass':'pfChooseAdvance'}" data-value="${id}">
+      <small>${level} ур. · ${second&&!regular?esc(d.c.feats[h.secondFeat]?.[0]||'Черта класса'):label}${!complete&&fields.length?' · Уточните выбор':''}</small>
+      <b>${esc(title)}</b></button>${ref?ib('read','book-open','Подробнее','pf/'+ref):''}</div>
       ${pending[id]?`<small class="pfReason">Снято · ${pfLink(pending[id],abilities[pending[id]][0])}. ${esc(review[id])}</small>`:''}
       ${fields.map(studyField).join('')}</div>`
   })
-  return `<div class="between"><h3>Развитие и архетипы</h3><b>${filled} / ${timeline.length}</b></div>
-    <p class="muted">Посвящение занимает место черты класса. Для нового посвящения обычно нужны ещё две черты этого архетипа. Черты с признаком «Навык» доступны в ячейках навыков или общих черт.</p>
-    <div class="pfSpellGrid">${slots.join('')}</div>`
+  return `<div class="between"><h3>Развитие и архетипы</h3>${timeline.length?`<b>${filled} / ${timeline.length}</b>`:''}</div>
+    ${archetypePanel(h,d)}
+    ${timeline.length?`<small>${pfLink('archetypes','Как взять архетип')} · Черты с признаком «Навык» ищите в ячейках навыков или общих черт.</small>
+      <div class="pfSpellGrid">${slots.join('')}</div>`:''}`
 }
 function featStatus({k,reason}){
   return reason?'blocked':featRules[k]?.manual||abilities[k][5]?'review':'ready'
@@ -254,6 +281,10 @@ export function advancePicker(h,d,id){
   const counts={ready:0,review:0,blocked:0}
   for(const row of rows)counts[featStatus(row)]++
   const available=counts.ready+counts.review
+  const kinds=[...new Set(rows.map(({k})=>abilities[k][2]))]
+  const paths=[...new Set(rows.filter(({k})=>abilities[k][2]==='Архетип').flatMap(({k})=>archetypeTags(k)))]
+    .filter(tag=>d.advanced.archetypes.some(({k})=>abilities[k][3]===tag))
+  const filters=[...kinds,...paths]
   const priority=row=>row.reason?(abilities[row.k][1]>slot.level?2:1):0
   rows.sort((a,b)=>priority(a)-priority(b)||(priority(a)===2?1:-1)*(abilities[a.k][1]-abilities[b.k][1])||abilities[a.k][0].localeCompare(abilities[b.k][0],'ru'))
   return `<input type="search" class="pfSpellSearch" data-search="pfAdvance" placeholder="Поиск по всем чертам и требованиям" aria-label="Поиск черты">
@@ -261,16 +292,18 @@ export function advancePicker(h,d,id){
       <option value="auto">Можно выбрать · ${available}</option><option value="ready">Без уточнений · ${counts.ready}</option>
       <option value="review">Уточнить у ведущего · ${counts.review}</option><option value="blocked">Недоступные · ${counts.blocked}</option>
       <option value="all">Все · ${rows.length}</option></select>
+      ${filters.length>1?`<select aria-label="Категория или архетип" data-advance-kind><option value="">Все категории</option>
+        ${filters.map(name=>`<option value="${esc(name)}">${esc(name)}</option>`).join('')}</select>`:''}
       <small role="status" id="advanceCount">Показано · ${available}</small>
       ${h.picks[id]||h.pendingFeats[id]?button('pfAdvance',h.picks[id]?'Снять выбор':'Убрать пометку','','small',id+'.'):''}</div>
-    <small>${slot.level} ур. · ${slot.level===2?'Посвящение':slot.label}. Учитываются навыки и черты на этом уровне.</small>
+    <small>${slot.level} ур. · ${slot.free?'Свободный архетип. Черта класса сохранится.':slot.level===2?'Посвящение заменит черту класса.':'Учитываются навыки и черты на этом уровне.'}</small>
     <div class="pfSpellList">${rows.map(row=>{
       const {k,reason}=row
       const [name,n,kind,tag,,rare]=abilities[k]
       const e=pfGuide.book.get('pf/'+k)
       const rule=archetypeRules[k]
       const path=rule?.paths?.map(key=>abilities[key][0]).join(' / ')||tag
-      const hints=[n+' ур.',kind,kind==='Архетип'&&path,rule?.skill&&'Навык',rare&&'Ограниченный доступ',featRules[k]?.manual&&'Уточните условия у ведущего',(!reason||n>slot.level||featRules[k]?.manual)&&e.fields['Требования']].filter(Boolean)
+      const hints=[n+' ур.',kind,kind==='Архетип'&&path,rule?.classFeat&&('Черта класса · '+classes[rule.classFeat].name+' до '+(rule.advanced?Math.floor(slot.level/2):2)+' ур.'),rule?.skill&&'Навык',rare&&'Ограниченный доступ',featRules[k]?.manual&&'Уточните условия у ведущего',(!reason||n>slot.level||featRules[k]?.manual)&&e.fields['Требования']].filter(Boolean)
       return `<div data-advance="${k}" data-state="${featStatus(row)}"${reason?' hidden':''}><div>${pfLink(k,name)}<small>${esc(hints.join(' · '))}</small></div>
         ${reason?`<p class="pfReason">${esc(reason)}</p>`:button('pfAdvance',k===h.picks[id]?'Выбрано':'Выбрать','','small',id+'.'+k)}</div>`
     }).join('')}</div>
@@ -281,11 +314,12 @@ export function filterAdvances(input){
   const root=input.parentElement,filter=root.querySelector('[data-advance-filter]')
   if(terms.length&&filter.value==='auto'&&!filter.dataset.custom)filter.value='all'
   if(!terms.length&&filter.value==='all'&&!filter.dataset.custom)filter.value='auto'
-  const mode=filter.value
+  const mode=filter.value,kind=root.querySelector('[data-advance-kind]')?.value
   let count=0
   for(const row of root.querySelectorAll('[data-advance]')){
-    const state=row.dataset.state
-    const match=mode==='all'||(mode==='auto'?state!=='blocked':mode===state)
+    const state=row.dataset.state,key=row.dataset.advance,type=abilities[key][2]
+    const category=!kind||type===kind||type==='Архетип'&&archetypeTags(key).includes(kind)
+    const match=category&&(mode==='all'||(mode==='auto'?state!=='blocked':mode===state))
     if(match&&terms.length)row.dataset.searchText??=fold(row.textContent+' '+pfGuide.book.get('pf/'+row.dataset.advance).en)
     row.hidden=!match||!terms.every(t=>row.dataset.searchText.includes(t))
     if(!row.hidden)count++

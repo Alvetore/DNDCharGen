@@ -4,7 +4,7 @@ import {equipmentRanks} from './pf2-effects.js'
 import {benefits,archetypeRules,featRules} from './pf2-tables.js'
 import {attributes,skills,talents} from './pf2-data.js'
 import {loreChoice} from './pf2-training.js'
-import {abilities,byKind,classInfo,classes,peoples,versatileHeritages} from './pf2-play.js'
+import {abilities,byKind,classInfo,classes,peoples,versatileHeritages,isClassSlot,archetypeTags} from './pf2-play.js'
 
 export const rankNames=['—','Обучен','Эксперт','Мастер','Легенда']
 export const milestones=[5,10,15,20]
@@ -22,7 +22,11 @@ export function modifiers(h,race,level=h.level){
 function slots(h){
   const result=[]
   const schedule=classes[h.profession].schedule
-  for(const [field,label] of [['classFeat','Класс'],['skillFeat','Навык'],['generalFeat','Общая'],['ancestryFeat','Народ']]){
+  for(const [field,label] of [['classFeat','Класс'],['archetypeFeat','Свободный архетип'],['skillFeat','Навык'],['generalFeat','Общая'],['ancestryFeat','Народ']]){
+    if(field==='archetypeFeat'){
+      if(h.freeArchetype)for(let level=2;level<=h.level;level+=2)result.push({id:field+level,level,label,free:true})
+      continue
+    }
     for(const level of schedule[field]){
       if(level>h.level||level<3&&!(level===2&&field==='classFeat'))continue
       result.push({id:field+level,level,label})
@@ -30,11 +34,22 @@ function slots(h){
   }
   return result.sort((a,b)=>a.level-b.level)
 }
+export function movableArchetypes(h){
+  return Object.entries(h.picks).filter(([id,k])=>id.startsWith('classFeat')&&
+    !h.picks[id.replace('classFeat','archetypeFeat')]&&['Посвящение','Архетип'].includes(abilities[k][2])&&!archetypeRules[k]?.skill)
+}
 const profNames={fortitude:'Стойкость',reflex:'Рефлекс',will:'Воля',perception:'Внимание',unarmed:'Безоружные атаки',advanced:'Продвинутое оружие',
   unarmored:'Защита без доспехов',light:'Лёгкие доспехи',medium:'Средние доспехи',heavy:'Тяжёлые доспехи',martial:'Воинское оружие',simple:'Простое оружие'}
 const lore=k=>k.startsWith('Знание · ')
 const recall=k=>lore(k)||talents[5122].skills.includes(k)
 const extraPaths={'db/a898miJnjgD93ZsX':'bard-muse','db/9onf3uGvZRnNLPR6':'druid-order'}
+const dedicationPaths={
+  animist:'Явление',bard:'Муза',barbarian:'Инстинкт',witch:'Покровитель',exemplar:'Икона',druid:'Орден',
+  inventor:'Инновация',kineticist:'Стихия',oracle:'Тайна',summoner:'Эйдолон',swashbuckler:'Стиль',
+  gunslinger:'Путь',thaumaturge:'Орудие',sorcerer:'Наследие крови',champion:'Призвание',psychic:'Сознание'
+}
+const pathSkills=new Set(['witch','druid','oracle','summoner','gunslinger','sorcerer'])
+const classOptions=new Map(Object.keys(classes).map(job=>[job,byKind.Класс.filter(k=>abilities[k][1]<=10&&abilities[k][3].includes(job))]))
 const repeatable=new Set(['assurance','talent5114','talent5214','talent5122',...Object.keys(extraPaths)])
 const signed=n=>n>=0?'+'+n:String(n)
 function rankReason(label,rank,min){
@@ -48,11 +63,11 @@ export function classGrants(h,c,level){
 }
 
 // A check and its explanation use the same snapshot at the time of acquisition.
-export function requirementsAt(h,c,level,taken,ranks,mods,picks={},paths=new Set()){
+export function requirementsAt(h,c,level,taken,ranks,mods,picks={},paths=new Set(),study={}){
   let prof
   function proficiency(key){
     if(!prof){
-      const at={...h,level,picks}
+      const at={...h,level,picks,study}
       prof=equipmentRanks(at,classInfo(at),taken.has('talent5120'))
       if(taken.has('talent5130')&&h.acumen){
         const stat=Object.keys(profNames).find(k=>profNames[k]===h.acumen)
@@ -107,9 +122,8 @@ export function requirementsAt(h,c,level,taken,ranks,mods,picks={},paths=new Set
   }
 }
 function pathFor(key,dedications){
-  const shared=archetypeRules[key]?.paths
-  if(!shared)return abilities[key][3]
-  const paths=shared.map(id=>abilities[id][3]).filter(tag=>dedications.has(tag))
+  if(!archetypeRules[key]?.paths)return abilities[key][3]
+  const paths=archetypeTags(key).filter(tag=>dedications.has(tag))
   return paths.find(tag=>dedications.get(tag)<2)||paths[0]
 }
 // Omit unrelated classes, peoples and inactive archetypes even in the full list.
@@ -119,8 +133,9 @@ function relevant(h,slot,k,dedications){
     if(!tags||kind==='Архетип'&&!dedications.has(pathFor(k,dedications)))return false
     // Older versions offered some skill feats in class slots.
     if(archetypeRules[k]?.skill)return ['Навык','Общая'].includes(slot.label)||slot.label==='Класс'&&h.picks?.[slot.id]===k
-    return slot.label==='Класс'
+    return isClassSlot(slot.id)
   }
+  if(slot.free)return false
   if(slot.level===2||kind!==slot.label&&!(kind==='Навык'&&slot.label==='Общая'))return false
   if(kind==='Класс')return tags.includes(h.profession)
   if(kind==='Народ'){
@@ -149,7 +164,8 @@ export function advancement(h,c,learned,race,query,explain=false){
   }
   const autoRank=n=>n>=15?4:n>=7?3:2
   const loreRank=n=>n>=3?autoRank(n):1
-  const pathOptions=k=>c.paths.find(([tag])=>tag===extraPaths[k])?.[1].filter(([key])=>!paths.has(key)&&!c.chosen.some(t=>t[0]===key))||[]
+  const pathOptions=k=>classes[extraPaths[k].split('-')[0]].paths[0][1].filter(([key])=>!paths.has(key)&&!c.chosen.some(t=>t[0]===key))
+  const branches=new Map()
   function focusOptions(k){
     if(k==='assurance')return options.filter(s=>ranks[s]&&!assured.includes(s))
     if(k==='talent5122')return assured.filter(s=>recall(s)&&ranks[s]>=2&&!automatic.includes(s))
@@ -157,10 +173,10 @@ export function advancement(h,c,learned,race,query,explain=false){
   }
   function unavailable(k,check){
     const [,,kind,tag]=abilities[k],bonus=benefits[k]
-    if(taken.has(k)&&!bonus?.mastery&&!repeatable.has(k))return 'Уже получено'
+    if(taken.has(k)&&!bonus?.mastery&&!repeatable.has(k)&&!archetypeRules[k]?.advanced)return 'Уже получено'
     const reason=check(k)
     if(reason)return reason
-    if(extraPaths[k]&&(!pathOptions(k).length||k==='db/a898miJnjgD93ZsX'&&paths.size>=3))return 'Нет доступной дополнительной специализации'
+    if(extraPaths[k]&&(!pathOptions(k).length||extraPaths[k]==='bard-muse'&&Object.values(picks).filter(id=>id===k).length>=3))return 'Нет доступной дополнительной специализации'
     if(focusOptions(k)?.length===0)return k==='talent5122'?'Нужны ранг «Эксперт» и «Уверенность» в одном навыке для действия «Вспомнить информацию»':'Нет подходящего навыка для выбора'
     if(kind==='Посвящение'){
       if(abilities[k][7]===h.profession)return 'Это основной класс героя'
@@ -178,7 +194,7 @@ export function advancement(h,c,learned,race,query,explain=false){
     if(extraPaths[k]){
       const id=slot+'_path',choices=pathOptions(k)
       const path=choices.find(([key])=>key===h.study?.[id])
-      training.push({id,slot,list:choices.map(([key,name])=>[key,name]),key:path?.[0]||'',label:h.profession==='bard'?'Дополнительная муза':'Дополнительный орден',path:true})
+      training.push({id,slot,list:choices.map(([key,name])=>[key,name]),key:path?.[0]||'',label:extraPaths[k]==='bard-muse'?'Дополнительная муза':'Дополнительный орден',path:true})
       if(!path)return ''
       study[id]=path[0]
       paths.add(path[0])
@@ -213,16 +229,56 @@ export function advancement(h,c,learned,race,query,explain=false){
     training.push({id,slot,list,key,label:k==='talent5214'?'Новый навык':abilities[k][0]+' · навык'})
     return key
   }
+  function branchChoice(job,slot){
+    if(!dedicationPaths[job])return
+    const id=slot+'_branch',options=classes[job].paths[0][1]
+    const branch=options.find(([key])=>key===h.study?.[id])
+    training.push({id,slot,list:options.map(([key,name])=>[key,name]),key:branch?.[0]||'',label:dedicationPaths[job],path:true})
+    if(branch){
+      study[id]=branch[0]
+      paths.add(branch[0])
+      branches.set(job,branch)
+      lines.push([branch[1],'От посвящения · '+classes[job].name,branch[0]])
+    }
+    return branch
+  }
+  function multiclassFeat(k,n,slot,rule){
+    const job=rule.classFeat,id=slot+'_class'
+    const limit=rule.advanced?Math.floor(n/2):2
+    const check=requirementsAt(h,c,n,taken,ranks,modifiers(h,race,n),picks,paths,study)
+    const element=branches.get('kineticist')?.[2].split(' ')[0].toLowerCase()
+    const list=classOptions.get(job).filter(key=>{
+      const [,level,,tags]=abilities[key]
+      if(level>limit||taken.has(key)||check(key))return false
+      if(job==='animist'&&rule.advanced&&tags.includes('wandering'))return false
+      if(job==='kineticist'&&tags.includes('impulse')&&!tags.includes(element))return false
+      return true
+    })
+    const key=list.includes(h.study?.[id])?h.study[id]:''
+    training.push({id,slot,list,key,label:classes[job].name+' · черта до '+limit+' ур.',feat:true})
+    if(!key)return
+    study[id]=key
+    taken.add(key)
+    grant(key,n,slot)
+    const focus=specialize(key,n,slot)
+    lines.push([[abilities[key][0],focus].filter(Boolean).join(' · '),'От черты · '+abilities[k][0],key])
+  }
   // Only training earned before a slot may satisfy its requirements.
   function grant(k,n,slot){
     const bonus=benefits[k]
+    const rule=archetypeRules[k]
+    if(rule?.classFeat)return multiclassFeat(k,n,slot,rule)
     for(const [skill,rank] of Object.entries(bonus?.skills||{})){
       if(rank==='scale')scaling.add(skill)
       promote(skill,rank==='scale'?autoRank(n):rank)
     }
     for(const skill of bonus?.improve||[])promote(skill,ranks[skill]?2:1)
     const choices=[...(bonus?.choose||[])]
-    for(const skill of abilities[k]?.[6]||[]){
+    const job=abilities[k]?.[7],branch=branchChoice(job,slot)
+    const trained=[...(abilities[k]?.[6]||[])]
+    if(branch&&pathSkills.has(job))trained.push(...branch[3])
+    if(branch&&job==='swashbuckler')choices.push(['Акробатика',...branch[3]])
+    for(const skill of trained){
       if(ranks[skill]&&abilities[k][2]==='Посвящение')choices.push([])
       promote(skill,1)
     }
@@ -247,7 +303,7 @@ export function advancement(h,c,learned,race,query,explain=false){
     }
     if(bonus?.skillFeat){
       const id=slot+'_feat'
-      const check=requirementsAt(h,c,n,taken,ranks,modifiers(h,race,n),picks,paths)
+      const check=requirementsAt(h,c,n,taken,ranks,modifiers(h,race,n),picks,paths,study)
       const list=byKind.Навык.filter(key=>!unavailable(key,check)
         &&(!bonus.mastery||abilities[key][4].some(([skill])=>selected.includes(skill))))
       const key=list.includes(h.study?.[id])?h.study[id]:''
@@ -281,21 +337,31 @@ export function advancement(h,c,learned,race,query,explain=false){
       }
       steps.push({level:n,choices,rank:ranks[selected]||0})
     }
-    for(const slot of timeline){
-      if(slot.level!==n)continue
-      const check=requirementsAt(h,c,n,taken,ranks,modifiers(h,race,n),picks,paths)
-      const matches=k=>typeof k==='string'&&Object.hasOwn(abilities,k)&&relevant(h,slot,k,dedications)
+    const queue=timeline.filter(slot=>slot.level===n)
+    while(queue.length){
+      const check=requirementsAt(h,c,n,taken,ranks,modifiers(h,race,n),picks,paths,study)
+      const fits=(slot,k)=>typeof k==='string'&&Object.hasOwn(abilities,k)&&relevant(h,slot,k,dedications)
+      // Resolve an already legal choice before its same-level dependants, regardless
+      // of which slot contains the dedication. Never borrow from a later level.
+      const ready=h.freeArchetype?queue.findIndex(slot=>{
+        if(slot.id===query)return false
+        const k=h.picks?.[slot.id]
+        if(!k&&slot.id==='classFeat2')return true
+        return fits(slot,k)&&!unavailable(k,check)
+      }):0
+      const [slot]=queue.splice(Math.max(0,ready),1)
+      const matches=k=>fits(slot,k)
       if(query===slot.id){
-        const groups=slot.label==='Класс'?['Класс','Посвящение','Архетип']:slot.label==='Общая'?['Общая','Навык','Архетип']:slot.label==='Навык'?['Навык','Архетип']:[slot.label]
+        const groups=slot.free?['Посвящение','Архетип']:slot.label==='Класс'?['Класс','Посвящение','Архетип']:slot.label==='Общая'?['Общая','Навык','Архетип']:slot.label==='Навык'?['Навык','Архетип']:[slot.label]
         const ids=groups.flatMap(kind=>byKind[kind]).filter(matches)
         return explain?ids.map(k=>({k,reason:unavailable(k,check)})):ids.filter(k=>!unavailable(k,check))
       }
       const key=h.picks?.[slot.id]
       if(!matches(key)||unavailable(key,check)){
         const old=key||h.pendingFeats?.[slot.id]
-        if(matches(old)){
+        if(matches(old)||typeof old==='string'&&abilities[old]?.[2]==='Архетип'&&isClassSlot(slot.id)){
           pending[slot.id]=old
-          review[slot.id]=unavailable(old,check)||'Снова доступно. Подтвердите выбор.'
+          review[slot.id]=matches(old)?unavailable(old,check)||'Снова доступно. Подтвердите выбор.':'Нужно посвящение · '+archetypeTags(old).join(' или ')
         }
         if(n===2&&slot.label==='Класс'&&h.secondFeat){
           taken.add(h.secondFeat)
@@ -314,8 +380,9 @@ export function advancement(h,c,learned,race,query,explain=false){
       const focus=specialize(key,n,slot.id)
       picks[slot.id]=key
       taken.add(key)
-      lines.push([[name,focus].filter(Boolean).join(' · '),n+' ур. · '+kind,key])
+      lines.push([[name,focus].filter(Boolean).join(' · '),n+' ур. · '+(slot.free?slot.label:kind),key])
     }
   }
-  return query?[]:{ranks,increases,picks,steps,lines,timeline,study,training,assured,pending,review}
+  const archetypes=Object.values(picks).filter(k=>abilities[k][2]==='Посвящение').map(k=>({k,count:dedications.get(abilities[k][3])}))
+  return query?[]:{ranks,increases,picks,steps,lines,timeline,study,training,assured,pending,review,archetypes}
 }

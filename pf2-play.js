@@ -28,6 +28,9 @@ for(const [id,o] of Object.entries(tables.origins)){
 
 export const inventory=tables.inventory
 export const abilities=tables.abilities
+export const isArchetypeSlot=id=>id.startsWith('archetypeFeat')
+export const isClassSlot=id=>id.startsWith('classFeat')||isArchetypeSlot(id)
+export const archetypeTags=k=>tables.archetypeRules[k]?.paths?.map(id=>abilities[id][3])||[abilities[k][3]]
 export const classes={},traditions=['Арканная','Божественная','Оккультная','Природная']
 const casting={wizard:0,magus:0,cleric:1,oracle:1,animist:1,bard:2,necromancer:2,psychic:2,druid:3,witch:0,sorcerer:0,summoner:0}
 export const flexible=['witch','sorcerer','summoner']

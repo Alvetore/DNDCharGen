@@ -7,6 +7,8 @@ import {spells} from './pf2-spells.js'
 import {translated} from './pf2-aliases.js'
 import {linkSkillActions} from './pf2-skill-actions.js'
 import {describeMagic} from './pf2-magic-guide.js'
+import {abilities,archetypeTags} from './pf2-play.js'
+import {archetypeRules} from './pf2-tables.js'
 const {book,sections}=pfGuide
 for(const id of translated)if(book.has(key(id)))book.get(key(id)).hasText=true
 // Preserve author-written articles and their bookmark IDs when a pack also lists them.
@@ -70,6 +72,18 @@ for(const e of choices){
   }
   if(e.type===13)backLinks(e,book.get('pf/ritual-guide'))
   if(e.type===12){
+    const id=e.key.slice(3)
+    if(abilities[id]){
+      const tags=archetypeTags(id)
+      if(tags.length>1||tags[0]!==e.archetype){
+        e.packArchetype=e.archetype
+        e.archetype=tags
+        e.fields['Архетип']=tags.join(' / ')
+      }
+      const rule=archetypeRules[id]
+      if(rule?.classFeat)e.fields['Черта класса']=rule.advanced?'До половины уровня героя с округлением вниз. Можно брать повторно.':'На выбор 1-го или 2-го уровня.'
+      for(const path of archetypeRules[id]?.paths||[])backLinks(e,book.get('pf/'+path))
+    }
     backLinks(e,book.get('pf/archetypes'))
     for(const k of e.related){
       const other=book.get(k)

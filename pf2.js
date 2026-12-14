@@ -8,7 +8,7 @@ import {benefits} from './pf2-tables.js'
 import {talents as combatFeats,equipmentRanks,hpBonus,passives,visionNames,finishMovement,damageAdjustment} from './pf2-effects.js'
 import {normalizeWorn,wornBonuses} from './pf2-wear.js'
 import {spells,folkFeats,peoples,versatileHeritages,backgrounds,classes,kit,armor,classInfo,saves as saveKeys,traditions,inventory,abilities} from './pf2-play.js'
-import {modifiers as rawModifiers,milestones,advancement,requirementsAt,classGrants} from './pf2-advance.js'
+import {modifiers as rawModifiers,milestones,advancement,requirementsAt,classGrants,movableArchetypes} from './pf2-advance.js'
 import {spellBonus,curseLimit,psiCost,psiDice,isTouch,spiritShield} from './pf2-spellcasting.js'
 import {normalizeMagic,editMagic,castReaction,magicDay,magicInfo,activeAnthem,canSpellstrike,canCast,spellCost,paySpell,refundSpell,readCast,validateFocusLog,castingFeats} from './pf2-magic.js'
 import {senses,skills,talents} from './pf2-data.js'
@@ -35,7 +35,7 @@ export function createPF(random=false){
     traditional:false,folk:[0,2],origin:[0,4],key:0,free:[0,1,2,4],baseSkill:'Атлетика',
     trained:['Медицина','Скрытность','Выживание','Акробатика'],expert:'',classFeat:'sudden',secondFeat:'vicious',skillFeat:'',secondSkill:'',
     bag:{},worn:[],itemChoices:{},study:{},quickBlockSpent:false,invested:0,battle:{},partners:{},advances:{},increases:{},picks:{},paths:{},skilled:'',tradition:'',perfection:'',secondPath:'',lastPath:'',
-    weaponGroup:'sword',evolution:'',potency:0,striking:0,defense:0,resilient:0,
+    freeArchetype:false,weaponGroup:'sword',evolution:'',potency:0,striking:0,defense:0,resilient:0,
     kit:'sword',armor:'breastplate',shield:true,shieldHP:20,
     damage:0,temp:0,wounded:0,dying:0,dead:false,heroPoints:1,fear:0,xp:0,
     magic:null,acumen:'',turn:1,log:[],reaction:true,target:18,manual:0,dc:15,sneak:false
@@ -414,12 +414,36 @@ export function packPF(h,key,delta){
   return true
 }
 
+// Preserve the original build if restoring a class slot invalidates another choice.
+export function moveArchetypes(h){
+  const moves=movableArchetypes(h)
+  if(!moves.length)return false
+  const next=structuredClone(h)
+  next.freeArchetype=true
+  for(const [id,key] of moves){
+    const to=id.replace('classFeat','archetypeFeat')
+    next.picks[to]=key
+    delete next.picks[id]
+    for(const field of Object.keys(next.study))if(field.startsWith(id+'_')){
+      next.study[to+field.slice(id.length)]=next.study[field]
+      delete next.study[field]
+    }
+  }
+  const {picks,study,increases}=next
+  normalizePF(next)
+  for(const [before,after] of [[picks,next.picks],[study,next.study],[increases,next.increases]]){
+    if(Object.entries(before).some(([id,value])=>after[id]!==value))return false
+  }
+  Object.assign(h,next)
+  return true
+}
+
 export function editPF(h,key,value){
   const [field,slot,index]=key.split('.')
   if(['folk','origin','free','trained'].includes(field)&&/^\d{1,2}$/.test(slot)&&Number(slot)<h[field].length)h[field][Number(slot)]=value
   else if(['special','variant','heighten','signature','spiritHeight'].includes(field))editMagic(h,field,slot,value)
   else if(field==='itemChoices'&&h.bag[slot]&&benefits[slot]?.choice)h.itemChoices[slot]=value
-  else if(field==='study'&&/^(?:class|skill|general|ancestry)Feat\d{1,2}_(?:\d|feat|focus|path|extra)$/.test(slot))h.study[slot]=value
+  else if(field==='study'&&/^(?:class|archetype|skill|general|ancestry)Feat\d{1,2}_(?:\d|feat|focus|path|extra|branch|class)$/.test(slot))h.study[slot]=value
   else if(field==='tactic')editTactic(h,slot,value)
   else if(field==='discipline'&&disciplines.includes(h.profession))selectDiscipline(h,classInfo(h),slot,Number(index),value)
   else if(field==='evolution'&&h.profession==='summoner'&&!h.log.length)h.evolution=value
@@ -449,7 +473,7 @@ export function editPF(h,key,value){
     if(!Object.hasOwn({ancestry:peoples,background:backgrounds,profession:classes}[field],value))return
     if(field==='background'&&h.background!==value)h.originLore=h.originSkill=h.craft=''
     h[field]=value
-  }else if(['traditional','shield','sneak','mighty'].includes(field))h[field]=value===1
+  }else if(['traditional','shield','sneak','mighty','freeArchetype'].includes(field))h[field]=value===1
   else if(['acumen','originSkill','originLore','craft','skillFocus','secondFocus','size','adaptation','heritageSkill','bonusGeneral','bonusClass','elfHeritage','featChoice','folkSkill','folkLore','kit','armor','baseSkill','ancestryFeat','heritage','classFeat','skillFeat','expert','general','secondFeat','secondSkill','key','level'].includes(field)){
     if(field==='level'&&(!Number.isInteger(value)||value<1||value>20))return
     if(field==='level'&&h.level!==value){expireWood(h);h.log=[];h.reaction=true}
@@ -601,7 +625,7 @@ export function calculatePF(h){
     ...(classFeats.includes('prodigy')?[talentLine(talents[5179].name)]:[]),
     ...learned.lines,...c.traits,...c.chosen.map(([k,name])=>[name,'Специализация',k]),
     ...c.grants.filter(([k])=>!classFeats.includes(k)).map(([k,name])=>[name,'От специализации',k]),
-    ...classFeats.filter(k=>c.feats[k]).map(k=>[...c.feats[k].slice(0,2),k]),
+    ...classFeats.filter(k=>c.feats[k]&&!advanced.lines.some(t=>t[2]===k)).map(k=>[...c.feats[k].slice(0,2),k]),
     ...advanced.lines,...c.features.filter(([n,k])=>n>1||!c.traits.length).map(([n,k,name])=>[name,n+' ур.',k])]
   let cost=0,load=0
   for(const [key,n] of Object.entries(h.bag)){
