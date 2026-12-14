@@ -27,12 +27,14 @@ export const stepNav=(active,d)=>nav(active,labels,['scan-face','scroll-text','s
 const grid=body=>`<div class="fields two">${body}</div>`
 const list=map=>Object.entries(map).map(([k,x])=>[k,x.name||x[0]])
 const pfLink=(id,label)=>link('pf/'+id,label)
+const isTalent=e=>e?.type===8&&(e.group==='Общая'||e.group==='Навык')
 function featNote(e){
   if(!e||e.indexCard&&!e.playerNote)return ''
-  if(e.type!==9&&e.type!==12&&!(e.type===8&&e.group==='Класс'))return ''
+  if(e.type!==9&&e.type!==12&&!(e.type===8&&e.group==='Класс')&&!isTalent(e))return ''
   const cost=e.fields['Применение'],frequency=e.fields['Частота']
   const limit=frequency&&!/раз в (?:ход|раунд|минуту|10 минут|час|день|неделю|месяц|год)/i.test(e.brief)&&frequency
-  return [cost!=='Пассивное'&&cost,limit,e.brief].filter(Boolean).join(' · ')
+  const action=cost!=='Пассивное'&&cost!=='Без отдельного действия'&&cost
+  return [action,limit,e.brief].filter(Boolean).join(' · ')
 }
 function classLink(id){
   const note=featNote(pfGuide.book.get('pf/'+id))
@@ -40,6 +42,10 @@ function classLink(id){
 }
 function playerNote(id,fallback=''){
   const entry=pfGuide.book.get('pf/'+id)
+  if(isTalent(entry)){
+    const review=featStatus({k:id})==='review'
+    return [review&&'Согласуйте с ведущим.',entry.indexCard&&featRules[id]?.manual&&entry.fields['Требования'],featNote(entry)||fallback].filter(Boolean).join(' ')
+  }
   if(!entry?.playerNote)return fallback
   const rare=['Необычная','Редкая','Уникальная'].includes(entry.fields['Редкость'])
   return (rare?'Согласуйте доступ с ведущим. ':'')+(featNote(entry)||entry.brief)
@@ -51,9 +57,10 @@ function feature(name,text,id){
 }
 const lines=(items,hero,d)=>items.map(row=>{
   const [name,text,id]=row
+  const card=id&&pfGuide.book.get('pf/'+id)
+  if(isTalent(card)&&(!text||text===card.brief||!d))return feature(name,featNote(card)||text,id)
   if(!d||d.c.traits.includes(row))return feature(name,text,id)
   const advanced=d.advanced.lines.includes(row)
-  const card=id&&pfGuide.book.get('pf/'+id)
   const note=featNote(card)
   if(note){
     if(!advanced&&[hero.classFeat,hero.bonusClass,hero.secondFeat].includes(id))return feature(name,playerNote(id,text),id)
@@ -119,9 +126,12 @@ export function filterSkills(input,d){
   const rows=[]
   for(const name of d.learned.slots[key].options){
     const t=talentOf(name)
-    if(!fold([name,t.en,t.text,...(t.skills||[])].join(' ')).includes(q))continue
+    const card=pfGuide.book.get('pf/'+t.key)
+    const hint=[t.level+' ур.',card.fields['Требования'],featStatus({k:t.key})==='review'&&'Согласуйте с ведущим'].filter(Boolean).join(' · ')
+    const note=featNote(card)
+    if(!fold([name,card.en,hint,note,...(t.skills||[])].join(' ')).includes(q))continue
     const pick=button(key==='skillFeat'?'pfFirstSkill':'pfSecondSkill','Выбрать','','small',name)
-    rows.push(`<div data-feat="${t.key}">${pfLink(t.key,name)}${pick}<small>${t.level} ур. · ${esc(t.text)}</small></div>`)
+    rows.push(`<div data-feat="${t.key}">${pfLink(t.key,name)}${pick}<small>${esc(hint)}</small><small>${esc(note)}</small></div>`)
   }
   results.innerHTML='<small role="status">'+(rows.length?'Найдено · '+rows.length:'Нет подходящих черт')+'</small>'+rows.join('')
 }
@@ -450,10 +460,10 @@ function feats(h,d){
     const {options,focusKey,focuses,extraLore,t,duplicate}=d.learned.slots[key]
     const focus=extraLore?textField(h,focusKey,'Новая область Знания','Укажите отдельную область'):
       focuses.length?select(focusKey,t.id===5214?'Новый навык':'Специализация',h[focusKey],focuses):''
-    const note=[duplicate&&'Эта область уже изучена. Укажите другое Знание.',t.uncommon&&'Согласуйте доступ с ведущим.',t.condition,t.text].filter(Boolean).join(' ')
+    const note=[duplicate&&'Эта область уже изучена. Укажите другое Знание.',t.condition,playerNote(t.key,t.text)].filter(Boolean).join(' ')
     const items=options.map(name=>[name,talentOf(name).level+' ур. · '+name])
     return `<div class="pfFeatSelect">${select(key,title,h[key],items)}
-      <div><input type="search" data-search="pfSkills" data-slot="${key}" aria-label="Поиск · ${title}" placeholder="Поиск по навыку или черте">
+      <div><input type="search" data-search="pfSkills" data-slot="${key}" aria-label="Поиск · ${title}" placeholder="Навык, черта или эффект">
       <div class="pfFeatResults" hidden></div></div></div>${focus}${feature(h[key],note,t.key)}`
   }
   return `<div class="between"><h2>Черты</h2>${level(h)}</div>

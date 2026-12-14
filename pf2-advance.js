@@ -3,8 +3,7 @@ import {classLore} from './pf2-disciplines.js'
 import {equipmentRanks} from './pf2-effects.js'
 import {benefits,archetypeRules,featRules,heritages} from './pf2-tables.js'
 import {attributes,skills,talents} from './pf2-data.js'
-import {loreChoice} from './pf2-training.js'
-import {abilities,byKind,classInfo,classes,peoples,heritageOf,heritageRequirement,isClassSlot,archetypeTags} from './pf2-play.js'
+import {abilities,byKind,classInfo,classes,peoples,heritageOf,heritageRequirement,isClassSlot,archetypeTags,loreChoice,loreKey} from './pf2-play.js'
 
 export const rankNames=['—','Обучен','Эксперт','Мастер','Легенда']
 export const milestones=[5,10,15,20]
@@ -64,7 +63,7 @@ export function classGrants(h,c,level){
 
 // A check and its explanation use the same snapshot at the time of acquisition.
 export function requirementsAt(h,c,level,taken,ranks,mods,picks={},paths=new Set(),study={}){
-  let prof
+  let prof,loreRanks
   function proficiency(key){
     if(!prof){
       const at={...h,level,picks,study}
@@ -85,6 +84,11 @@ export function requirementsAt(h,c,level,taken,ranks,mods,picks={},paths=new Set
       case 'stat':return mods[key]>=min?'':attributes[key]+' '+signed(min)+' (сейчас '+signed(Math.floor(mods[key]))+')'
       case 'prof':return rankReason(profNames[key],proficiency(key),min)
       case 'skill':return rankReason(key,ranks[key]||0,min)
+      case 'namedLore':{
+        loreRanks??=Object.fromEntries(Object.keys(ranks).filter(lore).map(k=>[k.toLowerCase(),ranks[k]]))
+        const rank=Math.max(...key.map(name=>loreRanks[loreKey(name).toLowerCase()]||0))
+        return rankReason(loreKey(key[0]),rank,min)
+      }
       case 'any':case 'recall':case 'lore':{
         const list=Object.keys(ranks).filter(k=>type==='any'||(type==='lore'?lore(k):recall(k)))
         return rankReason({any:'Любой навык',recall:'Навык для действия «Вспомнить информацию»',lore:'Любое Знание'}[type],Math.max(0,...list.map(k=>ranks[k])),key)

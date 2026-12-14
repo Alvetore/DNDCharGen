@@ -1,18 +1,29 @@
-import {backgrounds} from './pf2-play.js'
+import {abilities,backgrounds,byKind,classInfo,loreKey} from './pf2-play.js'
+import {requirementsAt} from './pf2-advance.js'
+import {featRules} from './pf2-tables.js'
 import {skills,talents,terrain} from './pf2-data.js'
+export {loreChoice} from './pf2-play.js'
 
 const byName=new Map(Object.values(talents).map(t=>[t.name,t]))
 const skillFeats=[...byName.values()].filter(t=>!t.general&&t.level<=2).sort((a,b)=>a.name.localeCompare(b.name,'ru'))
+const needsLoreName=new Set(skillFeats.filter(t=>featRules[t.key]?.groups?.some(group=>group.some(([kind])=>kind==='namedLore'))).map(t=>t.key))
 // Preserve the two original defaults. Adopted Ancestry needs a second ancestry selection.
 const firstLevel=[talents[5150],talents[5227],...Object.values(talents).filter(t=>t.general&&t.level===1&&![5115,5150,5227].includes(t.id))]
+// Early slots store skill feat names. Append compendium options after the
+// original choices so a new book never changes an existing default.
+const extraSkills=[]
+for(const key of [...byKind.Навык,...byKind.Общая]){
+  const [name,level,kind,,,uncommon]=abilities[key]
+  if(!key.startsWith('db/')||level>(kind==='Общая'?1:2))continue
+  const feat={key,name,level,uncommon,text:''}
+  if(kind==='Общая')firstLevel.push(feat)
+  else{
+    byName.set(name,feat)
+    extraSkills.push(feat)
+  }
+}
 const choose=(value,options)=>options.includes(value)?value:options[0]||''
 const craft=['Искусство','Кузнечное дело','Изготовление книг','Стеклодувное дело','Кожевенное дело','Керамика','Кораблестроение','Каменное дело','Портняжное дело','Плетение','Работа по дереву','Алхимия']
-const loreKey=name=>'Знание · '+name
-export function loreChoice(text){
-  if(typeof text!=='string')return ''
-  const name=text.trim().replace(/\s+/gu,' ').replace(/^Знание\s*·\s*/iu,'').trim()
-  return name&&name.length<=70&&!/[<>\p{Cc}]/u.test(name)?loreKey(name):''
-}
 const assurance=skill=>talents[5121].name+' · '+skill
 const meetsStat=(t,mods)=>!t.stat||mods[t.stat[0]]>=t.stat[1]
 export const talentOf=name=>byName.get(name.split(' · ')[0])
@@ -81,7 +92,7 @@ function focusOptions(t,known){
     default:return []
   }
 }
-function choices(known,taken,mods,level,expert){
+function choices(known,taken,mods,level,expert,check){
   const trained=new Set(known)
   const ranks=new Set(expert?[expert]:[])
   for(const set of [trained,ranks])if([...set].some(k=>k.startsWith('Знание · ')))set.add('Знание')
@@ -90,7 +101,9 @@ function choices(known,taken,mods,level,expert){
     if(t.level>level||!meetsStat(t,mods))continue
     if(t.id===5121)continue
     if(taken.has(t.name)&&![5114,5181,5214,5223,5224].includes(t.id))continue
-    if(t.skills&&!t.skills.some(k=>(t.rank===2?ranks:trained).has(k)))continue
+    if(needsLoreName.has(t.key)){
+      if(check(t.key))continue
+    }else if(t.skills&&!t.skills.some(k=>(t.rank===2?ranks:trained).has(k)))continue
     if(t.id===5122){
       if(!taken.has(assurance(expert)))continue
     }else if(t.requires&&!t.requires.some(i=>taken.has(talents[i].name)))continue
@@ -111,8 +124,15 @@ export function skillProgress(h,locked,b,heritage,mods,normalize=false,initialSk
     lines.push(talentLine(heritage.feat,heritage.feat===talents[5216].name?h.craft:''))
   }
   const slots={}
+  const c=classInfo(h)
   function slot(key,focusKey,level,expert,active){
-    const options=choices(trained,taken,mods,level,expert)
+    const ranks=Object.fromEntries(trained.map(skill=>[skill,skill===expert?2:1]))
+    const acquired=new Set(lines.map(row=>row[2]))
+    const check=requirementsAt(h,c,level,acquired,ranks,mods)
+    const options=choices(trained,taken,mods,level,expert,check)
+    for(const feat of extraSkills){
+      if(!acquired.has(feat.key)&&!check(feat.key))options.push(feat.name)
+    }
     const name=choose(h[key],options),t=talentOf(name)
     const focuses=focusOptions(t,trained).filter(s=>!lines.some(([label])=>label===name+' · '+s))
     const extraLore=t.id===5114

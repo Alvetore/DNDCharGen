@@ -60,6 +60,12 @@ for(const [id,o] of Object.entries(tables.origins)){
 
 export const inventory=tables.inventory
 export const abilities=tables.abilities
+export const loreKey=name=>'Знание · '+name
+export function loreChoice(text){
+  if(typeof text!=='string')return ''
+  const name=text.trim().replace(/\s+/gu,' ').replace(/^Знание\s*·\s*/iu,'').trim()
+  return name&&name.length<=70&&!/[<>\p{Cc}]/u.test(name)?loreKey(name):''
+}
 export const isArchetypeSlot=id=>id.startsWith('archetypeFeat')
 export const isClassSlot=id=>id.startsWith('classFeat')||isArchetypeSlot(id)
 export const archetypeTags=k=>tables.archetypeRules[k]?.paths?.map(id=>abilities[id][3])||[abilities[k][3]]

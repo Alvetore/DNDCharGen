@@ -58,7 +58,19 @@ def feat_rules(tables, refs, raw, skills):
     ranks = ['','trained','expert','master','legendary']
     stats = 'strength dexterity constitution intelligence wisdom charisma'.split()
 
-    def skill(atom, minimum):
+    # Base backgrounds and newer packs sometimes name the same Lore differently.
+    lore_names = {
+        'legal lore':['Право','Юридические знания'],
+        'warfare lore':['Военное дело','Знания военного дела'],
+        'games lore':['Игры','Игровые знания'],
+        'gambling lore':['Азартные игры','Знания азартных игр'],
+        'herbalism lore':['Травничество','Знания травничества'],
+        'hero-god lore':['Боги-герои','Знания богов-героев'],
+        'legendary beast lore':['Легендарные чудовища','Знания легендарных чудовищ'],
+        'zevgavizeb lore':['Зевгавизеб','Знания Зевгавизеба'],
+    }
+
+    def skill(atom, minimum, kind):
         atom = atom.removesuffix(' saves')
         if atom in skills:
             return ['skill',skills[atom],minimum]
@@ -66,6 +78,8 @@ def feat_rules(tables, refs, raw, skills):
             return ['prof',prof[atom],minimum]
         if atom in ['lore','a lore skill','any lore skill']:
             return ['lore',minimum]
+        if kind=='Навык' and atom in lore_names:
+            return ['namedLore',lore_names[atom],minimum]
         if atom == 'at least one skill':
             return ['any',minimum]
         if atom == 'a skill with the recall knowledge action':
@@ -84,7 +98,7 @@ def feat_rules(tables, refs, raw, skills):
                 if labels.get(key)==v:
                     return ['feature',key,label]
 
-    def parse(text,job):
+    def parse(text,job,kind):
         v = ' '.join(text.lower().split()).strip('.')
         # Some packs omit "in" before a single skill. Do not mistake
         # feature names like "Expert Overdrive" for a rank requirement.
@@ -98,7 +112,7 @@ def feat_rules(tables, refs, raw, skills):
             if ' and ' in body and ' or ' in body:
                 return
             parts = re.split(r', (?:or |and )?| or | and ',body)
-            atoms = [skill(p,rank) for p in parts]
+            atoms = [skill(p,rank,kind) for p in parts]
             if all(atoms) and (' or ' in body or ' and ' in body or len(parts)==1):
                 return [atoms] if ' or ' in body else [[a] for a in atoms]
             if len(parts)==2 and atoms[0] and ', ' in body and (other:=single(parts[1],job)):
@@ -117,12 +131,15 @@ def feat_rules(tables, refs, raw, skills):
               'Ceremony of the Evened Hand':2, 'Debilitating Venom':2,
               'Stronger Debilitating Venom':4, 'Fighting Horn':2, 'Fully Flighted':2}
     repeat = {refs['feats-srd',name][0]:n for name,n in limits.items()}
+    # Stamina is a variant rule. Speedrun Strats comes from the April Fools blog.
+    optional = {refs['feats-srd',name][0] for name in ('Encouraging Words','Steel Your Resolve','Speedrun Strats')}
     result = {}
     for key, s in raw.items():
         _, level, kind, tags, base, *_ = feats[key]
         jobs = [j for j in tags if j in tables['jobs']] if kind=='Класс' else []
         job = jobs[0] if len(jobs)==1 else None
         rule = {}
+        if key in optional:rule['manual']=True
         if key in repeat:rule['limit']=repeat[key]
         if s.get('onlyLevel1'):
             rule['first'] = True
@@ -138,7 +155,7 @@ def feat_rules(tables, refs, raw, skills):
                     if 'groups' in ancestry:rule.setdefault('groups',[]).extend(ancestry['groups'])
                     else:rule.update(ancestry)
                     continue
-            groups=parse(condition['value'],job)
+            groups=parse(condition['value'],job,kind)
             if groups and not any(a[:2]==['feat',key] for g in groups for a in g):
                 rule.setdefault('groups',[]).extend(groups)
                 for group in groups:

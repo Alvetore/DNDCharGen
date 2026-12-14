@@ -354,8 +354,90 @@ test('regular and free archetypes show the selected effects and action cost befo
   }
 })
 
+test('all PF2e feats have Russian offline summaries, including general, skill and special rules',()=>{
+  const cards=[...pfGuide.book.values()].filter(e=>e.type===8)
+  const counts={}
+  for(const card of cards){
+    counts[card.group]=(counts[card.group]||0)+1
+    assert.match(card.brief,/[а-яё]{3,}/i,card.key)
+    if(card.indexCard)assert.equal(card.playerNote,true,card.key)
+    if(['Особая','Мифическая'].includes(card.group))assert.equal(abilities[card.key.slice(3)],undefined)
+  }
+  assert.deepEqual(counts,{Народ:1671,Класс:2008,Навык:232,Общая:41,Особая:72,Мифическая:49})
+  const early=cards.filter(e=>e.group==='Навык'&&e.level<=2&&e.indexCard)
+  assert.equal(early.length,44)
+  for(const card of early)assert.equal(early.filter(e=>e.name===card.name).length,1)
+})
+
+test('supplemental skill feats use training and the earlier slot, with no duplicate first-level grants',()=>{
+  const h=build({profession:'rogue',level:4})
+  const feat=entry(idOf('Godless Healing')),stitch=entry(idOf('Stitch Flesh'))
+  const options=()=>calculatePF(h).learned.slots.secondSkill.options
+  assert.ok(!options().includes(feat.name))
+  editPF(h,'skillFeat','Боевая медицина')
+  assert.ok(options().includes(feat.name))
+  editPF(h,'secondSkill',feat.name)
+  const copy=readPF(JSON.parse(JSON.stringify(h))),d=calculatePF(copy)
+  assert.equal(copy.secondSkill,feat.name)
+  const html=editor(copy,d,{step:5})
+  assert.ok(html.includes(feat.fields['Требования']))
+  assert.ok(html.includes(feat.brief))
+  assert.ok(sheet(copy,d).includes(feat.brief))
+  assert.equal(sheet(copy,d).split(entry('medicine').brief).length,2)
+  assert.ok(!advancePicker(copy,d,'skillFeat4').includes('data-value="skillFeat4.'+feat.key.slice(3)+'"'))
+  editPF(h,'skillFeat',stitch.name)
+  assert.ok(!options().includes(stitch.name))
+  assert.ok(!options().includes(feat.name))
+  assert.notEqual(h.secondSkill,feat.name)
+  assert.ok(sheet(h,calculatePF(h)).includes(stitch.brief))
+})
+
+test('skill prerequisites distinguish named Lore and skill ranks at the level the feat is taken',()=>{
+  const name=entry(idOf('Tactical Acumen')).name
+  const h=build({profession:'rogue',level:6,expert:'Медицина'})
+  const options=()=>calculatePF(h).learned.slots.secondSkill.options
+  assert.ok(!options().includes(name))
+  assert.ok(options().includes('Цветотерапия'))
+  editPF(h,'expert','Знание · Военное дело')
+  assert.ok(options().includes(name))
+  assert.ok(!options().includes('Цветотерапия'))
+  editPF(h,'secondSkill',name)
+  assert.equal(readPF(h).secondSkill,name)
+  const c=build({profession:'fighter',level:6,secondSkill:'Дополнительное знание',secondFocus:'Знания травничества'})
+  const aid=idOf('Pei Zing Adept'),prepare=idOf('Prepare Elemental Medicine')
+  editPF(c,'picks.generalFeat3',prepare)
+  editPF(c,'picks.skillFeat4',aid)
+  assert.equal(readPF(c).picks.skillFeat4,aid)
+  editPF(c,'secondFocus','Кулинария')
+  assert.equal(c.picks.skillFeat4,undefined)
+  assert.equal(c.pendingFeats.skillFeat4,aid)
+})
+
+test('general and skill slots show effect, source level, cost and optional rules without losing earlier choices',()=>{
+  const h=build({level:6,secondSkill:'Сшивание плоти'})
+  const grit=idOf('Steel Your Resolve')
+  const sheetBefore=sheet(h,calculatePF(h))
+  assert.ok(sheetBefore.includes(entry(idOf('Stitch Flesh')).brief))
+  const picker=advancePicker(h,calculatePF(h),'generalFeat3')
+  assert.ok(picker.includes('data-advance="'+grit+'" data-state="review"'))
+  assert.ok(picker.includes('◆ · '+entry(grit).brief))
+  assert.ok(picker.includes(entry('tough').brief))
+  assert.ok(!picker.includes('Без отдельного действия · '))
+  editPF(h,'picks.generalFeat3',grit)
+  editPF(h,'picks.skillFeat4','medicine')
+  const restored=readPF(JSON.parse(JSON.stringify(h)))
+  const html=sheet(restored,calculatePF(restored))
+  assert.ok(html.includes('3 ур. · Общая · ◆ · '+entry(grit).brief))
+  assert.ok(html.includes('4 ур. · Навык · 1 действие · '+entry('medicine').brief))
+  assert.equal(restored.secondSkill,'Сшивание плоти')
+  const extra=idOf('Different Worlds')
+  const human=build({heritage:'versatile',general:extra})
+  assert.equal(readPF(human).general,extra)
+  assert.ok(editor(human,calculatePF(human),{step:0}).includes(entry(extra).brief))
+})
+
 test('all player titles are localized and authored summaries keep stable pack identifiers',()=>{
-  assert.equal(new Set(rows.map(([id])=>id)).size,5666)
+  assert.equal(new Set(rows.map(([id])=>id)).size,5871)
   for(const e of pfGuide.book.values()){
     if(e.scope==='Игрокам'&&/[a-z]/i.test(e.name))assert.match(e.name,/[а-яё]/i,e.key)
   }
@@ -370,7 +452,7 @@ test('all player titles are localized and authored summaries keep stable pack id
     for(const text of [e.brief,e.detail,...Object.values(e.fields)]){
       assert.doesNotMatch(String(text).replace(/d\d+/g,''),/[a-z]|@UUID|<|>|\[\[/i,id)
     }
-    if(e.type===8||e.type===12)assert.equal(abilities[id][0],name)
+    if(e.type===12||e.type===8&&!['Особая','Мифическая'].includes(e.group))assert.equal(abilities[id][0],name)
     if(e.type===10)assert.ok(inventory[id])
     if(e.type===11)assert.equal(spells[id].name,name)
     if(e.type===6)assert.equal(backgrounds[id].name,name)
