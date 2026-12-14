@@ -177,6 +177,13 @@ export function canCast(h,d,row,cost,linger=false){
   if(row.key==='spell1906'&&h.kit!=='dagger')return false
   return true
 }
+function canChannel(s,cost){
+  return !!(s.attack||s.save)&&[1,2].includes(spellCost(s,cost))
+}
+export function canSpellstrike(h,d,row,cost=1){
+  return h.profession==='magus'&&!h.battle.discharged&&d.left>=2&&(!d.w.range||d.c.primary==='Starlit Span')
+    &&canCast(h,d,row,cost)&&canChannel(spells[row.key],cost)
+}
 export function paySpell(h,item){
   const m=h.magic
   if(item.slot>=0)m.spent[item.slot]=item.key
@@ -197,7 +204,9 @@ export function refundSpell(h,item){
 export function readCast(h,a){
   const m=h.magic
   if(!m||typeof a.key!=='string'||!Object.hasOwn(spells,a.key))return
-  const key=a.key,s=spells[key],cost=spellCost(s,a.cost)
+  const key=a.key,s=spells[key]
+  const combined=a.spellstrike===true&&h.profession==='magus'&&canChannel(s,a.castCost??a.cost)
+  const cost=combined?2:spellCost(s,a.cost)
   const reaction=s.time==='Реакция'
   if(s.rank>maxRank(h)||cost===null||s.time==='Свободное'&&h.log.some(x=>x.key===key)||s.owner&&!specialSpells(h).includes(key))return
   if(!s.owner&&!lists(h)[s.rank]?.includes(key)&&!(key===soothe&&h.profession==='bard'))return
@@ -213,6 +222,12 @@ export function readCast(h,a){
   const focus=!!(s.owner&&s.rank||s.composition&&a.focus===true)
   if(focus&&casts.filter(x=>x.focus).length>=m.focusUsed)return
   const item={id:'cast',key,cost,bond,slot,focus,rounds:1}
+  if(combined){
+    item.spellstrike=true
+    item.damage=count(a.damage,999)
+    if(a.castCost===1)item.castCost=1
+    if(a.disrupted===true)item.disrupted=true
+  }else if(h.profession==='magus'&&focus&&cost>0&&a.recharged===true)item.recharged=true
   if(a.rank>1&&Number.isInteger(a.rank)&&a.rank<=maxRank(h))item.rank=a.rank
   if(font)item.font=true
   if(s.composition&&item.focus&&s.rank===0)item.rounds=[3,4].includes(a.rounds)?a.rounds:1

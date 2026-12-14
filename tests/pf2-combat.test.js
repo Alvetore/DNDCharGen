@@ -1,0 +1,378 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createPF,calculatePF,readPF,editPF,canAct,takeAction,castPF,undoAction,nextTurn,packPF,
+  healthPF,beginDay,endEncounter,takeBreak,heroRecovery} from '../pf2.js'
+import {changePlan} from '../pf2-combat.js'
+import {classes,kit} from '../pf2-play.js'
+import {invest,wornBonuses,limitInvested} from '../pf2-wear.js'
+import {selectSpell,canSpellstrike} from '../pf2-magic.js'
+import '../pf2-book.js'
+import {sheet} from '../pf2-views.js'
+
+function make(job,n=1,path){
+  const h=createPF()
+  editPF(h,'profession',job)
+  editPF(h,'level',n)
+  if(path){
+    const [tag,items]=classes[job].paths[0]
+    editPF(h,'paths.'+tag,items.find(x=>x[2]===path)[0])
+  }
+  return h
+}
+const top=n=>n
+const reload=h=>{
+  const copy=readPF(JSON.parse(JSON.stringify(h)))
+  assert.deepEqual(copy,h)
+  assert.doesNotMatch(sheet(copy,calculatePF(copy)),/undefined|NaN|<script/)
+  return copy
+}
+const act=(h,id)=>{assert.ok(takeAction(h,id,top),id);return h.log.at(-1)}
+const last=h=>h.log.at(-1)
+const ready=h=>calculatePF(h).magic.rows.findIndex(r=>r.source==='prepared'&&!r.exhausted)
+const stat=(h,name)=>calculatePF(h).checks.find(t=>t.key===name).bonus
+
+test('Rage scales by instinct, uses a single temp pool and ends on knockout or expiry',()=>{
+  let h=make('barbarian',7,'Dragon Instinct')
+  const hp=calculatePF(h).hp
+  editPF(h,'kit','sword')
+  const idle=calculatePF(h)
+  assert.equal(idle.speed,30)
+  act(h,'quickRage')
+  assert.equal(h.temp,h.level+idle.mods[2])
+  assert.equal(calculatePF(h).dmg,idle.dmg+8)
+  assert.equal(calculatePF(h).speed,35)
+  assert.equal(calculatePF(h).left,3)
+  assert.equal(takeAction(h,'rage'),false)
+  h=reload(h)
+  undoAction(h)
+  assert.equal(h.temp,0)
+  assert.equal(h.battle.rage,0)
+  act(h,'rage')
+  assert.equal(calculatePF(h).left,2)
+  healthPF(h,-2)
+  assert.equal(h.damage,0)
+  for(let n=0;n<10;n++)nextTurn(h)
+  assert.equal(h.battle.rage,0)
+  assert.equal(h.temp,0)
+  act(h,'rage')
+  assert.equal(h.temp,0)
+  endEncounter(h)
+  assert.ok(takeBreak(h))
+  h.temp=40
+  act(h,'rage')
+  endEncounter(h)
+  assert.equal(h.temp,40)
+  h.temp=0
+  takeBreak(h)
+  act(h,'rage')
+  healthPF(h,-hp-h.temp)
+  assert.equal(h.battle.rage,0)
+  assert.equal(h.dying,1)
+  reload(h)
+})
+test('Quick-Tempered doubles rage damage for the first Strike only, and Revitalizing Rage needs a full turn',()=>{
+  let h=make('barbarian',17,'Dragon Instinct')
+  editPF(h,'kit','sword')
+  act(h,'quickRage')
+  act(h,'move')
+  assert.equal(calculatePF(h).combat.extra,32)
+  h.target=99
+  assert.equal(act(h,'strike').damage,0)
+  assert.equal(calculatePF(h).combat.extra,16)
+  h=reload(h)
+  undoAction(h)
+  assert.equal(calculatePF(h).combat.extra,32)
+  for(let n=0;n<10;n++)nextTurn(h)
+  assert.equal(h.battle.lock,1)
+  act(h,'rage')
+  assert.equal(h.temp,0)
+  undoAction(h)
+  nextTurn(h)
+  act(h,'rage')
+  assert.ok(h.temp>0)
+  assert.equal(calculatePF(h).combat.extra,16)
+})
+test('Special barbarian attacks use the right die and undo restores rage and fatigue',()=>{
+  let h=make('barbarian',15,'Animal Instinct')
+  editPF(h,'secondFeat','db/5gnBhockV7O32jTR')
+  act(h,'rage')
+  assert.deepEqual([calculatePF(h).w.die,calculatePF(h).combat.extra],[12,12])
+  editPF(h,'animal',1)
+  assert.deepEqual([calculatePF(h).w.die,calculatePF(h).combat.extra],[8,6])
+  const before=structuredClone(h)
+  act(h,'furious')
+  assert.equal(h.battle.rage,0)
+  assert.ok(h.battle.fatigued)
+  h=reload(h)
+  undoAction(h)
+  assert.deepEqual(h,before)
+  h=make('barbarian',7,'Decay Instinct')
+  act(h,'rage')
+  const temp=h.temp
+  nextTurn(h)
+  assert.equal(h.temp,temp-5)
+  reload(h)
+})
+test('Flurry applies the second penalty, counts two attacks and respects flourish on reload',()=>{
+  let h=make('monk')
+  const initial=structuredClone(h)
+  h.manual=0
+  const d=calculatePF(h)
+  assert.equal(d.w.die,6)
+  const hit=act(h,'flurry')
+  assert.equal(hit.second.bonus,hit.bonus-4)
+  assert.deepEqual([calculatePF(h).left,calculatePF(h).attacks,calculatePF(h).map],[2,2,8])
+  h=reload(h)
+  assert.ok(!takeAction(h,'flurry'))
+  undoAction(h)
+  assert.deepEqual(h,initial)
+  editPF(h,'kit','sword')
+  assert.ok(!takeAction(h,'flurry'))
+})
+test('Hunt Prey tracks actual hits, the first free action, the edge and target switch',()=>{
+  let h=make('ranger',19,'Precision')
+  h.target=calculatePF(h).attack+10
+  act(h,'swiftHunt')
+  assert.equal(calculatePF(h).left,3)
+  h.manual=1
+  act(h,'strike')
+  assert.equal(calculatePF(h).combat.precision,3)
+  h.manual=20
+  act(h,'strike')
+  assert.equal(calculatePF(h).combat.precision,2)
+  h=reload(h)
+  act(h,'strike')
+  assert.equal(calculatePF(h).combat.precision,1)
+  nextTurn(h)
+  assert.equal(calculatePF(h).combat.precision,3)
+  h.battle.other=true
+  assert.equal(calculatePF(h).combat.precision,0)
+  endEncounter(h)
+  assert.equal(h.battle.prey,true)
+  beginDay(h)
+  assert.equal(h.battle.prey,false)
+  h=make('ranger',17,'Flurry')
+  act(h,'hunt')
+  act(h,'strike')
+  assert.equal(calculatePF(h).map,1)
+  h.battle.other=true
+  assert.equal(calculatePF(h).map,4)
+  h=make('ranger',1,'Precision')
+  editPF(h,'kit','db/MVAWttmT0QDa7LsV')
+  editPF(h,'classFeat','db/c3b7DhnDBC7YEgRG')
+  assert.ok(!takeAction(h,'huntedShot'))
+  act(h,'hunt')
+  const pair=act(h,'huntedShot')
+  assert.equal(pair.preyHits,2)
+  assert.equal(pair.damage-pair.second.damage,16)
+  assert.equal(pair.damage,2*(8+8)+10)
+  reload(h)
+})
+test('Swashbuckler temporary panache, miss damage and finisher lockout',()=>{
+  let h=make('swashbuckler',5)
+  const d=calculatePF(h)
+  h.manual=8
+  h.dc=stat(h,'Акробатика')+10
+  act(h,'bravado')
+  assert.equal(h.battle.panache,1)
+  assert.ok(calculatePF(h).speed>d.speed)
+  nextTurn(h)
+  assert.equal(h.battle.panache,0)
+  h.manual=20
+  act(h,'bravado')
+  assert.equal(h.battle.panache,2)
+  h.manual=5
+  h.target=d.attack+6
+  assert.equal(act(h,'finisher').damage,9)
+  assert.equal(h.battle.panache,0)
+  assert.ok(!takeAction(h,'strike'))
+  assert.ok(!takeAction(h,'combat'))
+  h=reload(h)
+  undoAction(h)
+  assert.equal(h.battle.panache,2)
+  assert.ok(takeAction(h,'strike'))
+  nextTurn(h)
+  act(h,'riposte')
+  assert.ok(!h.reaction)
+  undoAction(h)
+  assert.ok(h.reaction)
+})
+test('Devise a Stratagem substitutes exactly one die and uses Intelligence only for eligible attacks',()=>{
+  let h=make('investigator',9)
+  h.manual=13
+  h.target=25
+  act(h,'lead')
+  assert.ok(!takeAction(h,'devise'))
+  h.manual=2
+  const d=calculatePF(h)
+  assert.equal(d.combat.precision,3)
+  const hit=act(h,'strike')
+  assert.equal(hit.die,13)
+  assert.equal(hit.damage,6+d.dmg+18)
+  assert.equal(calculatePF(h).combat.precision,0)
+  h=reload(h)
+  assert.equal(act(h,'strike').die,2)
+  undoAction(h)
+  undoAction(h)
+  assert.equal(calculatePF(h).combat.strategy.die,13)
+  editPF(h,'kit','sword')
+  assert.equal(calculatePF(h).combat.precision,0)
+  assert.equal(act(h,'strike').die,13)
+})
+test('Skill stratagem applies to one eligible check against the subject and prevents Strikes until next turn',()=>{
+  let h=make('investigator',5)
+  const base=stat(h,'Внимание'),arcana=stat(h,'Мистицизм'),acro=stat(h,'Акробатика')
+  act(h,'devise')
+  const toggle=mode=>changePlan(h,calculatePF(h).combat.plan,mode)
+  toggle('skill')
+  assert.ok(!takeAction(h,'strike'))
+  assert.equal(stat(h,'Внимание'),base+1)
+  assert.equal(stat(h,'Акробатика'),acro)
+  toggle('clue')
+  assert.equal(stat(h,'Мистицизм'),arcana+2)
+  h=reload(h)
+  toggle('other')
+  assert.equal(stat(h,'Внимание'),base)
+  assert.ok(takeAction(h,'strike'))
+  assert.ok(!last(h).strategic)
+  toggle('other')
+  assert.equal(stat(h,'Внимание'),base+2)
+  h.log[0].checked=true
+  h=reload(h)
+  assert.equal(stat(h,'Внимание'),base)
+  toggle('skill')
+  assert.ok(!takeAction(h,'strike'))
+  nextTurn(h)
+  assert.ok(takeAction(h,'strike'))
+})
+test('Spellstrike consumes two actions, two attacks, a slot and a charge, all reversible',()=>{
+  let h=make('magus')
+  if(!h.magic.book.includes('spell1561'))assert.ok(selectSpell(h,'book',0,'spell1561'))
+  assert.ok(selectSpell(h,'prepared',0,'spell1561'))
+  h.manual=20
+  const before=structuredClone(h)
+  const opt={spellstrike:true,cost:2}
+  assert.ok(castPF(h,ready(h),opt,top))
+  assert.equal(last(h).amount,36)
+  assert.equal(last(h).damage,2*(kit[h.kit].die+calculatePF(h).dmg))
+  assert.equal(h.magic.spent[0],'spell1561')
+  assert.deepEqual([calculatePF(h).attacks,calculatePF(h).left],[2,1])
+  h=reload(h)
+  act(h,'recharge')
+  assert.equal(h.battle.discharged,false)
+  undoAction(h)
+  undoAction(h)
+  assert.deepEqual(h,before)
+  assert.ok(castPF(h,ready(h),opt,top))
+  nextTurn(h)
+  assert.ok(!castPF(h,0,opt,top))
+  const focus=calculatePF(h).magic.rows.findIndex(x=>x.source==='focus')
+  assert.ok(castPF(h,focus,{},top))
+  assert.ok(!h.battle.discharged)
+  h=reload(h)
+  undoAction(h)
+  assert.ok(h.battle.discharged)
+  act(h,'recharge')
+  assert.ok(!h.battle.discharged)
+})
+test('Spellstrike with a save still applies on a miss, but is disrupted on a critical miss',()=>{
+  const h=make('magus')
+  if(!h.magic.book.includes('spell1457'))assert.ok(selectSpell(h,'book',0,'spell1457'))
+  assert.ok(selectSpell(h,'prepared',0,'spell1457'))
+  h.manual=5
+  h.target=calculatePF(h).attack+6
+  const option={spellstrike:true,cost:2}
+  assert.ok(castPF(h,ready(h),option,top))
+  assert.equal(last(h).damage,0)
+  assert.equal(last(h).amount,12)
+  undoAction(h)
+  h.manual=1
+  assert.ok(castPF(h,ready(h),option,top))
+  assert.ok(last(h).disrupted)
+  assert.equal(last(h).amount,0)
+  reload(h)
+  undoAction(h)
+  editPF(h,'kit','db/MVAWttmT0QDa7LsV')
+  const d=calculatePF(h)
+  assert.ok(!canSpellstrike(h,d,d.magic.rows[ready(h)],2))
+})
+test('Vials, breaks and daily preparations do not refresh at the end of combat',()=>{
+  const h=make('alchemist')
+  const {vials,prepared}=calculatePF(h).resources
+  assert.deepEqual([vials,prepared],[6,8])
+  act(h,'alchemy')
+  undoAction(h)
+  assert.equal(h.battle.vials,0)
+  for(let n=0;n<vials;n++){act(h,'alchemy');nextTurn(h)}
+  assert.ok(!canAct(h,calculatePF(h),'alchemy'))
+  h.battle.prepared=5
+  endEncounter(h)
+  assert.equal(h.battle.vials,vials)
+  takeBreak(h)
+  assert.deepEqual(h.battle,{vials:vials-2,prepared:5})
+  reload(h)
+  beginDay(h)
+  assert.deepEqual(h.battle,{vials:0,prepared:0})
+})
+test('Only worn gear applies, overlapping bonuses use max, removal does not refund daily investment',()=>{
+  let h=make('fighter')
+  const belt='db/g2oaOGSpttfH1q6W',boots='db/ecqz1iUGtyQEkZwy',other='db/mmdnWrQsh7vDspLK',bands='db/02q8s6sSicMkhs1l'
+  const d=calculatePF(h),base=stat(h,'Атлетика')
+  assert.ok(!invest(h,belt))
+  for(const key of [belt,boots,other,bands])packPF(h,key,1)
+  assert.equal(stat(h,'Атлетика'),base)
+  assert.ok(invest(h,belt))
+  assert.equal(stat(h,'Атлетика'),base+1)
+  assert.equal(calculatePF(h).bulkLimit,d.bulkLimit+1)
+  assert.ok(invest(h,boots))
+  assert.equal(calculatePF(h).speed,d.speed+5)
+  assert.equal(stat(h,'Атлетика'),base+1)
+  assert.ok(invest(h,other))
+  assert.ok(!h.worn.includes(boots))
+  assert.equal(calculatePF(h).speed,d.speed)
+  assert.ok(invest(h,bands))
+  assert.equal(calculatePF(h).ac,d.ac)
+  assert.equal(calculatePF(h).saves[0],d.saves[0]+1)
+  editPF(h,'resilient',2)
+  assert.equal(calculatePF(h).saves[0],d.saves[0]+2)
+  h=reload(h)
+  packPF(h,belt,-1)
+  assert.equal(h.invested,4)
+  assert.equal(wornBonuses(h).Атлетика,undefined)
+  beginDay(h)
+  assert.equal(h.invested,2)
+  h.invested=limitInvested(h)
+  assert.ok(!invest(h,boots))
+  const copy=readPF({...h,worn:[null,'constructor',other,other,belt,boots],invested:-1})
+  assert.deepEqual(copy.worn,[other])
+  assert.equal(copy.invested,1)
+})
+test('Hero recovery stabilizes without extra wounds, including at the lethal threshold',()=>{
+  let h=make('fighter')
+  h.wounded=1
+  healthPF(h,-calculatePF(h).hp)
+  h.heroPoints=3
+  assert.ok(heroRecovery(h))
+  assert.deepEqual([h.dying,h.wounded,h.heroPoints,h.damage],[0,1,0,20])
+  assert.ok(!heroRecovery(h))
+  h=make('fighter')
+  h.wounded=3
+  healthPF(h,-20)
+  assert.ok(h.dead)
+  assert.ok(heroRecovery(h,true))
+  assert.ok(!h.dead)
+  assert.equal(h.wounded,3)
+})
+test('Untrusted combat fields are bounded, obsolete heroes can start a turn',()=>{
+  const old=make('monk')
+  delete old.battle
+  delete old.worn
+  delete old.invested
+  const h=readPF({...old,log:[{id:'devise',die:99},{id:'finisher',previous:2}]})
+  assert.deepEqual(h.log,[])
+  assert.deepEqual(h.worn,[])
+  act(h,'flurry')
+  reload(h)
+  const dirty=readPF({...make('alchemist'),battle:{vials:666,prepared:-55,panache:2}})
+  assert.deepEqual(dirty.battle,{vials:6,prepared:0})
+})

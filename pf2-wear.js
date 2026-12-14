@@ -1,0 +1,43 @@
+import {wear} from './pf2-tables.js'
+
+const labels={'land-speed':'Скорость',bulk:'Предел нагрузки',perception:'Внимание',ac:'КБ','saving-throw':'Спасброски',
+  will:'Воля',reflex:'Рефлекс',fortitude:'Стойкость'}
+export const limitInvested=h=>Object.values(h.picks).includes('talent5161')?12:10
+export const wearable=k=>Object.hasOwn(wear,k)
+export function itemBonuses(k){
+  if(!wearable(k))return ''
+  return Object.entries(wear[k][1]).map(([key,v])=>(labels[key]||key)+' +'+v+(key==='land-speed'?' фт.':'')).join(' · ')
+}
+function conflict(h,k){
+  const [slot]=wear[k]
+  return slot&&slot!=='ring'&&h.worn.find(other=>wear[other][0]===slot)
+}
+export function normalizeWorn(h,items,spent){
+  const max=limitInvested(h)
+  h.worn=[]
+  if(Array.isArray(items))for(const k of items.slice(0,12)){
+    if(typeof k==='string'&&wearable(k)&&h.bag[k]&&!h.worn.includes(k)&&!conflict(h,k))h.worn.push(k)
+    if(h.worn.length===max)break
+  }
+  h.invested=Math.min(max,Math.max(h.worn.length,Number.isInteger(spent)?spent:0))
+}
+export function invest(h,k){
+  if(!wearable(k)||!h.bag[k])return false
+  if(h.worn.includes(k)){
+    h.worn=h.worn.filter(x=>x!==k)
+    return true
+  }
+  if(h.invested>=limitInvested(h))return false
+  const old=conflict(h,k)
+  h.worn=h.worn.filter(x=>x!==old)
+  h.worn.push(k)
+  h.invested++
+  return true
+}
+export function wornBonuses(h){
+  const effects={}
+  for(const key of h.worn)for(const [k,value] of Object.entries(wear[key][1])){
+    effects[k]=Math.max(effects[k]||0,value)
+  }
+  return effects
+}

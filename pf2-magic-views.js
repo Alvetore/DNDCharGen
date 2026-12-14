@@ -1,6 +1,6 @@
 import {spells} from './pf2-play.js'
 import {pfGuide} from './pf2-base.js'
-import {canCast,castingTime,spellChoices,variableActions} from './pf2-magic.js'
+import {canSpellstrike,canCast,castingTime,spellChoices,variableActions} from './pf2-magic.js'
 import {button,ib,link,esc,info} from './views.js'
 import {sign} from './rules.js'
 
@@ -82,6 +82,7 @@ export function magicSheet(h,d,paper,last){
     const time=castingTime(s)
     let buttons=paper?time:r.exhausted?(r.source==='prepared'?'Потрачено':r.source==='slot'||r.source==='font'?'Нет ячеек':'Нет очков'):
       variableActions(s)?variableActions(s).map(n=>action(n,'◆'.repeat(n))).join(''):action(1,time)
+    if(!paper&&canSpellstrike(h,d,r,2))buttons+=action(2,'◆◆ Зачарованный удар','strike')
     if(!paper&&r.key==='spell1565')buttons+=action(1,'Вблизи','melee')
     if(!paper&&r.source==='composition'&&d.c.primary==='Maestro')buttons+=action(1,'Продлить','linger')
     return title+`<div class="pfCastRow"><div>${name(r.key)}<small>${r.rank} ранг · ${details(s)}${r.key==='shield'&&h.magic.shieldCooldown?' · Недоступно ещё '+h.magic.shieldCooldown+' раунд.':''}</small></div>
@@ -93,6 +94,7 @@ export function magicSheet(h,d,paper,last){
   return `<section data-part="magic" class="pfMagic">
     <div class="between"><h3>${d.c.magic} магия</h3>${paper?'':ib('step','pencil','Изменить заклинания',9)}</div>
     ${summary(h,d)}
+    ${h.profession==='magus'?info('Зачарованный удар',h.battle.discharged?'Нужна перезарядка действием или заклинанием слияния.':'Выберите «◆◆ Зачарованный удар» рядом с заклинанием. Штраф применяется после общей атаки.'):''}
     ${paper?'':controls+`<p class="muted">Название открывает правила. ◆ тратит действия. Заклинания за минуты доступны вне хода при пустом журнале.</p>`}
     ${!paper&&last?`<ol class="pfLog" role="status">${last}</ol>`:''}
     ${rows}

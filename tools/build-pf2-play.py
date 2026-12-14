@@ -70,7 +70,7 @@ def grantedSkills(s):
         if m and m[1] in skills and rule.get('value')==1:out.append(skills[m[1]])
     return out
 
-results={k:{} for k in 'jobs paths peoples heritages origins abilities magic weapons armor inventory'.split()}
+results={k:{} for k in 'jobs paths peoples heritages origins abilities magic weapons armor inventory wear'.split()}
 groups='barbarian-instinct witch-patron sorcerer-bloodline wizard-arcane-school wizard-arcane-thesis rogue-racket bard-muse cleric-doctrine druid-order magus-hybrid-study summoner-eidolon kineticist-kinetic-gate swashbuckler-style ranger-hunters-edge oracle-mystery psychic-conscious-mind psychic-subconscious-mind alchemist-research-field champion-cause animistic-practice inventor-innovation investigator-methodology gunslinger-way necromancer-grim-fascination thaumaturge-implement exemplar-ikon animist-apparition'.split()
 for p,en,key,name,t,group,fields,jobs,audience,archetype,level in rows:
     if p not in packs.values():continue
@@ -171,12 +171,29 @@ for p,en,key,name,t,group,fields,jobs,audience,archetype,level in rows:
         cp=sum(s.get('price',{}).get('value',{}).get(x,0)*v for x,v in zip(['cp','sp','gp','pp'],[1,10,100,1000]))
         bulk=round(10*(s.get('bulk',{}).get('value') or 0))
         results['inventory'][key]=[cp,bulk,s.get('price',{}).get('per',1)]
+        # Unconditional, numeric bonuses only. Conditional activations stay in the entry.
+        usage=s.get('usage',{}).get('value') or ''
+        if o['type']=='equipment' and usage.startswith('worn') and 'invested' in tr['value']:
+            effects={}
+            for rule in s.get('rules',[]):
+                if rule.get('predicate') or rule.get('disabled') or rule.get('removeAfterRoll'):continue
+                amount=rule.get('value')
+                if type(amount)!=int or amount<=0:continue
+                if rule.get('key')=='ActiveEffectLike' and rule.get('path')=='inventory.bulk.encumberedAfterAddend' and rule.get('mode')=='add':
+                    effects['bulk']=amount
+                if rule.get('key')!='FlatModifier' or rule.get('type')!='item':continue
+                selectors=rule.get('selector',[])
+                for selector in selectors if isinstance(selectors,list) else [selectors]:
+                    if selector in skills or selector in ('land-speed','perception','saving-throw','ac','will','reflex','fortitude'):
+                        stat=skills.get(selector,selector)
+                        effects[stat]=max(effects.get(stat,0),amount)
+            results['wear'][key]=[usage[4:],effects]
         if o['type'] not in ('weapon','armor') or s.get('specific') or s.get('runes',{}).get('potency'):continue
         item=dict(name=name,ref=key,category=s['category'],bulk=bulk,price=cp,group=s['group'])
         if o['type']=='weapon':
             die=s['damage'].get('die')
             if not die or s['damage']['dice']!=1:continue
-            results['weapons'][key]=dict(**item,die=int(die[1:]),range=s.get('range'),traits=tr['value'])
+            results['weapons'][key]=dict(**item,die=int(die[1:]),range=s.get('range'),traits=tr['value'],reload=s.get('reload',{}).get('value'))
         elif s['category'] in ['light','medium','heavy']:
             results['armor'][key]=dict(**item,bonus=s['acBonus'],cap=s['dexCap'],str=s.get('strength') or 0,penalty=-s['checkPenalty'],slow=-s['speedPenalty'])
 print({k:len(v) for k,v in results.items()},len(translated))

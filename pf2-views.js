@@ -1,5 +1,7 @@
 import {spells,peoples,versatileHeritages,backgrounds,classes,kit,armor,inventory,abilities,flexible,traditions,saves} from './pf2-play.js'
 import {advancement,modifiers,rankNames} from './pf2-advance.js'
+import {wearable,itemBonuses,limitInvested} from './pf2-wear.js'
+import {canChooseInstinct,animalAttacks} from './pf2-combat.js'
 import {weaponGroups} from './pf2.js'
 import {magicSheet,spellEditor} from './pf2-magic-views.js'
 import {orc,ogl} from './pf2-licenses.js'
@@ -297,21 +299,26 @@ function feats(h,d){
     ${laterFeats(h,d)}`
 }
 const trainingGear=(h,d)=>tags([d.gold.toLocaleString('ru')+' зм осталось','Нагрузка '+d.bulk+' / '+d.bulkLimit,d.speed+' фт.','КБ '+d.ac])
-const weapon=(h,d)=>d.w.name+' · '+(1+h.striking)+'к'+d.w.die+(d.dmg?sign(d.dmg):'')+(h.sneak?' + '+d.sneakDice+'к6':'')
+const weapon=(h,d)=>d.w.name+' · '+(1+h.striking)+'к'+d.w.die+(d.dmg?sign(d.dmg):'')+(h.sneak?' + '+d.sneakDice+'к6':'')+(d.combat.precision?' + '+d.combat.precision+'к'+d.combat.precisionDie:'')
 function backpack(h,paper=false){
   const rows=Object.entries(h.bag).map(([k,n])=>{
     const [price,,per]=inventory[k]
     const qty=per>1?n+' × '+per:n
     const name=pfGuide.book.get('pf/'+k)?.name||k
-    return `<div class="between"><div>${pfLink(k)} <small>× ${qty} · ${price?(price*n/100).toLocaleString('ru')+' зм':'без цены'}</small></div>
-      ${paper?'':`<div class="row">${ib('pfUnpack','minus','Убрать · '+name,k)}${ib('pfPack','plus','Добавить · '+name,k)}</div>`}</div>`
+    const worn=h.worn.includes(k)
+    const equip=wearable(k)?(paper?worn?' · Надето':'':button('pfWear',worn?'Снять':'Надеть','','small',k,`aria-pressed="${worn}" ${unavailable(!worn&&h.invested>=limitInvested(h))}`)):''
+    return `<div class="pfBagLine"><div class="between"><div>${pfLink(k)} <small>× ${qty} · ${price?(price*n/100).toLocaleString('ru')+' зм':'без цены'}</small></div>
+      ${paper?equip:`<div class="row">${equip}${ib('pfUnpack','minus','Убрать · '+name,k)}${ib('pfPack','plus','Добавить · '+name,k)}</div>`}</div>
+      ${wearable(k)?`<small class="${worn?'pfActiveBonus':''}">${esc(itemBonuses(k)||'Особый эффект · по описанию')}</small>`:''}</div>`
   }).join('')
-  return rows+(paper?'':button('pfShop','Добавить из справочника','backpack','small'))
+  const status=Object.keys(h.bag).some(wearable)||h.invested?`<div class="pfInvest">${pfLink('invest','Инвестирование')} · ${h.invested} / ${limitInvested(h)}
+    ${paper?'':'<small>Снятие не возвращает дневной лимит. Одинаковые бонусы учитываются по наибольшему значению.</small>'}</div>`:''
+  return status+rows+(paper?'':button('pfShop','Добавить из справочника','backpack','small'))
 }
 function gear(h,d){
   const options=map=>Object.entries(map).filter(([k,x])=>map===kit||d.protection[x.category]).map(([k,x])=>[k,x.name+' · '+(x.price/100).toLocaleString('ru')+' зм'])
   const rune=(key,label)=>select(key,label,h[key],[[0,'Нет'],[1,'+1'],[2,'+2'],[3,'+3']],true)
-  return `<h2>Снаряжение</h2><p>Стартовый бюджет ${d.learned.budget} зм. Авторасчёт учитывает оружие, доспех, щит и рюкзак. Цены рун учитывайте отдельно. Эффекты предметов и уменьшение нагрузки внутри контейнеров применяйте вручную.</p>
+  return `<h2>Снаряжение</h2><p>Стартовый бюджет ${d.learned.budget} зм. Авторасчёт учитывает оружие, доспех, щит и рюкзак. Цены рун учитывайте отдельно. Ситуативные эффекты и уменьшение нагрузки внутри контейнеров применяйте вручную.</p>
     ${trainingGear(h,d)}
     ${grid(select('kit','Основная атака',h.kit,options(kit))+(d.natural?info('Врождённая защита',d.a.name+(!d.mediumTrained?' · нет обучения':'') ):select('armor','Доспех',h.armor,options(armor))))}
     ${tags([rankNames[d.attackRank]==='—'?'Нет владения':rankNames[d.attackRank],d.w.range&&'Дистанция '+d.w.range+' фт.',d.w.finesse&&'Фехтовальное',d.w.agile&&'Быстрое'])}
@@ -352,17 +359,85 @@ function event(m){
     const s=spells[m.key]
     const parts=[s.name+(m.melee?' · вблизи':''),m.cost?'◆'.repeat(m.cost):s.time,m.bond&&'Магическая связь']
     if(m.die)parts.push(m.target?result(m.die,m.bonus,m.target):'Исполнение '+(m.die+m.bonus))
+    if(m.spellstrike)parts.push('Зачарованный удар · '+m.damage+' физ. урона')
+    if(m.disrupted)parts.push('Заклинание сорвано')
+    if(m.recharged)parts.push('Удар перезаряжен')
     if(m.font)parts.push('Божественный источник')
     if((m.key==='heal'||m.key==='harm')&&m.amount!=null)parts.push('<strong>'+(m.amount+(m.cost===2?8*(m.rank||1):0))+' ПЗ лечения</strong> или')
     if(m.amount!=null)parts.push('<strong>'+m.amount+(m.key==='spell1678'?' ПЗ лечения':s.save?' урона до спасброска':' урона')+'</strong>')
-    if(s.save)parts.push(s.save)
-    if(s.basic&&m.amount!=null)parts.push(`крит. успех 0, успех ${Math.floor(m.amount/2)}, провал ${m.amount}, крит. провал ${m.amount*2}`)
+    if(s.save&&!m.disrupted)parts.push(s.save)
+    if(s.basic&&m.amount!=null&&!m.disrupted)parts.push(`крит. успех 0, успех ${Math.floor(m.amount/2)}, провал ${m.amount}, крит. провал ${m.amount*2}`)
     if(s.composition&&!s.rank)parts.push(m.rounds+' раунд.')
     return '<li>'+parts.filter(Boolean).join(' · ')+'</li>'
   }
-  const roll=m.die?' · '+result(m.die,m.bonus,m.target):''
+  if(m.id==='devise'||m.id==='lead')return '<li>'+moves[m.id].name+' · '+(m.skill?'Навык':'к20 → '+m.die)+'</li>'
+  if(m.second)return `<li>${moves[m.id].name} · <strong>${m.damage+m.second.damage} урона</strong>${[m,m.second].map(x=>'<br>'+result(x.die,x.bonus,x.target)+' · '+x.damage).join('')}</li>`
+  const roll=m.die?' · '+result(m.die,m.bonus,m.target)+(m.keen?' → критический успех':''):m.granted?' · +'+m.granted+' временных ПЗ':''
   const effect=m.id==='intimidating'&&m.damage?' · Испуг '+(check(m.die,m.bonus,m.target).grade===3?2:1):''
   return `<li>${moves[m.id].name}${roll}${m.damage?' · <strong>'+m.damage+' урона</strong>':''}${effect}</li>`
+}
+function classPanel(h,d){
+  const b=h.battle,c=d.combat
+  const toggle=(id,text,on)=>button('pfMode',text,'','small',id,`aria-pressed="${!!on}"`)
+  const rest=button('pfBreak','Перерыв · 10 мин','','plain small','',unavailable(h.log.length||b.rage||h.dead||h.dying))
+  let title='',line='',controls=''
+  switch(h.profession){
+    case 'barbarian':
+      title=pfLink('db/Ah5g9pDwWF9b9VW9','Ярость')
+      line=b.rage?'Ещё '+b.rage+' раунд. · урон +'+c.extra:b.fatigued?'Усталость · нужен отдых':b.lock?'Без временных ПЗ ещё '+b.lock+' раунд.':'До +'+(h.level+d.mods[2])+' временных ПЗ'
+      if(d.c.primary==='Animal Instinct')controls=select('animal','Атака зверя',b.animal,animalAttacks.map(([name,die],i)=>[i,name+' · 1к'+(die+(h.level>=7?2:0))]),true)
+      if(!b.rage&&canChooseInstinct(d.c.primary))controls=toggle('instinct',b.instinct?'Ярость инстинкта':'Обычная ярость',b.instinct)
+      if(!b.rage&&(b.lock||b.fatigued))controls+=rest
+      if(b.rage&&b.instinct&&d.c.primary==='Decay Instinct')line+=' · урон себе в конце хода'
+      if(b.instinct&&d.c.primary==='Giant Instinct')line+=' · нужно увеличенное оружие'
+      break
+    case 'monk':
+      title=pfLink('db/nbfNETdpee8CVM17','Шквал ударов')
+      line=c.usedFlourish?'Приём уже использован':c.actions.includes('flurry')?'Два Удара за одно действие':'Выберите безоружную атаку или монашеское оружие с чертой'
+      if(h.kit!=='fist')controls=button('pfFist','Сражаться кулаками','','small')
+      break
+    case 'ranger':
+      title=pfLink('hunt')
+      line=!b.prey?'Выберите цель действием ниже':b.other?'Сейчас другая цель':d.c.primary==='Precision'?'Точный урон · '+(c.precision?c.precision+'к8':'уже нанесён'):d.c.primary==='Flurry'?'Штраф −'+c.penalty+' / −'+2*c.penalty:d.c.primary==='Outwit'?'Бонус КБ против добычи учтён':'Добыча отмечена'
+      if(b.prey)controls=toggle('other',b.other?'Вернуться к добыче':'Атаковать другую цель',!b.other)
+      break
+    case 'swashbuckler':
+      title=pfLink('db/LzYi0OuOoypNb6jd','Кураж')
+      line=(b.panache===1?'До конца хода':b.panache?'Активен':'Нет')+(c.finished?' · атаки завершены':c.finisher?' · финишер '+c.finisher+'к6':' · нужен быстрый или фехтовальный Удар')
+      controls=toggle('panache',b.panache?'Снять кураж':'Получен по стилю',b.panache)
+      break
+    case 'investigator':{
+      const {plan}=c
+      title=pfLink('db/m0f2B7G9eaaTmhFL','Стратагема')
+      line=!plan?'Один раз за раунд':h.log.some(x=>x.strategic)?'Бросок использован':plan.other?'Другая цель':'к20 → '+plan.die+(c.strategy?.intelligence?' · ИНТ · +'+c.precision+'к6':' · обычная характеристика')
+      if(plan&&!h.log.some(x=>x.strategic)){
+        controls=toggle('other',plan.other?'К цели плана':'Другая цель',!plan.other)
+        if(!plan.other){
+          if(plan.skill)line='Удар по цели недоступен · '+(plan.checked?'бонус использован':'+'+(plan.clue?2:1)+' к следующей проверке Внимания или навыка ИНТ, МДР, ХАР по цели')
+          if(!plan.checked){
+            controls+=toggle('skill',plan.skill?'Вернуться к Удару':'Стратагема навыка',plan.skill)
+            controls+=plan.skill?toggle('clue','Проверка по делу',plan.clue):toggle('physical','Заменить на ИНТ',c.strategy?.intelligence)
+          }
+        }
+      }
+      break
+    }
+    case 'magus':
+      title=pfLink('db/QDW9H8XLIjuW2fE4','Зачарованный удар')
+      line=b.discharged?'Нужна перезарядка':d.w.range&&d.c.primary!=='Starlit Span'?'Нужна ближняя атака':'Готов · выберите заклинание'
+      controls=button('jump','К заклинаниям','stars','small','magic')
+      break
+    case 'alchemist':{
+      const {vials,prepared}=d.resources
+      title=pfLink('db/yzNJgwzV9XqEhKc6','Быстрая алхимия')
+      line='Склянки '+(vials-b.vials)+' / '+vials
+      controls=`<div class="between"><span>Заготовки · ${prepared-b.prepared} / ${prepared}</span><div class="row">
+        ${ib('pfPrep','minus','Потратить заготовку',1,unavailable(b.prepared>=prepared))}
+        ${ib('pfPrep','plus','Вернуть заготовку',-1,unavailable(!b.prepared))}</div></div>${rest}`
+      break
+    }
+  }
+  return title?`<div class="pfClassPanel"><div>${title} <small>${esc(line)}</small></div>${controls?`<div class="row wrapRow">${controls}</div>`:''}</div>`:''
 }
 function turn(h,d){
   const left=d.left,down=h.damage===d.hp
@@ -370,7 +445,7 @@ function turn(h,d){
     const {name,cost,reaction}=moves[id]
     const shield=id==='raise',strike=id==='strike'
     const text=shield?(d.raised?'Щит поднят':'Поднять щит +2'):name+(strike?' '+sign(d.attack):reaction?' '+sign(d.baseAttack):'')
-    return button('pfAct',(reaction?'↶':'◆'.repeat(cost))+' '+text,'',strike?'primary':'',id,unavailable(!canAct(h,d,id)))
+    return button('pfAct',(reaction?'↶':cost?'◆'.repeat(cost):'◇')+' '+text,'',strike?'primary':'',id,unavailable(!canAct(h,d,id)))
   }
   return `<section data-part="attacks"><div class="between"><h3>Ход ${h.turn}</h3>
     <div class="pfPips" aria-label="Осталось действий — ${left}">${'◆'.repeat(left)}<span>${'◇'.repeat(3-left)}</span></div>
@@ -378,7 +453,8 @@ function turn(h,d){
     <div class="pfNumbers">${num(h,'manual','Ваш к20',20)}${num(h,'target','КБ цели')}${num(h,'dc','СЛ проверки')}</div>
     <div class="between pfWeapon"><strong>${weapon(h,d)}</strong>${pfLink('map','Штраф '+(d.map?'−'+d.map:'0'))}</div>
     ${rogue(h)&&(d.w.finesse||d.w.agile||d.w.range)?button('pfSneak','Скрытая атака · '+d.sneakDice+'к6','','small','',`aria-pressed="${h.sneak}"`):''}
-    <div class="pfMoves">${['strike',...(h.shield?['raise']:[]),'move','other',...d.classFeats.filter(k=>Object.hasOwn(moves,k)),'combat',...(h.profession==='fighter'?['reactive']:[])].map(action).join('')}</div>
+    ${classPanel(h,d)}
+    <div class="pfMoves">${['strike',...(h.shield?['raise']:[]),'move','other',...d.combat.actions,...d.classFeats.filter(k=>moves[k]?.feat),'combat'].map(action).join('')}</div>
     <ol class="pfLog" aria-live="polite">${h.log.map(event).join('')}</ol>
     <div class="between">${button('pfUndo','Отменить','','plain','',unavailable(!h.log.length))}${button('pfNext','Следующий ход','arrow-right','small picked')}</div></section>`
 }
@@ -395,6 +471,8 @@ function health(h,d){
         ${canBlock?'<label><input type="checkbox" id="pfBlock"> Блок щитом</label>':''}
         ${d.ward&&h.reaction&&h.damage<d.hp?'<label><input type="checkbox" id="pfWard"> Блок магией</label>':''}</div>
       ${h.dying?button('pfRecovery','Восстановление · СЛ '+recoveryDC(h),'dices','wide picked'):''}`}
+    ${h.dying&&h.heroPoints&&!h.dead?button('pfHeroRecovery','Героическое восстановление · все очки','','wide small'):''}
+    <div class="row wrapRow">${!d.magic?button('pfDay','Новый день','','plain small'):''}${button('pfEnd','Завершить бой','','plain small')}</div>
     <div id="hpResult" role="status"></div>
     ${h.dying?pfLink("dying","Правила восстановления"):""}${h.shield?info('Стальной щит',h.shieldHP+'/20 ПЗ · '+(!h.shieldHP?'уничтожен':h.shieldHP<=10?'сломан':d.raised?'поднят · КБ +2':'твёрдость 5')):''}
     ${info('Очки героя',h.heroPoints+'/3 · Опыт '+h.xp)}

@@ -104,6 +104,7 @@ for(const [ref,a] of Object.entries(tables.armor)){
   const key=ref.replace(/^gear\//,'')
   armor[key]={...a,...base.armor[key],medium:a.category==='medium'}
 }
+kit.fist={name:'Кулак',ref:'attack',die:4,price:0,bulk:0,group:'brawling',category:'unarmed',agile:true,finesse:true,traits:['agile','finesse','nonlethal']}
 export const spells={...classic}
 for(const [id,[name,rank,trad,time,focus,attack,save,basic,dice,interval,heighten,rare,jobs]] of Object.entries(tables.magic)){
   const tradition=trad.map(k=>traditions[['arcane','divine','occult','primal'].indexOf(k)])

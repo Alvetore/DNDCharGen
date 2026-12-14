@@ -6,8 +6,10 @@ import {damageAfter,damageTypes,durations,tickEffects} from './dnd-effects.js'
 import {changeMagicItem,createHero, calculate, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, shopPrice, d20Test, damageRoll, coinLabels, coinValue, proficiencyOptions, skillLabel, setHitPoints, changeHitPoints} from './rules.js'
 import * as view from './views.js'
 import {importFile, readNative, toLss} from './lss.js'
-import {isPF,createPF,calculatePF,editPF,packPF,normalizePF,takeAction,castPF,undoAction,nextTurn,healthPF,recoverPF,recoveryDC,degrees} from './pf2.js'
-import {selectSpell,magicDay,refocus} from './pf2-magic.js'
+import {changePlan} from './pf2-combat.js'
+import {isPF,createPF,calculatePF,editPF,packPF,beginDay,endEncounter,takeBreak,heroRecovery,normalizePF,takeAction,castPF,undoAction,nextTurn,healthPF,recoverPF,recoveryDC,degrees} from './pf2.js'
+import {invest} from './pf2-wear.js'
+import {selectSpell,refocus} from './pf2-magic.js'
 import {spellPicker,filterSpells} from './pf2-magic-views.js'
 import * as pfView from './pf2-views.js'
 import {cropPortrait} from './portrait.js'
@@ -576,6 +578,7 @@ function applyHealth(delta,critical=false,type=''){
 }
 function pfHealthChange(action,i){
   const {damage,temp,dying,wounded,dead,reaction,shieldHP}=h
+  const battle={...h.battle},heroPoints=h.heroPoints
   const cooldown=h.magic?.shieldCooldown
   let message
   if(action==='pfRecovery'){
@@ -596,9 +599,12 @@ function pfHealthChange(action,i){
   const result=$('hpResult')
   result.innerHTML='<span>'+esc(message)+'</span><button type="button" class="plain">Отменить</button>'
   result.querySelector('button').onclick=()=>{
-    Object.assign(h,{damage,temp,dying,wounded,dead,reaction,shieldHP})
+    Object.assign(h,{damage,temp,dying,wounded,dead,reaction,shieldHP,battle,heroPoints})
     if(h.magic)h.magic.shieldCooldown=cooldown
     render()
+  }
+  if(h.dying>dying&&h.dead&&heroPoints){
+    result.insertAdjacentHTML('beforeend',button('pfPreventDeath','Стабилизировать за все очки героя','','small'))
   }
 }
 function changeResource(key,delta){
@@ -640,6 +646,13 @@ document.addEventListener('click',e=>{
         target.textContent='В рюкзаке'
         target.disabled=true
       }
+      return render()
+    }
+    case 'pfWear':{
+      const previous=h.worn
+      if(!invest(h,v))return
+      const old=previous.find(k=>k!==v&&!h.worn.includes(k))
+      if(old)toast('Снято · '+entryFor('pf/'+old).name)
       return render()
     }
     case 'pfShop':return openGuide(pfGuide,10)
@@ -704,6 +717,30 @@ document.addEventListener('click',e=>{
     case 'pfSecondSkill':return update('secondSkill',v)
     case 'pfClass':return update('profession',v)
     case 'pfBackground':return update('background',v)
+    case 'pfFist':return update('kit','fist')
+    case 'pfMode':{
+      const b=h.battle
+      if(v==='panache'&&h.profession==='swashbuckler')b.panache=b.panache?0:2
+      else if(v==='instinct'&&h.profession==='barbarian'&&!b.rage)b.instinct=!b.instinct
+      else if(v==='other'&&b.prey)b.other=!b.other
+      else if(h.profession==='investigator')changePlan(h,d.combat.plan,v)
+      return render()
+    }
+    case 'pfPrep':
+      if(d.resources)h.battle.prepared=clamp(h.battle.prepared+i,0,d.resources.prepared)
+      return render()
+    case 'pfBreak':if(takeBreak(h))render();return
+    case 'pfPreventDeath':
+      if(heroRecovery(h,true))render()
+      return
+    case 'pfEnd':
+      return show('Завершить бой?', '<p>Завершатся ярость, кураж и гимн. Новый бой начнётся с первого хода. ПЗ, выбранная добыча и потраченные ресурсы сохранятся.</p>'+button('pfEndNow','Завершить бой','','primary wide'))
+    case 'pfEndNow':endEncounter(h);modal.close();return render()
+    case 'pfHeroRecovery':
+      return show('Героическое восстановление','<p>Потратить все очки героя, когда значение «При смерти» должно увеличиться? Герой стабилизируется с 0 ПЗ без увеличения ранения.</p>'+button('pfRecoverNow','Потратить очки','','primary wide'))
+    case 'pfRecoverNow':
+      if(heroRecovery(h)){modal.close();render()}
+      return
     case 'pfSneak':return update('sneak',Number(!h.sneak))
     case 'pfAssurance':{
       const t=d.checks[i]
@@ -713,8 +750,21 @@ document.addEventListener('click',e=>{
     case 'pfCheck':{
       const t=d.checks[i]
       const die=h.manual||dice(20)
+      if(t.strategy){
+        d.combat.plan.checked=true
+        render()
+      }
       return show(t.key+' · '+sign(t.bonus),'<p>'+pfView.result(die,t.bonus,h.dc)+'</p>'+
-        (h.manual?'<p>Ваш к20 · '+die+'</p>':button('pfCheck','Бросить ещё','dices','primary wide',i)))
+        (t.strategy?'<p>Стратагема навыка · +'+t.strategy+' учтено</p>':'')+
+        (h.manual?'<p>Ваш к20 · '+die+'</p>':button('pfCheck','Бросить ещё','dices','primary wide',i))+
+        (h.heroPoints?button('pfReroll','Перебросить за 1 очко героя','','wide',i,'data-bonus="'+t.bonus+'"'):''))
+    }
+    case 'pfReroll':{
+      if(!h.heroPoints||!d.checks[i])return
+      const t=d.checks[i]
+      h.heroPoints--
+      render()
+      return show(t.key+' · Переброс','<p>'+pfView.result(dice(20),Number(target.dataset.bonus),h.dc)+'</p><p>Используйте второй результат. Очков героя осталось · '+h.heroPoints+'</p>')
     }
     case 'pfChooseAdvance':return show('Развитие героя',pfView.advancePicker(h,d,v))
     case 'pfAdvance':{
@@ -734,14 +784,14 @@ document.addEventListener('click',e=>{
     }
     case 'pfCast':{
       const [n,cost,mode]=v.split('.')
-      if(castPF(h,Number(n),{cost:Number(cost),linger:mode==='linger',melee:mode==='melee'},dice)){
+      if(castPF(h,Number(n),{cost:Number(cost),linger:mode==='linger',melee:mode==='melee',spellstrike:mode==='strike'},dice)){
         render()
         toast(document.querySelector('.pfMagic .pfLog').textContent)
       }
       return
     }
-    case 'pfDay':return show('Начать новый день?', '<p>Восстановятся ячейки, фокусировка и магическая связь. Журнал хода и активный гимн очистятся. ПЗ и состояния сохранятся.</p>'+button('pfStartDay','Ежедневная подготовка','stars','primary wide'))
-    case 'pfStartDay':magicDay(h);modal.close();return render()
+    case 'pfDay':return show('Начать новый день?', '<p>Восстановятся дневные ресурсы. Инвестирование сохранится только для надетых вещей. Завершатся боевые эффекты класса и очистится журнал. Лечение не применяется.</p>'+button('pfStartDay','Ежедневная подготовка','stars','primary wide'))
+    case 'pfStartDay':beginDay(h);modal.close();return render()
     case 'pfRefocus':if(refocus(h))render();return
     case 'pfAct':
       if(takeAction(h,v,dice))render()
@@ -1059,6 +1109,7 @@ document.addEventListener('submit',e=>{
     return showScene()
   }
   if(e.target.id==='pfState'){
+    if(h.battle.temporary&&Number(data.get('temp'))!==h.temp)h.battle.temporary=false
     for(const key of ['temp','wounded','dying','fear','heroPoints','xp','shieldHP'])if(data.has(key))h[key]=Number(data.get(key))
     h.damage=d.hp-Number(data.get('hp'))
     h.dead=false

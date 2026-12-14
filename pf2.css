@@ -64,6 +64,20 @@
 .pfLog{font-size:13px;line-height:1.65;padding-left:22px;margin:10px 0;color:var(--sub)}
 .pfLog li{margin-bottom:5px}
 .pfLog strong{color:var(--text)}
+.pfClassPanel{border-inline-start:2px solid #ba925a;background:#201f24;border-radius:4px 10px 10px 4px;margin:9px 0;padding:7px 10px;overflow-wrap:anywhere}
+.pfClassPanel small,.pfInvest small,.pfBagLine small{font-size:12px;line-height:1.45;color:var(--sub)}
+.pfClassPanel .row{margin-top:5px}
+.pfClassPanel .between{width:100%}
+.pfClassPanel button.small,.pfBagLine button.small{padding:5px 9px}
+.pfClassPanel button[aria-pressed=true],.pfBagLine button[aria-pressed=true]{color:#a7e6cb;border-color:#487e72}
+.pfInvest{margin:12px 0;font-size:13px}
+.pfBagLine{padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.pfBagLine>.between{flex-wrap:wrap;gap:6px}
+.pfBagLine small.pfActiveBonus{color:#8edfc1}
+.pfInvest small,.pfBagLine>small{display:block;margin-top:3px}
+.pfSheet .pfCastRow:has([data-value$=".strike"]) .pfCastBtns{grid-column:1/-1;max-width:none}
+.pfSheet .pfCastRow [data-value$=".strike"]{color:var(--gold);flex:1}
+.pfSheet .pfMoves button{overflow-wrap:anywhere}
 .pfWeapon{padding:10px 0 2px}
 .pfWeapon small{white-space:nowrap}
 .pfGauge{height:6px;border-radius:4px;background:#452731;overflow:hidden;margin-bottom:10px}
