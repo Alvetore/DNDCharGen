@@ -1142,7 +1142,7 @@ document.addEventListener('input',e=>{
   }
   if(text){
     h[text]=e.target.value
-    if(isPF(h)&&['originLore','skillFocus','secondFocus','lore','loreOne','loreTwo'].includes(text))normalizePF(h)
+    if(isPF(h)&&['originLore','originLore2','originLore3','originLore4','skillFocus','secondFocus','lore','loreOne','loreTwo'].includes(text))normalizePF(h)
     if(text==='custom'||text==='extra'){
       d=calculate(h)
       $('summary').innerHTML=view.summary(h,d)

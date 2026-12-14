@@ -330,13 +330,31 @@ def prepare(p,path,t,a,x):
         extra['stats']=attrs(first) or ['Особые']
         field('Повышения',boosts(s))
         sk=s['trainedSkills']
-        extra['training']=[term(k) for k in sk['value']] or ['Без навыка']
-        add_skills(sk['value'])
-        field('Обучение',join(map(term,sk['value'])))
+        fixed,choices,pairs,options=player.background_rules(en,s,skills)
+        training=sk['value']+choices
+        extra['training']=[skills[k] for k in training] or ['Без навыка']
+        add_skills(training)
+        field('Обучение',join([join(skills[k] for k in sk['value']),join((skills[k] for k in choices),' / ')]))
         lore=x.get('lore') or {}
         lore_names=[(clean(lore.get(str(i))) if isinstance(lore,dict) else '') or n for i,n in enumerate(sk.get('lore',[]))]
-        field('Знание',join(player.lores.get(n,n) for n in lore_names))
-        grant('Черты',[uuid(v.get('uuid','')) for v in s.get('items',{}).values()])
+        count=player.lore_count.get(en,1)
+        if en in player.custom_lore:
+            field('Знание','На выбор' if count==1 else f'На выбор · {count}')
+        elif en in player.lore_options:
+            field('Знание',(f'Выберите {count} · ' if count>1 else '')+join(player.lore_options[en],' / '))
+        else:
+            field('Знание',join(player.lores.get(n,n) for n in lore_names))
+        grant('Черты',map(uuid,fixed))
+        if pairs:
+            lines_by_skill=[]
+            for skill,ref in pairs.items():
+                k=uuid(ref)
+                connect(k)
+                lines_by_skill.append(join([skills[skill],player.skill_lore.get(en,{}).get(skill),labels_by_id[k]],' — '))
+            field('По выбранному навыку',join(lines_by_skill,' / '))
+        if options:
+            for ref in options:connect(uuid(ref))
+            field('Черта на выбор',join((labels_by_id[uuid(ref)] for ref in options),' / '))
         detail=join([group,boosts(s)],' · ')
     elif t==7:
         group='Заклинатель' if s['spellcasting'] else 'Боевой' if s['hp']>=10 else 'Специалист'

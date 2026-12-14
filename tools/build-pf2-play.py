@@ -3,7 +3,7 @@ import hashlib, json, re, subprocess, tarfile, zipfile
 from pathlib import Path
 from pf2_effects import benefits, archetype_rules
 from pf2_requirements import feat_rules
-from pf2_player import lores
+import pf2_player as player
 
 def checked(name, sha):
     path = Path('.work/pfsource') / name
@@ -57,15 +57,6 @@ stats='str dex con int wis cha'.split()
 def attrs(li):return [stats.index(a) for a in li if a in stats]
 def trained(s):return [skills[x] for x in s['trainedSkills']['value'] if x in skills]
 def ranks(s):return {k:v['rank'] for k,v in s.get('subfeatures',{}).get('proficiencies',{}).items() if v.get('rank')}
-def skillChoices(s):
-    for rule in s.get('rules',[]):
-        choices=rule.get('choices')
-        if rule.get('key')!='ChoiceSet' or not isinstance(choices,list):continue
-        keys=[v.get('value') for v in choices if isinstance(v,dict)]
-        if keys and all(isinstance(k,str) and k in skills for k in keys):
-            return [skills[k] for k in keys]
-    return None
-
 def grantedSkills(s):
     out=[]
     for rule in s.get('rules',[]):
@@ -165,14 +156,47 @@ for p,en,key,name,t,group,fields,jobs,audience,archetype,level in rows:
         results['heritages'][key]=[name,en,(s.get('ancestry') or {}).get('slug'),grantedSkills(s),tr['rarity']]
     if t==6 and key.startswith('db/'):
         boosts=[attrs(x['value']) for x in s['boosts'].values() if x['value']]
-        lore=fields.get('Знание') or ', '.join(s['trainedSkills'].get('lore',[])).replace(' Lore','')
-        grants=[g for v in s['items'].values() if (g:=grant(v))]
-        if en=='Keys to Destiny':lore=' / '.join(['Искусство','Инженерия','Земледелие','Травничество','Тяжёлый труд','Торговля','Письменность','Театр','Война'])
-        results['origins'][key]=dict(name=name,ref=key,options=boosts[0] if boosts else list(range(6)),
-            trained=trained(s),choice=skillChoices(s),lore=lore.split(' / ') if lore else [],grants=grants,rare=tr['rarity']!='common',boosts=len(boosts) or 2)
+        fixed,choices,pairs,options=player.background_rules(en,s,skills)
+        def feat(ref):
+            entry=get('feats-srd',ref.split('.Item.')[-1])
+            assert entry,(en,ref)
+            return entry
+        origin=results['origins'][key]=dict(name=name,ref=key,options=boosts[0] if boosts else list(range(6)),
+            trained=trained(s),choice=[skills[k] for k in choices] or None,lore=[],grants=[feat(v) for v in fixed],rare=tr['rarity']!='common',boosts=len(boosts) or 2)
+        if pairs:origin['skillGrants']={skills[k]:feat(v) for k,v in pairs.items()}
+        if options:origin['featOptions']=[feat(v) for v in options]
+        if en in player.skill_lore:origin['skillLore']={skills[k]:v for k,v in player.skill_lore[en].items()}
+        if en=='Brevic Noble':
+            origin['houses']={skills[k]:house for house,k,_ in player.brevic_houses.values()}
+            origin['terrains']=['Водоёмы','Леса','Горы','Равнины','Болота']
+        if en=='Saved by Clockwork':origin['initiative']=2
+        if en in player.lore_count:origin['loreCount']=player.lore_count[en]
         old=s['trainedSkills'].get('lore',[])
-        if len(old)==1 and lores.get(old[0])==lore:
-            results['origins'][key]['legacyLore']=old[0]
+        lore=fields.get('Знание','')
+        if en in player.custom_lore:origin['custom']='На выбор'
+        elif en in player.lore_options:origin['lore']=player.lore_options[en]
+        elif len(old)>1:
+            names=lore.split(', ')
+            assert len(names)==len(old),en
+            origin['lore']=names[:1]
+            origin['extraLore']=names[1:]
+            origin['legacyLore']=', '.join(v if player.lores.get(v)==n else n for v,n in zip(old,names))
+        elif lore:
+            origin['lore']=[lore]
+            if old and player.lores.get(old[0])==lore:origin['legacyLore']=old[0]
+        if en=='Aeronaut':origin['assuranceLore']=True
+        if en=='Clown':origin['performance']='Комедия'
+        if en=='Alloysmith':origin['crafts']=['Кузнечное дело']
+        if en=='Merabite Prodigy':origin['crafts']=['Алхимия']
+        if en=='Toymaker':origin['crafts']=['Искусство','Кузнечное дело','Стеклодувное дело','Кожевенное дело','Портняжное дело','Работа по дереву']
+        if en=='Dendrologist':origin['terrain']='Леса'
+        if en=='Witchlight Follower':origin['terrain']='Болота и подземные водоёмы'
+        if en=='Reputation Seeker':origin['terrainByLore']={'Темноземье':'Подземелья','Пустыни':'Пустыни','Джунгли':'Леса'}
+        if en in ('Surge Investigator','Trailblazer','Obari Wanderer','The Hunted'):origin['chooseTerrain']=True
+        if en=='Isgeri Reclaimer':origin['cover']=['Обломки','Подлесок']
+        if en=='Nirmathi Guerrilla':origin['cover']=['Подлесок']
+        if en=='Song of the Deep':origin['aquaticChoice']=True
+        if en=='The Hunted':origin['restrictedSecond']=True
     if t in [8,12] and group not in ('Особая','Мифическая'):
         feat_sources[key]=s
         if t==12 and (binding:=archetype_rules(en,s,archetype,lambda label:get(p,label))):

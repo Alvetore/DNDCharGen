@@ -22,7 +22,106 @@ lores = {
     'First World Lore':'Первый мир', 'Herbology Lore':'Травничество',
     'Ley Line Lore':'Силовые линии', 'Prison Lore':'Тюрьмы', 'Ravounel Lore':'Равунель',
     'Sekmin Lore':'Секмины',
+    'Abyssal Lore':'Бездна', 'Accounting Lore':'Бухгалтерия', 'Acupuncture Lore':'Иглоукалывание',
+    'Alchemical Lore':'Алхимия', 'Alcohol Lore':'Спиртные напитки', 'Alkenstar Lore':'Алкенстар',
+    'Ancient Osirion Lore':'Древний Осирион', 'Architecture Lore':'Архитектура', 'Art Lore':'Искусство',
+    'Boneyard Lore':'Могильник', 'Circus Lore':'Цирк', 'Curse Lore':'Проклятия',
+    'Demon Lore':'Демоны', 'Desert Lore':'Пустыни', 'Dragon Lore':'Драконы',
+    'Dreamlands Lore':'Земли грёз', 'Engineering Lore':'Инженерия', 'Farming Lore':'Земледелие',
+    'Fireworks Lore':'Фейерверки', 'Fleshforged Lore':'Кованые из плоти', 'Forest Lore':'Леса',
+    'Games Lore':'Игры', 'Gem Lore':'Драгоценные камни', 'Genealogy Lore':'Генеалогия',
+    'Genie Lore':'Гении', 'Gladatorial Lore':'Гладиаторы', 'Guild Lore':'Гильдии',
+    'Hell Lore':'Ад', 'Herbalism Lore':'Травничество', 'Hunting Lore':'Охота',
+    'Kobold Lore':'Кобольды', 'Labor Lore':'Тяжёлый труд', 'Legal Lore':'Право',
+    'Magical Terrain Lore':'Магическая местность', 'Mercantile Lore':'Торговля', 'Music Lore':'Музыка',
+    'Ocean Lore':'Океаны', 'Orc Lore':'Орки', 'Plant Lore':'Растения',
+    'Sailing Lore':'Мореплавание', 'Scouting Lore':'Разведка', 'Scribing Lore':'Письменность',
+    'Spirit Lore':'Духи', 'Swamp Lore':'Болота', 'Tea Lore':'Чай', 'Theater Lore':'Театр',
+    'Undead Lore':'Нежить', 'Underworld Lore':'Преступный мир', 'Warfare Lore':'Военное дело',
+    'Weather Lore':'Погода',
 }
+
+# The pack sometimes states the choice only in the article. Keep alternatives
+# separate from trainedSkills.lore, whose entries are granted together.
+planes=['План Воздуха','План Земли','План Огня','План Металла','План Воды','План Дерева']
+lore_options={
+    'Able Carter':['Грейдирдж','Мехитар','Илед'],
+    'Anti-Thrune Saboteur':['Челия','Инженерия'],
+    'Bookish Providence':['Академия'], 'Brevic Outcast':['Политика'],
+    'Concordance Researcher':planes, 'Concordance Scout':planes,
+    'Elementally Infused':planes, 'Planar Migrant':planes,
+    'Conservator':['Бухгалтерия','Преступный мир'],
+    'Ex-Con Token Guard':['Право','Преступный мир'],
+    'Faction Opportunist':['Гильдии','Геральдика','Торговля'],
+    'Gold Falls Regular':['Кулинария','Вулканы'],
+    'Grizzled Muckrucker':['Тяжёлый труд','Преступный мир'],
+    'Guest of Sedeq Lodge':['Гении','Саренрэй'],
+    'Hammered by Fate':['Дэймоны','Демоны','Дьяволы'],
+    'Harbor Guard Moonlighter':['Мореплавание','Охота'],
+    'Junk Collector':['Инженерия','Горное дело'],
+    'Keys to Destiny':['Искусство','Инженерия','Земледелие','Травничество','Тяжёлый труд','Торговля','Письменность','Театр','Война'],
+    'Remittance Agent':['Тяжёлый труд','Наёмники'],
+    'Reputation Seeker':['Темноземье','Пустыни','Джунгли'],
+    'Runaway Noble':['Генеалогия','Геральдика'],
+    'Sally Guard Neophyte':['Охота','Конюшни'],
+    'Savior of Air':['Стихийные владыки',*planes],
+    'Sleepless Suns Star':['Гладиаторы','Генеалогия'],
+    'Weaver':['Плетение корзин','Гобелены','Текстиль'],
+}
+lore_count={'Concordance Researcher':4,'Reborn Soul':2,'Fated Rival':2,'Time Traveler':3}
+custom_lore={
+    'Animal Wrangler','Anti-Magical','Arcane Revolutionary','Banished Celestial','Borderlands Pioneer',
+    'Child of the Polis','Combat Chaplain','Crown of Chaos','Disciple of the Gear','Eclipseborn',
+    'Eidolon Contact','Energy Scarred','Fated Rival','Favored','Fightbreaker','Foreign Aid','Free Spirit',
+    'Friend of a Friend','Friend of Greensteeples','Godless Graycloak','Gossip','Haunted Citizen',
+    'Inlander','Junker','Nexian Mystic','Night Watch','Out-Of-Towner','Pathfinder Recruiter',
+    'Post Guard of All Trades','Reborn Soul','Runner','Saloon Entertainer','Sandswept Survivor',
+    'Self-Made','Sponsored by a Village','Street Preacher','Tapestry Refugee','Time Traveler',
+    'Undertaker','Wandering Preacher',
+}
+brevic_houses={
+    'garess':('Гаресс','crafting','Архитектура'), 'lebeda':('Лебеда','society','Торговля'),
+    'lodovka':('Лодовка','athletics','Рыболовство'), 'medvyed':('Медвед','survival','Охота'),
+    'orlovsky':('Орловский','diplomacy','Бревой'), 'surtova':('Суртова','deception','Политика'),
+}
+skill_lore={
+    'Child Of Notoriety':{'diplomacy':'Генеалогия','intimidation':'Преступный мир'},
+    'Brevic Noble':{skill:lore for _,skill,lore in brevic_houses.values()},
+}
+feat_prefix='Compendium.pf2e.feats-srd.Item.'
+
+def background_rules(en,s,skills):
+    """Resolve the same grants for the index and builder, never union alternatives."""
+    fixed=[item['uuid'] for item in s['items'].values()]
+    choices=[]
+    pairs={}
+    options=[]
+    rules=s.get('rules',[])
+    for r in rules:
+        if r['key']!='ChoiceSet' or not isinstance(r.get('choices'),list):continue
+        values=[x.get('value') for x in r['choices'] if isinstance(x,dict)]
+        if not values:continue
+        if all(isinstance(v,dict) and v.get('skill',v.get('slug')) in skills and 'feat' in v for v in values):
+            pairs={v.get('skill',v.get('slug')):v['feat'] for v in values}
+            choices=list(pairs)
+        elif en=='Brevic Noble' or all(isinstance(v,str) and v in skills for v in values):
+            branches={v:brevic_houses[v][1] if en=='Brevic Noble' else v for v in values}
+            choices=list(branches.values())
+            prefix=r.get('rollOption','')+':'
+            for grant in rules:
+                if grant['key']!='GrantItem' or not grant['uuid'].startswith(feat_prefix):continue
+                for value,skill in branches.items():
+                    if grant.get('predicate')==[prefix+value]:pairs[skill]=grant['uuid']
+        elif all(isinstance(v,str) and v.startswith(feat_prefix) for v in values):
+            options=values
+    for r in rules:
+        if r['key']=='GrantItem' and not r.get('predicate') and r['uuid'].startswith(feat_prefix):
+            fixed.append(r['uuid'])
+    if en=='Aeronaut':fixed.append(feat_prefix+'Assurance')
+    if en=='Hermean Heritor':options,fixed=fixed,[]
+    if en=='Banished Celestial':choices=[k for k in skills if k not in ('lore','perception')]
+    return list(dict.fromkeys(fixed)),choices,pairs,options
+
 requirements = {
     'Tiny size':'Крошечный размер',
     'You do not have the holy trait.':'Нет признака святости',

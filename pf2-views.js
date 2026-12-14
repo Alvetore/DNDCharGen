@@ -16,7 +16,7 @@ import {magicSheet,spellEditor} from './pf2-magic-views.js'
 import {orc,ogl} from './pf2-licenses.js'
 import {attributes,short,skills} from './pf2-data.js'
 import {senseChoices,heritageOptions,moves,canAct,check,degrees,recoveryDC,limit} from './pf2.js'
-import {talentOf} from './pf2-training.js'
+import {talentOf,originLoreFields} from './pf2-training.js'
 import {pfGuide} from './pf2-base.js'
 import {pinnedRules,esc,icon,button,ib,select,info,link,textField,editHero,nameOf,portrait,portraitChoices,standardPortrait,sprite,stepNav as nav} from './views.js'
 import {sign} from './rules.js'
@@ -58,6 +58,11 @@ function feature(name,text,id){
 const lines=(items,hero,d)=>items.map(row=>{
   const [name,text,id]=row
   const card=id&&pfGuide.book.get('pf/'+id)
+  if(card?.type===6&&card.playerNote){
+    const breathing=d?.b.aquaticChoice?(hero.waterOnly?'Дыхание только под водой. ':'Дыхание в воде и на воздухе. '):''
+    return feature(name,breathing+playerNote(id,text),id)
+  }
+  if(card?.playerNote&&text==='От происхождения')return feature(name,card.brief,id)
   if(isTalent(card)&&(!text||text===card.brief||!d))return feature(name,featNote(card)||text,id)
   if(!d||d.c.traits.includes(row))return feature(name,text,id)
   const advanced=d.advanced.lines.includes(row)
@@ -78,6 +83,7 @@ const choice=(h,key,map,title)=>!map[h[key]]?'':select(key,title,h[key],list(map
 const level=h=>select('level','Уровень',h.level,Array.from({length:20},(_,i)=>[i+1,(i+1)+' ур.']),true)
 const rogue=h=>h.profession==='rogue'
 const originKey=k=>backgrounds[k].ref||'origin/'+k
+const skillLabel=key=>key.replace(/^Знание · (?=(?:.* )?знания(?: |$))/iu,'')
 const stats=d=>`<div class="pfStats">${short.map((k,i)=>`<div title="${attributes[i]}"><small>${k}</small><b>${sign(d.mods[i])}</b></div>`).join('')}</div>`
 function combat(h,d){
   return '<div class="combat">'+[['shield','КБ',d.ac],['heart','ПЗ',(d.hp-h.damage)+' / '+d.hp],['eye','Внимание',sign(d.perception)],['footprints','Скорость',d.speed+' фт.']].map(([ico,txt,value])=>
@@ -238,23 +244,30 @@ function background(h,d){
   const filter=(id,title,items)=>`<span class="select"><select id="${id}" aria-label="${title}"><option value="">${title}</option>${items.map(x=>`<option>${x}</option>`).join('')}</select>${icon('chevron-down',15)}</span>`
   return `<h2>Происхождение</h2>
     <div class="pfFind pfOriginFilters">
-      <input type="search" data-search="pfOrigins" aria-label="Поиск происхождения" placeholder="Название, черта или Знание">
+      <input type="search" data-search="pfOrigins" aria-label="Поиск происхождения" placeholder="Название, навык, черта или эффект">
       ${filter('pfOriginSkill','Любой навык',[...Object.keys(skills),'Без навыка'])}
       ${filter('pfOriginRarity','Любая редкость',['Обычное','Необычное','Редкое'])}
     </div>
     <div class="pfGallery">${[h.background,...originOrder.filter(k=>k!==h.background)].map(k=>{
       const e=pfGuide.book.get('pf/'+originKey(k))
-      const training=e.fields['Обучение']||e.fields['Знание']||'Без навыка'
+      const training=e.training?.length>4?'Навык на выбор':e.fields['Обучение']||e.fields['Знание']||'Без навыка'
       return `<button class="pfFolk" data-action="pfBackground" data-value="${k}" aria-pressed="${h.background===k}"><span>${e.name}
         <small>${e.group==='Редкое'?'Редкое · ':''}${(e.stats||backgrounds[k].options.map(n=>short[n])).join(' / ')}</small><small>${training}</small></span></button>`
     }).join('')}</div>
     <div class="between pfFolkTitle">${pfLink(originKey(h.background))}<small id="pfCount" role="status">Всего · ${originOrder.length}</small></div>
     <p>${b.rare?'<strong>Согласуйте с ведущим.</strong> ':''}${entry?.playerNote?esc(entry.brief):b.text}</p>
-    ${tags([...b.trained,...(!b.custom&&b.lore?['Знание · '+b.lore]:[]),...h.origin.map(i=>'+'+short[i])])}
-    ${b.choice?select('originSkill',b.id===468?'Навык духа · выбор ведущего':b.id===438?'Навык божества':'Обучение на выбор',h.originSkill,b.choice):''}
-    ${source.lore?.length>1?select('originLore','Область Знания',h.originLore,source.lore):''}
-    ${b.custom?textField(h,'originLore','Знание · '+b.custom,b.custom):''}
-    ${h.craft?select('craft','Специализация в ремесле',h.craft,b.craft):''}
+    ${tags([...b.trained,...(b.custom?[]:b.lores.map(name=>skillLabel('Знание · '+name))),...h.origin.map(i=>'+'+short[i])])}
+    ${b.houses?select('originSkill','Дом Бревоя',h.originSkill,b.choice.map(skill=>[skill,b.houses[skill]+' · '+skill])):
+      b.choice?select('originSkill',b.id===468?'Навык духа · выбор ведущего':b.id===438?'Навык божества':'Обучение на выбор',h.originSkill,b.choice):''}
+    ${b.featOptions?select('originFeat','Черта на выбор',h.originFeat,b.featOptions):''}
+    ${b.aquaticChoice?select('waterOnly','Дыхание',Number(h.waterOnly),[[0,'В воде и на воздухе'],[1,'Только под водой · ещё одно повышение']],true):''}
+    ${originLoreFields.slice(0,b.loreCount||1).map((field,i)=>{
+      const label=b.loreCount?'Область Знания '+(i+1):'Область Знания'
+      if(b.custom)return textField(h,field,label,b.custom)
+      return source.lore?.length>1?select(field,label,h[field],source.lore.filter(name=>!b.lores.slice(0,i).includes(name))):''
+    }).join('')}
+    ${b.terrains.length>1?select('originTerrain','Местность',h.originTerrain,b.terrains):''}
+    ${h.craft&&b.craft.length>1?select('craft','Специализация в ремесле',h.craft,b.craft):''}
     ${lines(b.lines)}
     ${b.id===464?pfLink('guidance'):''}
     ${button('step','Изменить повышения','chart-no-axes-column','small',3)}`
@@ -428,8 +441,9 @@ function boosts(h,d){
     ${grid(group('folk','Свободное',options.filter(([i])=>!h.traditional||!r.boosts.includes(i))))}
     <h3>Происхождение · ${d.b.name}</h3>
     ${grid(h.origin.map((v,i)=>{
-      const label=i===2?'Выбор ведущего':i||d.b.boosts===3?'Свободное':d.b.id===438?'По божеству':'На выбор'
-      const choices=i?options.filter(([n])=>!h.origin.slice(0,i).includes(n)):d.b.options.map(j=>options[j])
+      const label=i===2?'Выбор ведущего':i&&!d.b.restrictedSecond||d.b.boosts===3?'Свободное':d.b.id===438?'По божеству':'На выбор'
+      const allowed=i&&!d.b.restrictedSecond?options:d.b.options.map(j=>options[j])
+      const choices=allowed.filter(([n])=>!h.origin.slice(0,i).includes(n))
       return select('origin.'+i,label,v,choices,true)
     }).join(''))}
     ${select('key','Ключевая характеристика · '+d.c.name,h.key,d.c.keys.map(i=>options[i]),true)}
@@ -819,7 +833,7 @@ function checks(h,d,paper,assist){
   return `<section data-part="skills"><div class="between"><h3>Проверки</h3>${paper?'':ib('step','pencil','Выбрать навыки',4)}</div>
     ${stats(d)}${!assist?'':`<p class="muted">Нажмите для броска · СЛ <span id="pfDC">${h.dc}</span></p>`}
     <div class="pfChecks">${d.checks.map(({key,rank,bonus,attr,assurance,ref},i)=>
-      `<div class="pfCheckLine"><button class="plain" data-action="pfCheck" data-value="${i}"><span>${esc(key)} ${attr!==undefined?'<small>'+short[attr]+'</small>':''}</span><small>${rankNames[rank]}</small><b>${sign(bonus)}</b></button>${paper?'':ib('read','book-open','Правила · '+key,'pf/'+(ref||(i===0||key.startsWith('Инициатива')?'perception':i<4?'save':'skill/'+key.split(' · ')[0])))}</div>${assurance?paper?info("Уверенность",assurance):button("pfAssurance","Уверенность · "+assurance,"","small pfAssurance",i):""}`).join('')}</div></section>`
+      `<div class="pfCheckLine"><button class="plain" data-action="pfCheck" data-value="${i}"><span>${esc(skillLabel(key))} ${attr!==undefined?'<small>'+short[attr]+'</small>':''}</span><small>${rankNames[rank]}</small><b>${sign(bonus)}</b></button>${paper?'':ib('read','book-open','Правила · '+skillLabel(key),'pf/'+(ref||(i===0||key.startsWith('Инициатива')?'perception':i<4?'save':'skill/'+key.split(' · ')[0])))}</div>${assurance?paper?info("Уверенность",assurance):button("pfAssurance","Уверенность · "+assurance,"","small pfAssurance",i):""}`).join('')}</div></section>`
 }
 export function sheet(hero,d,paper=false,assist=false){
   const h=assist?hero:sheetHero(hero)

@@ -492,7 +492,7 @@ test('every selectable pack specialization shows its effect in the editor and on
 })
 
 test('all player titles are localized and authored summaries keep stable pack identifiers',()=>{
-  assert.equal(new Set(rows.map(([id])=>id)).size,6410)
+  assert.equal(new Set(rows.map(([id])=>id)).size,6848)
   for(const e of pfGuide.book.values()){
     if(e.scope==='Игрокам'&&/[a-z]/i.test(e.name))assert.match(e.name,/[а-яё]/i,e.key)
   }
@@ -593,6 +593,119 @@ test('heritage size, HP and swim speed agree with the notes and revert after a s
   assert.equal(bugbear.size,'Средний')
   assert.equal(calculatePF(bugbear).swim,10)
   assert.equal(calculatePF(build({ancestry:'nymph',heritage:idOf('Oceanid Nymph')})).swim,15)
+})
+
+test('all 547 backgrounds have offline notes and the same skill and feat choices in both views',()=>{
+  const entries=Object.entries(backgrounds)
+  assert.equal(entries.length,547)
+  let paired=0,independent=0
+  for(const [background,b] of entries){
+    const e=entry(b.ref||'origin/'+background)
+    assert.match(e.brief,/[а-яё]{3,}/i,background)
+    if(!b.ref)continue
+    assert.equal(e.playerNote,true,e.en)
+    for(const skill of [...b.trained,...(b.choice||[])])assert.ok(e.training.includes(skill),e.en)
+    if(b.skillGrants)paired++
+    if(b.featOptions)independent++
+    if(!b.skillGrants&&!b.featOptions)continue
+    for(const originSkill of b.choice||['']){
+      for(const [originFeat] of b.featOptions||[['']]){
+        const h=build({background,originSkill,originFeat})
+        const chosen=b.skillGrants?.[originSkill]?.[0]||originFeat
+        assert.ok(e.related.includes('pf/'+chosen),e.en)
+        const lines=calculatePF(h).b.lines
+        assert.deepEqual(lines.map(x=>x[2]).sort(),[...b.grants.map(x=>x[0]),chosen].sort(),e.en)
+        assert.deepEqual(readPF(JSON.parse(JSON.stringify(h))),h,e.en)
+      }
+    }
+  }
+  assert.deepEqual([paired,independent],[22,12])
+  const background=idOf('Stargazer',6),h=build({background,originSkill:'Природа'}),d=calculatePF(h)
+  assert.ok(search(6,'с точностью до часа').some(e=>e.key==='pf/'+background))
+  assert.equal(d.b.lines[0][0],'Уверенность · Природа')
+  assert.equal(d.checks.find(c=>c.key==='Природа').assurance,13)
+  for(const html of [editor(h,d,{step:1}),sheet(h,d),sheet(h,d,true)]){
+    assert.ok(html.includes(entry(background).brief))
+    assert.ok(html.includes('Уверенность · Природа'))
+    assert.ok(!html.includes('Знание · Знания астрономии'))
+  }
+  editPF(h,'originSkill','Оккультизм')
+  assert.equal(calculatePF(h).b.lines[0][0],'Уверенность · Оккультизм')
+})
+
+test('background grants follow the chosen skill and cannot be injected from a save',()=>{
+  const h=build({background:idOf('Child Of Notoriety',6),originSkill:'Запугивание'})
+  assert.equal(h.originLore,'Преступный мир')
+  assert.equal(calculatePF(h).b.lines[0][2],'glare')
+  editPF(h,'originSkill','Дипломатия')
+  assert.equal(h.originLore,'Генеалогия')
+  assert.equal(calculatePF(h).b.lines[0][2],'talent5155')
+  editPF(h,'background',idOf('Professional Letter Writer',6))
+  assert.ok(h.craft)
+  editPF(h,'originFeat','talent5181')
+  assert.equal(h.craft,'')
+  const copy=readPF({...h,originFeat:'tough',originSkill:'__proto__',originTerrain:'Леса',originLore3:'Тайна',waterOnly:true})
+  assert.equal(copy.originFeat,'talent5216')
+  assert.deepEqual([copy.originSkill,copy.originTerrain,copy.originLore3,copy.waterOnly],['','','',false])
+  editPF(h,'background',idOf('Alloysmith',6))
+  assert.equal(h.originFeat,'')
+  assert.equal(readPF({...h,craft:'Алхимия'}).craft,'Кузнечное дело')
+  editPF(h,'background',idOf('Aeronaut',6))
+  assert.equal(calculatePF(h).b.lines[0][0],'Уверенность · Знание · '+h.originLore)
+  editPF(h,'background',idOf('Reputation Seeker',6))
+  editPF(h,'originLore','Джунгли')
+  assert.equal(calculatePF(h).b.lines[0][0],'Знаток местности · Леса')
+  editPF(h,'background',idOf('Brevic Noble',6))
+  editPF(h,'originSkill','Выживание')
+  editPF(h,'originTerrain','Подземелья')
+  assert.equal(h.originLore,'Охота')
+  assert.equal(h.originTerrain,'Водоёмы')
+  editPF(h,'originSkill','Общество')
+  assert.equal(h.originTerrain,'')
+  assert.equal(h.originLore,'Торговля')
+  assert.equal(calculatePF(h).b.lines[0][2],'talent5181')
+})
+
+test('simultaneous background Lore grants split the old combined rank only once',()=>{
+  for(const [en,total] of [['Hookclaw Digger',2],['Ruby Phoenix Fanatic',3],['Undercover Lotus Guard',2]]){
+    const background=idOf(en,6),b=backgrounds[background],old='Знание · '+b.legacyLore
+    const h=build({background,level:3})
+    const saved={...h,originLore:b.legacyLore,increases:{3:old}}
+    const copy=readPF(saved),d=calculatePF(copy)
+    assert.equal(d.b.lores.length,total)
+    assert.equal(copy.increases[3],'Знание · '+b.lore[0])
+    assert.deepEqual(d.b.lores.map(name=>d.checks.find(c=>c.key==='Знание · '+name).rank),total===3?[2,1,1]:[2,1])
+    assert.equal(saved.increases[3],old)
+    assert.deepEqual(readPF(copy),copy)
+  }
+  const h=build({background:idOf('Concordance Researcher',6)})
+  editPF(h,'originLore','План Дерева')
+  const restored=readPF({...h,originLore2:h.originLore,originLore4:'Лишнее'})
+  assert.equal(new Set(calculatePF(restored).b.lores).size,4)
+  editPF(h,'background',idOf('Time Traveler',6))
+  for(const [i,key] of ['originLore','originLore2','originLore3'].entries())editPF(h,key,'Эпоха '+i)
+  assert.deepEqual(calculatePF(readPF(h)).b.lores,['Эпоха 0','Эпоха 1','Эпоха 2'])
+})
+
+test('optional boosts and Toughness from a background apply once and stay tied to that background',()=>{
+  const h=build({background:idOf('Song of the Deep',6)})
+  assert.equal(h.origin.length,1)
+  editPF(h,'waterOnly',1)
+  assert.equal(readPF(h).origin.length,2)
+  editPF(h,'background',idOf('The Hunted',6))
+  assert.equal(h.waterOnly,false)
+  assert.ok(readPF({...h,origin:[1,0]}).origin.every(i=>[1,2,4].includes(i)))
+  const a=build({background:idOf('Shielded Fortune',6),level:5,heritage:'versatile',general:'tough'})
+  assert.notEqual(a.general,'tough')
+  const d=calculatePF(a)
+  assert.equal(d.features.filter(x=>x[2]==='tough').length,1)
+  assert.equal(recoveryDC(a),9)
+  const b=build({background:idOf('Energy Scarred',6),level:5,heritage:'versatile'})
+  assert.deepEqual(a.origin,b.origin)
+  assert.equal(d.hp,calculatePF(b).hp+5)
+  editPF(b,'background',idOf('Saved by Clockwork',6))
+  const clockwork=calculatePF(b)
+  assert.equal(clockwork.checks.find(c=>c.key==='Инициатива · Внимание').bonus,clockwork.perception+2)
 })
 
 test('old background Lore retains rank, Assurance and related choices without rewriting custom Lore',()=>{

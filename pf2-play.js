@@ -52,10 +52,17 @@ export function heritageRequirement(h,key){
 }
 export const backgrounds={...base.backgrounds}
 const talents=new Map(Object.values(base.talents).map(t=>[t.key,t.id]))
+function originGrants(grants){
+  const feats=grants.map(([key])=>talents.get(key)).filter(Boolean)
+  const extra=grants.filter(([k])=>!talents.has(k)).map(([k,name])=>[name,'От происхождения',k])
+  return {feats,extra}
+}
+export function selectedGrants(h,b){
+  const grant=b.skillGrants?.[h.originSkill]||b.featOptions?.find(([key])=>key===h.originFeat)
+  return grant?originGrants([...b.grants,grant]):b
+}
 for(const [id,o] of Object.entries(tables.origins)){
-  const feats=o.grants.map(([key])=>talents.get(key)).filter(Boolean)
-  const extra=o.grants.filter(([k])=>!talents.has(k)).map(([k,name])=>[name,'От происхождения',k])
-  backgrounds[id]={...o,feats,extra,text:[...o.trained,...o.lore,...o.grants.map(g=>g[1])].join(' · ')||'Особые условия смотрите в статье происхождения.'}
+  backgrounds[id]={...o,...originGrants(o.grants),text:[...o.trained,...o.lore,...o.grants.map(g=>g[1])].join(' · ')||'Особые условия смотрите в статье происхождения.'}
 }
 
 export const inventory=tables.inventory

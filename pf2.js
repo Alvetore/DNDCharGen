@@ -13,7 +13,7 @@ import {spellBonus,curseLimit,psiCost,psiDice,isTouch,spiritShield} from './pf2-
 import {normalizeMagic,editMagic,castReaction,magicDay,magicInfo,activeAnthem,canSpellstrike,canCast,spellCost,paySpell,refundSpell,readCast,validateFocusLog,castingFeats} from './pf2-magic.js'
 import {senses,skills,talents} from './pf2-data.js'
 
-import {normalizeOrigin,originInfo,generalOptions,grantedLore,loreChoice,skillProgress,talentLine} from './pf2-training.js'
+import {normalizeOrigin,originInfo,originLoreFields,generalOptions,grantedLore,loreChoice,skillProgress,talentLine} from './pf2-training.js'
 
 export const isPF=h=>h?.system==='pf2e'
 const int=(n,lo,hi)=>Math.max(lo,Math.min(hi,Number.isSafeInteger(n)?n:lo))
@@ -31,7 +31,7 @@ export function createPF(random=false){
     player:'',notes:'',refs:[],equipment:'',languages:'',lore:'',appearance:'',past:'',
     ancestry:'human',heritage:'skilled',ancestryFeat:'aid',general:'fleet',bonusGeneral:'',bonusClass:'',elfHeritage:'',featChoice:'',background:'warrior',profession:'fighter',
     size:'Средний',adaptation:'',mighty:false,heritageResist:'',heritageSkill:'',folkSkill:'',folkLore:'',loreOne:'',loreTwo:'',
-    originSkill:'',originLore:'',craft:'',skillFocus:'',secondFocus:'',
+    originSkill:'',originFeat:'',originTerrain:'',waterOnly:false,originLore:'',originLore2:'',originLore3:'',originLore4:'',craft:'',skillFocus:'',secondFocus:'',
     traditional:false,folk:[0,2],origin:[0,4],key:0,free:[0,1,2,4],baseSkill:'Атлетика',
     trained:['Медицина','Скрытность','Выживание','Акробатика'],expert:'',classFeat:'sudden',secondFeat:'vicious',skillFeat:'',secondSkill:'',
     bag:{},worn:[],itemChoices:{},study:{},quickBlockSpent:false,invested:0,battle:{},partners:{},advances:{},increases:{},picks:{},paths:{},skilled:'',tradition:'',perfection:'',secondPath:'',lastPath:'',
@@ -120,7 +120,7 @@ function folkHP(h){
   return heritageOf(h).hp||peoples[h.ancestry].hp
 }
 const hasGeneral=(h,k)=>h.heritage==='versatile'&&h.general===k||h.bonusGeneral===k||Object.values(h.picks).includes(k)
-const tough=h=>heritageOf(h).tough||hasGeneral(h,'tough')
+const tough=h=>heritageOf(h).tough||backgrounds[h.background].feats.includes(5227)||hasGeneral(h,'tough')
 function movements(h,feat){
   const r=peoples[h.ancestry],heritage=heritageOf(h)
   let speed=heritage.speed??r.speed,swim=heritage.swim??r.swim
@@ -265,7 +265,8 @@ export function normalizePF(h){
   h.folk=h.traditional?unique(h.folk,1,stats.filter(i=>!r.boosts.includes(i))):unique(h.folk,2,stats)
   normalizeOrigin(h,b,heritageOf(h))
   const first=choose(h.origin[0],b.options)
-  h.origin=[first,...unique(h.origin.slice(1),(b.boosts||2)-1,stats.filter(i=>i!==first))]
+  const remaining=(b.restrictedSecond?b.options:stats).filter(i=>i!==first)
+  h.origin=[first,...unique(h.origin.slice(1),(b.boosts||2)-1+Number(h.waterOnly),remaining)]
   h.key=choose(h.key,c.keys)
   h.free=unique(h.free,4,stats)
   h.baseSkill=choose(h.baseSkill,['Атлетика','Акробатика'])
@@ -478,10 +479,14 @@ export function editPF(h,key,value){
   else if(['ancestry','background','profession'].includes(field)){
     if(!Object.hasOwn({ancestry:peoples,background:backgrounds,profession:classes}[field],value))return
     if(field==='ancestry'&&h.ancestry!==value)delete h.pendingFeats.ancestryFeat1
-    if(field==='background'&&h.background!==value)h.originLore=h.originSkill=h.craft=''
+    if(field==='background'&&h.background!==value){
+      for(const key of originLoreFields)h[key]=''
+      h.originSkill=h.originFeat=h.originTerrain=h.craft=''
+      h.waterOnly=false
+    }
     h[field]=value
-  }else if(['traditional','shield','sneak','mighty','freeArchetype'].includes(field))h[field]=value===1
-  else if(['acumen','originSkill','originLore','craft','skillFocus','secondFocus','size','adaptation','heritageSkill','heritageResist','bonusGeneral','bonusClass','elfHeritage','featChoice','folkSkill','folkLore','kit','armor','baseSkill','ancestryFeat','heritage','classFeat','skillFeat','expert','general','secondFeat','secondSkill','key','level'].includes(field)){
+  }else if(['traditional','shield','sneak','mighty','freeArchetype','waterOnly'].includes(field))h[field]=value===1
+  else if(['acumen','originSkill','originFeat','originTerrain',...originLoreFields,'craft','skillFocus','secondFocus','size','adaptation','heritageSkill','heritageResist','bonusGeneral','bonusClass','elfHeritage','featChoice','folkSkill','folkLore','kit','armor','baseSkill','ancestryFeat','heritage','classFeat','skillFeat','expert','general','secondFeat','secondSkill','key','level'].includes(field)){
     if(field==='level'&&(!Number.isInteger(value)||value<1||value>20))return
     if(field==='level'&&h.level!==value){expireWood(h);h.log=[];h.reaction=true}
     if(field==='secondFeat'){
@@ -621,7 +626,7 @@ export function calculatePF(h){
       t.bonus+=t.strategy
     }
   }
-  const initiative=Math.max(passive.initiative,heritage.initiative||0,hasGeneral(h,talents[5160].key)?2:Number(feat.id===1424))
+  const initiative=Math.max(passive.initiative,heritage.initiative||0,b.initiative||0,hasGeneral(h,talents[5160].key)?2:Number(feat.id===1424))
   if(initiative)checks.push({key:'Инициатива · Внимание',bonus:perception+initiative,rank:attention})
   if(h.profession==='commander'&&h.level>=3){
     const lore=checks.find(t=>t.key==='Знание · Военное дело')
@@ -630,8 +635,8 @@ export function calculatePF(h){
   const features=[[heritage.name,heritage.brief,h.heritage],[feat.name,feat.brief,h.ancestryFeat],
     ...(elf?[[elf.name,elf.brief,h.elfHeritage]]:[]),...(h.bonusGeneral?[general[h.bonusGeneral]]:[]),
     ...(h.featChoice?[[feat.name+' · Выбор',h.featChoice,h.ancestryFeat]]:[]),
-    ...(heritage.tough?[talentLine(talents[5227].name)]:[]),...(h.heritage==='versatile'?[general[h.general]]:[]),
-    ...(b.rare?[[b.name,b.text,b.ref||'origin/'+h.background]]:[]),
+    ...(heritage.tough&&!b.feats.includes(5227)?[talentLine(talents[5227].name)]:[]),...(h.heritage==='versatile'?[general[h.general]]:[]),
+    ...(b.rare||b.ref?[[b.name,b.text,b.ref||'origin/'+h.background]]:[]),
     ...(b.id===464?[['Наставление','Божественный заговор от происхождения.','guidance']]:[]),
     ...(classFeats.includes('prodigy')?[talentLine(talents[5179].name)]:[]),
     ...learned.lines,...c.traits,...c.pathLines,

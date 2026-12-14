@@ -1,4 +1,4 @@
-import {abilities,backgrounds,byKind,classInfo,loreKey} from './pf2-play.js'
+import {abilities,backgrounds,byKind,classInfo,loreKey,selectedGrants} from './pf2-play.js'
 import {requirementsAt} from './pf2-advance.js'
 import {featRules} from './pf2-tables.js'
 import {skills,talents,terrain} from './pf2-data.js'
@@ -32,8 +32,22 @@ export function talentLine(name,focus=''){
   return [name+(focus?' · '+focus:''),t.text,t.key]
 }
 
+export const originLoreFields=['originLore','originLore2','originLore3','originLore4']
+function originLores(h,b){
+  const names=originLoreFields.slice(0,b.loreCount||1).map((field,i)=>
+    h[field].trim()||(b.custom&&b.loreCount?b.custom+' '+(i+1):b.custom))
+  return [...names,...(b.extraLore||[])].filter(Boolean)
+}
+function terrainOptions(b,feats){
+  if(b.terrains&&feats.includes(5223))return b.terrains
+  if(b.chooseTerrain&&feats.includes(5223))return terrain
+  if(b.ref&&feats.includes(5224))return b.cover||focusOptions(talents[5224])
+  return []
+}
 export function normalizeOrigin(h,b,heritage){
   h.originSkill=choose(h.originSkill,b.choice||[])
+  h.originFeat=choose(h.originFeat,b.featOptions?.map(([key])=>key)||[])
+  h.waterOnly=!!b.aquaticChoice&&h.waterOnly===true
   // Older saves also use the granted Lore's display name as a skill key.
   if(b.legacyLore&&h.originLore===b.legacyLore){
     const old=loreKey(b.legacyLore),current=loreKey(b.lore[0])
@@ -47,20 +61,33 @@ export function normalizeOrigin(h,b,heritage){
       h[field]=Object.fromEntries(Object.entries(h[field]).map(([slot,value])=>[slot,rename(value)]))
     }
   }
-  h.originLore=b.custom?h.originLore.slice(0,70):choose(h.originLore,b.lore||[])
-  h.craft=choose(h.craft,b.feats.includes(5216)||heritage.feat===talents[5216].name?craft:[])
+  const available=[...(b.lore||[])]
+  for(const [i,field] of originLoreFields.entries()){
+    if(i>=(b.loreCount||1))h[field]=''
+    else if(b.custom)h[field]=typeof h[field]==='string'?h[field].slice(0,70):''
+    else if(b.skillLore)h[field]=b.skillLore[h.originSkill]
+    else{
+      h[field]=choose(h[field],available)
+      if(h[field])available.splice(available.indexOf(h[field]),1)
+    }
+  }
+  const {feats}=selectedGrants(h,b)
+  h.originTerrain=choose(h.originTerrain,terrainOptions(b,feats))
+  h.craft=choose(h.craft,feats.includes(5216)||heritage.feat===talents[5216].name?b.crafts||craft:[])
 }
 export function originInfo(h){
   const b=backgrounds[h.background]
-  const lore=h.originLore.trim()||b.custom||''
+  const lores=originLores(h,b),lore=lores[0]||''
   const trained=[...b.trained,...(h.originSkill?[h.originSkill]:[])]
-  const ids=b.id===432?[b.feats[b.choice.indexOf(h.originSkill)]]:b.feats
+  const {feats,extra=[]}=selectedGrants(h,b)
+  const ids=b.id===432?[feats[b.choice.indexOf(h.originSkill)]]:feats
   const lines=ids.map(id=>{
-    if(id===5121)return talentLine(assurance(b.id===451||!trained.length?loreKey(lore||'На выбор'):trained[0]))
-    const focus=id===5216?h.craft:id===5223?'Подземелья':id===5114?lore:''
+    if(id===5121)return talentLine(assurance(b.id===451||b.assuranceLore||!trained.length?loreKey(lore||'На выбор'):trained[0]))
+    const focus=id===5216?h.craft:id===5223?b.terrainByLore?.[lore]||b.terrain||h.originTerrain||'Подземелья':
+      id===5224?h.originTerrain:id===5235?b.performance:id===5114?lore:''
     return talentLine(talents[id].name,focus)
   })
-  return {...b,trained,lore,lines:[...lines,...(b.extra||[])],craft}
+  return {...b,trained,lore,lores,feats:ids,extra,lines:[...lines,...extra],craft:b.crafts||craft,terrains:terrainOptions(b,ids)}
 }
 
 export function generalOptions(h,mods,heritage){
@@ -68,7 +95,7 @@ export function generalOptions(h,mods,heritage){
   for(const t of firstLevel){
     if(!meetsStat(t,mods))continue
     if(t.id===5140&&(heritage.diehard||h.ancestryFeat==='feat4543'||h.background==='returned'))continue
-    if(t.id===5227&&heritage.tough)continue
+    if(t.id===5227&&heritage.tough||backgrounds[h.background].feats.includes(t.id))continue
     if([5120,5212].includes(t.id)&&h.profession==='fighter')continue
     available[t.key]=[t.name,t.text,t.key]
   }
@@ -76,7 +103,7 @@ export function generalOptions(h,mods,heritage){
 }
 
 export function grantedLore(h,heritage){
-  const lores=[h.originLore.trim()||backgrounds[h.background].custom,h.folkLore,...(heritage.lore||[])]
+  const lores=[...originLores(h,backgrounds[h.background]),h.folkLore,...(heritage.lore||[])]
   if(h.ancestryFeat==='obsession')lores.push(h.lore.trim()||'Увлечение')
   if(heritage.loreCount)lores.push(h.loreOne.trim()||'Родословная 1')
   if(heritage.loreCount===2)lores.push(h.loreTwo.trim()||'Родословная 2')
