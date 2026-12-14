@@ -36,12 +36,26 @@ export function advanceBastion(h,roll){
   b.log=['День '+b.day+' · '+entry,...b.log].slice(0,30)
   b.orders=b.rooms.map(()=>false)
 }
+export const pfEnemy=e=>!!e?.pf&&[19,20].includes(e.type)&&Number.isInteger(e.level)&&Number(e.fields.ПЗ)>0
+export function encounterPF(scene,book){
+  const costs=[10,15,20,30,40,60,80,120,160]
+  let xp=0,unknown=0
+  for(const row of scene.rows){
+    if(!row.key)continue
+    const cost=costs[book.get(row.key)?.level-scene.level+4]
+    if(cost)xp+=cost
+    else unknown++
+  }
+  const limits=[10,15,20,30,40].map(n=>n*scene.players)
+  const label=unknown?'Оценка неполная':['Незначительная','Низкая','Умеренная','Высокая','Экстремальная','Выше экстремальной'][limits.filter(n=>xp>n).length]
+  return {xp,unknown,limits,label}
+}
 export function readEncounter(raw,book){
   const rows=[]
   if(Array.isArray(raw?.rows))for(const r of raw.rows.slice(0,60)){
     const e=book.get(r?.key)
-    if(!e?.cr&&!(r?.key===''&&clean(r.name,60)))continue
-    const max=e?.hp||int(r.max,9999,1)
+    if(!pfEnemy(e)&&!e?.cr&&!(r?.key===''&&clean(r.name,60)))continue
+    const max=pfEnemy(e)?Number(e.fields.ПЗ):e?.hp||int(r.max,9999,1)
     rows.push({key:e?.key||'',name:clean(r.name,60)||e.name,max,hp:int(r.hp,max),init:int(r.init,100,-50)})
   }
   return {players:int(raw?.players??4,12,1),level:int(raw?.level,20,1),round:int(raw?.round,9999),turn:int(raw?.turn,Math.max(rows.length-1,0)),rows}

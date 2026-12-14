@@ -1,0 +1,187 @@
+"""Build the offline player tables after build-pf2.py, using the same pinned inputs."""
+import hashlib, json, re, subprocess, tarfile, zipfile
+from pathlib import Path
+
+def checked(name, sha):
+    path = Path('.work/pfsource') / name
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == sha
+    return path
+
+archive = checked('pf2e-srd.tar.gz', 'b2c53caa667abe43a6399dce2a22fff9f127db00f28c111cf6c270acb1dc73b2')
+glossary = zipfile.ZipFile(checked('pf2r-2.2.3.zip', '0e542323c3f6a5d58e9fec0e7179bafcdfb781b5d58e69706c60ecf0995fd8f8'))
+source = """
+import {pfGuide as g} from './pf2-book.js'
+import {aliases,packs} from './pf2-atlas.js'
+console.log(JSON.stringify([Object.entries(aliases).map(([k,[i,en]])=>[k,packs[i],en]),
+ [...g.book.values()].filter(e=>e.pack&&e.type>=4&&e.type<=12)
+ .map(e=>[e.pack,e.packName,e.key.slice(3),e.name,e.type,e.group,e.fields,e.job,e.audience,e.archetype,e.level])]))
+"""
+aliases, rows = json.loads(subprocess.check_output(['node','--input-type=module','-e',source]))
+translated = []
+for pack in sorted(set(x[1] for x in aliases)):
+    path = 'data/community/pf2e/packs/pf2e.'+pack+'.json'
+    if path not in glossary.namelist():continue
+    entries = json.loads(glossary.read(path).decode('utf-8-sig'))['entries']
+    for key,p,en in aliases:
+        if p!=pack:continue
+        row = entries.get(en,{})
+        if any(isinstance(row.get(k),str) and row[k].strip()
+               for k in ('description','descriptionHazard','disable','routine','reset')):
+            translated.append(key)
+
+packs = {'classes':'classes','class-features':'classfeatures','ancestries':'ancestries',
+         'heritages':'heritages','spells':'spells-srd','equipment':'equipment-srd',
+         'backgrounds':'backgrounds','feats':'feats-srd'}
+data = {}
+with tarfile.open(archive,mode='r|gz') as tar:
+    for m in tar:
+        if not m.isreg() or '/packs/pf2e/' not in m.name or not m.name.endswith('.json'):continue
+        folder=m.name.split('/packs/pf2e/')[1].split('/')[0]
+        if folder not in packs:continue
+        o=json.load(tar.extractfile(m))
+        if 'system' in o:data[o['_id']]=(packs[folder],o)
+
+byname={(p,o['name']):o for p,o in data.values()}
+refs={(p,en):[key,name] for p,en,key,name,*_ in rows}
+def get(p,en):
+    if en in data:en=data[en][1]['name']
+    return refs.get((p,en))
+def slug(n):return re.sub('[^a-z0-9]+','-',n.lower().replace("'",'')).strip('-')
+def grant(v):return get('feats-srd',v['uuid'].split('.Item.')[-1]) or get('feats-srd',v.get('name',''))
+skills=dict(zip('acrobatics athletics thievery survival diplomacy intimidation performance medicine arcana deception society occultism nature religion crafting stealth'.split(),
+                'Акробатика Атлетика Воровство Выживание Дипломатия Запугивание Исполнение Медицина Мистицизм Обман Общество Оккультизм Природа Религия Ремесло Скрытность'.split()))
+stats='str dex con int wis cha'.split()
+def attrs(li):return [stats.index(a) for a in li if a in stats]
+def trained(s):return [skills[x] for x in s['trainedSkills']['value'] if x in skills]
+def ranks(s):return {k:v['rank'] for k,v in s.get('subfeatures',{}).get('proficiencies',{}).items() if v.get('rank')}
+def skillChoices(s):
+    for rule in s.get('rules',[]):
+        choices=rule.get('choices')
+        if rule.get('key')!='ChoiceSet' or not isinstance(choices,list):continue
+        keys=[v.get('value') for v in choices if isinstance(v,dict)]
+        if keys and all(isinstance(k,str) and k in skills for k in keys):
+            return [skills[k] for k in keys]
+    return None
+
+def grantedSkills(s):
+    out=[]
+    for rule in s.get('rules',[]):
+        m=re.fullmatch(r'system.skills.(\w+).rank',rule.get('path',''))
+        if m and m[1] in skills and rule.get('value')==1:out.append(skills[m[1]])
+    return out
+
+results={k:{} for k in 'jobs paths peoples heritages origins abilities magic weapons armor inventory'.split()}
+groups='barbarian-instinct witch-patron sorcerer-bloodline wizard-arcane-school wizard-arcane-thesis rogue-racket bard-muse cleric-doctrine druid-order magus-hybrid-study summoner-eidolon kineticist-kinetic-gate swashbuckler-style ranger-hunters-edge oracle-mystery psychic-conscious-mind psychic-subconscious-mind alchemist-research-field champion-cause animistic-practice inventor-innovation investigator-methodology gunslinger-way necromancer-grim-fascination thaumaturge-implement exemplar-ikon animist-apparition'.split()
+for p,en,key,name,t,group,fields,jobs,audience,archetype,level in rows:
+    if p not in packs.values():continue
+    o=data.get(key.removeprefix('db/'),[None,None])[1] or byname[p,en]
+    s=o['system']
+    tr=s['traits']
+    if t==7:
+        job=slug(en)
+        base={**s['savingThrows'],**s['defenses'],**{k:v for k,v in s['attacks'].items() if k!='other'},
+              'spellcasting':s['spellcasting'],'perception':s['perception'],job:1}
+        gains=[]
+        for v in s['items'].values():
+            n=v['uuid'].split('.Item.')[-1]
+            if n in data:n=data[n][1]['name']
+            p2='classfeatures'
+            if (p2,n) not in refs:p2='feats-srd'
+            if (p2,n) not in refs:
+                print('unresolved',en,n)
+                continue
+            names=[n+' ('+path+')' for path in ('Cloistered Cleric','Warpriest')] if en=='Cleric' and n.endswith(' Doctrine') else [n]
+            for label in names:
+                if (p2,label) not in refs:continue
+                gains.append([v['level'],*refs[p2,label],ranks(byname[p2,label]['system']),
+                    label.split('(')[1][:-1] if len(names)==2 else '',
+                    2 if label.startswith('Greater Weapon Specialization') else int(label=='Weapon Specialization')])
+        if job=='cleric':
+            for gain in gains:
+                if gain[1] in (refs['classfeatures','Resolute Faith'][0],refs['classfeatures','Miraculous Spell'][0]):
+                    gain[4]='standard'
+            for n in ('Initial','Lesser','Moderate','Greater','Major','True','Final'):
+                label=n+' Creed'
+                creed=byname['classfeatures',label]['system']
+                gains.append([creed['level']['value'],*refs['classfeatures',label],ranks(creed),'Battle Creed',0])
+        results['jobs'][job]=dict(name=name,ref=key,hp=s['hp'],keys=attrs(s['keyAbility']['value']) or [3,5],
+            skills=trained(s),trained=s['trainedSkills']['additional'],base=base,gains=sorted(gains),
+            schedule={k:s[k+'Levels']['value'] for k in ['classFeat','skillFeat','ancestryFeat','generalFeat','skillIncrease']})
+    if t==9:
+        for tag in tr.get('otherTags',[]):
+            if tag not in groups:continue
+            grants=[g for rule in s.get('rules',[]) if rule.get('key')=='GrantItem' and (g:=grant(rule))]
+            desc=s['description']['value']
+            tradition=re.search(r'(?:Tradition|Spell List)</strong>\s*(arcane|divine|occult|primal)',desc,re.I)
+            spells=[]
+            for n in re.findall(r'Compendium\.pf2e\.spells-srd\.Item\.([^\]]+)',desc):
+                if ('spells-srd',n) not in refs:continue
+                spell=byname['spells-srd',n]['system']
+                traits=spell['traits']['value']
+                if spell['level']['value']==1 and ('focus' in traits or 'hex' in traits and 'cantrip' in traits):
+                    spells.append(refs['spells-srd',n][0])
+            results['paths'].setdefault(tag,[]).append([key,name,en,grantedSkills(s),grants,
+                tradition[1].lower() if tradition else None,attrs(s.get('subfeatures',{}).get('keyOptions',[])),spells])
+    if t==4:
+        fixed=[stats.index(x['value'][0]) for x in s['boosts'].values() if len(x['value'])==1]
+        flaws=attrs(s['flaws']['0']['value'])
+        results['peoples'][slug(en)]=dict(name=name,en=en,ref=key,hp=s['hp'],speed=s['speed'],
+            sight={'darkvision':2,'lowLightVision':1,'low-light-vision':1}.get(s['vision'],0),
+            languages=fields.get('Языки',''),sizes=[dict(tiny='Крошечный',sm='Небольшой',med='Средний',lg='Большой').get(s['size'],'Средний')],
+            rarity=dict(common='Обычный',uncommon='Необычный',rare='Редкий').get(tr['rarity'],'Редкий'),
+            boosts=fixed or None,flaw=flaws[0] if flaws else None,traits=tr['value'])
+    if t==5:
+        results['heritages'][key]=[name,en,(s.get('ancestry') or {}).get('slug'),grantedSkills(s),tr['rarity']]
+    if t==6 and key.startswith('db/'):
+        boosts=[attrs(x['value']) for x in s['boosts'].values() if x['value']]
+        lore=fields.get('Знание') or ', '.join(s['trainedSkills'].get('lore',[])).replace(' Lore','')
+        grants=[g for v in s['items'].values() if (g:=grant(v))]
+        if en=='Keys to Destiny':lore=' / '.join(['Искусство','Инженерия','Земледелие','Травничество','Тяжёлый труд','Торговля','Письменность','Театр','Война'])
+        results['origins'][key]=dict(name=name,ref=key,options=boosts[0] if boosts else list(range(6)),
+            trained=trained(s),choice=skillChoices(s),lore=lore.split(' / ') if lore else [],grants=grants,rare=tr['rarity']!='common',boosts=len(boosts) or 2)
+    if t in [8,12] and group not in ('Особая','Мифическая'):
+        req=[]
+        for cond in s.get('prerequisites',{}).get('value',[]):
+            v=cond['value'].strip()
+            m=re.fullmatch(r'(trained|expert|master|legendary) in (\w+)',v.lower())
+            attr=re.fullmatch(r'(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) \+(\d)',v)
+            if m and m[2] in skills:req.append([skills[m[2]],['','trained','expert','master','legendary'].index(m[1])])
+            elif attr:req.append([stats.index(attr[1][:3].lower()),int(attr[2])])
+            elif g:=get(p,v):req.append([g[0]])
+            else:req.append([])
+        multiclass=slug(en[:-11]) if en.endswith(' Dedication') and 'multiclass' in tr['value'] else None
+        kind='Посвящение' if group=='Посвящение' else 'Архетип' if t==12 else group
+        results['abilities'][key]=[name,s['level']['value'],kind,
+            archetype if t==12 else tr['value'] if kind in ('Класс','Народ') else None,req,
+            tr.get('rarity','common')!='common',grantedSkills(s),multiclass]
+    if t==11:
+        time=s['time']['value']
+        d=s['damage']
+        ht=s.get('heightening',{})
+        def dice(vals):
+            items=[v.replace(' ','') for v in vals]
+            return items if items and all(re.fullmatch(r'\d{1,2}d\d{1,2}(\+\d+)?',v) for v in items) else None
+        formula=dice(x['formula'] for x in d.values()) if len(d)==1 and not next(iter(d.values())).get('category') else None
+        save=(s.get('defense') or {}).get('save') or {}
+        results['magic'][key]=[name,0 if 'cantrip' in tr['value'] else s['level']['value'],tr['traditions'],
+            int(time) if time in ('1','2','3') else {'reaction':'Реакция','free':'Свободное','1 to 3':'1–3'}.get(time,fields.get('Сотворение') or time),
+            'focus' in tr['value'] or 'hex' in tr['value'],'attack' in tr['value'],save.get('statistic'),save.get('basic'),
+            formula,ht.get('interval'),dice(ht.get('damage',{}).values()),tr['rarity']!='common',jobs]
+    if t==10:
+        cp=sum(s.get('price',{}).get('value',{}).get(x,0)*v for x,v in zip(['cp','sp','gp','pp'],[1,10,100,1000]))
+        bulk=round(10*(s.get('bulk',{}).get('value') or 0))
+        results['inventory'][key]=[cp,bulk,s.get('price',{}).get('per',1)]
+        if o['type'] not in ('weapon','armor') or s.get('specific') or s.get('runes',{}).get('potency'):continue
+        item=dict(name=name,ref=key,category=s['category'],bulk=bulk,price=cp,group=s['group'])
+        if o['type']=='weapon':
+            die=s['damage'].get('die')
+            if not die or s['damage']['dice']!=1:continue
+            results['weapons'][key]=dict(**item,die=int(die[1:]),range=s.get('range'),traits=tr['value'])
+        elif s['category'] in ['light','medium','heavy']:
+            results['armor'][key]=dict(**item,bonus=s['acBonus'],cap=s['dexCap'],str=s.get('strength') or 0,penalty=-s['checkPenalty'],slow=-s['speedPenalty'])
+print({k:len(v) for k,v in results.items()},len(translated))
+for name,values in [('pf2-tables',results),('pf2-aliases',dict(translated=translated))]:
+    with Path(name+'.js').open('w',encoding='utf8',newline='\n') as f:
+        f.write('// Generated by tools/build-pf2-play.py. See SOURCES.md, ORC.md and OGL.md.\n')
+        for k,v in values.items():
+            f.write('export const '+k+'='+json.dumps(v,ensure_ascii=False,separators=(',',':'))+'\n')

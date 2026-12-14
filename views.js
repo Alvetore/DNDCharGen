@@ -1,12 +1,12 @@
 import {classes, backgrounds, equipment} from './catalog.js'
 import {book, dndGuide, guideFor, entryFor, categories, gearCategory, ALL, SAVED, speciesKey, featKey, featLabel} from './book.js'
 import {species,originalPortraitStyle} from './species.js'
-import {capacity,facilities,budget,xpTotal} from './dnd-table.js'
+import {capacity,facilities,budget,xpTotal,encounterPF,pfEnemy} from './dnd-table.js'
 import {damageTypes,wardLabels,durations} from './dnd-effects.js'
 import {classRequirement,wowFolk,wowJobs,wowFeats,jobFor,raceFor} from './dnd-career.js'
 import {backgroundFeats,abilities, short, skills, skillStat, skillLabel, sign, armors, standard, origins, cost, points, shopPrice, passiveSkills, coinLabels, conditions, physical, damageRoll, packContents, codes, proficiencyOptions, isDead} from './rules.js'
 import {proficiencyText} from './lss.js'
-import {peoples,classes as pfClasses} from './pf2-data.js'
+import {peoples,classes as pfClasses,inventory as pfInventory} from './pf2-play.js'
 import {isPF} from './pf2.js'
 
 export const steps=['Вид','Класс','Предыстория','Характеристики','Владения','Заклинания','Снаряжение','Личность','Лист персонажа']
@@ -426,26 +426,28 @@ export function bastionView(h){
     <small>Без приказов выполняется содержание и бросок события. Сроки, затраты и результаты приказов запишите сами. Сохраняются последние 30 ходов.</small>
     ${b.log.map(s=>'<div class="info">'+esc(s)+'</div>').join('')}</div>`
 }
-export function encounterView(scene){
+export function encounterView(scene,pfBook){
+  const pf=pfBook&&encounterPF(scene,pfBook)
   const {players,level,rows,round,turn}=scene
   const limits=budget[level-1].map(n=>n*players),xp=xpTotal(scene,book)
   const label=['Низкая','Средняя','Высокая','Сверх бюджета'][limits.filter(n=>xp>n).length]
   return `<div class="stack">
     ${fieldset(select('encounter.players','Героев',players,Array.from({length:12},(_,i)=>i+1),true)+select('encounter.level','Уровень группы',level,Array.from({length:20},(_,i)=>i+1),true),'two')}
-    <div class="facts">${fact('stars',xp+' опыта · '+label)}${fact('user',Math.floor(xp/players)+' на героя')}</div>
-    <small>Низкая / средняя / высокая · ${limits.join(' / ')} опыта</small>
+    ${pf?`<div class="facts">${fact('stars',pf.xp+' опыта · '+pf.label)}${fact('user','СЛ по уровню · '+[0,15,16,18,19,20,22,23,24,26,27,28,30,31,32,34,35,36,38,39,40][level])}</div>
+    <small>Незначительная / низкая / умеренная / высокая / экстремальная · ${pf.limits.join(' / ')} опыта. Это бюджет сцены.${pf.unknown?' Вне диапазона ±4 уровня, не учтено существ · '+pf.unknown:''}</small>`:`<div class="facts">${fact('stars',xp+' опыта · '+label)}${fact('user',Math.floor(xp/players)+' на героя')}</div>
+    <small>Низкая / средняя / высокая · ${limits.join(' / ')} опыта</small>`}
     <div class="row wrapRow">${button('pickEnemy','Бестиарий','plus','small')}${button('guest','Участник','user','small')}
       ${rows.length?button('nextActor',round?'Далее · раунд '+round:'По инициативе','chevron-right','small primary'):''}
     </div>
     ${rows.map((r,i)=>{
-      const e=book.get(r.key)
+      const e=(pfBook||book).get(r.key)
       const title=esc(r.name)
       return `<div class="actor" ${round&&turn===i?'aria-current="true"':''}>
-        <div class="between">${e?link(e.key,r.name):'<b>'+title+'</b>'}${e?'<small>КЗ '+e.ac+' · ПО '+e.cr+'</small>':''}
+        <div class="between">${e?link(e.key,r.name):'<b>'+title+'</b>'}${pfEnemy(e)?'<small>КБ '+e.fields.КБ+' · Ур. '+e.level+'</small>':e?'<small>КЗ '+e.ac+' · ПО '+e.cr+'</small>':''}
         ${ib('dropActor','trash-2','Убрать · '+r.name,i)}</div>
         <div class="actorStats">
           <label>Иниц.<input type="number" data-actor="${i}" data-stat="init" min="-50" max="100" value="${r.init}"></label>
-          <label>Хиты / ${r.max}<input type="number" data-actor="${i}" data-stat="hp" min="0" max="${r.max}" value="${r.hp}"></label>
+          <label>${pf?'ПЗ':'Хиты'} / ${r.max}<input type="number" data-actor="${i}" data-stat="hp" min="0" max="${r.max}" value="${r.hp}"></label>
           <label>Сумма<input type="number" id="amount${i}" min="1" value="1"></label>
           ${ib('hurtActor','minus','Урон · '+r.name,i)}${ib('healActor','plus','Лечение · '+r.name,i)}
         </div></div>`
@@ -679,7 +681,7 @@ export function guideCovers(guide,scope){
   </button>`).join('')}</div>`
   if(!guide.player)return grid(sectionOrder.slice(0,11))+'<h3>Ведущему и дополнения</h3>'+grid(sectionOrder.slice(11))
   if(!scope)return grid(guide.player)+`<h3>Ведущему</h3>`+grid(guide.gm)
-  return scopeButtons(scope)+grid(guide[scope])
+  return scopeButtons(scope)+(scope==='gm'?button('pfEncounter','Боевая сцена','swords','small'):'')+grid(guide[scope])
 }
 export function scopeButtons(scope){
   return `<div class="pfScopes row">
@@ -906,8 +908,10 @@ export function article(key,back=false,saved=false,level,pinned,carried=false){
     <div class="readerPages${sidebar?' withLinks':''}">
       <div class="readerBody">
         ${pinned!==undefined||e.pf&&e.type===7?`<div class="pfReaderTools row">${pinned===undefined?'':button('pfPin',pinned?'На листе':'На лист',pinned?'check':'plus','small',key,`aria-pressed="${pinned}" title="Закрепить памятку у текущего героя"`)}
+          ${e.pf&&e.type===10&&pinned!==undefined&&Object.hasOwn(pfInventory,key.slice(3))?button('pfPack','В рюкзак','backpack','small',key.slice(3)):''}
           ${e.magicItem?button('take',carried?'В рюкзаке':'В рюкзак',carried?'check':'backpack','small',key,carried?'disabled':''):''}
           ${e.pf&&e.type===7?button('pfClassList','Черты','','small',8)+button('pfClassList','Умения','','small',9):''}</div>`:''}
+        ${pfEnemy(e)?'<div class="pfReaderTools row">'+button('enemy','В бой','swords','small',key)+button('pfEncounter','Сцена','','small')+'</div>':''}
         ${!e.pf&&e.cr?'<div class="pfReaderTools row">'+button('enemy','В бой','swords','small',key)+button('encounter','Сцена','','small')+button('toActions','Действия','chevron-down','small')+'</div>':''}
         ${key==='gm/encounter'?button('encounter','Составить сцену','swords','small'):''}
         ${key==='bastion/'&&pinned!==undefined?button('bastion','Мой бастион','home','small'):''}

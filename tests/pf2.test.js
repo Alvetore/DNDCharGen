@@ -148,7 +148,7 @@ test('system boundaries, validation, escaping, library and all PF2e screens',()=
   calculate(old) // The legacy builder fills choices before its first save.
   assert.deepEqual(readNative(old),old)
   assert.deepEqual(importFile(JSON.stringify(old)).hero,old)
-  for(const invalid of [{version:2},{level:20},{system:'other'},{profession:'__proto__'},{ancestry:'toString'},{background:[]},{portrait:'javascript:1'}])
+  for(const invalid of [{version:2},{level:21},{level:0},{level:1.5},{system:'other'},{profession:'__proto__'},{ancestry:'toString'},{background:[]},{portrait:'javascript:1'}])
     assert.throws(()=>readNative({...h,...invalid}))
   const dirty=readPF({...h,origin:[],trained:[null,'__proto__'],free:[99,{},2,2],log:[{id:'constructor'},{id:'strike',die:50},{id:'<img>'}]})
   assert.equal(dirty.log.length,1)

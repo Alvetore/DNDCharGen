@@ -184,7 +184,9 @@
 .pfSpellChoice .square{color:var(--gold);width:36px}
 .pfSpellSearch{width:100%;margin-bottom:6px}
 .pfSpellList{margin-top:5px;max-height:53dvh;overflow-y:auto;scrollbar-color:#746247 #141923}
-.pfSpellList>[data-spell]:not([hidden]),.pfCastRow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px;padding:7px 1px;border-bottom:1px solid var(--line);break-inside:avoid}
+.pfJobs{max-height:min(350px,43vh);overflow-y:auto;scrollbar-color:#746247 #141923;padding:2px}
+.pfJobs button{overflow-wrap:anywhere}
+.pfSpellList>[data-advance]:not([hidden]),.pfSpellList>[data-spell]:not([hidden]),.pfCastRow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px;padding:7px 1px;border-bottom:1px solid var(--line);break-inside:avoid}
 .pfSpellList p{grid-column:1/-1;font-size:13px;margin:0;line-height:1.4}
 .pfMagic h4{font-size:13px;margin:14px 0 0;color:var(--gold)}
 .pfMagic p,.pfMagicTurn,.pfCastRow{font-size:14px}

@@ -1,12 +1,12 @@
 import * as dictionary from './pf2-dictionary.js'
 import {classes, backgrounds, equipment} from './catalog.js'
-import {readEncounter,nextCombatant,advanceBastion} from './dnd-table.js'
+import {readEncounter,nextCombatant,advanceBastion,pfEnemy} from './dnd-table.js'
 import {jobFor} from './dnd-career.js'
 import {damageAfter,damageTypes,durations,tickEffects} from './dnd-effects.js'
 import {changeMagicItem,createHero, calculate, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, shopPrice, d20Test, damageRoll, coinLabels, coinValue, proficiencyOptions, skillLabel, setHitPoints, changeHitPoints} from './rules.js'
 import * as view from './views.js'
 import {importFile, readNative, toLss} from './lss.js'
-import {isPF,createPF,calculatePF,editPF,normalizePF,takeAction,castPF,undoAction,nextTurn,healthPF,recoverPF,recoveryDC,degrees} from './pf2.js'
+import {isPF,createPF,calculatePF,editPF,packPF,normalizePF,takeAction,castPF,undoAction,nextTurn,healthPF,recoverPF,recoveryDC,degrees} from './pf2.js'
 import {selectSpell,magicDay,refocus} from './pf2-magic.js'
 import {spellPicker,filterSpells} from './pf2-magic-views.js'
 import * as pfView from './pf2-views.js'
@@ -158,7 +158,7 @@ async function dictionaryDialog(){
   try{loaded=await dictionary.active()}catch{}
   show('Личный словарь PF2R',`<p>Встроенные карточки хранят игровые параметры и памятки. Подключите свой файл PF2R, чтобы читать доступные развёрнутые описания прямо в карточках без сети.</p>
     <p>Скачайте <a href="${dictionary.download}" target="_blank" rel="noopener noreferrer">PF2R 2.2.3 с GitLab</a> и выберите ZIP без распаковки. Файл останется на этом устройстве. В JSON героев он не попадёт.</p>
-    <p>Перевод подготовили Doctor и участники PF2R. Описания доступны для части карточек. Словарь подключается отдельно в каждом браузере и приложении.</p>
+    <p>Перевод подготовили Doctor и участники PF2R. Доступно описаний · ${[...pfGuide.book.values()].filter(e=>e.hasText).length.toLocaleString('ru')}. Словарь подключается отдельно в каждом браузере и приложении.</p>
     <p role="status" id="dictStatus">${loaded?'Подключён PF2R 2.2.3':'Словарь не подключён'}</p>
     <div class="row wrapRow">${button('pfChooseDictionary','Выбрать ZIP','upload','primary')}${loaded?button('pfDropDictionary','Отключить и удалить','','plain'):''}</div>`)
 }
@@ -421,16 +421,24 @@ function show(title,body){
   if(!modal.open) modal.showModal()
   else modal.querySelector('[data-action=close]').focus({preventScroll:true})
 }
-let encounter=readEncounter(null,dndGuide.book)
-try{encounter=readEncounter(JSON.parse(localStorage.getItem(prefix+'encounter')),dndGuide.book)}catch{}
+let encounter,sceneBook,sceneKey
+function selectScene(pf){
+  const book=pf?pfGuide.book:dndGuide.book
+  if(sceneBook===book)return
+  sceneBook=book
+  sceneKey=prefix+(pf?'pfEncounter':'encounter')
+  let data
+  try{data=JSON.parse(localStorage.getItem(sceneKey))}catch{}
+  encounter=readEncounter(data,book)
+}
 function saveEncounter(){
-  try{localStorage.setItem(prefix+'encounter',JSON.stringify(encounter))}catch{toast('Не удалось сохранить сцену на устройстве')}
+  try{localStorage.setItem(sceneKey,JSON.stringify(encounter))}catch{toast('Не удалось сохранить сцену на устройстве')}
 }
 function showScene(){
   if(reader.open)reader.close()
   const scroll=modal.querySelector('.modalBody')?.scrollTop||0
   saveEncounter()
-  show('Боевая сцена',view.encounterView(encounter))
+  show('Боевая сцена'+(sceneBook===pfGuide.book?' · PF2e':''),view.encounterView(encounter,sceneBook===pfGuide.book?sceneBook:null))
   modal.querySelector('.modalBody').scrollTop=scroll
 }
 function showBastion(){
@@ -634,6 +642,13 @@ document.addEventListener('click',e=>{
       }
       return render()
     }
+    case 'pfShop':return openGuide(pfGuide,10)
+    case 'pfPack':case 'pfUnpack':{
+      if(!isPF(h))return
+      if(!packPF(h,v,action==='pfPack'?1:-1)){toast('Достигнут предел рюкзака');return}
+      if(reader.open)target.textContent='В рюкзаке · '+h.bag[v]
+      return render()
+    }
     case 'pfPin':{
       if(!h||isPF(h)!==v.startsWith('pf/')||!entryFor(v))return
       if(h.refs.includes(v))h.refs=h.refs.filter(k=>k!==v)
@@ -701,6 +716,12 @@ document.addEventListener('click',e=>{
       return show(t.key+' · '+sign(t.bonus),'<p>'+pfView.result(die,t.bonus,h.dc)+'</p>'+
         (h.manual?'<p>Ваш к20 · '+die+'</p>':button('pfCheck','Бросить ещё','dices','primary wide',i)))
     }
+    case 'pfChooseAdvance':return show('Развитие героя',pfView.advancePicker(h,d,v))
+    case 'pfAdvance':{
+      const [slot,key]=v.split('.')
+      modal.close()
+      return update('picks.'+slot,key)
+    }
     case 'pfPickSpell':{
       const body=spellPicker(h,v)
       if(body)show('Выберите заклинание',body)
@@ -760,17 +781,20 @@ document.addEventListener('click',e=>{
       target.closest('li').querySelector('output').textContent=v+' → '+total+' · броски '+values.join(', ')
       return
     }
-    case 'encounter':return showScene()
+    case 'pfEncounter':case 'encounter':selectScene(action==='pfEncounter');return showScene()
     case 'pickEnemy':
       modal.close()
-      return guide.open?section(11,true):openGuide(dndGuide,11)
+      if(sceneBook===pfGuide.book)return guide.open&&ref.catalog===pfGuide?section(19,true):openGuide(pfGuide,19)
+      return guide.open&&ref.catalog===dndGuide?section(11,true):openGuide(dndGuide,11)
     case 'enemy':{
-      const enemy=dndGuide.book.get(v)
-      if(!enemy?.cr)return
+      const enemy=entryFor(v)
+      if(!enemy?.cr&&!pfEnemy(enemy))return
+      selectScene(!!enemy.pf)
+      const hp=enemy.pf?Number(enemy.fields.ПЗ):enemy.hp
       if(encounter.rows.length>=60){target.textContent='Уже 60 участников';return}
       const count=encounter.rows.filter(r=>r.key===v).length
-      const init=dice(20)+(parseInt(enemy.fields.Инициатива)||0)
-      encounter.rows.push({name:enemy.name+(count?' '+(count+1):''),key:v,hp:enemy.hp,max:enemy.hp,init})
+      const init=dice(20)+(parseInt(enemy.pf?enemy.fields.Внимание:enemy.fields.Инициатива)||0)
+      encounter.rows.push({name:enemy.name+(count?' '+(count+1):''),key:v,hp,max:hp,init})
       encounter.round=encounter.turn=0
       return showScene()
     }
@@ -789,8 +813,8 @@ document.addEventListener('click',e=>{
       if(encounter.turn>=encounter.rows.length)encounter.turn=0
       if(!encounter.rows.length)encounter.round=0
       return showScene()
-    case 'endEncounter':return show('Очистить сцену?',button('resetEncounter','Очистить список','','primary')+button('encounter','Отмена'))
-    case 'resetEncounter':encounter=readEncounter({level:encounter.level,players:encounter.players},dndGuide.book);return showScene()
+    case 'endEncounter':return show('Очистить сцену?',button('resetEncounter','Очистить список','','primary')+button(sceneBook===pfGuide.book?'pfEncounter':'encounter','Отмена'))
+    case 'resetEncounter':encounter=readEncounter({level:encounter.level,players:encounter.players},sceneBook);return showScene()
     case 'bastion':return showBastion()
     case 'order':h.bastion.orders[i]=!h.bastion.orders[i];save();return showBastion()
     case 'week':advanceBastion(h,dice(100));save();return showBastion()
@@ -983,6 +1007,7 @@ document.addEventListener('input',e=>{
   if(search==='pfOrigins')pfView.filterOrigins($('editor'))
   if(search==='pfFeats')pfView.filterFeats($('editor'))
   if(search==='pfSkills')pfView.filterSkills(e.target,d)
+  if(search==='pfAdvance')pfView.filterAdvances(e.target)
   if(search==='pfSpells')filterSpells(e.target)
   if(search==='ref')updateGuide()
   if(search==='query'){ui.query=e.target.value;showResults()}

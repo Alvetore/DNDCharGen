@@ -4,7 +4,9 @@ import {pfGuide,add,key} from './pf2-base.js'
 import {classes} from './pf2-data.js'
 import {spells} from './pf2-spells.js'
 
+import {translated} from './pf2-aliases.js'
 const {book,sections}=pfGuide
+for(const id of translated)if(book.has(key(id)))book.get(key(id)).hasText=true
 // Preserve author-written articles and their bookmark IDs when a pack also lists them.
 addChapters(add)
 const attach=(entry,pack,en,source,jobs)=>{
@@ -22,7 +24,7 @@ for(const [id,meta] of Object.entries(aliases))attach(book.get(key(id)),...meta)
 for(const [type,id,name,en,pack,source,group,level,detail,brief,fields,links,extra,text] of atlas){
   const existing=book.get(key(id))
   if(existing){
-    // Class tables come from the progression of the class, including levels above the builder cap.
+    // Class tables are shared with the builder.
     existing.fields={...fields,...existing.fields}
     existing.full=existing.full.split('\nУр.\t')[0]+'\n'+text
     existing.related=[...new Set([...existing.related,...links.map(key)])]
@@ -41,14 +43,14 @@ const backLinks=(parent,child)=>{
 }
 for(const e of choices){
   byType[e.type].push(e)
-  if([4,5,6,7,8,9,10,11].includes(e.type))e.access=e.indexCard||e.fields['В Кузнице']==='Только справочник'?'Дополнения':'Базовый набор'
+  if([4,5,6,7,8,9,10,11].includes(e.type))e.access=e.indexCard?'Дополнения':'Базовый набор'
   if([1,8,9,11].includes(e.type)){
     const owner=spells[e.key.slice(3)]?.owner
     const jobs=e.job||e.fields['Класс']||(owner?[classes[owner].name]:null)
     e.job=Array.isArray(jobs)?jobs:jobs?jobs.split(' / '):['Без класса']
   }
   e.scope=e.type>=18?'Ведущему':'Игрокам'
-  if(e.type===7)e.availability=e.fields['В Кузнице']
+  if(e.type===7)e.availability=e.fields['В Кузнице']='Создание 1–20 ур.'
   if([8,9,10,12,16,19,20,21].includes(e.type)&&e.level==null)e.level=e.indexCard?'Особые':e.type===9?1:0
   if(e.type===8)e.audience??=['Без привязки к народу']
   if(e.type===15)e.domain??=['Без домена']

@@ -1,0 +1,112 @@
+// Join the pinned compendium to legacy builder IDs without changing the guide's base set.
+import * as base from './pf2-data.js'
+import {folkFeats as original} from './pf2-folk.js'
+import {spells as classic} from './pf2-spells.js'
+import * as tables from './pf2-tables.js'
+
+export const peoples={},folkFeats={...original},versatileHeritages={...base.versatileHeritages}
+const portraitSource={azarketi:'merfolk',anadi:'surki',android:'automaton',bugbear:'hobgoblin',vanara:'tanuki',vishkanya:'nagaji',
+  goloma:'yaksha',ghoran:'leshy',gremlin:'goblin',fleshwarp:'yaoguai',kashrishi:'sarangay',conrasu:'leshy',nymph:'elf',
+  strix:'tengu',faun:'centaur',fetchling:'wayang',shisk:'human',shoony:'kholo'}
+for(const [id,p] of Object.entries(tables.peoples)){
+  const old=base.peoples[id]
+  peoples[id]={...p,art:old?.art??base.peoples[portraitSource[id]].art,...old,heritages:{...old?.heritages},feats:{...old?.feats}}
+}
+for(const [id,[name,en,parent,trained,rarity]] of Object.entries(tables.heritages)){
+  const dest=parent?peoples[parent].heritages:versatileHeritages
+  dest[id]??={name,en,trained,brief:(rarity==='common'?'':'Согласуйте доступ с ведущим. ')+'Особенности и дополнительные выборы — в статье.'}
+}
+export const backgrounds={...base.backgrounds}
+const talents=new Map(Object.values(base.talents).map(t=>[t.key,t.id]))
+for(const [id,o] of Object.entries(tables.origins)){
+  const feats=o.grants.map(([key])=>talents.get(key)).filter(Boolean)
+  const extra=o.grants.filter(([k])=>!talents.has(k)).map(([k,name])=>[name,'От происхождения',k])
+  backgrounds[id]={...o,feats,extra,text:[...o.trained,...o.lore,...o.grants.map(g=>g[1])].join(' · ')||'Особые условия смотрите в статье происхождения.'}
+}
+
+export const inventory=tables.inventory
+export const abilities=tables.abilities
+export const classes={},traditions=['Арканная','Божественная','Оккультная','Природная']
+const casting={wizard:0,magus:0,cleric:1,oracle:1,animist:1,bard:2,necromancer:2,psychic:2,druid:3,witch:0,sorcerer:0,summoner:0}
+export const flexible=['witch','sorcerer','summoner']
+const classArt={barbarian:0,champion:8,investigator:9,monk:7,oracle:5,sorcerer:11,swashbuckler:9,ranger:10,witch:6,
+  animist:4,inventor:12,kineticist:7,magus:8,commander:8,necromancer:6,summoner:11,runesmith:12,gunslinger:10,thaumaturge:6,
+  exemplar:8,psychic:11,alchemist:12}
+export const saves=['fortitude','reflex','will']
+for(const [id,j] of Object.entries(tables.jobs)){
+  const old=base.classes[id]
+  classes[id]={art:old?.art??classArt[id]??2,traits:[],...old,...j,
+    keys:old?.keys||j.keys,feats:{...old?.feats},attack:j.base.simple,perception:j.base.perception,saves:saves.map(k=>j.base[k]),
+    magic:traditions[casting[id]],daily:['cleric','druid','animist','necromancer'].includes(id),
+    paths:Object.entries(tables.paths).filter(([tag])=>tag.startsWith(id+'-')||id==='animist'&&tag==='animistic-practice')}
+}
+export const byKind={}
+for(const [key,[name,level,kind,tags,req,rare,trained]] of Object.entries(abilities)){
+  ;(byKind[kind]??=[]).push(key)
+  if(level>2||!Array.isArray(tags))continue
+  if(kind==='Класс')for(const tag of tags){
+    const c=classes[tag]
+    if(c&&!c.feats[key])c.feats[key]=[name,rare?'Согласуйте доступ с ведущим.':'Условия и применение — в статье.',level===1?undefined:level]
+  }
+  if(kind==='Народ'&&level===1)for(const tag of tags){
+    const target=peoples[tag]||versatileHeritages[tag]
+    if(!target)continue
+    target.feats??={}
+    if(!folkFeats[key])folkFeats[key]={name,level,trained,brief:rare?'Согласуйте доступ с ведущим.':'Подробности в статье.',req:req.length?'Уточните требования в статье.':''}
+    target.feats[key]??=folkFeats[key]
+  }
+}
+for(const [id,p] of Object.entries(peoples)){
+  if(!Object.keys(p.feats).length){
+    const key=p.ref
+    p.feats[key]=folkFeats[key]={name:'Особая черта · '+p.name,brief:'Запишите выбор ведущего в заметках.'}
+  }
+}
+export function classInfo(h){
+  const c=classes[h.profession]
+  const paths=c.paths.map(([tag,options])=>options.find(v=>v[0]===h.paths?.[tag])||options[0])
+  const primary=paths[0]?.[2],defaultPath=!paths.length||paths[0]===c.paths[0][1][0]
+  const features=c.gains.filter(([level,,,,condition])=>level<=h.level&&(!condition||condition===primary||condition==='standard'&&primary!=='Battle Creed'))
+  const ranks={...c.base}
+  let specialization=0
+  for(const [,,,changes,,bonus] of features){
+    for(const [key,rank] of Object.entries(changes))ranks[key]=Math.max(ranks[key]||0,rank)
+    specialization=Math.max(specialization,bonus)
+  }
+  if(primary==='Warpriest'&&h.level>=13)ranks.light=ranks.medium=2
+  if(h.profession==='fighter'&&h.level>=17)ranks.heavy=3
+  if(h.profession==='monk'){
+    if(h.level>=7)ranks[h.perfection]=3
+    if(h.level>=11)ranks[h.secondPath]=3
+    if(h.level>=15)ranks[h.lastPath]=4
+  }
+  let keys=c.keys
+  if(h.profession==='rogue'&&!defaultPath)keys=[1,...({Ruffian:[0],Scoundrel:[5],Mastermind:[3],Avenger:[0],'Eldritch Trickster':[3,4,5]}[primary]||[])]
+  if(h.profession==='psychic')keys=paths[1][6]
+  const trained=[...c.skills,...paths.flatMap(x=>x[3])]
+  if(h.profession==='fighter')trained.push(h.baseSkill)
+  if(h.profession==='cleric')trained.push('Медицина')
+  const grants=paths.flatMap(x=>x[4])
+  const fixedFeat=defaultPath?c.fixedFeat:''
+  const path=paths.map(x=>x[1]).join(' · ')||c.path||''
+  const traits=defaultPath?c.traits:[]
+  const fixedTradition=traditions[['arcane','divine','occult','primal'].indexOf(paths[0]?.[5])]
+  const magic=fixedTradition||(flexible.includes(h.profession)?h.tradition:c.magic)
+  return {...c,magic,fixedTradition,primary,chosen:paths,path,traits,grants,fixedFeat,keys,skills:trained,ranks,features,specialization}
+}
+
+export const kit={},armor={none:{...base.armor.none,category:'unarmored'}}
+for(const [ref,w] of Object.entries(tables.weapons)){
+  const key=ref.replace(/^gear\//,'')
+  kit[key]={...w,...base.kit[key],finesse:w.traits.includes('finesse'),agile:w.traits.includes('agile')}
+}
+for(const [ref,a] of Object.entries(tables.armor)){
+  const key=ref.replace(/^gear\//,'')
+  armor[key]={...a,...base.armor[key],medium:a.category==='medium'}
+}
+export const spells={...classic}
+for(const [id,[name,rank,trad,time,focus,attack,save,basic,dice,interval,heighten,rare,jobs]] of Object.entries(tables.magic)){
+  const tradition=trad.map(k=>traditions[['arcane','divine','occult','primal'].indexOf(k)])
+  spells[id]={name,rank,tradition,time,owner:focus?'focus':null,attack,basic,dice,interval,heighten,rare,jobs,
+    save:({reflex:'Рефлекс',will:'Воля',fortitude:'Стойкость'})[save],brief:'',...classic[id]}
+}

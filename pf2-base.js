@@ -175,7 +175,7 @@ for(const [id,[name,en,attr,hp,brief,description,links,group]] of Object.entries
   const related=links.split(' ')
   if(c?.magic)related.push(...c.traits.map(t=>t[2]),...Object.keys(c.feats))
   add(7,'class/'+id,name,en,attr+' · '+hp+' ПЗ/ур.',brief,'На первом уровне\n'+description+table,[...new Set(related)],
-    {'Ключевая':attr,'ПЗ за уровень':hp+' + ТЕЛ','В Кузнице':c?'Создание 1–2 ур.':'Только справочник'},
+    {'Ключевая':attr,'ПЗ за уровень':hp+' + ТЕЛ','В Кузнице':'Создание 1–20 ур.'},
     {group,classArt:({fighter:2,rogue:9,bard:1,cleric:5,druid:4,ranger:10,wizard:3})[id]})
 }
 

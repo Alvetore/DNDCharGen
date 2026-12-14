@@ -1,4 +1,5 @@
-import {skills,backgrounds,talents,terrain} from './pf2-data.js'
+import {backgrounds} from './pf2-play.js'
+import {skills,talents,terrain} from './pf2-data.js'
 
 const byName=new Map(Object.values(talents).map(t=>[t.name,t]))
 const skillFeats=[...byName.values()].filter(t=>!t.general&&t.level<=2).sort((a,b)=>a.name.localeCompare(b.name,'ru'))
@@ -26,11 +27,11 @@ export function originInfo(h){
   const trained=[...b.trained,...(h.originSkill?[h.originSkill]:[])]
   const ids=b.id===432?[b.feats[b.choice.indexOf(h.originSkill)]]:b.feats
   const lines=ids.map(id=>{
-    if(id===5121)return talentLine(assurance(b.id===451?loreKey(lore):trained[0]))
+    if(id===5121)return talentLine(assurance(b.id===451||!trained.length?loreKey(lore||'На выбор'):trained[0]))
     const focus=id===5216?h.craft:id===5223?'Подземелья':id===5114?lore:''
     return talentLine(talents[id].name,focus)
   })
-  return {...b,trained,lore,lines,craft}
+  return {...b,trained,lore,lines:[...lines,...(b.extra||[])],craft}
 }
 
 export function generalOptions(h,mods,heritage){
@@ -124,8 +125,8 @@ export function skillProgress(h,locked,b,heritage,mods,normalize=false){
   const experts=[...trained]
   const selected=choose(h.expert,experts)
   if(normalize)h.expert=selected
-  const expert=rogue&&h.level===2?selected:''
-  slot('secondSkill','secondFocus',h.level,expert,h.level===2)
+  const expert=(rogue||h.profession==='investigator')&&h.level>=2?selected:''
+  slot('secondSkill','secondFocus',2,expert,h.level>=2)
   const has=id=>taken.has(talents[id].name)
   const budget=15+2*Number(b.feats.includes(5123)||rogue&&h.skillFeat===talents[5123].name)
   const languages=2*lines.filter(line=>line[2]===talents[5181].key).length
