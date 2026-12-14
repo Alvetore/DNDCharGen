@@ -3,6 +3,7 @@ import * as base from './pf2-data.js'
 import {firstEvolutions} from './pf2-bonds.js'
 import {folkFeats as original} from './pf2-folk.js'
 import {spells as classic} from './pf2-spells.js'
+import {rankEffects} from './pf2-magic-data.js'
 import * as tables from './pf2-tables.js'
 
 export const peoples={},folkFeats={...original},versatileHeritages={...base.versatileHeritages}
@@ -133,6 +134,8 @@ kit.fist={name:'Кулак',ref:'attack',die:4,price:0,bulk:0,group:'brawling',c
 export const spells={...classic}
 for(const [id,[name,rank,trad,time,focus,attack,save,basic,dice,interval,heighten,rare,jobs]] of Object.entries(tables.magic)){
   const tradition=trad.map(k=>traditions[['arcane','divine','occult','primal'].indexOf(k)])
-  spells[id]={name,rank,tradition,time,owner:focus?'focus':null,attack,basic,dice,interval,heighten,rare,jobs,
+  // The text of the rule takes precedence when a pack's dice interval differs.
+  const step=rankEffects[id]?.find(([n])=>n<0)?.[0]
+  spells[id]={name,rank,tradition,time:time==='Reaction'?'Реакция':time,owner:focus?'focus':null,attack,basic,dice,interval:step?-step:interval,heighten,rare,jobs,
     save:({reflex:'Рефлекс',will:'Воля',fortitude:'Стойкость'})[save],brief:'',...classic[id]}
 }

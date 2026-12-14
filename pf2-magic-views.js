@@ -1,14 +1,91 @@
 import {spellDice} from './pf2.js'
-import {psiReaction,psiCost,curseLimit,spellBonus} from './pf2-spellcasting.js'
+import {psiReaction,psiCost,curseLimit,spellBonus,spellRank,isTouch} from './pf2-spellcasting.js'
+import {rankEffects} from './pf2-magic-data.js'
+import {rankNames} from './pf2-advance.js'
+import {levelDC} from './pf2-tactics.js'
 import {spells} from './pf2-play.js'
 import {pfGuide} from './pf2-base.js'
-import {canSpellstrike,canCast,castingTime,spellChoices,variableActions} from './pf2-magic.js'
+import {canSpellstrike,canCast,castingTime,spellChoices,variableActions,schoolSlot} from './pf2-magic.js'
 import {button,ib,link,esc,info,select} from './views.js'
 import {sign} from './rules.js'
 
-function details(s){
-  const check=s.attack?'Атака':s.save?s.save+(s.basic?' · баз.':''):''
-  return [s.range,s.area,check,s.duration].filter(Boolean).join(' · ')
+function details(k){
+  const s=spells[k],f=pfGuide.book.get('pf/'+k)?.fields||{}
+  return [s.range||f['Дальность'],s.area||f['Область'],s.attack&&'Атака',s.save&&s.save+(s.basic?' · баз.':''),s.duration||f['Длительность']].filter(Boolean).join(' · ')
+}
+function diceLabel(dice,add=0){
+  const sums=new Map()
+  for(const formula of dice){
+    const [count,sides,bonus=0]=formula.split(/[d+]/).map(Number)
+    sums.set(sides,(sums.get(sides)||0)+count)
+    add+=bonus
+  }
+  return [...sums].map(([sides,count])=>count+'к'+sides).join('+')+(add?sign(add):'')
+}
+function baseFormula(key,rank){
+  const s=spells[key]
+  if(key==='shield')return 'Твёрдость '+5*Math.ceil(rank/2)
+  if(key==='heal'||key==='harm')return '◆ / ◆◆◆ '+rank+'к8 · ◆◆ лечение '+rank+'к8+'+rank*8
+  if(key==='barrage')return Math.ceil(rank/2)+' × (1к4+1) за действие'
+  if(key==='spell1979')return '◆ '+rank+'к4 · ◆◆ / ◆◆◆ '+2*rank+'к4'
+  if(isTouch(key))return 'Лечение '+6*rank+' ПЗ · урон '+rank+'к6'
+  if(key==='spell1565')return 'Дальняя атака '+(rank+1)+'к4 · вблизи '+(rank+1)+'к6'
+  if(s?.dice&&s.interval&&s.heighten)return diceLabel(spellDice(null,{key,rank},{}))
+  return ''
+}
+export function rankPreview(e,rank){
+  const key=e.key.slice(3),base=e.rank||1
+  if(!Number.isInteger(rank)||rank<base||rank>10)return ''
+  const f=e.fields,changes=rankEffects[key]||[]
+  const parts=[]
+  if(e.type===13){
+    const dc=levelDC[rank*2]
+    const custom=k=>/СЛ |по условиям/.test(f[k])
+    const primary=custom('Основная проверка')?'':' · СЛ '+(dc+5)
+    const helpers=e.en==='Resurrect'?[2,2,4,4,8,16][rank-5]:f['Помощники']
+    const secondary=f['Доп. проверки']
+    const checks=secondary&&!custom('Доп. проверки')?' · СЛ '+dc:''
+    parts.push(`<strong>Основная${primary}</strong>${esc(f['Основная проверка'])}
+      <strong>${helpers===0?'Без помощников':'Помощники'+(helpers?' × '+helpers:' · по условиям обряда')+checks}</strong>${esc(secondary)}
+      <small>${primary||checks?'Ориентир для '+rank*2+'-го уровня задачи. ':''}Итоговую СЛ определяет ведущий.</small>`)
+  }else{
+    const formula=baseFormula(key,rank)
+    if(formula)parts.push('<strong>Без бонусов героя · '+esc(formula)+'</strong>')
+  }
+  const nextChange=changes.find(([n])=>n>rank)
+  const current=changes.filter(([n])=>n>0&&n<=rank).at(-1)
+  for(const [n,text] of changes){
+    if(n>rank&&nextChange?.[0]!==n)continue
+    const steps=n<0?Math.floor((rank-base)/-n):0
+    const next=n<0?base+(steps+1)*-n:n
+    const active=n<0?steps>0:n===current?.[0]
+    const badge=n<0?'+'+(-n)+(steps?' × '+steps:''):n+' ранг'
+    parts.push(`<div class="pfRankChange${active?' active':''}"><b>${badge}</b><span>${esc(text)}${n<0&&next<=10?' <small>Следующее усиление · '+next+' ранг</small>':''}</span></div>`)
+  }
+  return parts.join('')
+}
+export function magicPanel(e,level,d,selected){
+  const key=e.key.slice(3),base=e.rank||1,ritual=e.type===13
+  const rows=d?.magic?.rows.filter(r=>r.key===key)||[]
+  const ranks=[...new Set(rows.map(r=>r.rank))]
+  const auto=!ritual&&(!e.rank||spells[key]?.owner)&&level?Math.ceil(level/2):base
+  const rank=Number.isInteger(selected)&&selected>=base&&selected<=10?selected:Math.max(base,ranks[0]||auto)
+  const tags=[]
+  if(ritual){
+    const primary=e.fields['Основная проверка']
+    if(level)tags.push('Герой '+level+' ур. · обычно до '+Math.ceil(level/2)+' ранга')
+    for(const c of d?.checks||[])if(primary.toLowerCase().includes(c.key.toLowerCase()))tags.push(c.key+' '+sign(c.bonus)+' · '+(c.rank?rankNames[c.rank]:'без обучения'))
+  }else if(rows.length){
+    tags.push('На листе · '+ranks.join(', ')+' ранг',spells[key].attack&&'Атака '+sign(d.magic.attack),spells[key].save&&'СЛ '+d.magic.dc)
+  }
+  const preview=rankPreview(e,rank)
+  const summary=tags.length?'<div class="skillSummary">'+esc(tags.filter(Boolean).join(' · '))+'</div>':''
+  if(!preview)return summary
+  return summary+`<div class="pfRankPanel">
+    <div class="between"><b>${ritual?'Проверки ритуала':'Усиление'}</b>
+    ${base===10?'10 ранг':`<select aria-label="Просмотр ранга" id="pfRankPreview">${Array.from({length:11-base},(_,i)=>`<option value="${i+base}" ${rank===i+base?'selected':''}>${i+base} ранг</option>`).join('')}</select>`}</div>
+    <div id="pfRankResult" aria-live="polite">${preview}</div>
+    <small>Просмотр не меняет лист. Ниже указаны базовые параметры.</small></div>`
 }
 const name=k=>link('pf/'+k)
 const summary=(h,d)=>`<div class="tags pfPool">
@@ -26,9 +103,9 @@ function spellOptions(h,d){
   const {options,labels,lesson,psi,granted}=extra
   const locked=h.log.length||m.focusUsed
   const list=(key,label,value,items,numeric=false)=>locked?info(label,items.find(([k])=>k===value)?.[1]||''):select(key,label,value,items,numeric)
-  const fixed=granted.map(({key,rank})=>`<span>${rank||'Заговор'} · ${name(key)}</span>`)
+  const fixed=granted.map(({key,rank})=>`<span>${rank||'Заговор'} · ${link('pf/'+key,undefined,rank||spellRank(h))}</span>`)
   return `${options.length?list('special',h.profession==='champion'?'Заклинание преданности':'Начальный сглаз',m.special,options.map(k=>[k,spells[k].name])):''}
-    ${labels.length>1?list('variant',lesson?'Первый урок':'Вариант наследия',m.variant,labels.map((v,i)=>[i,v]),true):''}
+    ${labels.length>1?list('variant',lesson?'Первый урок':m.school?'Ветвь школы':'Вариант наследия',m.variant,labels.map((v,i)=>[i,v]),true):''}
     ${locked&&(options.length||labels.length>1)?'<p class="muted">Заменить выбор можно при пустом журнале и полном запасе фокуса.</p>':''}
     ${psi.length?'<h3>Пси-заговоры</h3><div class="row wrapRow pfLinks">'+psi.map(name).join('')+'</div>':''}
     ${fixed.length?'<h3>От специализации</h3><div class="row wrapRow pfLinks">'+fixed.join('')+'</div>':''}
@@ -36,6 +113,11 @@ function spellOptions(h,d){
     ${Object.keys(choices).length?`<h3>Коронные заклинания</h3>
       <p class="muted">По одному на ранг. Ранг ячейки можно менять прямо на листе.</p>
       <div class="pfSpellGrid">${Object.entries(choices).map(([rank,keys])=>select('signature.'+rank,rank+' ранг',m.signature[rank]||'',[['','Выберите'],...keys.map(k=>[k,spells[k].name])])).join('')}</div>`:''}`
+}
+function previewRank(h,field,i,key){
+  if(field==='prepared')return h.magic.ranks[i]
+  if(field==='book')return h.profession==='wizard'?spells[key].rank:h.magic.bookRanks[i]
+  return spellRank(h)
 }
 export function spellEditor(h,d){
   const m=h.magic,w=d.magic.wizard
@@ -46,14 +128,16 @@ export function spellEditor(h,d){
     <div class="pfSpellGrid">${m[field].map((k,i)=>{
       const spent=field==='prepared'&&m.spent[i]
       const spell=spells[spent||k],lesson=field==='book'&&k===d.magic.extra.lesson
+      const school=schoolSlot(m,field,i),rank=previewRank(h,field,i,spent||k)
       return `<div class="pfSpellChoice">
         <button data-action="pfPickSpell" data-value="${field}.${i}" ${spent||lesson?'disabled':''}>
-          <small>${field==='book'?m.bookRanks[i]+' ранг':field==='prepared'?m.ranks[i]+' ранг':i+1} · ${spent?'Потрачено':lesson?'Первый урок':castingTime(spell)}</small><b>${spell.name}</b>
-        </button>${ib('read','book-open','Описание · '+spell.name,'pf/'+(spent||k))}</div>`
+          <small>${school?'<b>Школа</b> · ':''}${field==='book'||field==='prepared'?rank+' ранг':i+1} · ${spent?'Потрачено':lesson?'Первый урок':castingTime(spell)}</small><b>${esc(spell.name)}</b>
+        </button>${ib('read','book-open','Описание · '+spell.name,'pf/'+(spent||k),'data-magic-rank="'+rank+'"')}</div>`
     }).join('')}</div>`
   return `<div class="between"><h2>${h.profession==='witch'?'Заклинания фамильяра':w?'Книга заклинаний':d.c.daily?'Ежедневная подготовка':'Репертуар'}</h2>${link('pf/magic','Правила')}</div>
     ${summary(h,d)}
-    <p>${d.c.magic} магия · ${d.c.path||d.c.name}. Особые ячейки и уникальные эффекты отслеживайте в заметках. Для замены нажмите на название, для чтения — на книгу.</p>
+    <p>${d.c.magic} магия · ${d.c.path||d.c.name}. Для замены нажмите на название, для чтения — на книгу.</p>
+    ${m.school?'<p class="muted">Школа даёт дополнительный заговор и ячейки с 1-го по 9-й ранг. Для ячейки «Школа» подготовьте заклинание программы из книги. Можно усилить заклинание младшего ранга.</p>':''}
     ${spellOptions(h,d)}
     ${m.archive.length?'<p class="muted">Из прежнего выбора после обновления. При необходимости верните заклинания через замену в списке.</p><div class="row wrapRow pfLinks">'+m.archive.map(name).join('')+'</div>':''}
     ${d.c.daily?`${grid('known','Подготовленные заговоры')}${grid('prepared','Подготовленные ячейки')}
@@ -61,7 +145,7 @@ export function spellEditor(h,d){
       ${h.profession==='cleric'?'<p>Источник даёт отдельные применения «Исцеления». От Саренрэй доступно «Огненное дыхание».</p>':''}`:
       w?`${grid('cantrips','Подготовленные заговоры')}
       ${grid('prepared','Подготовленные ячейки')}
-      <p class="muted">Одно заклинание можно подготовить несколько раз. Замена в свободной ячейке в течение дня занимает 10 минут.</p>
+      <p class="muted">Одно заклинание можно подготовить несколько раз.${d.c.chosen.some(x=>x[2]==='Spell Substitution')?' Замена в свободной ячейке в течение дня занимает 10 минут.':' Меняйте подготовку в начале дня.'}</p>
       <h3>Содержимое книги</h3><p class="muted">Замена записи меняет и её подготовленные копии. Потраченные ячейки восстановятся при ежедневной подготовке.</p>
       ${grid('known','Заговоры в книге')}${grid('book','Заклинания в книге')}`:
       `${grid('known','Заговоры')}${grid('book','Заклинания')}
@@ -71,13 +155,25 @@ export function spellEditor(h,d){
 }
 export function spellPicker(h,value){
   const [field,n]=value.split('.')
-  const keys=spellChoices(h,field,Number(n))
+  const i=Number(n),keys=spellChoices(h,field,i)
   if(!keys.length)return ''
+  const m=h.magic,school=schoolSlot(m,field,i)
+  const limit=field==='book'?m.bookRanks[i]:field==='prepared'?m.ranks[i]:0
+  const title=!limit?'Заговоры':field==='prepared'?'Подготовка · '+limit+' ранг':h.profession==='wizard'?'В книгу · до '+limit+' ранга':'Изучение · '+limit+' ранг'
+  const ranks=[...new Set(keys.map(k=>spells[k].rank))].sort((a,b)=>a-b)
   return `<input type="search" class="pfSpellSearch" data-search="pfSpells" placeholder="Название, эффект, дальность…" aria-label="Поиск заклинания">
+    <div class="pfSpellFilters">
+      ${ranks.length>1?`<select aria-label="Базовый ранг" data-spell-filter="rank"><option value="">Все ранги</option>${ranks.map(r=>`<option value="${r}">${r} ранг</option>`).join('')}</select>`:''}
+      <select aria-label="Тип проверки" data-spell-filter="check"><option value="">Все проверки</option>${['Атака','Рефлекс','Стойкость','Воля','Другое'].map(t=>`<option>${t}</option>`).join('')}</select>
+      ${keys.some(k=>spells[k].rare)?'<label><input type="checkbox" data-spell-filter="common"> Только обычные</label>':''}
+    </div>
+    <small>${title}${school?' · Только программа школы':''}</small>
     <small role="status" id="pfSpellCount">Вариантов · ${keys.length}</small>
     <div class="pfSpellList">${keys.map(k=>{
       const s=spells[k],chosen=h.magic[field][n]===k
-      return `<div data-spell="${k}"><div>${name(k)}<small>${[h.magic.archive.includes(k)&&'Прежний выбор',(s.rank||0)+' ранг',castingTime(s),details(s),s.rare&&'Согласуйте доступ'].filter(Boolean).join(' · ')}</small></div>
+      const rank=previewRank(h,field,i,k)
+      const label=s.rank?s.rank<rank?s.rank+' → '+rank+' ранг':s.rank+' ранг':'Заговор'
+      return `<div data-spell="${k}"><div>${link('pf/'+k,undefined,rank)}<small>${esc([h.magic.archive.includes(k)&&'Прежний выбор',label,castingTime(s),details(k),s.rare&&'Согласуйте доступ'].filter(Boolean).join(' · '))}</small></div>
         ${button('pfLearn',chosen?'Выбрано':'Выбрать','','small',value+'.'+k,chosen?'disabled':'')}
         <p>${esc(s.brief||pfGuide.book.get('pf/'+k)?.brief||'')}</p></div>`
     }).join('')}</div>`
@@ -85,13 +181,18 @@ export function spellPicker(h,value){
 export function filterSpells(input){
   const fold=s=>s.toLowerCase().replaceAll('ё','е')
   const terms=fold(input.value).trim().split(/\s+/)
+  const root=input.parentElement,filter=key=>root.querySelector('[data-spell-filter="'+key+'"]')
+  const rank=filter('rank')?.value,check=filter('check').value,common=filter('common')?.checked
   let count=0
-  for(const row of input.parentElement.querySelectorAll('[data-spell]')){
-    const s=spells[row.dataset.spell],text=fold([s.name,s.en,pfGuide.book.get('pf/'+row.dataset.spell)?.en,details(s),s.brief,s.full].join(' '))
-    row.hidden=!terms.every(t=>text.includes(t))
+  for(const row of root.querySelectorAll('[data-spell]')){
+    const key=row.dataset.spell,s=spells[key],e=pfGuide.book.get('pf/'+key)
+    const text=fold([s.name,e?.en,e?.brief,s.full,...Object.values(e?.fields||{})].join(' '))
+    const matches=!check||(check==='Атака'?s.attack:check==='Другое'?!s.attack&&!s.save:s.save===check)
+    row.hidden=!matches||!!common&&!!s.rare||!!rank&&s.rank!==Number(rank)||!terms.every(t=>text.includes(t))
     if(!row.hidden)count++
   }
-  input.parentElement.querySelector('#pfSpellCount').textContent=count?'Найдено · '+count:'Ничего не найдено'
+  root.querySelector('#pfSpellCount').textContent=count?'Найдено · '+count:'Ничего не найдено'
+  root.querySelector('.pfSpellList').scrollTop=0
 }
 const groups={apparition:'Магия явлений',grave:'Могильные заговоры',psi:'Пси-заговоры',link:'Связь с эйдолоном',hex:'Заговоры-сглазы',font:'Божественный источник',cantrip:'Заговоры',prepared:'Подготовлено',slot:'Репертуар',bond:'Повторить через связь',composition:'Заговоры-композиции',focus:'Фокусировка'}
 function freeSpell(h,d,r,i){
@@ -102,14 +203,7 @@ function freeSpell(h,d,r,i){
   for(const cost of choices){
     const dice=spellDice(d,r,{cost})
     if(!dice?.length)continue
-    const sums=new Map()
-    let add=spellBonus(h,r)+(r.key==='spell1906'?d.mods[h.key]:0)
-    for(const formula of dice){
-      const [count,sides,bonus=0]=formula.split(/[d+]/).map(Number)
-      sums.set(sides,(sums.get(sides)||0)+count)
-      add+=bonus
-    }
-    const label=[...sums].map(([sides,count])=>count+'к'+sides).join('+')+(add?sign(add):'')
+    const label=diceLabel(dice,spellBonus(h,r)+(r.key==='spell1906'?d.mods[h.key]:0))
     controls+=button('pfFree',(choices.length>1?'◆'.repeat(cost)+' ':'')+label,'dices','small','spell:'+i+':'+cost)
   }
   if(r.source==='prepared'){
@@ -153,10 +247,10 @@ export function magicSheet(h,d,paper,{last,assist,counters}={}){
     if(assist&&canSpellstrike(h,d,r,2))buttons+=action(2,'◆◆ Зачарованный удар','strike')
     if(assist&&!r.exhausted&&r.key==='spell1565')buttons+=action(1,'Вблизи','melee')
     if(assist&&r.source==='composition'&&d.c.primary==='Maestro')buttons+=action(1,'Продлить','linger')
-    const meta=[r.levels&&'Коронное',r.rank+' ранг',details(s),free&&time,
+    const meta=[r.source==='prepared'&&schoolSlot(h.magic,'prepared',r.slot)&&'Школа',r.levels&&'Коронное',r.rank+' ранг',details(r.key),free&&time,
       free&&r.source==='prepared'&&r.exhausted&&'Потрачено',
       !free&&r.key==='shield'&&h.magic.shieldCooldown&&'Недоступно ещё '+h.magic.shieldCooldown+' раунд.'].filter(Boolean)
-    return title+`<div class="pfCastRow"><div>${name(r.key)}<small>${meta.join(' · ')}</small>${rankPicker}</div>
+    return title+`<div class="pfCastRow"><div>${link('pf/'+r.key,undefined,r.rank)}<small>${esc(meta.join(' · '))}</small>${rankPicker}</div>
       <div class="pfCastBtns">${buttons}</div></div>`
   }).join('')
   const controls=`<div class="between pfMagicTurn"><span>Ход ${h.turn} · ${d.left} из 3</span>

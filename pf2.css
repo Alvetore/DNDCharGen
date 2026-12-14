@@ -232,6 +232,20 @@
 .pfSpellChoice small,.pfSpellList small,.pfCastRow small{display:block;font-size:12px;font-weight:500;line-height:1.35;color:var(--muted)}
 .pfSpellChoice .square{color:var(--gold);width:36px}
 .pfSpellSearch{width:100%;margin-bottom:6px}
+.pfSpellFilters{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.pfSpellFilters select,.pfRankPanel select{width:auto;min-width:0;min-height:34px;padding-block:4px;font-size:13px}
+.pfSpellFilters label{display:flex;align-items:center;gap:6px;font-size:13px;margin:0}
+.pfSpellFilters input{width:16px;height:16px;min-height:0;margin:0}
+#pfSpellCount{margin-left:6px;color:var(--gold)}
+.pfSpellChoice small b{color:var(--gold)}
+.pfRankPanel{font-size:14px;line-height:1.4;background:#e6b4610a;border:1px solid #e6b46144;border-radius:10px;padding:8px 11px;margin:8px 0;overflow-wrap:anywhere}
+.pfRankPanel .between{gap:5px;flex-wrap:wrap}
+.pfRankPanel strong,.pfRankPanel small{display:block;margin:4px 0}
+.pfRankPanel small{color:var(--muted);font-size:12px}
+.pfRankPanel .between b,.pfRankChange.active b{color:var(--gold)}
+.pfRankChange{display:grid;grid-template-columns:55px 1fr;gap:8px;padding:5px 0;border-top:1px solid var(--line);margin-top:5px;color:var(--muted)}
+.pfRankChange.active{color:var(--text)}
+.pfRankChange b{font-size:13px}
 .pfSpellList{margin-top:5px;max-height:53dvh;overflow-y:auto;scrollbar-color:#746247 #141923}
 .pfJobs{max-height:min(350px,43vh);overflow-y:auto;scrollbar-color:#746247 #141923;padding:2px}
 .pfJobs button{overflow-wrap:anywhere}

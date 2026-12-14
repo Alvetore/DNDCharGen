@@ -10,6 +10,7 @@ import {backgroundFeats,abilities, short, skills, skillStat, skillLabel, sign, a
 import {proficiencyText} from './lss.js'
 import {peoples,classes as pfClasses,inventory as pfInventory} from './pf2-play.js'
 import {isPF} from './pf2.js'
+import {magicPanel} from './pf2-magic-views.js'
 
 export const steps=['Вид','Класс','Предыстория','Характеристики','Владения','Заклинания','Снаряжение','Личность','Лист персонажа']
 const icons=['scan-face','swords','scroll-text','chart-no-axes-column','award','sparkles','backpack','feather','file-text']
@@ -26,7 +27,7 @@ const fact=(ico,value)=>`<span class="fact">${icon(ico,16)}${esc(value)}</span>`
 export const info=(label,value)=>`<div class="info"><strong>${esc(label)}</strong> ${esc(value)}</div>`
 const warn=msg=>`<p class="warning">${icon('circle-alert')}${esc(msg)}</p>`
 const details=(title,body,open=false)=>`<details ${open?'open':''}><summary>${esc(title)}${icon('chevron-down')}</summary>${body}</details>`
-export const link=(key,label=entryFor(key)?.name)=>`<button type="button" class="plain readLink" data-action="read" data-value="${esc(key)}" aria-haspopup="dialog" aria-label="Открыть описание — ${esc(entryFor(key).name)}">${esc(label)} ${icon('book-open',14)}</button>`
+export const link=(key,label=entryFor(key)?.name,rank)=>`<button type="button" class="plain readLink" data-action="read" data-value="${esc(key)}" ${Number.isInteger(rank)?'data-magic-rank="'+rank+'" ':''}aria-haspopup="dialog" aria-label="Открыть описание — ${esc(entryFor(key).name)}">${esc(label)} ${icon('book-open',14)}</button>`
 const itemKeys=new Map(equipment.map(e=>[e.name.toLowerCase(),'equipment/'+e.id]))
 const equipmentLink=name=>{
   const key=itemKeys.get(name.toLowerCase())
@@ -910,9 +911,10 @@ function skillPanel(e,d){
       <span>${esc(a.time)}</span>${icon('chevron-right',14)}</button>`
   }).join('')}</div>`
 }
-export function article(key,back=false,saved=false,level,pinned,carried=false,d){
+export function article(key,back=false,saved=false,level,pinned,carried=false,d,rank){
   const e=entryFor(key)
-  const fields=Object.entries(e.fields)
+  const skip=e.pf&&e.type===13?['Основная проверка','Доп. проверки','Помощники']:[]
+  const fields=Object.entries(e.fields).filter(([k])=>!skip.includes(k))
   if(e.local&&e.background)fields.push(['Навыки',e.background.skills.map(skillLabel).join(', ')])
   const source=e.pf?e.source:e.source&&('https://next.dnd.su/'+e.source+(/^(spells|feats|equipment|backgrounds|items|bestiary)\//.test(e.source)?'/':''))
   const lines=e.full.split('\n')
@@ -939,13 +941,13 @@ export function article(key,back=false,saved=false,level,pinned,carried=false,d)
         ${!e.pf&&e.cr?'<div class="pfReaderTools row">'+button('enemy','В бой','swords','small',key)+button('encounter','Сцена','','small')+button('toActions','Действия','chevron-down','small')+'</div>':''}
         ${key==='gm/encounter'?button('encounter','Составить сцену','swords','small'):''}
         ${key==='bastion/'&&pinned!==undefined?button('bastion','Мой бастион','home','small'):''}
-        <p class="brief">${inlineRule(e.brief)}</p>${skillPanel(e,d)}
+        <p class="brief">${inlineRule(e.brief)}</p>${skillPanel(e,d)}${e.pf&&[11,13].includes(e.type)?magicPanel(e,level,d,rank):''}
         ${e.pack?'<div id="pfLocal" aria-live="polite"></div>':''}
         ${fields.length?`<dl>${fields.map(([name,value])=>feat&&name==='Черта'?
           `<div><dt>${featLabel(value)}</dt><dd>${featLink(value)}</dd></div>`:
           `<div><dt>${esc(name)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`:''}
         ${sidebar?'':related}
-        ${text?`<details class="expanded" open><summary><span>${!e.pf&&e.cr?'Характеристики и действия':e.shortText?'Подробнее':e.pf&&e.type===8&&e.group==='Народ'?'Подробности и источник':'Полное описание'}</span>${icon('chevron-down')}</summary>
+        ${text?`<details class="expanded" open><summary><span>${!e.pf&&e.cr?'Характеристики и действия':e.shortText?'Подробнее':e.pf&&e.type===8&&e.group==='Народ'||e.indexCard&&[11,13].includes(e.type)?'Подробности и источник':'Полное описание'}</span>${icon('chevron-down')}</summary>
           ${paragraphs(text,level,!e.pf&&e.cr)}
           ${e.spell?info('Классы',e.spell.classes.join(', ')):''}
         </details>`:''}

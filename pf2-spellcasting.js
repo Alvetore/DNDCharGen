@@ -1,10 +1,13 @@
 // Class-specific spells that do not come from the standard tradition list.
 import {classInfo,spells,traditions} from './pf2-play.js'
 import {pathMagic,healing} from './pf2-tables.js'
+import {curricula} from './pf2-magic-data.js'
 
 export const hands='db/zNN9212H2FGfM7VS',voidTouch='db/jFmWSIpJGGebim6y',spiritShield='db/ZL97DcoJ8us6EwAF'
 const choices={champion:[hands,voidTouch,spiritShield],witch:['db/aq1yonHeYpbaj3XI','db/rMOI8JFJ0nT2mrCF']}
+const branches=['Cascade Bearers','Emerald Boughs','Rain-Scribes','Tempest-Sun Mages','Uzunjati']
 const influences={
+  'School of Rooted Wisdom':['Несущие каскад','Изумрудные ветви','Писцы дождя','Маги бури-солнца','Узунджати'],
   'Bloodline: Elemental':['Воздух','Земля','Огонь','Металл','Вода','Дерево'],
   'Bloodline: Genie':['Джанни','Джаатум','Ифрит','Файдаан','Джабали']
 }
@@ -28,7 +31,8 @@ export function classSpells(h,c=classInfo(h)){
     const rank=job==='psychic'?i+1:job==='sorcerer'&&!path.variants?i:spells[key].rank
     return {key,rank}
   }).filter(x=>x.rank<=spellRank(h))
-  return {options,special,variant,labels,lesson,psi,granted}
+  const curriculum=job==='wizard'?[...curricula[primary]||[],...primary==='School of Rooted Wisdom'?curricula[branches[variant]]:[]]:[]
+  return {options,special,variant,labels,lesson,psi,granted,curriculum}
 }
 export const curseLimit=h=>2+Number(h.level>=11)+Number(h.level>=17)
 export function spellBonus(h,row){

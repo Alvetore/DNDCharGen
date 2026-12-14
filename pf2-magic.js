@@ -12,12 +12,12 @@ const defaults={
 }
 export const castingFeats=h=>[h.classFeat,h.bonusClass,h.level>=2&&!h.picks.classFeat2?h.secondFeat:'',...Object.entries(h.picks).filter(([id])=>id.startsWith('classFeat')).map(([,k])=>k)]
 const spellLists=new Map()
-function lists(h){
-  const c=classInfo(h),key=h.profession+c.magic
+function lists(h,extra=classSpells(h)){
+  const c=classInfo(h),key=h.profession+c.magic+extra.curriculum.join(',')
   if(!spellLists.has(key)){
     const ranks=Array.from({length:11},()=>[])
     for(const [id,s] of Object.entries(spells)){
-      if(s.owner||!s.tradition.includes(c.magic)&&!(h.profession==='cleric'&&id==='spell1457'))continue
+      if(s.owner||!s.tradition.includes(c.magic)&&!(h.profession==='cleric'&&id==='spell1457')&&!extra.curriculum.includes(id))continue
       ranks[s.rank].push(id)
     }
     for(const r of ranks)r.sort((a,b)=>Number(!!spells[a].rare)-Number(!!spells[b].rare)||spells[a].name.localeCompare(spells[b].name,'ru'))
@@ -29,6 +29,21 @@ const count=(n,max)=>Number.isInteger(n)?Math.min(max,Math.max(0,n)):0
 function fill(values,available,n){
   const valid=Array.isArray(values)?values.slice(0,60).filter(k=>available.includes(k)):[]
   return [...new Set([...valid,...available])].slice(0,n)
+}
+// Keep the school selections at the end of each rank. On upgrade, move a
+// matching choice there before adding defaults or displacing an older pick.
+function withSchool(values,available,n,school,required=1){
+  if(!school.length)return fill(values,available,n)
+  const old=Array.isArray(values)?values.slice(0,60):[]
+  const picks=fill(old.filter(k=>school.includes(k)).slice(-required),school,required)
+  return [...fill(old,available.filter(k=>!picks.includes(k)),n),...picks]
+}
+export function schoolSlot(m,field,i){
+  if(!m.school)return false
+  if(field==='known'||field==='cantrips')return i===m[field].length-1
+  const ranks=field==='prepared'?m.ranks:m.bookRanks
+  const r=ranks[i]
+  return r<10&&i>=ranks.lastIndexOf(r)-Number(field==='book'&&r===1)
 }
 function specialSpells(h,extra=classSpells(h)){
   const {primary:path,chosen}=classInfo(h)
@@ -52,19 +67,20 @@ const fromBook=h=>['wizard','magus','witch'].includes(h.profession)
 const maxRank=h=>Math.min(['magus','summoner'].includes(h.profession)?9:10,spellRank(h))
 
 // Values stay in rank order, including spent copies. Bounded casters lose their lowest slots.
-export function spellRanks(h){
+export function spellRanks(h,extra=classSpells(h)){
   const ranks=[],bookRanks=[],job=h.profession,top=maxRank(h)
   const bounded=job==='magus'||job==='summoner'
   if(job==='champion')return {ranks,bookRanks}
   for(let rank=1;rank<=top;rank++){
     const age=h.level-2*rank+1
     let size=2+Number(age>0)
-    if(job==='sorcerer'||job==='oracle'||job==='wizard'&&classInfo(h).primary!=='School of Unified Magical Theory')size++
+    if(job==='sorcerer'||job==='oracle'||extra.curriculum.length)size++
     if(job==='psychic'||job==='animist'||job==='necromancer')size--
     if(rank===10)size=job==='animist'||classInfo(h).primary==='Battle Creed'?0:1
     if(bounded)size=rank<top-1?0:rank===top&&age===0?1:2
     ranks.push(...Array(size).fill(rank))
     let known=fromBook(h)?(rank===1?6:2)+2*Number(age>0):size
+    if(extra.curriculum.length&&rank<10)known++
     if(rank===10&&!fromBook(h))known=2
     if(job==='sorcerer'&&rank<10)known--
     if(job==='summoner'&&h.level>=5)known=rank===top?size:rank===top-1?3+Number(h.level===2*top-1):0
@@ -75,7 +91,7 @@ export function spellRanks(h){
 function poolFor(h,rank,book){
   return fromBook(h)?book.filter(k=>spells[k].rank<=rank):lists(h).slice(1,rank+1).flat()
 }
-const chooseAtRank=(h,rank)=>fromBook(h)?lists(h)[rank]:lists(h).slice(1,rank+1).flat()
+const chooseAtRank=(h,rank)=>fromBook(h)&&h.profession!=='wizard'?lists(h)[rank]:lists(h).slice(1,rank+1).flat()
 function repertoire(h,m,extra){
   return [...m.book.map((key,i)=>({key,rank:m.bookRanks[i]})),...extra.granted.filter(x=>x.rank)]
 }
@@ -90,28 +106,32 @@ export function normalizeMagic(h){
   const wizard=fromBook(h),daily=classes[job].daily,m=h.magic||{}
   const extra=classSpells(h),{special,variant,lesson,psi,granted}=extra
   const cantripCount=({psychic:3,sorcerer:4,champion:0,animist:2}[job]??5)+(castingFeats(h).includes('expanded')?2:0)+Number(job!=='champion'&&familiarHas(h,classInfo(h),'cantrip'))
-  const byRank=lists(h),preset=defaults[job]||[[],[]]
+  const byRank=lists(h,extra),preset=defaults[job]||[[],[]]
+  const school=extra.curriculum.length>0
+  const curriculum=r=>extra.curriculum.filter(k=>spells[k].rank===r)
   const fixed=new Set([...psi,...granted.map(x=>x.key),lesson])
-  const known=fill(m.known??preset[0],byRank[0].filter(k=>!fixed.has(k)),wizard?10:cantripCount)
-  const cantrips=wizard?fill(m.cantrips,known,cantripCount):known
-  const {ranks,bookRanks}=spellRanks(h)
+  const known=withSchool(m.known??preset[0],byRank[0].filter(k=>!fixed.has(k)),wizard?10:cantripCount,curriculum(0))
+  const cantrips=wizard?withSchool(m.cantrips,known,cantripCount,known.filter(k=>extra.curriculum.includes(k))):known
+  const {ranks,bookRanks}=spellRanks(h,extra)
   const book=[]
   for(const r of new Set(bookRanks)){
-    const candidates=chooseAtRank(h,r).filter(k=>!fixed.has(k))
+    const candidates=chooseAtRank(h,r).filter(k=>wizard?!book.includes(k)&&k!==lesson:!granted.some(x=>x.rank===r&&x.key===k))
     const previous=Array.isArray(m.book)?m.book.slice(0,60).filter((k,i)=>typeof k==='string'&&(Array.isArray(m.bookRanks)?m.bookRanks[i]===r:spells[k]?.rank===r)):r===1?preset[1]:[]
     if(r===1&&lesson)book.push(lesson)
-    const free=bookRanks.filter(x=>x===r).length-Number(r===1&&!!lesson)
-    const ordered=wizard?candidates:[...byRank[r].filter(k=>!fixed.has(k)),...candidates.filter(k=>spells[k].rank<r)]
-    book.push(...fill(previous,ordered,free))
+    const required=school&&r<10?(r===1?2:1):0
+    const free=bookRanks.filter(x=>x===r).length-Number(r===1&&!!lesson)-required
+    const ordered=[...candidates.filter(k=>spells[k].rank===r),...candidates.filter(k=>spells[k].rank<r)]
+    book.push(...withSchool(previous,ordered,free,curriculum(r),required))
   }
   const prepared=[],spent=[]
   for(const [i,r] of ranks.entries()){
     const oldIndex=Array.isArray(m.ranks)?m.ranks.slice(0,50).indexOf(r)+i-ranks.indexOf(r):i
     const source=Array.isArray(m.ranks)&&m.ranks[oldIndex]!==r?-1:oldIndex
     if(wizard||daily){
-      const pool=poolFor(h,r,book)
+      const restricted=school&&r<10&&i===ranks.lastIndexOf(r)
+      const pool=poolFor(h,r,book).filter(k=>!restricted||extra.curriculum.includes(k))
       const k=m.prepared?.[source],n=i-ranks.indexOf(r)
-      const choices=wizard?book.filter(k=>spells[k].rank===r):byRank[r]
+      const choices=wizard?pool.filter(k=>spells[k].rank===r):byRank[r]
       prepared.push(pool.includes(k)?k:r===1&&daily&&preset[1][n]?preset[1][n]:choices[n%choices.length]||pool[0])
     }
     const used=m.spent?.[source]
@@ -133,12 +153,14 @@ export function normalizeMagic(h){
   // Before 2.11, automatic grants instead occupied freely chosen slots.
   // Retain displaced spell IDs so an offline upgrade cannot lose the player's choices.
   const legacy=m.signature===undefined?[m.known,m.book].filter(Array.isArray).flatMap(x=>x.slice(0,60)):[]
-  const archive=[...new Set((Array.isArray(m.archive)?m.archive.slice(0,60):legacy)
-    .filter(k=>typeof k==='string'&&Object.hasOwn(spells,k)&&spells[k].rank<=maxRank(h)&&byRank[spells[k].rank].includes(k)&&!fixed.has(k)&&!known.includes(k)&&!book.includes(k)))]
+  const previousSchool=school||m.school===true?[m.known,m.book].filter(Array.isArray).flatMap(x=>x.slice(0,60)):[]
+  const archive=[...new Set([...(Array.isArray(m.archive)?m.archive.slice(0,60):legacy),...previousSchool]
+    .filter(k=>typeof k==='string'&&Object.hasOwn(spells,k)&&spells[k].rank<=maxRank(h)&&byRank[spells[k].rank].includes(k)&&!fixed.has(k)&&!known.includes(k)&&!book.includes(k)))].slice(0,60)
   const focusMax=maxFocus(h,extra)
   h.magic={archive,known,book,cantrips,prepared,spent,ranks,bookRanks,signature,heighten,special,variant,focusUsed:count(m.focusUsed,focusMax),
     fontUsed:job==='cleric'?count(m.fontUsed,fontMax(h)):0,
     bondUsed:job==='wizard'&&m.bondUsed===true,anthem:job==='bard'?count(m.anthem,3):0,shieldCooldown:count(m.shieldCooldown,100)}
+  if(school)h.magic.school=true
   if(job==='animist'){
     const {ranks,pool}=spiritMagic(h)
     const spiritSpent=ranks.map((rank,i)=>{
@@ -170,13 +192,14 @@ export function editMagic(h,field,id,value){
 export function spellChoices(h,field,index){
   const m=h.magic
   if(!m||!['known','book','cantrips','prepared'].includes(field)||!Number.isInteger(index)||!m[field][index])return []
-  if(field==='prepared')return m.spent[index]?[]:poolFor(h,m.ranks[index],m.book)
+  const extra=classSpells(h),restricted=schoolSlot(m,field,index)
+  if(field==='prepared')return m.spent[index]?[]:poolFor(h,m.ranks[index],m.book).filter(k=>!restricted||extra.curriculum.includes(k))
   if(field==='cantrips'&&!fromBook(h))return []
-  const extra=classSpells(h)
   if(field==='book'&&extra.lesson===m.book[index])return []
   const options=field==='cantrips'?m.known:field==='book'?chooseAtRank(h,m.bookRanks[index]):lists(h)[0]
-  return options.filter(k=>k===m[field][index]||!extra.psi.includes(k)&&!extra.granted.some(x=>x.key===k)&&
-    !m[field].some((v,i)=>v===k&&(field!=='book'||m.bookRanks[i]===m.bookRanks[index])))
+  return options.filter(k=>k===m[field][index]||(!restricted||extra.curriculum.includes(k)&&(field!=='book'||spells[k].rank===m.bookRanks[index]))&&
+    !extra.psi.includes(k)&&!extra.granted.some(x=>x.key===k&&x.rank===(field==='book'?m.bookRanks[index]:0))&&
+    !m[field].some((v,i)=>v===k&&(field!=='book'||fromBook(h)||m.bookRanks[i]===m.bookRanks[index])))
 }
 export function selectSpell(h,field,index,key){
   if(!spellChoices(h,field,index).includes(key))return false

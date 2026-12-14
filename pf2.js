@@ -751,7 +751,7 @@ export function spellDice(d,row,item){
   if(key==='harm'||key==='heal')dice=[key==='heal'&&d.classFeats.includes('hands')?'1d10':'1d8']
   if(key==='spell1906')dice=['1d'+d.w.die]
   if(item.melee)dice=['2d6']
-  if(key==='spell1979'&&item.cost===1)dice=['1d4']
+  if(key==='spell1979'&&item.cost===1)return [row.rank+'d4']
   if(key==='barrage')dice=Array(item.cost*Math.ceil(row.rank/2)).fill('1d4+1')
   else if(key==='heal'||key==='harm')dice=Array(row.rank).fill(dice[0])
   else if(item.melee)dice=[(row.rank+1)+'d6']

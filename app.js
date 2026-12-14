@@ -15,7 +15,7 @@ import {sheetHero,sheetRoll,adjustSheet} from './pf2-sheet.js'
 import {isPF,createPF,calculatePF,editPF,packPF,beginDay,endEncounter,takeBreak,heroRecovery,normalizePF,takePartnerAction,takeAction,castPF,undoAction,nextTurn,healthPF,recoverPF,recoveryDC,degrees} from './pf2.js'
 import {invest} from './pf2-wear.js'
 import {selectSpell,refocus} from './pf2-magic.js'
-import {spellPicker,filterSpells} from './pf2-magic-views.js'
+import {spellPicker,filterSpells,rankPreview} from './pf2-magic-views.js'
 import * as pfView from './pf2-views.js'
 import {cropPortrait} from './portrait.js'
 import {pfGuide} from './pf2-base.js'
@@ -117,18 +117,18 @@ reader.addEventListener('close',()=>{
   }
 })
 const readerPanes=()=>[...reader.querySelectorAll('.readerPages,.readerBody,.related,.tableScroll')]
-function readArticle(key,previous){
+function readArticle(key,previous,rank){
   const shelf=shelves.get(guideFor(key))
   shelf.recent=[key,...shelf.recent.filter(k=>k!==key)].slice(0,3)
   try{localStorage.setItem(prefix+shelf.scope+'recent',JSON.stringify(shelf.recent))}catch{}
   if(reader.open&&!previous){
     const scroll=readerPanes().map(el=>[el.scrollLeft,el.scrollTop])
-    trail.push({key:reader.dataset.key,scroll,expanded:reader.querySelector('details')?.open,child:key})
+    trail.push({key:reader.dataset.key,scroll,expanded:reader.querySelector('details')?.open,child:key,rank:Number($('pfRankPreview')?.value)})
   }
   reader.dataset.key=key
   const sameSystem=h&&isPF(h)===key.startsWith('pf/')
-  const level=isPF(h)?(key==='pf/class/'+h.profession?h.level:undefined):d?.jobs?.find(j=>key==='class/'+j.id)?.levels
-  reader.innerHTML=view.article(key,trail.length>0,shelf.saved.has(key),level,sameSystem?h.refs.includes(key):undefined,h?.magicItems?.some(m=>m.key===key),sameSystem?d:undefined)
+  const level=isPF(h)?(key==='pf/class/'+h.profession||[11,13].includes(entryFor(key)?.type)?h.level:undefined):d?.jobs?.find(j=>key==='class/'+j.id)?.levels
+  reader.innerHTML=view.article(key,trail.length>0,shelf.saved.has(key),level,sameSystem?h.refs.includes(key):undefined,h?.magicItems?.some(m=>m.key===key),sameSystem?d:undefined,previous?.rank??rank)
   dictionary.localDescription(entryFor(key),$('pfLocal'))
   if(!reader.open)reader.showModal()
   if(previous?.expanded===false)reader.querySelector('details').open=false
@@ -710,7 +710,7 @@ document.addEventListener('click',e=>{
       if(select&&[...select.options].some(o=>o.value===job))select.value=job
       return updateGuide()
     }
-    case 'read':return readArticle(v)
+    case 'read':return readArticle(v,null,Number(target.dataset.magicRank))
     case 'readStart':
       reader.querySelector('.readerPages').scrollTop=0
       return $('articleName').focus({preventScroll:true})
@@ -1134,6 +1134,11 @@ document.addEventListener('input',e=>{
 })
 document.addEventListener('change',e=>{
   const el=e.target
+  if(el.id==='pfRankPreview'){
+    $('pfRankResult').innerHTML=rankPreview(entryFor(reader.dataset.key),Number(el.value))
+    return
+  }
+  if(el.hasAttribute('data-spell-filter'))return filterSpells(modal.querySelector('[data-search="pfSpells"]'))
   if(el.dataset.actor!==undefined){
     const row=encounter.rows[Number(el.dataset.actor)],k=el.dataset.stat
     if(!row||!['hp','init'].includes(k))return
