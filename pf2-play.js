@@ -62,6 +62,20 @@ for(const [id,p] of Object.entries(peoples)){
     p.feats[key]=folkFeats[key]={name:'Особая черта · '+p.name,brief:'Запишите выбор ведущего в заметках.'}
   }
 }
+const levelOneImpulses=Object.keys(classes.kineticist.feats).filter(k=>abilities[k]?.[1]===1&&abilities[k][3].includes('impulse'))
+const gateTag=gate=>gate.split(' ')[0].toLowerCase()
+function gateImpulses(h,primary){
+  const second=h.battle?.gate||primary
+  const chosen=[],options=[]
+  const existing=[h.classFeat,h.bonusClass,h.secondFeat,...Object.values(h.picks||{})]
+  for(const gate of [primary,second]){
+    const list=levelOneImpulses.filter(k=>abilities[k][3].includes(gateTag(gate))&&!chosen.includes(k))
+    const current=h.battle?.impulses?.[chosen.length]
+    chosen.push(list.includes(current)?current:list.find(k=>!existing.includes(k))||list[0])
+    options.push(list)
+  }
+  return {chosen,options,elements:[primary,second].map(gateTag)}
+}
 export function classInfo(h){
   const c=classes[h.profession]
   const paths=c.paths.map(([tag,options])=>options.find(v=>v[0]===h.paths?.[tag])||options[0])
@@ -83,16 +97,20 @@ export function classInfo(h){
   let keys=c.keys
   if(h.profession==='rogue'&&!defaultPath)keys=[1,...({Ruffian:[0],Scoundrel:[5],Mastermind:[3],Avenger:[0],'Eldritch Trickster':[3,4,5]}[primary]||[])]
   if(h.profession==='psychic')keys=paths[1][6]
-  const trained=[...c.skills,...paths.flatMap(x=>x[3])]
+  // A kineticist's skill junction is optional when expanding a gate.
+  const grantsFrom=h.profession==='kineticist'?[]:paths
+  const trained=[...c.skills,...grantsFrom.flatMap(x=>x[3])]
   if(h.profession==='fighter')trained.push(h.baseSkill)
   if(h.profession==='cleric')trained.push('Медицина')
-  const grants=paths.flatMap(x=>x[4])
+  const grants=grantsFrom.flatMap(x=>x[4])
+  const impulses=h.profession==='kineticist'?gateImpulses(h,primary):null
+  if(impulses)for(const id of impulses.chosen)grants.push([id,abilities[id][0]])
   const fixedFeat=defaultPath?c.fixedFeat:''
   const path=paths.map(x=>x[1]).join(' · ')||c.path||''
   const traits=defaultPath?c.traits:[]
   const fixedTradition=traditions[['arcane','divine','occult','primal'].indexOf(paths[0]?.[5])]
   const magic=fixedTradition||(flexible.includes(h.profession)?h.tradition:c.magic)
-  return {...c,magic,fixedTradition,primary,chosen:paths,path,traits,grants,fixedFeat,keys,skills:trained,ranks,features,specialization}
+  return {...c,magic,fixedTradition,primary,chosen:paths,path,traits,grants,impulses,fixedFeat,keys,skills:trained,ranks,features,specialization}
 }
 
 export const kit={},armor={none:{...base.armor.none,category:'unarmored'}}

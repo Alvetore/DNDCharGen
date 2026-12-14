@@ -6,8 +6,10 @@ import {damageAfter,damageTypes,durations,tickEffects} from './dnd-effects.js'
 import {changeMagicItem,createHero, calculate, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, shopPrice, d20Test, damageRoll, coinLabels, coinValue, proficiencyOptions, skillLabel, setHitPoints, changeHitPoints} from './rules.js'
 import * as view from './views.js'
 import {importFile, readNative, toLss} from './lss.js'
+import {kinds,configurePartner,changePartnerHealth,partnerInfo} from './pf2-companions.js'
+import {partnerChecks,partnerForm,partnerInputs,filterFamiliar} from './pf2-companion-views.js'
 import {changePlan} from './pf2-combat.js'
-import {isPF,createPF,calculatePF,editPF,packPF,beginDay,endEncounter,takeBreak,heroRecovery,normalizePF,takeAction,castPF,undoAction,nextTurn,healthPF,recoverPF,recoveryDC,degrees} from './pf2.js'
+import {isPF,createPF,calculatePF,editPF,packPF,beginDay,endEncounter,takeBreak,heroRecovery,normalizePF,takePartnerAction,takeAction,castPF,undoAction,nextTurn,healthPF,recoverPF,recoveryDC,degrees} from './pf2.js'
 import {invest} from './pf2-wear.js'
 import {selectSpell,refocus} from './pf2-magic.js'
 import {spellPicker,filterSpells} from './pf2-magic-views.js'
@@ -579,6 +581,7 @@ function applyHealth(delta,critical=false,type=''){
 function pfHealthChange(action,i){
   const {damage,temp,dying,wounded,dead,reaction,shieldHP}=h
   const battle={...h.battle},heroPoints=h.heroPoints
+  const manifested=h.partners.eidolon?.manifested
   const cooldown=h.magic?.shieldCooldown
   let message
   if(action==='pfRecovery'){
@@ -590,9 +593,13 @@ function pfHealthChange(action,i){
     const quick=action==='pfHP'
     const amount=$('hpAmount')
     if(!quick&&(!amount.value||!amount.checkValidity())){amount.focus();amount.reportValidity();return}
-    const delta=quick?i:Number(amount.value)*(action==='pfDamage'?-1:1)
-    const block=!quick&&($('pfWard')?.checked?'magic':$('pfBlock')?.checked)
-    if(!healthPF(h,delta,!quick&&$('pfCritical').checked,block))return
+    const intercept=action==='pfIntercept'
+    const delta=quick?i:Number(amount.value)*(action==='pfDamage'||intercept?-1:1)
+    const block=!quick&&!intercept&&($('pfWard')?.checked?'magic':$('pfBlock')?.checked)
+    if(!healthPF(h,delta,!quick&&$('pfCritical').checked,block,!quick&&$('pfPhysical')?.checked,intercept)){
+      if(block)toast('Блок недоступен. Если сопротивление поглощает весь урон, реакция не нужна.')
+      return
+    }
     message=['ПЗ '+sign(damage-h.damage),temp!==h.temp&&'временные '+sign(h.temp-temp),shieldHP!==h.shieldHP&&'щит '+sign(h.shieldHP-shieldHP)].filter(Boolean).join(' · ')
   }
   render()
@@ -600,6 +607,7 @@ function pfHealthChange(action,i){
   result.innerHTML='<span>'+esc(message)+'</span><button type="button" class="plain">Отменить</button>'
   result.querySelector('button').onclick=()=>{
     Object.assign(h,{damage,temp,dying,wounded,dead,reaction,shieldHP,battle,heroPoints})
+    if(h.partners.eidolon)h.partners.eidolon.manifested=manifested
     if(h.magic)h.magic.shieldCooldown=cooldown
     render()
   }
@@ -718,12 +726,30 @@ document.addEventListener('click',e=>{
     case 'pfClass':return update('profession',v)
     case 'pfBackground':return update('background',v)
     case 'pfFist':return update('kit','fist')
+    case 'pfPartnerEdit':return show(kinds[v],partnerForm(h,d,v))
+    case 'pfPartnerCheck':{
+      const [kind,index]=v.split(':')
+      const [name,bonus]=partnerChecks(partnerInfo(h,d,kind))[index]
+      return show(name+' · '+sign(bonus),'<p>'+pfView.result(h.manual||dice(20),bonus,h.dc)+'</p>')
+    }
+    case 'pfPartnerAct':{
+      const [kind,mode]=v.split(':')
+      if(takePartnerAction(h,kind,mode,dice))render()
+      return
+    }
+    case 'pfPartnerDamage':case 'pfPartnerHeal':{
+      const input=target.closest('.pfHealth').querySelector('input')
+      if(!input.value||!input.checkValidity()){input.focus();input.reportValidity();return}
+      if(changePartnerHealth(h,d,v,Number(input.value)*(action==='pfPartnerDamage'?-1:1)))render()
+      return
+    }
     case 'pfMode':{
       const b=h.battle
       if(v==='panache'&&h.profession==='swashbuckler')b.panache=b.panache?0:2
       else if(v==='instinct'&&h.profession==='barbarian'&&!b.rage)b.instinct=!b.instinct
       else if(v==='other'&&b.prey)b.other=!b.other
       else if(h.profession==='investigator')changePlan(h,d.combat.plan,v)
+      else editPF(h,'tactic.'+v)
       return render()
     }
     case 'pfPrep':
@@ -800,7 +826,7 @@ document.addEventListener('click',e=>{
     case 'pfNext':nextTurn(h);return render()
     case 'pfReaction':h.reaction=!h.reaction;return render()
     case 'pfState':return show('Состояния и опыт',pfView.stateForm(h,d))
-    case 'pfHP':case 'pfDamage':case 'pfHeal':case 'pfRecovery':return pfHealthChange(action,i)
+    case 'pfIntercept':case 'pfHP':case 'pfDamage':case 'pfHeal':case 'pfRecovery':return pfHealthChange(action,i)
     case 'random':use(null,isPF(h)?{...createPF(true),name:randomName()}:createHero(true));toast('Новый герой добавлен в библиотеку');return
     case 'library':return show('Мои герои',view.library([...heroes].reverse(),current,!!android,v))
     case 'load':return use(v,null,8)
@@ -1058,6 +1084,7 @@ document.addEventListener('input',e=>{
   if(search==='pfFeats')pfView.filterFeats($('editor'))
   if(search==='pfSkills')pfView.filterSkills(e.target,d)
   if(search==='pfAdvance')pfView.filterAdvances(e.target)
+  if(search==='pfFamiliar')filterFamiliar(e.target)
   if(search==='pfSpells')filterSpells(e.target)
   if(search==='ref')updateGuide()
   if(search==='query'){ui.query=e.target.value;showResults()}
@@ -1084,6 +1111,7 @@ document.addEventListener('change',e=>{
     save()
     return showBastion()
   }
+  if(el.name==='ability'&&el.form?.id==='pfPartnerEdit')$('pfPetCount').textContent=el.form.querySelectorAll('[name=ability]:checked').length
   if(el.id==='pfWard'&&el.checked&&$('pfBlock'))$('pfBlock').checked=false
   if(el.id==='pfBlock'&&el.checked&&$('pfWard'))$('pfWard').checked=false
   if(el.dataset.pfNumber){el.value=h[el.dataset.pfNumber]||'';return}
@@ -1108,7 +1136,17 @@ document.addEventListener('submit',e=>{
     }
     return showScene()
   }
+  if(e.target.id==='pfPartnerEdit'){
+    const kind=e.target.dataset.kind
+    const values=partnerInputs(h,kind,data)
+    if(typeof values==='string')return $('pfPetError').textContent=values
+    if(!configurePartner(h,d,kind,values))return $('pfPetError').textContent='Завершите ход спутника перед изменением.'
+    normalizePF(h)
+    modal.close()
+    return render()
+  }
   if(e.target.id==='pfState'){
+    if(h.battle.wood&&Number(data.get('temp'))!==h.temp)h.battle.wood=false
     if(h.battle.temporary&&Number(data.get('temp'))!==h.temp)h.battle.temporary=false
     for(const key of ['temp','wounded','dying','fear','heroPoints','xp','shieldHP'])if(data.has(key))h[key]=Number(data.get(key))
     h.damage=d.hp-Number(data.get('hp'))

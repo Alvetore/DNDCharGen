@@ -1,3 +1,4 @@
+import {tacticState,tactics,tacticMoves,tacticAllowed} from './pf2-tactics.js'
 import {abilities} from './pf2-play.js'
 import {curses} from './pf2-tables.js'
 import {curseLimit,isHealing} from './pf2-spellcasting.js'
@@ -14,10 +15,11 @@ export function battleState(job,s={}){
     case 'psychic':return {psyche:s?.strain?0:bounded(s?.psyche,2),strain:bounded(s?.strain,2),ready:s?.ready===true}
     case 'magus':return {discharged:s?.discharged===true}
     case 'alchemist':return {vials:bounded(s?.vials,20),prepared:bounded(s?.prepared,30)}
-    default:return {}
+    default:return tacticState(job,s||{})
   }
 }
 export const classMoves={
+  ...tactics,
   ...Object.fromEntries(Object.entries(curses).map(([id,[cost,curse]])=>[id,{job:'oracle',name:abilities[id][0],cost,curse}])),
   unleash:{job:'psychic',name:'Раскрытие психики',cost:0},
   rage:{job:'barbarian',name:'Ярость',cost:1},quickRage:{job:'barbarian',name:'Вспыльчивый',cost:0},
@@ -101,7 +103,7 @@ export function classRank(h,c,w,feats){
   return base
 }
 export function classCombat(h,c,w,rank,feats){
-  const n=h.level,b=h.battle,actions=[],path=activePath(h,c)
+  const n=h.level,b=h.battle,actions=tacticMoves(h),path=activePath(h,c)
   let penalty=w.agile?(feats.includes('db/BJKTUGplI9nwhJxg')?3:4):5
   let extra=0,precision=0,precisionDie=6,finisher=0,strategy=null,plan=null
   const precise=agileAttack(w)
@@ -198,6 +200,7 @@ export function classActionAllowed(h,d,id){
   if((classMoves[id]?.flourish||id==='sudden')&&d.combat.usedFlourish)return false
   if(id==='reactive'||classMoves[id]){
     if(!d.combat.actions.includes(id))return false
+    if(tactics[id])return tacticAllowed(h,id)
     if(id==='quickRage'&&(h.log.length||h.turn!==1||d.a.category==='heavy'||d.bulk>d.bulkLimit))return false
     if(classMoves[id]?.curse){
       if(b.curse>=curseLimit(h))return false

@@ -1,3 +1,5 @@
+import {tactics,editTactic,craftRank,driveBonus,boostAllowed,exposed,guardReaction,resist,expireWood,resetTactics,tickTactics,performTactic,undoTactic,readTactic} from './pf2-tactics.js'
+import {normalizePartners,partnerAction,readPartnerAction,undoPartner} from './pf2-companions.js'
 import {battleState,classMoves,classCombat,classRank,classActionAllowed,classSpeed,classResources,activePath,preyDice,unarmed,animalAttacks,
   startClassAction,finishClassAction,undoClassAction,readClassFields,endRage,endPsyche,tickBattle} from './pf2-combat.js'
 import {normalizeWorn,wornBonuses} from './pf2-wear.js'
@@ -28,7 +30,7 @@ export function createPF(random=false){
     originSkill:'',originLore:'',craft:'',skillFocus:'',secondFocus:'',
     traditional:false,folk:[0,2],origin:[0,4],key:0,free:[0,1,2,4],baseSkill:'Атлетика',
     trained:['Медицина','Скрытность','Выживание','Акробатика'],expert:'',classFeat:'sudden',secondFeat:'vicious',skillFeat:'',secondSkill:'',
-    bag:{},worn:[],invested:0,battle:{},advances:{},increases:{},picks:{},paths:{},skilled:'',tradition:'',perfection:'',secondPath:'',lastPath:'',
+    bag:{},worn:[],invested:0,battle:{},partners:{},advances:{},increases:{},picks:{},paths:{},skilled:'',tradition:'',perfection:'',secondPath:'',lastPath:'',
     weaponGroup:'sword',potency:0,striking:0,defense:0,resilient:0,
     kit:'sword',armor:'breastplate',shield:true,shieldHP:20,
     damage:0,temp:0,wounded:0,dying:0,dead:false,heroPoints:1,fear:0,xp:0,
@@ -48,6 +50,7 @@ export function createPF(random=false){
 }
 function setProfession(h,key){
   endRage(h)
+  expireWood(h)
   h.battle=battleState(key)
   h.paths={}
   h.picks={}
@@ -58,8 +61,8 @@ function setProfession(h,key){
   h.origin=[backgrounds[h.background].options[0],h.key]
   h.free=c.daily?[1,2,3,4]:c.magic?[1,2,3,5]:key==='rogue'?[1,2,3,4]:unique([h.key,0,1,2,4],4,stats)
   h.kit=key==='monk'?'fist':key==='fighter'?'sword':c.base.martial?'short':'dagger'
-  h.armor=['wizard','cleric'].includes(key)?'none':['fighter','druid'].includes(key)?'breastplate':'leather'
-  h.shield=['fighter','druid','champion'].includes(key)
+  h.armor=['wizard','cleric'].includes(key)?'none':['fighter','druid','guardian'].includes(key)?'breastplate':'leather'
+  h.shield=['fighter','druid','champion','guardian'].includes(key)
   h.tradition=c.magic||''
   h.magic=null
   h.log=[]
@@ -174,7 +177,7 @@ export function skillOptions(h,level=h.level){
   return slots[level===1?'skillFeat':'secondSkill'].options
 }
 export function limit(h){
-  return heritageOf(h).diehard||h.ancestryFeat==='feat4543'||h.background==='returned'||hasGeneral(h,talents[5140].key)?5:4
+  return h.profession==='guardian'&&h.level>=3||heritageOf(h).diehard||h.ancestryFeat==='feat4543'||h.background==='returned'||hasGeneral(h,talents[5140].key)?5:4
 }
 export const weaponGroups=[...new Set(Object.values(kit).map(w=>w.group).filter(Boolean))]
 function armorRanks(h,c){
@@ -197,13 +200,15 @@ function initialFeats(h,c,learned){
   const mods=modifiers(h),taken=new Set([h.ancestryFeat,...learned.lines.map(x=>x[2]),...c.grants.map(x=>x[0])])
   const first=[],second=[]
   const expert=learned.expert?{...trained,[learned.expert]:2}:trained
+  const allowed=k=>!c.impulses||!abilities[k]?.[3].includes('impulse')||c.impulses.elements.some(t=>abilities[k][3].includes(t))
   for(const [k,f] of Object.entries(c.feats)){
-    if(taken.has(k)&&k!==c.fixedFeat)continue
+    if(!allowed(k)||taken.has(k)&&k!==c.fixedFeat)continue
     if(!f[2]&&(!abilities[k]||meetsRequirements(k,taken,trained,mods)))first.push(k)
   }
   const main=c.fixedFeat||(first.includes(h.classFeat)?h.classFeat:first[0])
   if(main)taken.add(main)
   for(const k of Object.keys(c.feats)){
+    if(!allowed(k))continue
     if(!abilities[k]||meetsRequirements(k,taken,expert,mods))second.push(k)
   }
   return {first,second}
@@ -218,6 +223,7 @@ export function normalizePF(h){
   h.lastPath=choose(h.lastPath,[h.perfection,h.secondPath])
   h.weaponGroup=choose(h.weaponGroup,weaponGroups)
   const c=classInfo(h)
+  if(c.impulses)h.battle.impulses=c.impulses.chosen
   h.traditional=!!r.boosts&&h.traditional
   h.folk=h.traditional?unique(h.folk,1,stats.filter(i=>!r.boosts.includes(i))):unique(h.folk,2,stats)
   normalizeOrigin(h,b)
@@ -246,6 +252,8 @@ export function normalizePF(h){
   const advanced=advancement(h,c,learned,r)
   h.increases=advanced.increases
   h.picks=advanced.picks
+  normalizePartners(h,c,h.partners)
+  if(h.profession==='kineticist'&&(!h.battle.gate||h.battle.gate===c.primary)){h.battle.gate='';h.battle.second=false}
   normalizeWorn(h,h.worn,h.invested)
   if(h.profession==='alchemist'){
     const max=classResources(h,mods[3],castingFeats(h))
@@ -266,7 +274,12 @@ export function normalizePF(h){
   h.dying=int(h.dying,0,limit(h))
   if(h.dying>=limit(h))h.dead=true
   if(h.dying||h.dead)h.damage=maxHP(h)
-  if(h.damage>=maxHP(h)){endRage(h);endPsyche(h.battle)}
+  if(h.damage>=maxHP(h)){
+    endRage(h)
+    endPsyche(h.battle)
+    if(h.battle.aura)h.battle.aura=false
+    if(h.partners.eidolon)h.partners.eidolon.manifested=false
+  }
   return h
 }
 
@@ -296,12 +309,18 @@ export function readPF(input){
     if(Object.hasOwn(inventory,key)&&Number.isSafeInteger(n)&&n>0)h.bag[key]=int(n,1,999)
   }
   h.battle=battleState(h.profession,input.battle)
+  h.partners=input.partners
   h.worn=input.worn
   h.invested=input.invested
   h.magic=input.magic
   normalizePF(h)
   if(Array.isArray(input.log)){
-    for(const a of input.log.slice(0,10)){
+    for(const a of input.log.slice(0,24)){
+      if(a?.id==='partner'){
+        const item=readPartnerAction(h,calculatePF(h),a,readHit)
+        if(item)h.log.push(item)
+        continue
+      }
       if(a?.id==='cast'){
         const item=readCast(h,a)
         if(item&&item.cost+actionsUsed(h)<=3)h.log.push(item)
@@ -312,6 +331,13 @@ export function readPF(input){
       if((reaction||!cost)&&h.log.some(m=>m.id===a.id))continue
       if(classMoves[a.id]&&classMoves[a.id].job!==h.profession)continue
       if(cost+actionsUsed(h)>3)break
+      if(Object.hasOwn(tactics,a.id)){
+        if((a.id==='swiftExploit'||a.id==='exploit')&&(a.id==='swiftExploit')!==(h.level>=19))continue
+        if(['overdrive','exploit'].includes(a.id)&&h.log.some(m=>m.id===a.id))continue
+        const action=readTactic(a)
+        if(action)h.log.push(action)
+        continue
+      }
       const item=readClassFields({id:a.id},a)
       if((attacks||reaction)&&a.id!=='combat'){
         Object.assign(item,readHit(a))
@@ -346,10 +372,18 @@ export function editPF(h,key,value){
   const [field,slot,index]=key.split('.')
   if(['folk','origin','free','trained'].includes(field)&&/^\d{1,2}$/.test(slot)&&Number(slot)<h[field].length)h[field][Number(slot)]=value
   else if(['special','variant','heighten','signature'].includes(field))editMagic(h,field,slot,value)
+  else if(field==='tactic')editTactic(h,slot,value)
+  else if(field==='impulse'&&h.profession==='kineticist'&&/^[01]$/.test(slot))h.battle.impulses[slot]=value
   else if(field==='animal'&&h.profession==='barbarian')h.battle.animal=int(value,0,animalAttacks.length-1)
   else if(field==='advances'&&Object.hasOwn(h.advances,slot)&&/^[0-3]$/.test(index))h.advances[slot][index]=value
   else if(['paths','increases','picks'].includes(field)&&/^[a-zA-Z0-9-]+$/.test(slot)){
-    if(field==='paths'&&h.paths[slot]!==value){endRage(h);h.log=[];h.reaction=true}
+    if(field==='paths'&&h.paths[slot]!==value){
+      endRage(h)
+      expireWood(h)
+      if(h.profession==='kineticist')h.battle=battleState(h.profession)
+      h.log=[]
+      h.reaction=true
+    }
     h[field][slot]=value
   }
   else if(['skilled','perfection','secondPath','lastPath','weaponGroup','potency','striking','defense','resilient','tradition'].includes(field)){
@@ -364,7 +398,7 @@ export function editPF(h,key,value){
   }else if(['traditional','shield','sneak','mighty'].includes(field))h[field]=value===1
   else if(['acumen','originSkill','originLore','craft','skillFocus','secondFocus','size','adaptation','heritageSkill','bonusGeneral','bonusClass','elfHeritage','featChoice','folkSkill','folkLore','kit','armor','baseSkill','ancestryFeat','heritage','classFeat','skillFeat','expert','general','secondFeat','secondSkill','key','level'].includes(field)){
     if(field==='level'&&(!Number.isInteger(value)||value<1||value>20))return
-    if(field==='level'&&h.level!==value){h.log=[];h.reaction=true}
+    if(field==='level'&&h.level!==value){expireWood(h);h.log=[];h.reaction=true}
     if(field==='secondFeat')delete h.picks.classFeat2
     if(field==='skillFeat'&&value!==h.skillFeat)h.skillFocus=''
     if(field==='secondSkill'&&value!==h.secondSkill)h.secondFocus=''
@@ -393,7 +427,8 @@ export function check(die,bonus,dc){
   return {total,grade,shift:grade-base}
 }
 const proficiency=(rank,level)=>rank?level+rank*2:0
-const actionsUsed=h=>h.log.reduce((n,m)=>n+(m.id==='cast'?m.cost:moves[m.id].cost),0)
+const actionCost=m=>m.id==='cast'||m.id==='partner'?m.cost:moves[m.id].cost
+const actionsUsed=h=>h.log.reduce((n,m)=>n+actionCost(m),0)
 export function calculatePF(h){
   const r=peoples[h.ancestry],b=originInfo(h),c=classInfo(h)
   const mods=modifiers(h),[str,dex,con,intel,wis]=mods
@@ -432,20 +467,23 @@ export function calculatePF(h){
     return {key,rank,attr,bonus,assurance:assured(key)?10+prof:null}
   })
   const hp=maxHP(h,con)
-  const attacks=h.log.reduce((n,m)=>n+(m.id==='cast'?(m.spellstrike?2:Number(!!spells[m.key].attack)):moves[m.id].attacks||0),0)
+  const attacks=h.log.reduce((n,m)=>n+(m.id==='partner'?m.attacks:m.id==='cast'?(m.spellstrike?2:Number(!!spells[m.key].attack)):moves[m.id].attacks||0),0)
   const left=3-actionsUsed(h)
   const raised=h.shield&&h.shieldHP>10&&h.damage<hp&&h.log.some(m=>m.id==='raise'||m.key===spiritShield)
   const ward=!!h.magic&&!h.magic.shieldCooldown&&h.log.some(m=>m.id==='cast'&&m.key==='shield'&&!m.disrupted)
   const armorRank=protection[a.medium?'medium':a.category]
   const outwit=h.battle.prey&&!h.battle.other&&c.primary==='Outwit'?1+Number(h.level>=17&&armorRank>=3):0
-  const ac=10+proficiency(armorRank,h.level)+Math.min(dex,a.cap)+Math.max(a.bonus+h.defense,equipment.ac||0)+Math.max(outwit,raised?2:Number(ward))-Math.max(dexPenalty,fatigue)
+  const earth=Number(h.log.some(m=>m.junction&&m.gate==='Earth Gate'))
+  const offGuard=Number(h.log.some(m=>(m.id==='exploit'||m.id==='swiftExploit')&&!check(m.die,m.bonus,m.target).grade))*2
+  const ac=10+proficiency(armorRank,h.level)+Math.min(dex,a.cap)+Math.max(a.bonus+h.defense,equipment.ac||0)+Math.max(earth,outwit,raised?2:Number(ward))-offGuard-Math.max(dexPenalty,fatigue)
   const anthem=Number(!!activeAnthem(h))
   const stat=combat.strategy?.intelligence?intel-h.fear:w.range?dex-dexPenalty:w.finesse?Math.max(str-h.fear,dex-dexPenalty):str-h.fear
   const baseAttack=proficiency(attackRank,h.level)+stat+anthem+h.potency
   const map=Math.min(2,attacks)*combat.penalty
   const damageMod=w.range&&!w.traits.some(t=>t.startsWith('thrown'))?(w.traits.includes('propulsive')?Math.min(str,Math.floor(str/2)):0):
     w.finesse&&c.primary==='Thief'?Math.max(str,dex):str
-  const dmg=damageMod+anthem+combat.extra+(attackRank>=2?attackRank*c.specialization:0)
+  const empower=h.battle.empower?2*(1+h.striking):0
+  const dmg=damageMod+anthem+combat.extra+driveBonus(h,intel)+empower+(attackRank>=2?attackRank*c.specialization:0)
   const sneakDice=1+Number(h.level>=5)+Number(h.level>=11)+Number(h.level>=17)
   const attention=Math.max(c.ranks.perception,h.acumen==='Внимание'?(h.level>=17?3:2):0)
   const perception=wis+proficiency(attention,h.level)-mental+(equipment.perception||0)
@@ -453,6 +491,10 @@ export function calculatePF(h){
   const saves=[con,dex,wis].map((mod,i)=>mod+proficiency(ranks[i],h.level)-Math.max(i===1?dexPenalty:i===2?mental:h.fear,fatigue)+Math.max(h.resilient,equipment['saving-throw']||0,equipment[saveKeys[i]]||0))
   saves[1]+=heritage.reflex||0
   const checks=[{key:'Внимание',bonus:perception,rank:attention},...saveNames.map((key,i)=>({key,bonus:saves[i],rank:ranks[i]})),...skillList]
+  if(h.profession==='thaumaturge'){
+    const rank=craftRank(h.level)
+    checks.push({key:'Эзотерические знания',rank,attr:5,bonus:mods[5]+proficiency(rank,h.level)-mental,ref:'db/cvQmPkJtybMcHinK'})
+  }
   const plan=combat.plan
   if(plan?.skill&&!plan.other&&!plan.checked){
     for(const t of checks)if(t.key==='Внимание'||t.attr>=3){
@@ -492,12 +534,13 @@ export function calculatePF(h){
   const vision=senses[sight],languages=[r.languages,heritage.language,feat.id===4542?'Небесный':'',h.profession==='druid'?'Песнь дикой природы':''].filter(Boolean).join(', ')
   const dc=10+proficiency(c.magic?c.ranks.spellcasting:c.ranks[h.profession],h.level)+mods[h.key]-(h.key>=3?mental:h.fear)
   const spellDC=h.profession==='champion'?10+proficiency(c.ranks.spellcasting,h.level)+mods[5]-mental:dc
-  return {r,b,c,mods,learned,general,equipment,combat,resources,initial:initialFeats(h,c,learned),bulkLimit,canBlock,magic:magicInfo(h,spellDC,attacks),acumenOptions:acumenOptions(c),protection,advanced,attackRank,sneakDice,lightTrained:!!protection.light,mediumTrained:!!protection.medium,heritage,feat,feats,blocked,natural,folk:folkStats(h),folkHP:folkHP(h),swim:move.swim,climb:move.climb,languages,trainingInfo,checks,hp,ac,raised,perception,saves,dc,baseAttack,map,dmg,attacks,left,features,classFeats,vision,
+  return {r,b,c,mods,learned,general,equipment,combat,resources,initial:initialFeats(h,c,learned),bulkLimit,canBlock,magic:magicInfo(h,spellDC,attacks),acumenOptions:acumenOptions(c),protection,advanced,attackRank,sneakDice,lightTrained:!!protection.light,mediumTrained:!!protection.medium,heritage,feat,feats,blocked,natural,folk:folkStats(h),folkHP:folkHP(h),swim:move.swim,climb:move.climb,languages,trainingInfo,checks,hp,ac,raised,perception,saves,dc,baseAttack,map,dmg,attacks,left,lastCost:h.log.length?actionCost(h.log.at(-1)):0,features,classFeats,vision,
     w,a,speed,gold,bulk,ward,penalty,attack:baseAttack-map,extraLanguages:learned.languages+Math.max(0,intel)+Number(h.ancestry==='human')+(heritage.languages||0)+(feat.languages||0)}
 }
 
 function readHit(a){
   const hit={die:int(a.die,1,20),bonus:int(a.bonus,-100,100),target:int(a.target,1,99),damage:int(a.damage,0,999)}
+  if(a.weakness)hit.weakness=int(a.weakness,0,99)
   if(a.keen===true)hit.keen=true
   return hit
 }
@@ -536,6 +579,7 @@ function rollHit(h,d,id,roll,second=false,hits=0){
   const trait=kind=>Number(w.traits.find(t=>t.startsWith(kind+'-d'))?.split('-d')[1])||0
   const fatal=crit?trait('fatal'):0,deadly=crit?trait('deadly'):0
   let amount=d.dmg+dice(1+h.striking+extra,fatal||w.die)
+  if(h.battle.boost&&boostAllowed(h,d.c,w))amount+=roll(6)
   if(finisher)amount+=dice(combat.finisher,6)-combat.finisher
   if(id==='furious')amount+=h.battle.rage
   if(h.sneak)amount+=dice(d.sneakDice,6)
@@ -543,11 +587,22 @@ function rollHit(h,d,id,roll,second=false,hits=0){
   hit.damage=Math.max(1,amount)*(crit?2:1)
   if(fatal)hit.damage+=roll(fatal)
   if(deadly)hit.damage+=dice(Math.max(1,h.striking),deadly)
+  if(exposed(h)){
+    hit.weakness=exposed(h)
+    hit.damage+=hit.weakness
+  }
   return hit
+}
+export function takePartnerAction(h,kind,mode,roll=sides){
+  return partnerAction(h,calculatePF(h),kind,mode,roll,check)
 }
 export function takeAction(h,id,roll=sides){
   const d=calculatePF(h),move=moves[id]
   if(!canAct(h,d,id))return false
+  if(Object.hasOwn(tactics,id)){
+    h.log.push(performTactic(h,d,id,roll,check,healthPF))
+    return true
+  }
   const item={id}
   if(classMoves[id])startClassAction(h,d,item,roll,check)
   if((move.attacks||move.reaction)&&id!=='combat'){
@@ -645,6 +700,8 @@ export function castPF(h,index,options={},roll=sides){
 export function undoAction(h){
   const item=h.log.pop()
   if(!item)return
+  if(item.id==='partner')return undoPartner(h,item)
+  if(Object.hasOwn(tactics,item.id))return undoTactic(h,item)
   if(moves[item.id]?.reaction)h.reaction=true
   if(item.id==='cast'){
     if(item.spellstrike)h.battle.discharged=false
@@ -654,6 +711,8 @@ export function undoAction(h){
 }
 export function endEncounter(h){
   endRage(h,true)
+  expireWood(h)
+  if(h.profession==='guardian')h.battle.spent=false
   if(h.profession==='swashbuckler')h.battle.panache=0
   if(h.profession==='psychic'){h.battle.ready=false;endPsyche(h.battle)}
   if(h.magic)h.magic.anthem=0
@@ -663,7 +722,8 @@ export function endEncounter(h){
 }
 export function beginDay(h){
   endEncounter(h)
-  h.battle=battleState(h.profession,{animal:h.battle.animal,instinct:h.battle.instinct})
+  if(['kineticist','inventor','thaumaturge','guardian'].includes(h.profession))resetTactics(h,true)
+  else h.battle=battleState(h.profession,{animal:h.battle.animal,instinct:h.battle.instinct})
   h.invested=h.worn.length
   magicDay(h)
 }
@@ -674,7 +734,8 @@ export function takeBreak(h){
     if(b.rage)return false
     b.lock=0
     b.fatigued=false
-  }else if(h.profession==='alchemist')b.vials=Math.max(0,b.vials-2)
+  }else if(h.profession==='inventor')resetTactics(h)
+  else if(h.profession==='alchemist')b.vials=Math.max(0,b.vials-2)
   else return false
   return true
 }
@@ -687,6 +748,7 @@ export function heroRecovery(h,prevent=false){
 }
 export function nextTurn(h){
   const decay=tickBattle(h,classInfo(h))
+  tickTactics(h)
   if(decay)healthPF(h,-decay)
   if(h.magic)h.magic.anthem=Math.max(0,activeAnthem(h)-1)
   if(h.magic?.shieldCooldown)h.magic.shieldCooldown--
@@ -695,30 +757,48 @@ export function nextTurn(h){
   h.reaction=true
   h.fear=Math.max(0,h.fear-(h.ancestryFeat==='feat4387'?2:1))
 }
-export function healthPF(h,delta,critical=false,block=false){
+function toughToKill(h){
+  if(h.profession==='guardian'&&h.level>=3&&!h.battle.saved&&!h.dead&&h.dying>=3){
+    h.battle.saved=true
+    h.dying=2
+  }
+}
+export function healthPF(h,delta,critical=false,block=false,physical=false,intercept=false){
   if(h.dead||!Number.isSafeInteger(delta)||!delta)return false
   const d=calculatePF(h)
   if(delta>0){
-    if(!h.damage)return false
+    if(!h.damage||intercept)return false
     h.damage=Math.max(0,h.damage-delta)
     if(h.dying){h.dying=0;h.wounded++}
   }else{
     let amount=-delta
+    const extra=guardReaction(h)
+    if(intercept){
+      if(block||h.profession!=='guardian'||h.damage===d.hp||!extra&&!h.reaction)return false
+      if(extra)h.battle.spent=true
+      else h.reaction=false
+    }
+    if(physical||intercept)amount=Math.max(0,amount-resist(h,d.a))
     if(block){
       const magical=block==='magic'
-      if(!h.reaction||h.damage===d.hp||(magical?!d.ward:!d.raised||!d.canBlock))return false
+      if(!amount||!h.reaction&&(magical||!extra)||h.damage===d.hp||(magical?!d.ward:!d.raised||!d.canBlock))return false
       amount=Math.max(0,amount-(magical?5*Math.ceil(h.level/4):5))
       if(magical)h.magic.shieldCooldown=100
       else h.shieldHP=Math.max(0,h.shieldHP-amount)
-      h.reaction=false
+      if(extra&&!magical)h.battle.spent=true
+      else h.reaction=false
     }
     const absorbed=Math.min(h.temp,amount)
     h.temp-=absorbed
+    if(!h.temp&&h.battle.wood)h.battle.wood=false
     if(!h.temp&&h.battle.temporary)h.battle.temporary=false
     const old=h.damage
     h.damage=Math.min(d.hp,old+amount-absorbed)
     if(amount>=2*d.hp)h.dead=true
-    else if(amount&&h.damage===d.hp)h.dying+=1+Number(critical)+(h.dying?0:h.wounded)
+    else if(amount&&h.damage===d.hp){
+      h.dying+=1+Number(critical)+(h.dying?0:h.wounded)
+      toughToKill(h)
+    }
   }
   normalizePF(h)
   return true
@@ -729,6 +809,7 @@ export function recoverPF(h,die){
   const result=check(die,0,recoveryDC(h))
   h.dying=Math.max(0,h.dying+[2,1,-1,-2][result.grade])
   if(!h.dying)h.wounded++
+  toughToKill(h)
   normalizePF(h)
   return result
 }

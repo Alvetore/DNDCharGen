@@ -1,3 +1,4 @@
+import {craftRank} from './pf2-tactics.js'
 import {skills} from './pf2-data.js'
 import {abilities,byKind,classes,peoples,versatileHeritages} from './pf2-play.js'
 
@@ -62,6 +63,7 @@ export function advancement(h,c,learned,race,query){
   const acrobat='db/aFygWxgSv82WyCsl'
   const acrobatRank=n=>n>=15?4:n>=7?3:2
   for(let n=2;n<=h.level;n++){
+    if(h.profession==='inventor')ranks.Ремесло=Math.max(ranks.Ремесло||0,craftRank(n))
     if(taken.has(acrobat))ranks.Акробатика=Math.max(ranks.Акробатика||0,acrobatRank(n))
     if(h.heritage==='skilled'&&n===5&&h.skilled)ranks[h.skilled]=Math.max(2,ranks[h.skilled]||0)
     if(n>2&&c.schedule.skillIncrease.includes(n)){

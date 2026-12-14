@@ -41,6 +41,12 @@
 
 ## Правила и названия D&D
 
+### Pathfinder 2e в версии 2.12.0
+
+[Генератор параметров спутников](tools/build-pf2-companions.py) читает закреплённый архив PF2e Animal Companions 1eb692f из таблицы выше и сопоставляет с локальным справочником 107 вариантов верных зверей, 15 форм эйдолона и 117 способностей фамильяров. После подготовки справочника запустите `python -X utf8 tools/build-pf2-companions.py`. В `pf2-companion-data.js` попадают числовые параметры, признаки, идентификаторы и названия. Описания из пользовательского словаря в этот файл не входят.
+
+Параметры классовых действий, ступени спутников и заклинания связи сверены с данными PF2e 3bfd356 и PF2e Animal Companions из тех же архивов. Основные книги — Player Core, Rage of Elements, Guns & Gears, Dark Archive, Secrets of Magic и Battlecry! Ссылки на правила доступны на карточках [классов](https://2e.aonprd.com/Classes.aspx), [спутников](https://2e.aonprd.com/AnimalCompanions.aspx) и [фамильяров](https://2e.aonprd.com/Familiars.aspx). Подсказки о применении написаны для Кузницы.
+
 ### Pathfinder 2e в версии 2.11.0
 
 [Генератор таблиц](tools/build-pf2-play.py) извлекает из того же архива PF2e 3bfd356 идентификаторы заклинаний, доступных от 57 специализаций, параметры 16 черт оракула с признаком cursebound и сведения о формулах лечения. Проверить данные можно по разделам [классов](https://2e.aonprd.com/Classes.aspx) и [заклинаний](https://2e.aonprd.com/Spells.aspx) Archives of Nethys. Используются Player Core, Player Core 2, Dark Archive, Secrets of Magic и дополнительные публикации, отмеченные в карточках.

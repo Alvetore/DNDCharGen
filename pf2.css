@@ -251,3 +251,41 @@
   .pfSections button .cover{top:-16%}
   #reader:has(#pfLocal) .readerFoot small{display:none}
 }
+.pfClassPanel .fields.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;flex-basis:100%;margin:2px 0}
+.pfClassPanel .fields.two .field{margin:0}
+.pfClassPanel .field span{font-size:12px}
+.pfClassPanel select{min-height:34px;padding-block:4px}
+.pfPet{padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere;min-width:0}
+.pfPet .between{flex-wrap:wrap;gap:6px;font-size:14px}
+.pfPet .between strong,.pfPet .between b{color:var(--gold)}
+.pfPet p{white-space:pre-wrap}
+.pfPet .pfStats{margin:8px 0}
+.pfPet .pfMoves>div{display:grid;align-content:start;text-align:center;gap:3px}
+.pfPet .pfMoves button{width:100%}
+.pfPet small{color:var(--sub)}
+.pfPet .pfPetChecks{gap:2px 8px;margin:6px 0}
+.pfPetChecks .small{min-height:33px;padding:3px 4px;font-size:13px}
+.pfPet .pfLog{padding-left:0;list-style:none;margin:5px 0 0}
+.pfPartnerMenu{gap:4px;margin-block:6px}
+.pfPartnerMenu button{overflow-wrap:anywhere}
+#pfPartnerEdit{display:grid;gap:12px;min-width:0}
+#pfPartnerEdit>*{min-width:0;margin:0}
+#pfPartnerEdit fieldset{border:1px solid var(--line);border-radius:8px;padding:6px 10px 10px}
+#pfPartnerEdit legend{color:var(--gold);font-size:13px}
+#pfPartnerEdit label:has(input[type=checkbox]){display:flex;align-items:center;gap:7px;min-height:36px;font-size:14px;cursor:pointer}
+#pfPartnerEdit input[type=checkbox]{accent-color:var(--gold);width:17px;height:17px;flex-shrink:0}
+.pfPetChoices{max-height:min(34dvh,310px);overflow-y:auto;overscroll-behavior:contain}
+.pfPetChoices>div:not([hidden]){display:flex;align-items:center;border-bottom:1px solid var(--line);gap:5px}
+.pfPetChoices label{flex:1;overflow-wrap:anywhere}
+#pfPetError:empty{display:none}
+#pfPetError{color:var(--gold)}
+@media(max-width:1050px){
+  .playing [data-part=partners]:has(.pfPet){order:-2}
+}
+@media(max-width:680px){
+  .playing [data-part=partners]:has(.pfPet){order:-5}
+}
+@media print{
+  .pfPaper .pfPet{break-inside:avoid}
+  .pfPaper .pfPetChecks{display:flex;flex-wrap:wrap;font-size:11px}
+}
