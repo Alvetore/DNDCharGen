@@ -344,6 +344,11 @@
 #pfPetWarning:empty{display:none}
 #pfPartnerEdit{display:grid;gap:12px;min-width:0}
 #pfPartnerEdit>*{min-width:0;margin:0}
+#pfAnimalResults:empty{display:none}
+#pfAnimalResults{display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;max-height:min(24dvh,180px);overflow-y:auto;overscroll-behavior:contain}
+#pfAnimalResults button{min-height:34px;text-align:left;overflow-wrap:anywhere;white-space:normal}
+#pfAnimalResults small,#pfAnimalPreview>small{color:var(--sub)}
+#pfAnimalPreview{border-top:1px solid var(--line);padding-top:8px;overflow-wrap:anywhere}
 #pfPartnerEdit fieldset{border:1px solid var(--line);border-radius:8px;padding:6px 10px 10px}
 #pfPartnerEdit legend{color:var(--gold);font-size:13px}
 #pfPartnerEdit label:has(input[type=checkbox]){display:flex;align-items:center;gap:7px;min-height:36px;font-size:14px;cursor:pointer}

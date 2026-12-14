@@ -232,6 +232,23 @@ test('construct innovation accepts a two-action command and three consecutive ac
   assert.equal(pet(h,'construct').dice,3)
   assert.equal(takePartnerAction(h,'construct','program'),false)
 })
+test('animal previews, restored sheet and print show support and stage-specific maneuver hints once',()=>{
+  const h=make('ranger',6)
+  for(const model of Object.keys(animals)){
+    const card=pfGuide.book.get('pf/'+model)
+    const linked=card.related.map(k=>pfGuide.book.get(k)).filter(c=>c.type===17)
+    const stage=card.en==='Giant Rock Tuatara'?2:0
+    assert.ok(set(h,'animal',{model,stage,name:'Тест',notes:'Записи'}))
+    const copy=readPF(JSON.parse(JSON.stringify(h))),d=calculatePF(copy)
+    assert.equal(copy.partners.animal.model,model)
+    for(const html of [partnerForm(copy,d,'animal'),sheet(copy,d),sheet(copy,d,true)]){
+      for(const rule of linked)assert.equal(html.split(rule.brief).length,2,card.name)
+      if(card.en==='Gibtas')assert.ok(html.includes(card.brief))
+      assert.equal(html.includes('После развития · '),stage<2,card.name)
+    }
+  }
+})
+
 test('restored familiar shows each selected note and its patron gift once, including print',()=>{
   const h=make('witch',4,'Baba Yaga')
   const gift=pet(h,'familiar').gift
@@ -310,7 +327,7 @@ test('catalog coverage, companion checks, form escaping and old heroes',()=>{
   const old=structuredClone(h)
   delete old.partners
   assert.deepEqual(readPF(old).partners,h.partners)
-  assert.equal(Object.keys(animals).length,107)
+  assert.equal(Object.keys(animals).length,108)
   assert.equal(Object.keys(forms).length,15)
   assert.equal(Object.keys(familiar).length,117)
   const d=calculatePF(h)

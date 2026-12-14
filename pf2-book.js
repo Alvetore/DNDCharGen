@@ -8,7 +8,8 @@ import {translated} from './pf2-aliases.js'
 import {linkSkillActions} from './pf2-skill-actions.js'
 import {describeMagic} from './pf2-magic-guide.js'
 import {abilities,archetypeTags,peoples,classes as playableClasses} from './pf2-play.js'
-import {giftForPatron} from './pf2-bonds.js'
+import {damageTypes,giftForPatron,speeds} from './pf2-bonds.js'
+import {animals} from './pf2-companion-data.js'
 import {archetypeRules} from './pf2-tables.js'
 const {book,sections}=pfGuide
 for(const id of translated)if(book.has(key(id)))book.get(key(id)).hasText=true
@@ -66,6 +67,20 @@ for(const folk of Object.values(peoples)){
     backLinks(ability,parent)
     ability.fields['Народ']=folk.name
   }
+}
+for(const [id,animal] of Object.entries(animals)){
+  const entry=book.get(key(id))
+  const movement=['Скорость',...Object.values(speeds)].filter(k=>entry.fields[k]).map(k=>k+' '+entry.fields[k])
+  entry.detail=[entry.group,entry.fields.Размер,entry.fields.Навык,...movement].filter(Boolean).join(' · ')
+  entry.fields['Базовые атаки']=animal[4].map(([name,die,,type])=>name+' 1к'+die+' · '+damageTypes[type]).join(', ')
+  const actions=entry.related.map(k=>book.get(k)).filter(card=>card.type===17)
+  for(const action of actions){
+    backLinks(action,entry)
+    action.fields['Спутник']=[action.fields['Спутник'],entry.name].filter(Boolean).join(', ')
+  }
+  // Keep the effect searchable on the animal itself, including shared maneuvers.
+  entry.alias=actions.map(card=>card.en).join(' ')
+  entry.full=[...actions.flatMap(card=>[card.name+' · '+card.fields.Применение,card.brief]),entry.full].join('\n')
 }
 const witchPatrons=playableClasses.witch.paths.find(([tag])=>tag==='witch-patron')[1]
 for(const [id,,en] of witchPatrons){

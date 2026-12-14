@@ -14,11 +14,38 @@ const abilities=Object.entries(familiar).sort(byName)
 const indexed=list=>list.map((name,i)=>[i,name])
 const disabled=condition=>condition?'disabled':''
 const rules=(ref,title)=>link('pf/'+ref,title)
-const familiarEntry=id=>pfGuide.book.get('pf/'+id)
-function familiarNote(id){
-  const {name,brief,fields}=familiarEntry(id)
-  const title=fields.Покровитель?'Дар · '+fields.Покровитель+' · '+name:name
+const companionEntry=id=>pfGuide.book.get('pf/'+id)
+function companionNote(id,label){
+  const {name,brief,fields}=companionEntry(id)
+  const title=fields.Покровитель?'Дар · '+fields.Покровитель+' · '+name:label||name
   return `<div class="pfFamiliarNote">${rules(id,title)}<small>${esc(brief)}</small></div>`
+}
+function animalNotes(model,stage,preview=false){
+  const animal=companionEntry(model)
+  const actions=animal.related.map(k=>pfGuide.book.get(k))
+  const support=actions.find(x=>x.group==='Поддержка'),move=actions.find(x=>x.group==='Манёвр')
+  const notes=[]
+  // Gibtas has its support rule only in the species profile.
+  if(preview||!support)notes.push(companionNote(model))
+  if(support)notes.push(companionNote(support.key.slice(3),'Поддержка · '+support.fields.Применение))
+  if(move){
+    const cost=move.fields.Применение
+    const label=(stage<2?'После развития · ':'')+move.name+(cost.startsWith('◆')||cost==='Реакция'?' · '+cost:'')
+    notes.push(companionNote(move.key.slice(3),label))
+  }
+  return notes.join('')
+}
+function animalPreview(model,stage){
+  const {detail,fields}=companionEntry(model)
+  return `<small>${esc(detail)}<br>${esc(fields['Базовые атаки'])}</small>${animalNotes(model,stage,true)}`
+}
+export function searchAnimals(form){
+  const query=form.querySelector('[data-search=pfAnimal]').value.trim()
+  const list=form.querySelector('#pfAnimalResults')
+  if(!query){list.replaceChildren();return}
+  const hits=findEntries(17,query,{group:'Верный зверь'},undefined,pfGuide)
+  list.innerHTML=`<small role="status">${hits.length?'Найдено · '+hits.length:'Ничего не найдено'}</small>`+
+    hits.map(e=>button('pfAnimalPick',e.name,'','small plain',e.key.slice(3))).join('')
 }
 const locked=(h,kind)=>h.log.some(x=>x.kind===kind)
 export function partnerMenu(h,d,addOnly=false){
@@ -34,10 +61,14 @@ export function partnerForm(h,d,kind){
   const field=(k,title,value,options)=>select(k,title,value,options).replace('data-key=','name=')
   const flag=(k,label,checked,value='on')=>`<label><input name="${k}" type="checkbox" value="${esc(value)}" ${checked?'checked':''}> ${esc(label)}</label>`
   let body=''
-  if(kind==='animal')body=field('model','Вид',pet.model||'ac/eBgMfYf0PVbsGOYp',beasts)
+  const model=pet.model||'ac/eBgMfYf0PVbsGOYp'
+  if(kind==='animal')body=field('model','Вид',model,beasts)
   if(kind==='construct')body=field('size','Размер',pet.size??1,indexed(['Маленький','Средний','Большой']))
   if(stages[kind])body=`<div class="fields two">${body}${field('stage','Ступень',pet.stage||0,indexed(stages[kind]))}</div>
     <p>Выберите ступень по чертам героя. Отдельные модификации, специализацию и снаряжение запишите в заметках.</p>`
+  if(kind==='animal')body=`<input type="search" aria-label="Поиск верного зверя" data-search="pfAnimal" placeholder="Вид, навык, эффект или манёвр">
+    <div id="pfAnimalResults"></div>${body}
+    <div id="pfAnimalPreview">${animalPreview(model,pet.stage||0)}</div>`
   if(kind==='eidolon'){
     body=`<div class="fields two">${field('dex',d.c.chosen[0][1],Number(pet.dex),indexed(['Сила','Ловкость']))}
       ${field('attack','Основная атака',pet.attack,indexed(['1к8','1к6 · фехтовальное, смертельное к8','1к6 · фатальное к10']))}</div>
@@ -63,7 +94,7 @@ export function partnerForm(h,d,kind){
     const keys=(k,html)=>`<div data-ability="${fam[k]}" ${selected.includes(fam[k])?'':'hidden'}>${html}</div>`
     const limit=familiarSlots(h,d)
     const groups=pfGuide.filters[14].find(([name])=>name==='group')[2]
-    body=`${gift?familiarNote(gift):''}
+    body=`${gift?companionNote(gift):''}
       <div class="between"><span>Способности на день · <b id="pfPetCount" data-limit="${limit}"></b> / ${limit}</span>
         <small id="pfPetResults" class="muted" role="status"></small></div>
       <div class="pfPetFilters">
@@ -72,7 +103,7 @@ export function partnerForm(h,d,kind){
       </div>
       <small id="pfPetWarning" class="muted" role="status"></small>
       <div class="pfPetChoices">${sorted.map(([key,name])=>{
-        const {brief,fields,group}=familiarEntry(key)
+        const {brief,fields,group}=companionEntry(key)
         const note=fields.Покровитель?'Дар · '+fields.Покровитель:group==='Особый фамильяр'?group:''
         return `<div data-familiar="${key}"><label><input type="checkbox" name="ability" value="${key}" ${selected.includes(key)?'checked':''}>
           <span>${esc(name)}${note?' · '+esc(note):''}<small>${esc(brief)}</small></span></label>
@@ -126,7 +157,17 @@ export function partnerInputs(h,kind,data){
   }
   return out
 }
-export function refreshFamiliar(form){
+export function refreshPartner(form,model){
+  if(form.dataset.kind==='animal'){
+    if(model){
+      form.elements.model.value=model
+      form.querySelector('[data-search=pfAnimal]').value=''
+      searchAnimals(form)
+      form.elements.model.focus()
+    }
+    form.querySelector('#pfAnimalPreview').innerHTML=animalPreview(form.elements.model.value,Number(form.elements.stage.value))
+    return
+  }
   const count=form.querySelector('#pfPetCount')
   if(!count)return
   const data=new FormData(form),keys=data.getAll('ability')
@@ -199,9 +240,10 @@ function card(h,d,p,paper,result,assist,hero){
   const hpControls=`${types.length>1?select('damageType','Тип урона спутнику', '',types).replace('data-key=', 'name='):''}
     <div class="pfHealth"><input type="number" min="1" max="9999" inputmode="numeric" placeholder="ПЗ" aria-label="Количество ПЗ · ${esc(name)}">
     ${button('pfPartnerDamage','Урон','','danger',kind,disabled(!current))}${button('pfPartnerHeal','Лечение','','',kind,disabled(current===hp||shared&&h.dead))}</div>`
-  const related=(pfGuide.book.get('pf/'+p.ref)?.related||[]).filter(k=>k.startsWith('pf/ac/')).map(k=>link(k))
+  const related=[]
   if(shared)for(const k of [h.evolution,...d.classFeats])if(feats[k]?.[3].includes('evolution'))related.push(rules(k))
-  const notes=kind==='familiar'?[...new Set([p.gift,...pet.abilities].filter(Boolean))].map(familiarNote):[]
+  const notes=kind==='familiar'?[...new Set([p.gift,...pet.abilities].filter(Boolean))].map(k=>companionNote(k)).join(''):
+    kind==='animal'?animalNotes(p.ref,pet.stage):''
   if(shared){
     const form=pfGuide.book.get('pf/'+d.c.chosen[0][0])
     for(const k of form?.related||[])if(pfGuide.book.get(k)?.pack==='actionspf2e')related.push(link(k))
@@ -227,7 +269,7 @@ function card(h,d,p,paper,result,assist,hero){
     ${assist?`<div class="row wrapRow">${actions}</div>`:''}
     ${assist&&last?.kind===kind?`<ol class="pfLog" aria-live="polite">${partnerEvent(last,result)}</ol>`:''}
     ${related.length?'<div class="row wrapRow pfLinks">'+related.join('')+'</div>':''}
-    ${notes.join('')}
+    ${notes}
     ${pet.notes?'<p>'+esc(pet.notes)+'</p>':''}</article>`
 }
 export function partnerSheets(h,d,paper,result,assist=false,hero=h){

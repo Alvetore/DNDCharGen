@@ -8,7 +8,7 @@ import * as view from './views.js'
 import {importFile, readNative, toLss} from './lss.js'
 import {kinds,configurePartner,changePartnerHealth,partnerInfo,partnerChecks} from './pf2-companions.js'
 import {runeForm,applyRunes} from './pf2-discipline-views.js'
-import {partnerForm,partnerInputs,filterFamiliar,refreshFamiliar} from './pf2-companion-views.js'
+import {partnerForm,partnerInputs,filterFamiliar,refreshPartner,searchAnimals} from './pf2-companion-views.js'
 import {changePlan} from './pf2-combat.js'
 import {loreChoice} from './pf2-training.js'
 import {sheetHero,sheetRoll,adjustSheet} from './pf2-sheet.js'
@@ -775,7 +775,9 @@ document.addEventListener('click',e=>{
     case 'pfGraveFocus':if(refocus(h,true))render();return
     case 'pfPartnerEdit':
       show(kinds[v],partnerForm(h,d,v))
-      return refreshFamiliar($('pfPartnerEdit'))
+      if(v==='familiar')refreshPartner($('pfPartnerEdit'))
+      return
+    case 'pfAnimalPick':return refreshPartner($('pfPartnerEdit'),v)
     case 'pfPartnerCheck':{
       if(!ui.pfAssist)return freeRoll('petCheck:'+v)
       const [kind,index]=v.split(':')
@@ -1162,6 +1164,7 @@ document.addEventListener('input',e=>{
   if(search==='pfSkills')pfView.filterSkills(e.target,d)
   if(search==='pfAdvance')pfView.filterAdvances(e.target)
   if(search==='pfFamiliar')filterFamiliar(e.target.form)
+  if(search==='pfAnimal')searchAnimals(e.target.form)
   if(search==='pfSpells')filterSpells(e.target)
   if(search==='ref')updateGuide()
   if(search==='query'){ui.query=e.target.value;showResults()}
@@ -1198,7 +1201,7 @@ document.addEventListener('change',e=>{
     save()
     return showBastion()
   }
-  if(el.form?.id==='pfPartnerEdit')return refreshFamiliar(el.form)
+  if(el.form?.id==='pfPartnerEdit')return refreshPartner(el.form)
   if(el.id==='pfWard'&&el.checked&&$('pfBlock'))$('pfBlock').checked=false
   if(el.id==='pfBlock'&&el.checked&&$('pfWard'))$('pfWard').checked=false
   if(el.dataset.pfNumber){el.value=h[el.dataset.pfNumber]||'';return}

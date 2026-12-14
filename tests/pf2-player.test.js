@@ -569,8 +569,52 @@ test('familiar notes, filters, activation costs and linked abilities use the sam
   }
 })
 
+test('all companion profiles, support benefits and maneuvers have searchable localized rules and correct owners',()=>{
+  const cards=pfGuide.byType[17]
+  assert.equal(cards.length,377)
+  for(const card of cards){
+    assert.ok(card.playerNote&&card.brief.length>30,card.en)
+    if(['Поддержка','Манёвр'].includes(card.group)){
+      assert.notEqual(card.fields.Применение,'Пассивное',card.en)
+      assert.ok(card.fields.Спутник,card.en)
+    }
+  }
+  for(const [id,[name,hp,,mods,,,,speeds]] of Object.entries(animals)){
+    const card=entry(id)
+    assert.equal(card.name,name)
+    assert.equal(card.fields.ПЗ,hp,name)
+    assert.deepEqual(['СИЛ','ЛОВ','ТЕЛ','ИНТ','МДР','ХАР'].map(k=>Number(card.fields[k])),mods,name)
+    for(const [type,value] of Object.entries(speeds)){
+      const label={climb:'Лазание',swim:'Плавание',fly:'Полёт',burrow:'Копание'}[type]
+      assert.equal(card.fields[label],value+' фт.',name)
+      assert.ok(card.detail.includes(label+' '+value),name)
+    }
+    const actions=card.related.map(k=>pfGuide.book.get(k)).filter(e=>e.type===17)
+    assert.equal(actions.filter(e=>e.group==='Поддержка').length,card.en==='Gibtas'?0:1,name)
+    assert.equal(actions.filter(e=>e.group==='Манёвр').length,1,name)
+    for(const action of actions){
+      assert.ok(action.related.includes(card.key),action.name)
+      assert.ok(card.full.includes(action.brief),action.name)
+    }
+  }
+  const profile=en=>entry(idOf(en,17))
+  const supports=en=>profile(en).related.map(k=>pfGuide.book.get(k)).filter(e=>e.group==='Поддержка').map(e=>e.en)
+  assert.deepEqual(supports('Yzobu'),['Yzobu Support Benefit'])
+  assert.deepEqual(supports('Yzobu (Infernal Inheritance)'),['Yzobu Support Benefit (Infernal Inheritance)'])
+  assert.ok(search(17,'Death Roll').includes(profile('Crocodile')))
+  assert.ok(search(17,'Плавание 40').includes(profile('Shark')))
+  assert.ok(search(17,'Медвежье объятие').includes(profile('Bear')))
+  assert.equal(profile('Isgeri Boarhound').fields.Навык,'Скрытность')
+  assert.equal(profile('Isgeri Boarhound').fields.ПЗ,4)
+  assert.equal(profile('Blood Wolf').fields.ПЗ,6)
+  assert.equal(profile('Ulgrem-Lurann').fields.Плавание,'25 фт.')
+  assert.equal(profile('Wyvern').fields.Навык,'Скрытность')
+  assert.equal(profile('Goblin Dog').fields.ЛОВ,'+2')
+  assert.match(profile('Cave Pterosaur').fields['Базовые атаки'],/Клюв 1к6.*Коготь 1к4/)
+})
+
 test('all player titles are localized and authored summaries keep stable pack identifiers',()=>{
-  assert.equal(new Set(rows.map(([id])=>id)).size,6994)
+  assert.equal(new Set(rows.map(([id])=>id)).size,7324)
   for(const e of pfGuide.book.values()){
     if(e.scope==='Игрокам'&&/[a-z]/i.test(e.name))assert.match(e.name,/[а-яё]/i,e.key)
   }

@@ -578,7 +578,19 @@ with tarfile.open(companion_file) as tar:
         parts=m.name.split('/')
         if not m.name.endswith('.json') or len(parts)!=4 or parts[1]!='packs' or parts[2] not in animal_groups:continue
         v=json.load(tar.extractfile(m))
-        if profile(v.get('system',{})).get('title','').startswith('Pathfinder'):ac[v['_id']]=(parts[2],v)
+        pub=profile(v.get('system',{}))
+        # A few companion records have no book title. Only include individually
+        # reviewed PF2 records, retaining the license stated by the pack.
+        if 'ac/'+v['_id'] in player.notes:
+            if pub.get('title')=='Pathfunder: Howl of the Wild':pub['title']='Pathfinder: Howl of the Wild'
+            if not pub.get('title') and pub.get('license') in ('OGL','ORC'):pub['title']='PF2e Animal Companions'
+        if pub.get('title','').startswith('Pathfinder') or pub.get('title')=='PF2e Animal Companions':ac[v['_id']]=(parts[2],v)
+ac_ids={v['name'].lower():'ac/'+i for i,(_,v) in ac.items()}
+support_names={
+    'Ankylosaurus':'Triceratops Support Benefit','Blood Wolf':'Wolf Support Benefit',
+    'Fiery Leopard':'Cat Support Benefit','Yzobu (Infernal Inheritance)':'Yzobu Support Benefit (Infernal Inheritance)',
+}
+speed_labels={'fly':'Полёт','swim':'Плавание','climb':'Лазание','burrow':'Копание'}
 ac_gloss={}
 for i,(category,a) in ac.items():
     label,group=animal_groups[category]
@@ -597,20 +609,32 @@ for i,(category,a) in ac.items():
         f['Размер']=size.get(s.get('size'))
         f['ПЗ']=s.get('hp') or None
         f['Скорость']=str(s.get('speed'))+' фт.' if s.get('speed') else ''
-        for r in s.get('rules',[]):
-            stat=r.get('path','').split('.')
-            if len(stat)==4 and stat[1]=='abilities' and stat[2] in stats and isinstance(r.get('value'),int):
-                f[stats[stat[2]]]=bonus(r['value'])
+        if category!='ac-ancestries-and-class':
+            for r in s.get('rules',[]):
+                stat=r.get('path','').split('.')
+                if len(stat)==4 and stat[1]=='abilities' and stat[2] in stats and isinstance(r.get('value'),int):
+                    f[stats[stat[2]]]=bonus(r['value'])
         for m in re.findall(r'\.Item\.([\w]+)\]',val(s,'description') or ''):
             if m in ac and m!=i:ref.append('ac/'+m)
         if category=='ac-ancestries-and-class':
-            for j,(other,v) in ac.items():
-                if other=='ac-support-benefits' and v['name'].lower().startswith(en.lower()+' support'):ref.append('ac/'+j)
+            hp,mods,trained,speeds=player.animal_profile(s)
+            f['ПЗ']=hp
+            for kind,speed in speeds.items():f[speed_labels[kind]]=str(speed)+' фт.'
+            for k,label in stats.items():f[label]=bonus(mods[k])
+            f['Навык']=join(skills[k] for k in trained)
+            if en=='Cave Pterosaur':f['Навык']='Воровство · спрятать предмет в ладони или украсть'
+            # A prefix match also selects the other Yzobu's support.
+            if en!='Gibtas':ref.append(ac_ids[support_names.get(en,en+' Support Benefit').lower()])
+            if en=='Isgeri Boarhound':ref.append(ac_ids['lock jaw'])
+            if en=='Ghost':ref.append(lookup['familiar-abilities','Anchored Incorporeality'])
     if a['type']=='class':
         f['ПЗ за уровень']=s.get('hp')
         f['Обучение']=join(map(term,s['trainedSkills']['value']))
     if 'actions' in s:f['Применение']=costs(s)
-    f['Параметры']=impact(s)
+    if category=='ac-support-benefits':f['Применение']='◆'
+    if category=='ac-advanced-maneuvers' and f.get('Применение')=='Пассивное':
+        f['Применение']='Манёвр · стоимость не указана'
+    if category!='ac-ancestries-and-class':f['Параметры']=impact(s).replace('type СЛ','Чистая проверка СЛ')
     f['Признаки']=join(map(term,s['traits'].get('value',[])))
     supplemental(17,'ac/'+i,name,en,pack,[pub['title'],pub['license']],group,val(s,'level'),f,list(dict.fromkeys(ref)))
 

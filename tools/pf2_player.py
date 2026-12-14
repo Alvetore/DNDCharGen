@@ -17,6 +17,26 @@ def load_notes():
 
 notes = load_notes()
 
+
+def animal_profile(system):
+    # The printed stat block includes modifiers missing or different in the
+    # automation rules. Read by name because the order varies between entries.
+    text=' '.join(re.sub('<[^>]+>', ' ',system['description']['value']).split())
+    stats={k.lower():int(v.replace('–','-').replace('−','-')) for k,v in
+           re.findall(r'\b(Str|Dex|Con|Int|Wis|Cha) ([+–−-]?\d+)',text)}
+    assert len(stats)==6,stats
+    hp=re.search(r'\b(?:Hit Points|HP) (\d+)',text)
+    skill=re.search(r'\bSkill (\w+)',text)
+    trained=[skill[1].lower()] if skill and skill[1]!='none' else []
+    if not skill:
+        trained=[r['path'].split('.')[2] for r in system['rules']
+                 if re.fullmatch(r'system\.skills\.\w+\.rank',r.get('path',''))]
+    # Ulgrem-Lurann's swim speed is encoded as a numeric string in this pack.
+    speeds={r['selector']:int(r['value']) for r in system['rules']
+            if r['key']=='BaseSpeed' and not r.get('predicate') and str(r.get('value')).isdigit()}
+    return int(hp[1]) if hp else system['hp'],stats,trained,speeds
+
+
 # Browsing categories for the flat part of the familiar pack. The two
 # subfolders already identify patron gifts and specific familiars.
 familiar_groups = {name: group for group, names in {
