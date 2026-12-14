@@ -9,6 +9,22 @@ from collections import defaultdict
 
 def feat_rules(tables, refs, raw, skills):
     feats = tables['abilities']
+    heritages = {en.lower():key for key,(_,en,*_) in tables['heritages'].items()}
+    def heritage_rule(text):
+        # Match complete, unambiguous requirements only. The last alternative
+        # may supply a shared ancestry name (e.g. "dryad or lampad nymph").
+        words=text.lower().strip().rstrip('.')
+        excluded=words.startswith('any heritage except ')
+        if excluded:
+            short=words.removeprefix('any heritage except ')
+            choices=[key for name,key in heritages.items() if name==short or name.startswith(short+' ')]
+            if len(choices)==1:return {'exceptHeritage':choices[0]}
+            return
+        if not words.endswith(' heritage') and words!='athamasi or xyloshi':return
+        names=[s.removesuffix(' heritage') for s in words.split(' or ')]
+        suffix=names[-1].partition(' ')[2]
+        keys=[heritages.get(name) or heritages.get(name+' '+suffix) for name in names]
+        if all(keys):return {'heritages':keys}
     names = defaultdict(set)
     labels = {}
     for (pack, name), (key, label) in refs.items():
@@ -91,6 +107,9 @@ def feat_rules(tables, refs, raw, skills):
                 continue
             if key=='talent5122' and condition['value']=='Assurance in that skill':
                 # The builder checks both requirements against the same skill.
+                continue
+            if kind=='Народ' and key.startswith('db/') and (heritage:=heritage_rule(condition['value'])):
+                rule.update(heritage)
                 continue
             groups=parse(condition['value'],job)
             if groups and not any(a[:2]==['feat',key] for g in groups for a in g):

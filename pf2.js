@@ -7,7 +7,7 @@ import {battleState,classMoves,classCombat,classRank,classActionAllowed,classSpe
 import {benefits} from './pf2-tables.js'
 import {talents as combatFeats,equipmentRanks,hpBonus,passives,visionNames,finishMovement,damageAdjustment} from './pf2-effects.js'
 import {normalizeWorn,wornBonuses} from './pf2-wear.js'
-import {spells,folkFeats,peoples,versatileHeritages,backgrounds,classes,kit,armor,classInfo,saves as saveKeys,traditions,inventory,abilities} from './pf2-play.js'
+import {spells,folkFeats,peoples,heritageOf,heritageRequirement,versatileHeritages,backgrounds,classes,kit,armor,classInfo,saves as saveKeys,traditions,inventory,abilities} from './pf2-play.js'
 import {modifiers as rawModifiers,milestones,advancement,requirementsAt,classGrants,movableArchetypes} from './pf2-advance.js'
 import {spellBonus,curseLimit,psiCost,psiDice,isTouch,spiritShield} from './pf2-spellcasting.js'
 import {normalizeMagic,editMagic,castReaction,magicDay,magicInfo,activeAnthem,canSpellstrike,canCast,spellCost,paySpell,refundSpell,readCast,validateFocusLog,castingFeats} from './pf2-magic.js'
@@ -30,7 +30,7 @@ export function createPF(random=false){
     system:'pf2e',version:1,level:1,name:'Руна Вейл',portrait:'',portraitStyle:'female',portraitHidden:false,
     player:'',notes:'',refs:[],equipment:'',languages:'',lore:'',appearance:'',past:'',
     ancestry:'human',heritage:'skilled',ancestryFeat:'aid',general:'fleet',bonusGeneral:'',bonusClass:'',elfHeritage:'',featChoice:'',background:'warrior',profession:'fighter',
-    size:'Средний',adaptation:'',mighty:false,heritageSkill:'',folkSkill:'',folkLore:'',loreOne:'',loreTwo:'',
+    size:'Средний',adaptation:'',mighty:false,heritageResist:'',heritageSkill:'',folkSkill:'',folkLore:'',loreOne:'',loreTwo:'',
     originSkill:'',originLore:'',craft:'',skillFocus:'',secondFocus:'',
     traditional:false,folk:[0,2],origin:[0,4],key:0,free:[0,1,2,4],baseSkill:'Атлетика',
     trained:['Медицина','Скрытность','Выживание','Акробатика'],expert:'',classFeat:'sudden',secondFeat:'vicious',skillFeat:'',secondSkill:'',
@@ -82,7 +82,7 @@ export function heritageOptions(ancestry){
   if(ancestry==='skeleton')delete options.duskwalker
   return options
 }
-const heritageOf=h=>peoples[h.ancestry].heritages[h.heritage]||versatileHeritages[h.heritage]
+
 // Only the first ancestry slot exists at character levels 1 and 2. Test
 // prerequisites before applying benefits from that slot.
 function featOptions(h){
@@ -92,7 +92,7 @@ function featOptions(h){
   const {locked}=training(h,0,null)
   const feats={},blocked={}
   for(const [key,f] of Object.entries(options)){
-    let reason=''
+    let reason=heritageRequirement(h,key)
     if(h.heritage==='h257'&&key==='luck')reason='Эту удачу заменяет сглаз проклятого полурослика.'
     else if(f.heritages&&!f.heritages.includes(h.heritage))reason=f.req
     else if(f.skill&&!locked.includes(f.skill)&&!h.trained.includes(f.skill))reason=f.req
@@ -153,14 +153,19 @@ function normalizeFolk(h){
     h.ancestry==='awakened-animal'&&(h.heritage==='h291'||heritage.feats)?choose(h.adaptation,['land','aquatic']):''
   h.mighty=h.heritage==='h374'&&h.mighty
   h.heritageSkill=choose(h.heritageSkill,heritage.anySkill?Object.keys(skills):heritage.training||[''])
-  const {feats}=featOptions(h)
-  h.ancestryFeat=pick(feats,h.ancestryFeat)
+  h.heritageResist=choose(h.heritageResist,heritage.resistOptions||[''])
+  const {feats,blocked}=featOptions(h)
+  const old=h.pendingFeats?.ancestryFeat1
+  const previous=typeof old==='string'&&Object.hasOwn(r.feats,old)?old:h.ancestryFeat
+  const pending=typeof previous==='string'&&previous.startsWith('db/')&&Object.hasOwn(blocked,previous)?previous:''
+  h.ancestryFeat=pick(feats,Object.hasOwn(feats,previous)?previous:h.ancestryFeat)
   const feat=feats[h.ancestryFeat]
   h.elfHeritage=feat.id===4568?pick(peoples.elf.heritages,h.elfHeritage):''
   h.featChoice=choose(h.featChoice,feat.id===5302?senseChoices:feat.id===7202?['Плавание','Лазание']:[''])
   if(feat.id===8049)h.size='Небольшой'
   h.folkSkill=choose(h.folkSkill,feat.training||[''])
   h.folkLore=choose(h.folkLore,feat.lore||[''])
+  return pending
 }
 const modifiers=(h,n=h.level)=>rawModifiers(h,folkStats(h),n).map(Math.floor)
 function training(h,intelligence,feat=featOf(h)){
@@ -258,14 +263,14 @@ export function normalizePF(h){
   if(c.impulses)h.battle.impulses=c.impulses.chosen
   h.traditional=!!r.boosts&&h.traditional
   h.folk=h.traditional?unique(h.folk,1,stats.filter(i=>!r.boosts.includes(i))):unique(h.folk,2,stats)
-  normalizeOrigin(h,b)
+  normalizeOrigin(h,b,heritageOf(h))
   const first=choose(h.origin[0],b.options)
   h.origin=[first,...unique(h.origin.slice(1),(b.boosts||2)-1,stats.filter(i=>i!==first))]
   h.key=choose(h.key,c.keys)
   h.free=unique(h.free,4,stats)
   h.baseSkill=choose(h.baseSkill,['Атлетика','Акробатика'])
   h.advances=Object.fromEntries(milestones.filter(n=>h.level>=n).map(n=>[n,unique(Array.isArray(h.advances?.[n])?h.advances[n].slice(0,6):[h.key,...h.free],4,stats)]))
-  normalizeFolk(h)
+  const pendingFolk=normalizeFolk(h)
   const mods=modifiers(h),general=generalOptions(h,modifiers(h,1),heritageOf(h))
   h.general=pick(general,h.general)
   h.bonusGeneral=h.ancestryFeat==='feat4476'?choose(h.bonusGeneral,Object.keys(general).filter(k=>h.heritage!=='versatile'||k!==h.general)):''
@@ -284,6 +289,7 @@ export function normalizePF(h){
   h.increases=advanced.increases
   h.picks=advanced.picks
   h.pendingFeats=advanced.pending
+  if(pendingFolk)h.pendingFeats.ancestryFeat1=pendingFolk
   h.study=advanced.study
   normalizePartners(h,c,h.partners)
   if(disciplines.includes(h.profession))normalizeDiscipline(h,c,castingFeats(h))
@@ -471,16 +477,18 @@ export function editPF(h,key,value){
   else if(field==='profession'&&Object.hasOwn(classes,value)&&value!==h.profession)setProfession(h,value)
   else if(['ancestry','background','profession'].includes(field)){
     if(!Object.hasOwn({ancestry:peoples,background:backgrounds,profession:classes}[field],value))return
+    if(field==='ancestry'&&h.ancestry!==value)delete h.pendingFeats.ancestryFeat1
     if(field==='background'&&h.background!==value)h.originLore=h.originSkill=h.craft=''
     h[field]=value
   }else if(['traditional','shield','sneak','mighty','freeArchetype'].includes(field))h[field]=value===1
-  else if(['acumen','originSkill','originLore','craft','skillFocus','secondFocus','size','adaptation','heritageSkill','bonusGeneral','bonusClass','elfHeritage','featChoice','folkSkill','folkLore','kit','armor','baseSkill','ancestryFeat','heritage','classFeat','skillFeat','expert','general','secondFeat','secondSkill','key','level'].includes(field)){
+  else if(['acumen','originSkill','originLore','craft','skillFocus','secondFocus','size','adaptation','heritageSkill','heritageResist','bonusGeneral','bonusClass','elfHeritage','featChoice','folkSkill','folkLore','kit','armor','baseSkill','ancestryFeat','heritage','classFeat','skillFeat','expert','general','secondFeat','secondSkill','key','level'].includes(field)){
     if(field==='level'&&(!Number.isInteger(value)||value<1||value>20))return
     if(field==='level'&&h.level!==value){expireWood(h);h.log=[];h.reaction=true}
     if(field==='secondFeat'){
       delete h.picks.classFeat2
       delete h.pendingFeats.classFeat2
     }
+    if(field==='ancestryFeat')delete h.pendingFeats.ancestryFeat1
     if(field==='skillFeat'&&value!==h.skillFeat)h.skillFocus=''
     if(field==='secondSkill'&&value!==h.secondSkill)h.secondFocus=''
     h[field]=value
@@ -529,6 +537,8 @@ export function calculatePF(h){
     feat.id===3095?{...armor.none,name:feat.name,medium:true,bonus:3,cap:1}:
     h.armor==='none'&&[8051,5735].includes(feat.id)?{...armor.none,bonus:1,cap:3}:armor[h.armor]
   const equipment=wornBonuses(h)
+  const multilingual=[...learned.lines,...advanced.lines].filter(line=>line[2]===talents[5181].key).length
+  learned.languages=multilingual*((heritage.polyglot?3:2)+Math.max(0,(advanced.ranks['Общество']||0)-2))
   const classFeats=castingFeats(h).filter(Boolean)
   const passive=passives(h,classFeats,a,con)
   const w=unarmed(h,c,kit[h.kit],kit.fist)
@@ -610,7 +620,7 @@ export function calculatePF(h){
       t.bonus+=t.strategy
     }
   }
-  const initiative=hasGeneral(h,talents[5160].key)?2:Number(feat.id===1424)
+  const initiative=Math.max(heritage.initiative||0,hasGeneral(h,talents[5160].key)?2:Number(feat.id===1424))
   if(initiative)checks.push({key:'Инициатива · Внимание',bonus:perception+initiative,rank:attention})
   if(h.profession==='commander'&&h.level>=3){
     const lore=checks.find(t=>t.key==='Знание · Военное дело')
@@ -634,7 +644,7 @@ export function calculatePF(h){
     load+=bulk*n
   }
   const gold=(100*learned.budget-cost-kit[h.kit].price-a.price-(h.shield?200:0))/100
-  const bulkLimit=5+str+(equipment.bulk||0)+Number(h.heritage==='h407')+2*Number(feat.id===8046)+2*Number(has(5156))
+  const bulkLimit=5+str+(equipment.bulk||0)+Number(h.heritage==='h407')+2*Number(feat.id===8046)+2*Number(has(5156)||hasGeneral(h,talents[5156].key))
   const canBlock=['fighter','druid','champion'].includes(h.profession)||c.primary==='Warpriest'||c.features.some(x=>x[1]==='block')||hasGeneral(h,talents[5212].key)
   const quickBlock=canBlock&&classFeats.includes(combatFeats.quickBlock)&&!h.quickBlockSpent
   if(h.shield&&passive.reactiveShield)combat.actions.push('reactiveShield')

@@ -19,8 +19,69 @@ const build=options=>{
   return h
 }
 
+test('ancestry restrictions preserve incompatible old choices for review and restore them when valid',()=>{
+  const flight='db/3xik5W8vs6bPA9rA',sea='db/Xr4JQO9vPvTcyR1X'
+  const h=build({ancestry:'gremlin',heritage:idOf('Mitflit Gremlin'),level:5})
+  const old={...h,ancestryFeat:flight,picks:{ancestryFeat5:sea}}
+  const restored=readPF(old)
+  assert.deepEqual(old.pendingFeats,{})
+  assert.notEqual(restored.ancestryFeat,flight)
+  assert.deepEqual(restored.pendingFeats,{ancestryFeat1:flight,ancestryFeat5:sea})
+  assert.match(editor(restored,calculatePF(restored),{step:0}),/Прежняя черта.*Полёт гремлина.*Нужна родословная/)
+  const next=readPF(JSON.parse(JSON.stringify(restored)))
+  editPF(next,'heritage',idOf('Haniver Gremlin'))
+  assert.equal(next.ancestryFeat,flight)
+  editPF(next,'picks.ancestryFeat5',sea)
+  assert.equal(next.picks.ancestryFeat5,sea)
+  editPF(restored,'ancestryFeat',restored.ancestryFeat)
+  assert.equal(restored.pendingFeats.ancestryFeat1,undefined)
+  assert.equal(restored.pendingFeats.ancestryFeat5,sea)
+})
+
+test('heritage choices survive loading, follow level and leave no stale effects',()=>{
+  const h=build({ancestry:'fetchling',heritage:idOf('Deep Fetchling')})
+  assert.equal(calculatePF(h).passive.resistances.cold,1)
+  assert.match(editor(h,calculatePF(h),{step:0}),/heritageResist/)
+  editPF(h,'heritageResist','void')
+  editPF(h,'level',9)
+  assert.deepEqual(calculatePF(readPF(h)).passive.resistances,{void:4})
+  assert.equal(readPF({...h,heritageResist:'__proto__'}).heritageResist,'cold')
+  editPF(h,'heritage',idOf('Wisp Fetchling'))
+  assert.equal(h.heritageResist,'')
+  assert.deepEqual(calculatePF(h).passive.resistances,{})
+  const shisk=build({ancestry:'shisk',heritage:idOf('Lorekeeper Shisk'),heritageSkill:'Религия',level:4})
+  assert.equal(calculatePF(shisk).advanced.ranks['Религия'],1)
+  editPF(shisk,'level',5)
+  const ranks=calculatePF(readPF(shisk)).advanced.ranks
+  assert.equal(ranks['Религия'],2)
+  assert.equal(ranks['Знание · Родословная 1'],2)
+})
+
+test('granted feats and training follow android heritage without stacking or forgetting craft',()=>{
+  const h=build({ancestry:'android',profession:'wizard',heritage:idOf('Artisan Android'),craft:'Керамика'})
+  const d=calculatePF(readPF(h))
+  assert.ok(d.features.some(([name])=>name==='Специализация в ремесле · Керамика'))
+  assert.ok(d.trainingInfo.locked.includes('Ремесло'))
+  editPF(h,'heritage',idOf('Laborer Android'))
+  assert.equal(h.craft,'')
+  const worker=calculatePF(h)
+  assert.equal(worker.bulkLimit,d.bulkLimit+2)
+  assert.ok(worker.features.some(row=>row[2]==='talent5156'))
+  editPF(h,'heritage',idOf('Warrior Android'))
+  assert.equal(calculatePF(h).protection.martial,1)
+  assert.equal(calculatePF(h).bulkLimit,d.bulkLimit)
+})
+
+test('polyglot android gets three languages per Multilingual feat, including later levels',()=>{
+  const h=build({ancestry:'android',heritage:idOf('Polyglot Android'),level:5,'trained.0':'Общество'})
+  const start=calculatePF(h).extraLanguages
+  editPF(h,'picks.generalFeat3','talent5181')
+  editPF(h,'picks.skillFeat4','talent5181')
+  assert.equal(calculatePF(readPF(h)).extraLanguages,start+6)
+})
+
 test('all player titles are localized and authored summaries keep stable pack identifiers',()=>{
-  assert.equal(new Set(rows.map(([id])=>id)).size,555)
+  assert.equal(new Set(rows.map(([id])=>id)).size,639)
   for(const e of pfGuide.book.values()){
     if(e.scope==='Игрокам'&&/[a-z]/i.test(e.name))assert.match(e.name,/[а-яё]/i,e.key)
   }
@@ -39,6 +100,28 @@ test('all player titles are localized and authored summaries keep stable pack id
     if(e.type===10)assert.ok(inventory[id])
     if(e.type===11)assert.equal(spells[id].name,name)
     if(e.type===6)assert.equal(backgrounds[id].name,name)
+  }
+})
+
+test('GM titles retain pack IDs and original names for both searches, including tier variants',()=>{
+  const titles=readFileSync(new URL('../tools/pf2_gm.tsv',import.meta.url),'utf8').trim().split(/\r?\n/).map(line=>line.split('\t'))
+  assert.equal(new Set(titles.map(([id])=>id)).size,4381)
+  for(const [id,en,name] of titles){
+    const card=entry(id)
+    assert.equal(card.scope,'Ведущему',id)
+    assert.equal(card.en,en,id)
+    assert.equal(card.name,name,id)
+  }
+  for(const card of pfGuide.book.values()){
+    if(card.scope==='Ведущему'&&/[a-z]/i.test(card.name))assert.match(card.name,/[а-яё]/i,card.key)
+  }
+  for(const [type,en,ru] of [[19,'Ghost','Призрак'],[21,'A Broken Promise','Нарушенное обещание'],[22,'Shadow Touch','Касание тени'],[23,'A Devil Comes Calling','Дьявол наносит визит']]){
+    const expected=titles.filter(([id,label])=>entry(id).type===type&&label.includes(en)&&entry(id).name.includes(ru))
+    assert.ok(expected.length>=(type===21?2:1),en)
+    for(const term of [en,ru]){
+      const results=new Set(search(type,term).map(e=>e.key))
+      for(const [id] of expected)assert.ok(results.has('pf/'+id),term+' '+id)
+    }
   }
 })
 

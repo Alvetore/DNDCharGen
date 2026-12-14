@@ -109,6 +109,7 @@ function ancestryChoice(h,d){
   const req=entry?.playerNote?entry.fields['Требования']||feat.req:feat.req
   const sorted=list(feats).sort((a,b)=>a[1].localeCompare(b[1],'ru'))
   const unavailable=Object.entries(blocked)
+  const pending=h.pendingFeats.ancestryFeat1
   const search=`<input type="search" data-search="pfFeats" aria-label="Поиск черты народа" placeholder="Поиск черты · Рус / Eng">
     <div class="pfFeatResults" hidden><small role="status"></small>
       ${[...sorted.map(([k])=>k),...Object.keys(blocked)].map(k=>{
@@ -119,6 +120,8 @@ function ancestryChoice(h,d){
     </div>`
   return `<div class="pfFeatSelect">${select('ancestryFeat','Черта народа',h.ancestryFeat,sorted)}
     <div>${search}</div></div>
+    ${pending&&blocked[pending]?`<div role="status">Прежняя черта ${pfLink(pending)} временно заменена. ${esc(blocked[pending].reason)}
+      ${button('pfFeat','Оставить текущую','','small',h.ancestryFeat)}</div>`:''}
     ${feature(feat.name,playerNote(h.ancestryFeat,feat.brief),h.ancestryFeat)}
     ${req?info('Требования',req):''}
     ${feat.access?info('Доступ',feat.access+' · согласуйте с ведущим'):''}
@@ -156,6 +159,7 @@ function folk(h,d){
     ${h.adaptation?select('adaptation','Приспособление',h.adaptation,h.heritage==='h372'?[['climb','Лазание'],['swim','Плавание']]:[['land','С выходом на сушу'],['aquatic','Водное']]):''}
     ${h.heritage==='h374'?select('mighty','Стандартные повышения',Number(h.mighty),[[0,'Кобольд'],[1,'Великое падение']],true):''}
     ${h.heritageSkill?select('heritageSkill','Навык родословной',h.heritageSkill,heritage.training||Object.keys(skills)):''}
+    ${h.heritageResist?select('heritageResist','Сопротивление',h.heritageResist,heritage.resistOptions.map(x=>[x,damageNames[x]])):''}
     ${heritage.loreCount?textField(h,'loreOne','Знание от родословной'):''}
     ${heritage.loreCount===2?textField(h,'loreTwo','Второе Знание'):''}
     ${h.heritage==='versatile'?choice(h,'general',d.general,'Общая черта'):''}

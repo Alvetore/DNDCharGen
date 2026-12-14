@@ -4,7 +4,7 @@ import {equipmentRanks} from './pf2-effects.js'
 import {benefits,archetypeRules,featRules} from './pf2-tables.js'
 import {attributes,skills,talents} from './pf2-data.js'
 import {loreChoice} from './pf2-training.js'
-import {abilities,byKind,classInfo,classes,peoples,versatileHeritages,isClassSlot,archetypeTags} from './pf2-play.js'
+import {abilities,byKind,classInfo,classes,heritageOf,heritageRequirement,isClassSlot,archetypeTags} from './pf2-play.js'
 
 export const rankNames=['—','Обучен','Эксперт','Мастер','Легенда']
 export const milestones=[5,10,15,20]
@@ -50,7 +50,7 @@ const dedicationPaths={
 }
 const pathSkills=new Set(['witch','druid','oracle','summoner','gunslinger','sorcerer'])
 const classOptions=new Map(Object.keys(classes).map(job=>[job,byKind.Класс.filter(k=>abilities[k][1]<=10&&abilities[k][3].includes(job))]))
-const repeatable=new Set(['assurance','talent5114','talent5214','talent5122',...Object.keys(extraPaths)])
+const repeatable=new Set(['assurance','talent5114','talent5181','talent5214','talent5122',...Object.keys(extraPaths)])
 const signed=n=>n>=0?'+'+n:String(n)
 function rankReason(label,rank,min){
   return rank>=min?'':label+' · '+rankNames[min]+(rank?' (сейчас '+rankNames[rank]+')':' (нет обучения)')
@@ -96,6 +96,8 @@ export function requirementsAt(h,c,level,taken,ranks,mods,picks={},paths=new Set
     const rule=featRules[k]
     if(level>1&&rule?.first)return 'Только при создании героя на 1-м уровне'
     const reasons=[]
+    const heritage=heritageRequirement(h,k)
+    if(heritage)reasons.push(heritage)
     for(const [key,min] of requirements){
       if(key===undefined)continue
       const reason=missing([min===undefined?'feat':typeof key==='number'?'stat':'skill',key,min])
@@ -139,7 +141,7 @@ function relevant(h,slot,k,dedications){
   if(slot.level===2||kind!==slot.label&&!(kind==='Навык'&&slot.label==='Общая'))return false
   if(kind==='Класс')return tags.includes(h.profession)
   if(kind==='Народ'){
-    const heritage=peoples[h.ancestry].heritages[h.heritage]||versatileHeritages[h.heritage]
+    const heritage=heritageOf(h)
     return tags.some(x=>x===h.ancestry||x===heritage.kin||x===h.heritage||x===heritage.en?.toLowerCase())
   }
   return true
@@ -327,6 +329,10 @@ export function advancement(h,c,learned,race,query,explain=false){
     if(h.profession==='inventor')ranks.Ремесло=Math.max(ranks.Ремесло||0,craftRank(n))
     for(const skill of scaling)promote(skill,autoRank(n))
     if(h.heritage==='skilled'&&n===5&&h.skilled)ranks[h.skilled]=Math.max(2,ranks[h.skilled]||0)
+    if(n===5&&heritageOf(h).expertAtFive){
+      promote(h.heritageSkill,2)
+      if(heritageOf(h).loreCount)promote('Знание · '+(h.loreOne.trim()||'Родословная 1'),2)
+    }
     if(n>2&&c.schedule.skillIncrease.includes(n)){
       const cap=n<7?2:n<15?3:4
       const choices=options.filter(k=>!(ranks[k]>=cap))

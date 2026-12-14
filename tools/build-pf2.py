@@ -115,6 +115,13 @@ def load():
 data=collections.defaultdict(list)
 for p,path,t,a in load():data[p].append((path,t,a))
 ids={}
+gm_titles={}
+for line in Path(__file__).with_name('pf2_gm.tsv').read_text(encoding='utf-8-sig').splitlines():
+    key,en,title=line.split('\t')
+    if key in gm_titles or not re.search('[а-яё]',title,re.I) or any(x in title for x in ('<','>','@UUID','[[')):
+        raise ValueError(f'Invalid GM entry: {key}')
+    gm_titles[key]=(en,title)
+
 labels_by_id={}
 lookup={}
 classes={}
@@ -137,6 +144,7 @@ for p in sorted(data):
         if key in seen:key+='-'+p
         assert key not in seen and re.fullmatch(r'[\w/-]+',key),key
         if key in player.notes:name=player.notes[key][1]
+        if key in gm_titles:name=gm_titles[key][1]
         seen.add(key)
         ids[path]=key
         labels_by_id[key]=name
@@ -282,6 +290,8 @@ def prepare(p,path,t,a,x):
             localized=clean(value(item))
             if key in player.notes and not re.search('[а-яё]',localized,re.I):
                 localized=label or player.prerequisite(text,skills,ranks)
+            if t==12 and (localized or text)=='way of the spellshot':localized='Путь магического стрелка'
+            if t==12 and (localized or text)=='Golden Legionnaire Dedication':localized=label
             req.append(localized or text)
         field('Требования',join(req,' · '))
         if jobs:field('Класс',join(jobs))
@@ -493,7 +503,7 @@ def prepare(p,path,t,a,x):
     if not brief:
         brief=join([str(v) if k in ['Применение','Признаки','Частота','Класс','Традиции','Параметры','Народ','Архетип'] else k+' · '+str(v)
                     for k,v in fields.items() if k not in ['Цена','Редкость','Уровень','В Кузнице']][:5],' · ')
-    if not brief:brief=join([group,book,en],' · ')
+    if not brief:brief=join([group,book,name if key in gm_titles else en],' · ')
     if tag.get('rarity'):field('Редкость',rarity.get(tag['rarity']))
     if lvl is not None and t not in [11,13]:field('Уровень',lvl)
     if not lines and candidates:
@@ -522,10 +532,11 @@ animal_groups={'ac-ancestries-and-class':('AC-Ancestries-and-Class','Верны�
     'ac-support-benefits':('AC-Support','Поддержка')}
 def supplemental(t,k,n,en,pack,source,group,level,f,links):
     assert k not in seen
+    if k in gm_titles:n=gm_titles[k][1]
     seen.add(k)
     fields={label:v for label,v in f.items() if isinstance(v,(str,int)) and v!=''}
     detail=group+(' · '+str(level)+' ур.' if level else '')
-    brief=join([label+' · '+str(v) for label,v in fields.items()][:4],' · ') or group+' · '+en
+    brief=join([label+' · '+str(v) for label,v in fields.items()][:4],' · ') or group+' · '+n
     rows.append([t,k,n,en,index(packs,pack),index(sources,source),group,level,detail,brief,fields,links,{},''])
 ac={}
 with tarfile.open(companion_file) as tar:
@@ -602,9 +613,14 @@ with tarfile.open(kingdom) as tar:
 
 known=seen|stable|{'gm-encounter','gm-kingdom','companion-guide','gm-camp'}
 pending=set(player.notes)
+pending_gm=set(gm_titles)
 for row in rows:
     assert all(k in known for k in row[11]),(row[1],row[11])
     t,key,name,en=row[:4]
+    if key in gm_titles:
+        if gm_titles[key]!=(en,name) or t not in (19,21,22,23):
+            raise ValueError(f'GM entry mismatch: {key} {en}')
+        pending_gm.remove(key)
     if key not in player.notes:continue
     original,title,note=player.notes[key]
     if (original,title)!=(en,name) or t>=18 or (note=='-')!=(t==13):
@@ -623,6 +639,7 @@ for row in rows:
         if k=='Параметры':fields[k]=v.replace('flat СЛ','Чистая проверка СЛ').replace('Games СЛ','Знание игр СЛ').replace('legal lore','Юридические знания')
         if k=='Модификаторы при выполнении условий':fields[k]=v.replace('custom','особое')
 if pending:raise ValueError(f'Unknown player entries: {pending}')
+if pending_gm:raise ValueError(f'Unknown GM entries: {pending_gm}')
 rows.sort(key=lambda r:(r[0],r[7] or 0,r[2].lower(),r[1]))
 print(len(rows),collections.Counter(r[0] for r in rows),len(aliases),len(sources))
 def local_text(entry):

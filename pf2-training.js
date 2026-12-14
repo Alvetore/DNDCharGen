@@ -21,7 +21,7 @@ export function talentLine(name,focus=''){
   return [name+(focus?' · '+focus:''),t.text,t.key]
 }
 
-export function normalizeOrigin(h,b){
+export function normalizeOrigin(h,b,heritage){
   h.originSkill=choose(h.originSkill,b.choice||[])
   // Older saves also use the granted Lore's display name as a skill key.
   if(b.legacyLore&&h.originLore===b.legacyLore){
@@ -37,7 +37,7 @@ export function normalizeOrigin(h,b){
     }
   }
   h.originLore=b.custom?h.originLore.slice(0,70):choose(h.originLore,b.lore||[])
-  h.craft=choose(h.craft,b.feats.includes(5216)?craft:[])
+  h.craft=choose(h.craft,b.feats.includes(5216)||heritage.feat===talents[5216].name?craft:[])
 }
 export function originInfo(h){
   const b=backgrounds[h.background]
@@ -108,7 +108,7 @@ export function skillProgress(h,locked,b,heritage,mods,normalize=false,initialSk
   const lines=[...b.lines]
   if(heritage.feat&&!taken.has(heritage.feat)){
     taken.add(heritage.feat)
-    lines.push(talentLine(heritage.feat))
+    lines.push(talentLine(heritage.feat,heritage.feat===talents[5216].name?h.craft:''))
   }
   const slots={}
   function slot(key,focusKey,level,expert,active){
@@ -148,6 +148,5 @@ export function skillProgress(h,locked,b,heritage,mods,normalize=false,initialSk
   slot('secondSkill','secondFocus',2,expert,h.level>=2)
   const has=id=>taken.has(talents[id].name)
   const budget=15+2*Number(b.feats.includes(5123)||rogue&&h.skillFeat===talents[5123].name)
-  const languages=2*lines.filter(line=>line[2]===talents[5181].key).length
-  return {trained,experts,expert,slots,lines,first,has,budget,languages}
+  return {trained,experts,expert,slots,lines,first,has,budget}
 }

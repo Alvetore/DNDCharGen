@@ -18,11 +18,33 @@ for(const [id,p] of Object.entries(tables.peoples)){
 const heritageStats={
   'Mitflit Gremlin':{hp:8,size:'Небольшой'},'Towering Bugbear':{size:'Большой'},
   'Haniver Gremlin':{swim:10},'Murd Bugbear':{swim:10},'Oceanid Nymph':{swim:15},
-  Fadrim:{vision:'up'}
+  Fadrim:{vision:'up'},Oread:{vision:'up'},Suli:{vision:'up'},Sylph:{vision:'up'},Undine:{swim:10},
+  'Ancient Scale Azarketi':{vision:2},'Farsight Goloma':{vision:1},'Nightglider Strix':{vision:2},
+  'Mistbreath Azarketi':{speed:25,swim:15},'Spindly Anadi':{speed:30},'Wisp Fetchling':{size:'Небольшой'},
+  'Polyglot Android':{languages:2,polyglot:true},'Warrior Android':{martial:true},
+  'Laborer Android':{feat:base.talents[5156].name},'Artisan Android':{feat:base.talents[5216].name},
+  'Benthic Azarketi':{resist:{cold:'half'}},'Inured Azarketi':{resist:{poison:'halfMin'}},
+  'Thickcoat Shoony':{resist:{cold:'halfMin'}},'Venom-Resistant Vishkanya':{resist:{poison:'halfMin'}},
+  'Shapewrought Fleshwarp':{resist:{mental:'halfMin'}},Naari:{resist:{fire:'halfMin'}},
+  'Deep Fetchling':{resistOptions:['cold','void']},
+  'Bloodhound Shoony':{senses:{scent:30}},'Tactile Azarketi':{senses:{wavesense:30}},
+  'Rite of Reinforcement':{natural:'Усиленный экзоскелет'},
+  'Battle-Trained Human (BB)':{diehard:true,initiative:1,feat:base.talents[5140].name},
+  'Ancient Ash':{anySkill:true,expertAtFive:true},
+  'Lorekeeper Shisk':{training:Object.keys(base.skills).filter(k=>[3,4].includes(base.skills[k])),loreCount:1,expertAtFive:true}
 }
 for(const [id,[name,en,parent,trained,rarity]] of Object.entries(tables.heritages)){
   const dest=parent?peoples[parent].heritages:versatileHeritages
   dest[id]??={name,en,trained,...heritageStats[en],brief:(rarity==='common'?'':'Согласуйте доступ с ведущим. ')+'Особенности и дополнительные выборы — в статье.'}
+}
+export const heritageOf=h=>peoples[h.ancestry].heritages[h.heritage]||versatileHeritages[h.heritage]
+export function heritageRequirement(h,key){
+  const rule=tables.featRules[key]
+  if(rule?.heritages&&!rule.heritages.includes(h.heritage))
+    return 'Нужна родословная · '+rule.heritages.map(k=>tables.heritages[k][0]).join(' или ')
+  if(rule?.exceptHeritage&&rule.exceptHeritage===h.heritage)
+    return 'Недоступно для родословной «'+tables.heritages[h.heritage][0]+'»'
+  return ''
 }
 export const backgrounds={...base.backgrounds}
 const talents=new Map(Object.values(base.talents).map(t=>[t.key,t.id]))
@@ -65,7 +87,11 @@ for(const [key,[name,level,kind,tags,req,rare,trained]] of Object.entries(abilit
     const target=peoples[tag]||versatileHeritages[tag]||byHeritageTrait.get(tag)
     if(!target)continue
     target.feats??={}
-    if(!folkFeats[key])folkFeats[key]={name,level,trained,brief:rare?'Согласуйте доступ с ведущим.':'Подробности в статье.',req:req.length?'Уточните требования в статье.':''}
+    if(!folkFeats[key]){
+      const skill=req.length===1&&req[0][1]===1&&Object.hasOwn(base.skills,req[0][0])?req[0][0]:''
+      folkFeats[key]={name,level,trained,skill,brief:rare?'Согласуйте доступ с ведущим.':'Подробности в статье.',
+        req:skill?skill+' — обучен':req.length?'Уточните требования в статье.':''}
+    }
     target.feats[key]??=folkFeats[key]
   }
 }

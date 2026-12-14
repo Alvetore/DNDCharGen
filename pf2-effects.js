@@ -1,6 +1,6 @@
 // Resolve validated choices only. Runtime data contains no executable rule expressions.
 import {benefits,archetypeRules} from './pf2-tables.js'
-import {abilities,classes} from './pf2-play.js'
+import {abilities,classes,heritageOf} from './pf2-play.js'
 import {damageTypes,physical,speeds} from './pf2-bonds.js'
 import {resist} from './pf2-tactics.js'
 
@@ -11,7 +11,7 @@ export const talents={
 }
 export const damageNames={...damageTypes,mental:'ментальный',bleed:'кровотечение',precision:'точный урон',
   'persistent-damage':'продолжительный урон','all-damage':'любой урон'}
-const senses={scent:'Обоняние',lifesense:'Чувство жизни',tremorsense:'Виброчувствительность'}
+const senses={scent:'Обоняние',lifesense:'Чувство жизни',tremorsense:'Виброчувствительность',wavesense:'Чувство волн'}
 export const visionNames=['Обычное','Сумеречное зрение','Ночное зрение','Высшее ночное зрение']
 const strongest=(map,key,v)=>{if(v>0)map[key]=Math.max(map[key]||0,v)}
 const each=(o,fn)=>{for(const [k,v] of Object.entries(o||{}))fn(k,v)}
@@ -31,6 +31,10 @@ export function hpBonus(h){
 }
 export function equipmentRanks(h,c,armorTraining){
   const ranks={...c.ranks}
+  if(heritageOf(h).martial){
+    strongest(ranks,'simple',1)
+    strongest(ranks,'martial',1)
+  }
   function trainArmor(){
     const category=['light','medium','heavy'].find(k=>!ranks[k])
     if(category)ranks[category]=h.level>=13?2:1
@@ -63,6 +67,10 @@ export function passives(h,feats,armor,con){
   const summary={resistances:{},weak:{},senses:{},movement:[],vision:0,perception:0,saves:0,poisonSave:0,
     speed:0,improvise:0,languages:0,language:[],reactiveShield:feats.includes(talents.reactiveShield)}
   strongest(summary.resistances,'physical',resist(h,armor))
+  const heritage=heritageOf(h)
+  each(heritage.resist,(key,v)=>strongest(summary.resistances,key,magnitude(v,n,con)))
+  each(heritage.senses,(key,v)=>strongest(summary.senses,key,v))
+  if(heritage.resistOptions?.includes(h.heritageResist))strongest(summary.resistances,h.heritageResist,magnitude('halfMin',n,con))
   for(const k of keys){
     const b=benefits[k]
     if(!b)continue
