@@ -131,7 +131,8 @@ function readArticle(key,previous,rank){
   try{localStorage.setItem(prefix+shelf.scope+'recent',JSON.stringify(shelf.recent))}catch{}
   if(reader.open&&!previous){
     const scroll=readerPanes().map(el=>[el.scrollLeft,el.scrollTop])
-    trail.push({key:reader.dataset.key,scroll,expanded:reader.querySelector('details')?.open,child:key,rank:Number($('pfRankPreview')?.value)})
+    trail.push({key:reader.dataset.key,scroll,expanded:reader.querySelector('details')?.open,child:key,
+      childRank:Number.isInteger(rank)?String(rank):undefined,rank:Number($('pfRankPreview')?.value)})
   }
   reader.dataset.key=key
   const sameSystem=h&&isPF(h)===key.startsWith('pf/')
@@ -157,7 +158,8 @@ function readArticle(key,previous,rank){
       jump.setAttribute('aria-label',title)
     }
   }
-  const child=previous&&[...reader.querySelectorAll('[data-action=read]')].find(el=>el.dataset.value===previous.child)
+  const child=previous&&[...reader.querySelectorAll('[data-action=read]')].find(el=>
+    el.dataset.value===previous.child&&el.dataset.magicRank===previous.childRank)
   const focus=child||$('articleName')
   focus.focus({preventScroll:true})
   if(previous)readerPanes().forEach((el,i)=>el.scrollTo(...previous.scroll[i]))

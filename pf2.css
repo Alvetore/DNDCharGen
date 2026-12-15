@@ -7,6 +7,12 @@
 .readerBody dl>div.pfLinkedField{grid-column:1/-1;flex-basis:100%}
 .readerBody .pfLinkedField dd{display:flex;flex-wrap:wrap;gap:0 12px}
 .pfLinkedField .readLink{min-height:32px}
+.readerBody dl.pfItemSpells{display:block;padding:4px 12px;margin:0 0 10px;background:#142b31;border:1px solid #335054}
+.pfItemSpells>div{display:grid;grid-template-columns:5em minmax(0,1fr);align-items:baseline;gap:8px;font-size:13px;padding:3px 0}
+.pfItemSpells>div+div{border-top:1px solid #355057}
+.readerBody .pfItemSpells dt{color:#a6e4cc;font-weight:650}
+.readerBody .pfItemSpells dd{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 13px;margin:0;min-height:32px}
+.pfItemSpells .readLink{min-height:32px;max-width:100%;padding:5px 0}
 /* Shared picker and portraits */
 .pfSystems,.pfOptions,.pfStats,.pfNumbers,.pfMoves,.pfHealth{display:grid;gap:8px}
 .pfSystems button{justify-content:space-between;text-align:left;padding:15px 12px;gap:12px;background:linear-gradient(125deg,#2c3445,#192130)}

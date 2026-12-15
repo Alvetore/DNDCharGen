@@ -115,6 +115,9 @@ def load():
 # Index names once, including the original keys used by saved heroes and bookmarks.
 data=collections.defaultdict(list)
 for p,path,t,a in load():data[p].append((path,t,a))
+spell_ranks={a['name']:0 if 'cantrip' in a['system']['traits']['value'] else val(a['system'],'level')
+             for _,t,a in data['spells'] if t==11}
+fire_staff=next(val(a['system'],'description') for _,_,a in data['equipment'] if a['name']=='Staff of Fire (Greater)')
 ids={}
 gm_titles={}
 for line in Path(__file__).with_name('pf2_gm.tsv').read_text(encoding='utf-8-sig').splitlines():
@@ -462,6 +465,19 @@ def prepare(p,path,t,a,x):
         if cat in ['simple','martial','advanced','light','medium','heavy']:field('Категория',{'simple':'Простое','martial':'Воинское','advanced':'Сложное','light':'Лёгкая','medium':'Средняя','heavy':'Тяжёлая'}[cat])
         if s.get('uses',{}).get('max'):field('Заряды',s['uses']['max'])
         field('Параметры',impact(s))
+        # Bounty's Light explicitly functions as a greater staff of fire.
+        description=fire_staff if en=="Bounty's Light" else val(s,'description') or ''
+        magic=player.magic_equipment(group,en,description,spell_ranks)
+        if magic:
+            activation,note,spell_rows=magic
+            field('Применение',activation)
+            lines.append(note)
+            if spell_rows:
+                extra['itemSpells']=[]
+                for rank,names in spell_rows:
+                    keys=[lookup['spells-srd',name] for name in names]
+                    extra['itemSpells'].append([rank,keys])
+                    for target in keys:connect(target)
     elif t==15:
         if p=='deities':
             group={'deity':'Божество','pantheon':'Пантеон','philosophy':'Философия','covenant':'Завет'}[cat]
@@ -567,6 +583,8 @@ def prepare(p,path,t,a,x):
     else:raise ValueError(t)
 
     candidates=list(dict.fromkeys(filter(lambda k:k and k!=key,targets(s)))) if t not in [4,7,15,16,19,20,21,23] else []
+    if t==10 and group=='Посохи':
+        candidates=[k for k in candidates if k not in (lookup['familiar-abilities','Darkvision'],lookup['familiar-abilities','Plant Form'])]
     for k in candidates[:20]:connect(k)
     if t!=7 and tr:
         legacy={'evil':'Зло','good':'Добро','chaotic':'Хаотичный'} if t in (11,13) else {}
@@ -737,7 +755,9 @@ for row in rows:
                                ('architecture','архитектуры'),('guild','гильдии'),('scouting','разведки'),
                                ('jungle','джунглей'),('numeria','Нумерии')]:
                 fields['Параметры']=fields['Параметры'].replace(lore+' lore','Знание '+label)
-    if t==10:fields.update(player.item_rules(en))
+    if t==10:
+        fields.update(player.item_rules(en))
+        if row[6]=='Посохи':fields['Признаки']=re.sub(r'\bd(?=\d)', 'к', fields['Признаки'])
     if 'Параметры' in fields:
         params=' · '.join(part for part in fields['Параметры'].split(' · ') if part!='type')
         if params:fields['Параметры']=params

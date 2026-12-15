@@ -794,8 +794,71 @@ test('spell filters include all casting options and compose with effect and rank
   assert.ok(find('2 раунда','Horizon Thunder Sphere').some(e=>e.name==='Диапазонная грозовая сфера'))
 })
 
+test('all spell equipment has a player note, backpack entry and resolvable local links',()=>{
+  const counts={Посохи:198,Жезлы:120,Свитки:10,Гримуары:62,Катализаторы:87}
+  let ranked=0,cantrips=0,references=0
+  for(const [group,count] of Object.entries(counts)){
+    const items=pfGuide.byType[10].filter(e=>e.group===group)
+    assert.equal(items.length,count)
+    for(const e of items){
+      assert.ok(e.playerNote&&e.fields.Применение,e.en)
+      const html=article(e.key,false,false,undefined,false)
+      assert.match(html,/data-action="pfPack"/)
+      assert.doesNotMatch(html,/Упоминаются в правиле/)
+      if(['Посохи','Жезлы','Свитки'].includes(group))assert.ok(Array.isArray(e.itemRanks)&&e.itemRanks.length,e.en)
+      const links=[]
+      for(const [rank,keys] of e.itemSpells||[]){
+        if(rank!==null)assert.ok(Number.isInteger(rank)&&rank>=0&&rank<=10,e.en)
+        if(!keys.length)assert.match(e.en,/^Magic Wand |^Scroll of |^Wand of Choking Mist \(4th-Rank\)$/)
+        for(const k of keys){
+          const spell=pfGuide.book.get(k)
+          assert.ok(e.related.includes(k)&&[11,13].includes(spell.type),e.en+' '+k)
+          if(rank===null)references++
+          else if(rank===0){assert.equal(spell.rank,0);cantrips++}
+          else {assert.ok(spell.rank>0&&rank>=spell.rank&&spell.type===11,e.en+' '+spell.en);ranked++}
+          links.push([k,rank||null])
+        }
+      }
+      const rendered=[...html.matchAll(/data-action="read" data-value="([^"]+)" (?:data-magic-rank="(\d+)")?/g)]
+        .filter(([,k])=>links.some(([key])=>key===k)).map(([,k,n])=>[k,Number(n)||null])
+      assert.deepEqual(rendered,links,e.en)
+    }
+  }
+  assert.deepEqual([ranked,cantrips,references],[1914,209,127])
+})
+
+test('item spell search matches the requested rank independently of item level',()=>{
+  const item=en=>entry(idOf(en,10))
+  const staff=item('Staff of Fire (Major)')
+  const find=(q,rank,filter={})=>findEntries(10,q,{itemRanks:rank,...filter},new Set(),pfGuide)
+  assert.deepEqual(staff.itemRanks,['0','1','2','3','4','5'])
+  for(const q of ['Огненный шар','fireball']){
+    assert.ok(find(q,'5',{level:'12',group:'Посохи'}).includes(staff))
+    assert.ok(!find(q,'2').includes(staff))
+    assert.ok(find(q,'3').includes(item("Bounty's Light")))
+    assert.ok(find(q,'5').includes(item('Wand of Smoldering Fireballs (5th-Rank Spell)')))
+    assert.ok(search(10,q).includes(item('Firestarter Pellets')))
+    assert.ok(find(q,'none').includes(item('Firestarter Pellets')))
+    assert.ok(!find(q,'3').includes(item('Firestarter Pellets')))
+  }
+  assert.ok(find('Ignition','0').includes(staff))
+  assert.deepEqual(find('','10',{group:'Свитки'}),[item('Scroll of 10th-rank Spell')])
+  assert.deepEqual(item("Bounty's Light").itemSpells,item('Staff of Fire (Greater)').itemSpells)
+  assert.deepEqual(item('Wand of Tormented Slumber').itemRanks,['4'])
+  assert.deepEqual(item('Magic Wand (9th-Rank Spell)').itemSpells,[[9,[]]])
+  assert.equal(item('Toothwort Extract').itemSpells,undefined)
+  assert.equal(item('Shadow Ash').itemSpells[0][1].length,2)
+  assert.match(item('Seventh Prism (Pentagonal)').fields.Параметры,/Чистая проверка СЛ 7/)
+  for(const en of ['Staff of Phantasms (Greater)','Staff of Phantasms (Major)','Staff of the Ruling Beast','Wand of Choking Mist (4th-Rank)']){
+    const e=item(en)
+    assert.match(e.brief,/ведущ/)
+    assert.equal(e.itemSpells.at(-1)[0],null)
+    assert.match(article(e.key),/Уточнить/)
+  }
+})
+
 test('all player titles are localized and authored summaries keep stable pack identifiers',()=>{
-  assert.equal(new Set(rows.map(([id])=>id)).size,10558)
+  assert.equal(new Set(rows.map(([id])=>id)).size,11033)
   for(const e of pfGuide.book.values()){
     if(e.scope==='Игрокам'&&/[a-z]/i.test(e.name))assert.match(e.name,/[а-яё]/i,e.key)
   }

@@ -112,7 +112,13 @@ function index(e){
     const names=[e.name,e.spell?.en,e.en,e.packName].filter(Boolean).map(normalize)
     const text=normalize([e.name,e.detail,e.key,e.job,categories[e.category],...(e.spell?.classes||[]),
       ...(e.pf||e.local?[e.en,e.alias,e.brief,e.full,e.publication,e.packName,...Object.values(e.fields)]:[])].join(' '))
-    indexes.set(e,{names,text})
+    // Keep spell names by rank so a staff with a 3rd-rank fireball and another
+    // 5th-rank spell doesn't match a search for a 5th-rank fireball.
+    const spellNames=e.itemSpells?.map(([rank,keys])=>[rank===null?'none':String(rank),normalize(keys.flatMap(k=>{
+      const spell=entryFor(k)
+      return [spell.name,spell.en]
+    }).join(' '))])
+    indexes.set(e,{names,text,spellNames})
   }
   return indexes.get(e)
 }
@@ -130,8 +136,9 @@ export function findEntries(type,q,filter={},saved=new Set(),guide=dndGuide,incl
       return Array.isArray(value)?value.includes(v):String(value)===String(v)
     }))continue
     if(!query){hits[0].push(e);continue}
-    const {names,text}=index(e)
-    if(!terms.every(t=>text.includes(t)))continue
+    const {names,text,spellNames}=index(e)
+    if(!terms.every(t=>text.includes(t)||spellNames?.some(([rank,s])=>
+      (!filter.itemRanks||rank===filter.itemRanks)&&s.includes(t))))continue
     const rank=names.includes(query)?0:names.some(n=>n.startsWith(query))?1:names.some(n=>n.includes(query))?2:3
     hits[rank].push(e)
   }

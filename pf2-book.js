@@ -114,6 +114,11 @@ for(const e of choices){
     e.actionCost=actionCost(e.fields.Применение)
   }
   if(e.type===9)e.group??='Класс'
+  if(e.type===10){
+    if(e.itemSpells)e.itemSpells=e.itemSpells.map(([rank,ids])=>[rank,ids.map(key)])
+    const ranks=e.itemSpells?.flatMap(([rank])=>rank===null?[]:[String(rank)])
+    e.itemRanks=ranks?.length?ranks:'none'
+  }
   if(e.type===11||e.type===13)describeMagic(e)
   if(e.type===11)e.actionCost=actionCost(e.fields.Сотворение)
   if([4,5,6,7,8,9,10,11].includes(e.type))e.access=e.indexCard?'Дополнения':'Базовый набор'
@@ -222,7 +227,8 @@ const filters={
   6:[options(6,'stats','Характеристика'),options(6,'training','Любой навык'),options(6,'group','Любая редкость'),access(6)],
   7:[group(7),options(7,'availability','Доступность')],
   8:[group(8),level(8),options(8,'audience','Народ или родословная'),job(8)],
-  9:[group(9),job(9),level(9)],10:[group(10),level(10)],
+  9:[group(9),job(9),level(9)],10:[group(10),level(10),
+    ['itemRanks','Ранг в предмете',[...Array.from({length:11},(_,n)=>[String(n),n?n+' ранг':'Заговоры']),['none','Без фиксированного ранга']]]],
   11:[options(11,'tradition','Все традиции'),spellRank(11),group(11),
     ['actionCost','Время сотворения',[...costChoices.filter(c=>c!=='Пассивное'),'2 раунда','Другое время']],
     options(11,'defense','Любая защита'),job(11)],

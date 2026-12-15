@@ -528,6 +528,72 @@ def sanctification(rule):
     return {'can':'Можно выбрать','must':'Обязательно'}[rule['modal']]+' '+choice
 
 
+def magic_equipment(group, en, description, spell_ranks):
+    """Return activation, usage note and (rank, spells) rows. None means a reference only."""
+    if group not in ('Посохи','Жезлы','Свитки','Гримуары','Катализаторы'):
+        return None
+    refs = list(dict.fromkeys(re.findall(r'@UUID\[Compendium\.pf2e\.spells-srd\.Item\.([^]]+)\]', description)))
+    if group == 'Посохи':
+        rows, disputed = [], []
+        for line in re.findall(r'<li\b[^>]*>(.*?)</li>', description, re.S):
+            heading = re.search(r'<strong>(Cantrips?|\d+(?:st|nd|rd|th))</strong>', line)[1]
+            rank = 0 if heading.startswith('Cantrip') else int(heading[:-2])
+            # Three links to Darkvision/Plant Form in spell lists point at familiar abilities.
+            spells = re.findall(r'@UUID\[Compendium\.pf2e\.(?:spells-srd|familiar-abilities)\.Item\.([^]]+)\]', line)
+            if not spells:
+                raise ValueError(f'Empty spell row: {en} {heading}')
+            valid = []
+            for name in spells:
+                if spell_ranks[name] > rank:
+                    if (name,rank) not in [('Illusory Scene',4),('Concordant Choir',0)]:
+                        raise ValueError(f'Invalid rank: {en} {name} {rank}')
+                    disputed.append(name)
+                else:
+                    valid.append(name)
+            if valid:
+                rows.append((rank,valid))
+        if not rows:
+            raise ValueError(f'Missing staff list: {en}')
+        if disputed:
+            rows.append((None,disputed))
+        return ('Заряды по рангу · заговоры бесплатно',
+                'При ежедневной подготовке выберите один посох. Число начальных зарядов равно высшему доступному вам рангу заклинаний. Для подготовки хотя бы одно заклинание посоха должно быть в вашем списке.\n'
+                'Держа посох, творите заклинания из своего списка на доступных вам рангах, используя собственные атаку и СЛ. Подготовленный заклинатель при подготовке может потратить одну ячейку на дополнительные заряды по её рангу. Спонтанный может при сотворении потратить ячейку нужного ранга или выше и один заряд.', rows)
+    if group == 'Жезлы':
+        match = re.search(r'\(\D*(\d+)', en)
+        if en == 'Wand of Choking Mist (4th-Rank)':
+            # The prose describes mist, but the pack links Cinder Swarm. Show both for review.
+            rows = [(4,[]),(None,['Mist','Cinder Swarm'])]
+        else:
+            if len(refs) != (0 if en.startswith('Magic Wand (') else 1):
+                raise ValueError(f'Unexpected wand spells: {en} {refs}')
+            rank = int(match[1]) if match else 4 if en == 'Wand of Tormented Slumber' else spell_ranks[refs[0]]
+            rows = [(rank,refs)]
+        return ('Раз в день · возможна перегрузка',
+                'Держите жезл в руке. Заклинание должно быть в вашем списке. Используйте обычные действия, свою атаку и СЛ заклинаний.\n'
+                'Перегрузка позволяет сотворить заклинание повторно. Затем пройдите чистую проверку СЛ 10. При успехе жезл сломан, при провале уничтожен. Новая перегрузка до следующей ежедневной подготовки уничтожит его без сотворения заклинания.', rows)
+    if group == 'Свитки':
+        rank = int(re.search(r'\d+', en)[0])
+        return ('Одноразовый · одна рука',
+                'Материальные затраты уже оплачены при создании свитка. Если заклинанию нужен особый предмет для сосредоточения, он по-прежнему требуется.', [(rank,[])])
+    if group == 'Гримуары':
+        return ('При ежедневной подготовке',
+                'Обычно за день можно использовать один гримуар, и только один заклинатель может подготовиться по нему. Учитывайте требования конкретного эффекта к ячейке и подготовке заклинания.',
+                [(None,refs)] if refs else [])
+    if group == 'Катализаторы':
+        use = 'При сотворении'
+        if re.search(r'add (?:1|one) action', description):
+            use = '+1 действие к сотворению'
+        elif en in ('Deathless Light','Steadfast Sentinel'):
+            use = '1 действие'
+        elif en == 'Toothwort Extract':
+            return 'Свободное действие', 'Расходуемая алхимическая примесь.', []
+        elif en == 'Shadow Ash':
+            use = 'Заклинание или ритуал'
+            refs = ['Summon Undead','Create Undead']
+        return use, 'Катализатор расходуется при применении. Он меняет эффект заклинания, которое вы творите сами.', [(None,refs)]
+
+
 def item_rules(en):
     family, _, variant = en.partition(' (')
     grade = variant.rstrip(')')

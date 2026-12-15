@@ -987,6 +987,16 @@ function skillPanel(e,d){
       <span>${esc(a.time)}</span>${icon('chevron-right',14)}</button>`
   }).join('')}</div>`
 }
+function itemSpellList(e){
+  if(!e.itemSpells)return ''
+  const rows=e.itemSpells.map(([rank,keys])=>{
+    const label=rank===null?(e.itemRanks==='none'?'В описании':'Уточнить'):rank===0?'Заговоры':rank+' ранг'
+    const spells=keys.length?keys.map(k=>link(k,undefined,rank||undefined)).join(''):
+      e.itemSpells.length===1?'Заклинание на выбор при создании':'Заклинание требует уточнения'
+    return `<div><dt>${label}</dt><dd>${spells}</dd></div>`
+  })
+  return `<dl class="pfItemSpells" aria-label="Заклинания предмета">${rows.join('')}</dl>`
+}
 function articleBrief(e){
   const brief=inlineRule(e.brief)
   if(e.pack!=='deities')return '<p class="brief">'+brief+'</p>'
@@ -1010,7 +1020,8 @@ export function article(key,back=false,saved=false,level,pinned,carried=false,d,
   const repeated=new Set(fields.map(([k,v])=>(k==='Цена'?'Стоимость':k)+': '+v))
   const text=lines.filter(line=>!repeated.has(line)).join('\n')
   const feat=!e.pf&&e.type===5&&e.fields['Черта']
-  const inlineLinks=new Set([...(e.skillActions||[]),...(e.interventions||[]),...Object.values(e.linkedFields||{}).flat()])
+  const inlineLinks=new Set([...(e.skillActions||[]),...(e.interventions||[]),...Object.values(e.linkedFields||{}).flat(),
+    ...(e.itemSpells||[]).flatMap(([,keys])=>keys)])
   const keys=[...new Set(e.related)].filter(k=>(!feat||k!==featKey(feat))&&!inlineLinks.has(k))
   const sidebar=keys.length>1
   const related=keys.length?`<div class="related" tabindex="-1">${relatedLinks(keys)}</div>`:''
@@ -1029,7 +1040,7 @@ export function article(key,back=false,saved=false,level,pinned,carried=false,d,
         ${!e.pf&&e.cr?'<div class="pfReaderTools row">'+button('enemy','В бой','swords','small',key)+button('encounter','Сцена','','small')+button('toActions','Действия','chevron-down','small')+'</div>':''}
         ${key==='gm/encounter'?button('encounter','Составить сцену','swords','small'):''}
         ${key==='bastion/'&&pinned!==undefined?button('bastion','Мой бастион','home','small'):''}
-        ${articleBrief(e)}${skillPanel(e,d)}${e.pf&&[11,13].includes(e.type)?magicPanel(e,level,d,rank):''}
+        ${articleBrief(e)}${itemSpellList(e)}${skillPanel(e,d)}${e.pf&&[11,13].includes(e.type)?magicPanel(e,level,d,rank):''}
         ${e.pack?'<div id="pfLocal" aria-live="polite"></div>':''}
         ${fields.length?`<dl>${fields.map(([name,value])=>feat&&name==='Черта'?
           `<div><dt>${featLabel(value)}</dt><dd>${featLink(value)}</dd></div>`:
