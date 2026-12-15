@@ -107,6 +107,9 @@ header{height:60px;background:#0e121cf7;border-bottom:1px solid #ffffff1a}
 .magicItem small{display:block;margin:3px 0 6px}
 .magicItem .row{gap:5px}
 .magicItem .small{min-height:34px;padding:5px 9px}
+.magicReader{margin-bottom:14px}
+.magicReader .pfReaderTools{margin-bottom:5px}
+.magicReader small{display:block;color:var(--sub);line-height:1.45}
 .magicItem [aria-pressed=true],[data-action=wowPack][aria-pressed=true]{color:var(--gold);border-color:#d6af75}
 [data-action=wowPack]{margin:8px 0}
 .pfPinned p{margin:2px 0 6px;line-height:1.4}
@@ -209,6 +212,7 @@ footer button{font-size:12px}
 /* Controls and sheet */
 .fields{gap:11px;align-items:end;margin:12px 0}
 .fields.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.fields.lesson{grid-column:1/-1;margin:0;padding-left:10px;border-left:2px solid var(--gold)}
 .fields:empty,.tabs:empty,.tags:empty{display:none}
 .field,.select{display:block;min-width:0;flex:1}
 .field{font-size:13px;font-weight:650;color:var(--sub)}
@@ -386,6 +390,7 @@ dialog h2{font-size:22px}
 .rollActions+h4{padding-top:10px;border-top:1px solid var(--line);font-size:14px}
 .rollActions+h4+.fields{margin-top:6px}
 @media(max-width:670px){
+  .magicReader .pfReaderTools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   #modal,#modal:has(.statusGrid,.importSummary,textarea,.libraryActions){--inset:13px;width:min(540px,100vw);max-height:100dvh}
   .modalBar{padding-block:6px}
   .modalBar h2{font-size:19px}
@@ -1102,4 +1107,17 @@ details.expanded{margin:0;border:0}
   .info,li,p{line-height:1.4;margin:5px 0}
   #paper .readLink{display:inline;font-size:inherit}
   .sheet .profile{margin:6px 4px}
+  .paperAbilities{break-before:page;overflow-wrap:anywhere;orphans:2;widows:2}
+  .paperAbilities h2{font-size:16pt}
+  .paperAbilities>h3{font-size:14pt;border-bottom:1pt solid;margin:12pt 0 6pt;padding-bottom:3pt}
+  .ability{margin:8pt 0}
+  .ability>h4:first-child{font:var(--title);font-size:12pt}
+  .ability :is(h3,h4):not(:first-child){font:inherit;font-weight:800;margin-top:5pt}
+  .ability :is(p,li,ul){margin-block:3pt}
+  .ability .tableScroll{max-height:none;overflow:visible;margin:5pt 0;border-radius:0}
+  .ability table{width:100%;font-size:9pt;overflow-wrap:anywhere}
+  .ability thead{position:static}
+  .ability tr{break-inside:avoid}
+  .ability :is(th,td){min-width:0;padding:2pt 4pt;border-bottom:.5pt solid #ccc}
+  .ability .tableScroll th,.ability .tableScroll tr td{background:white}
 }

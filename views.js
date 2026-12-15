@@ -6,7 +6,7 @@ import {species,originalPortraitStyle} from './species.js'
 import {capacity,facilities,budget,xpTotal,encounterPF,pfEnemy} from './dnd-table.js'
 import {damageTypes,wardLabels,durations} from './dnd-effects.js'
 import {classRequirement,wowFolk,wowJobs,wowFeats,jobFor,raceFor} from './dnd-career.js'
-import {backgroundFeats,abilities, short, skills, skillStat, skillLabel, sign, armors, standard, origins, cost, points, shopPrice, passiveSkills, coinLabels, conditions, physical, damageRoll, packContents, codes, proficiencyOptions, isDead} from './rules.js'
+import {backgroundFeats,abilities, short, skills, skillStat, skillLabel, sign, armors, standard, cost, points, shopPrice, passiveSkills, coinLabels, conditions, physical, damageRoll, packContents, codes, proficiencyOptions, isDead, magicItemState} from './rules.js'
 import {proficiencyText} from './lss.js'
 import {peoples,classes as pfClasses,inventory as pfInventory} from './pf2-play.js'
 import {isPF} from './pf2.js'
@@ -34,7 +34,12 @@ const equipmentLink=name=>{
   return key?link(key,name):esc(name)
 }
 const packInfo=(label,items)=>`<div class="info"><strong>${label}</strong> ${items.split(/(, | и |; |\n)/).map(equipmentLink).join('')}</div>`
-const specialLinks=d=>d.special.choices.map(g=>d.special.path?link('class/'+d.c.id+'/'+d.special.path+'@'+g.value):esc(g.value)).join(', ')
+const specialKey=(j,g)=>j.special.path&&'class/'+j.c.id+'/'+j.special.path+'@'+g.value
+const specialLinks=j=>j.special.choices.map(g=>{
+  const key=specialKey(j,g)
+  const detail=g.origin?.value?featLink(g.origin.value):g.cantrip?.spell?link('spells/'+g.cantrip.spell.id):''
+  return (key?link(key):esc(g.value))+(detail?' — '+detail:'')
+}).join(', ')
 const title=(name,right='',tag='h2')=>`<div class="between"><${tag}>${esc(name)}</${tag}>${right}</div>`
 const line='<div class="divider"><i></i></div>'
 const badges=list=>`<div class="tags">${list.map(s=>`<span>${esc(s)}</span>`).join('')}</div>`
@@ -121,13 +126,26 @@ function raceStep(h,d,ui){
     fieldset((r.options?select('line',r.lineage,h.line,byIndex(r.options),true):'')+
       (r.sizes?select('size','Размер',d.size,['Средний','Маленький']):'')+
       (r.id==='reborn'?select('choices.rebornWard','Сопротивление',h.choices.rebornWard||'Некротический',['Некротический','Холод','Яд']):'')+
-      (r.id==='human'?select('origin','Черта происхождения',h.origin,origins.filter(o=>o!==d.traits[0])):'')+
+      (r.id==='human'?select('origin','Черта происхождения',h.origin,d.humanOrigins):'')+
       (r.spells?select('choices.innate','Характеристика магии',d.magic.sources.find(s=>s.key==='innate').stat,[3,4,5].map(i=>[i,abilities[i]]),true):''))+
     (r.id==='human'?featLink(h.origin):'')+details('Особенности вида',lore(d,h),true)
 }
 const classFeatures=d=>`<div class="features">${d.features.map(([l,name,id])=>`<div><small>${l} ур.</small>${link(d.c.path||'class/'+d.c.id+'#'+id,name)}</div>`).join('')}</div>`
 const orderNames={cleric:['Защитник','Чудотворец'],druid:['Страж','Ведун']}
 const rows=d=>Object.entries(d.row).map(([k,v])=>info(k,v)).join('')
+function specialFields(j){
+  return fieldset(j.special.choices.map(g=>{
+    const field=select('choices.'+g.key,g.label,g.value,g.options)
+    const choice=g.origin||g.cantrip
+    if(!choice)return field
+    const {key,value,options}=choice
+    const label=g.origin?'Черта происхождения':choice.label
+    const prompt=g.origin?'Выберите черту':options.length?'Выберите заговор':'Нет подходящих заговоров'
+    return '<div class="fields two lesson">'+field+
+      select('choices.'+key,label+' · '+g.label,value,[['',prompt],...options])+
+      (!options.length&&g.cantrip?button('warlockCantrips','Выбрать заговоры колдуна','book-open','small'):'')+'</div>'
+  }).join(''),'two')
+}
 function careerPanel(h,d){
   const summary=d.jobs.map(j=>j.c.name+' '+j.levels).join(' · ')
   const choices=classes.map(c=>{
@@ -138,8 +156,8 @@ function careerPanel(h,d){
   const extra=d.jobs.slice(1).map(j=>`<div class="source">${title(j.c.name+' · '+j.levels+' ур.',link('class/'+j.id,'О классе'),'h3')}
     ${fieldset((j.sub?select('choices.sub_'+j.id,'Подкласс',j.subclass,byIndex(j.c.sub.map(s=>s.name)),true):'')+
       (j.styles?select('choices.style_'+j.id,'Боевой стиль',j.style,j.styles):'')+
-      (orderNames[j.id]?select('choices.order_'+j.id,'Орден',h.choices['order_'+j.id]||0,byIndex(orderNames[j.id]),true):'')+
-      j.special.choices.map(g=>select('choices.'+g.key,g.label,g.value,g.options)).join(''))}
+      (orderNames[j.id]?select('choices.order_'+j.id,'Орден',h.choices['order_'+j.id]||0,byIndex(orderNames[j.id]),true):''))}
+    ${specialFields(j)}${specialLinks(j)}
     ${classFeatures(j)}</div>`).join('')
   return `<div class="career"><div class="between"><strong>${esc(summary)}</strong>${link('mechanics/character-advancement-and-multiclassing','Правила')}</div>
     ${d.warnings.map(warn).join('')}
@@ -160,7 +178,7 @@ function classStep(h,d){
     (d.extraStyle?select('choices.extraStyle','Дополнительный боевой стиль',d.extraStyle,d.extraStyles):'')+
     (d.ironMind.length?select('choices.ironMind','Железный разум',h.choices.ironMind??3,d.ironMind.map(i=>[i,abilities[i]]),true):'')+
     (orderNames[c.id]?select('order',c.id==='cleric'?'Божественный орден':'Природный орден',h.order,byIndex(orderNames[c.id]),true):''))+
-    fieldset(d.special.choices.map(g=>select('choices.'+g.key,g.label,g.value,g.options)).join(''),'two')+
+    specialFields(d)+
     (d.sub?link(c.path||'class/'+c.id+'@'+d.sub.name,'О подклассе'):'')+
     (d.activeStyles.length?`<div class="info"><strong>Боевой стиль</strong> ${d.activeStyles.map(featLink).join(', ')}</div>`:'')+
     (d.special.choices.length&&d.special.path?`<div class="info">${link('class/'+c.id+'/'+d.special.path,'Правила выбора')} · ${specialLinks(d)}</div>`:'')+
@@ -198,7 +216,9 @@ function statsStep(h,d){
     (h.scheme==='pair'?[2,1].map(n=>select('plus'+n,'Бонус +'+n,h['plus'+n],d.b.stats.map(i=>[i,abilities[i]]),true)).join(''):''))+
     (d.advances.length?line+title('Черты по уровням','','h3')+'<p>Для недоступных черт указаны требования на момент повышения. Особые условия кампании уточните у ведущего.</p>':'')+
     d.advances.map(a=>fieldset(select('choices.feat'+a.level,a.level+' уровень'+(h.path.length?' · '+a.job+' '+a.classLevel:''),a.feat.name,a.options.map(f=>a.blocked.has(f.name)?[f.name,f.name+' · '+a.blocked.get(f.name),f!==a.feat]:f.name))+
-    a.changes.map(x=>select('choices.'+x.key,'Бонус +1',x.value,x.available.map(i=>[i,abilities[i]]),true)).join(''))+featLink(a.feat.name)+(a.blocked.has(a.feat.name)?warn(a.blocked.get(a.feat.name)):'')).join('')
+    a.changes.map(x=>select('choices.'+x.key,'Бонус +1',x.value,x.available.map(i=>[i,abilities[i]]),true)).join('')+
+    (a.variant?select('choices.'+a.variant.key,a.variant.label+' · '+a.level+' ур.',a.variant.value,[['','Выберите вариант'],...a.variant.options]):''))+
+    featLink(a.feat.name)+(a.blocked.has(a.feat.name)?warn(a.blocked.get(a.feat.name)):'')).join('')
 }
 function adjustmentPanel(h){
   const keys={hp:'Хиты',ac:'КЗ',speed:'Скорость',dark:'Тёмное зрение',initiative:'Инициатива',pb:'Бонус владения',
@@ -251,7 +271,7 @@ export function spellRows(g,ui){
   }).join('')||'<p>Совпадений нет.</p>'
 }
 const magicTitle=src=>`<div class="between wrapRow"><h4>${esc(src.label)}</h4><small>${short[src.stat]} · Сл ${src.dc} · Атака ${sign(src.attack)}</small></div>`
-const gifts=src=>(src.fixed.length?`<div class="info"><strong>Дарованные</strong> ${src.fixed.map(g=>link('spells/'+g.spell.id,g.spell.name)).join(', ')}</div>`:'')+
+const gifts=src=>(src.notice?warn(src.notice):'')+(src.fixed.length?`<div class="info"><strong>Дарованные</strong> ${src.fixed.map(g=>link('spells/'+g.spell.id,g.spell.name)).join(', ')}</div>`:'')+
   (src.school?info('Книга заклинаний','Дополнительные заклинания школы «'+src.school.name+'» · '+src.school.count)+
     (src.school.missing?warn('В книге не хватает заклинаний этой школы · '+src.school.missing):''):'')
 function spellStep(h,d,ui){
@@ -503,29 +523,53 @@ export function importSummary(h,d){
     ${info('Снаряжение',[h.gear===-1?d.pack:packContents(d.pack),packContents(d.bgPack),...h.cart.map(i=>equipment[i].name),h.extra].filter(Boolean).join(', ')||'—')}
     ${d.exhaustion?info('Истощение',d.exhaustion+' · учтён штраф −'+2*d.exhaustion+' к броскам атаки'):''}</div>`
 }
-function spellLine(s){
+function spellLine(s,src){
   const f=book.get('spells/'+s.id).fields
-  const flags=[s.info.includes('Ритуал')?'Ритуал':'',s.info.includes('Концентрация')?'Концентрация':'',f['Компоненты'],f['Дистанция']].filter(Boolean)
+  const flags=[s.info.includes('Ритуал')?'Ритуал':'',s.info.includes('Концентрация')?'Концентрация':'',f['Компоненты'],src.cantripEffects?.get(s)?.range||f['Дистанция']].filter(Boolean)
   return `<div class="spellLine">${link('spells/'+s.id,s.name)} <small>${esc([s.level?s.level+' ур.':'Заговор',f['Сотворение'].split(',')[0],...flags].join(' · '))}</small></div>`
 }
 function sheetMagic(d){
   return d.magic.sources.map(src=>`<div class="source">${magicTitle(src)}
     ${info('Заклинательный модификатор',abilities[src.stat]+' '+sign(d.mods[src.stat]))}
+    ${src.notice?warn(src.notice):''}
     ${src.school?info('Книга заклинаний','Дополнительные заклинания школы «'+src.school.name+'» · '+src.school.count):''}
-    ${src.fixed.length?'<h4>Дарованные</h4>'+src.fixed.map(g=>spellLine(g.spell)).join(''):''}
-    ${src.groups.map(g=>`<h4>${esc(g.label)}</h4>${g.selected.map(spellLine).join('')||'—'}`).join('')}
+    ${src.fixed.length?'<h4>Дарованные</h4>'+src.fixed.map(g=>spellLine(g.spell,src)).join(''):''}
+    ${src.groups.map(g=>`<h4>${esc(g.label)}</h4>${g.selected.map(s=>spellLine(s,src)).join('')||'—'}`).join('')}
   </div>`).join('')
+}
+function magicActions({entry:e,equipped,attuned,reason},{limit,count}){
+  const atLimit=!attuned&&count>=limit
+  return button('equip',equipped?'Снять':'Надеть','','small',e.key,`aria-pressed="${equipped}"`)+
+    (e.attune?button('attune',attuned?'Снять настройку':atLimit?'Лимит настройки':'Настроиться','','small',e.key,
+      `aria-pressed="${attuned}" ${atLimit||!attuned&&reason?'disabled':''}`):'')
+}
+const pinButton=(key,pinned)=>button('pfPin',pinned?'На листе':'На лист',pinned?'check':'plus','small',key,`aria-pressed="${pinned}" title="Закрепить памятку у текущего героя"`)
+export function magicReaderTools(e,pinned,d,carried=false){
+  const gear=d?.magicGear
+  const item=gear?.items.find(m=>m.entry===e)
+  const inBag=!!item||carried
+  const full=!inBag&&gear?.full
+  const state=item||(pinned&&gear&&magicItemState(e,false,gear,d.jobs))
+  const take=button('take',inBag?'В рюкзаке':'В рюкзак',inBag?'check':'backpack','small',e.key,inBag||full?'disabled':'')
+  let note='«На лист» закрепляет памятку. '+(e.attune?'Для применения наденьте предмет и настройтесь на него.':'Для применения наденьте предмет.')
+  if(full)note='В рюкзаке уже 100 магических предметов.'
+  else if(state){
+    const status=item?(item.equipped?'Надето · '+item.effect:item.reason||'Не надето'):
+      state.reason||(e.attune&&!state.attuned?'При надевании или настройке предмет попадёт в рюкзак':'При надевании предмет попадёт в рюкзак')
+    note=[status,state.attuned&&'Настроено',e.attune&&'Места настройки '+gear.count+'/'+gear.limit].filter(Boolean).join(' · ')
+  }
+  return `<div class="pfReaderTools row">${take}${pinButton(e.key,pinned)}${state&&!full?magicActions(state,gear):''}</div>
+    <small role="status">${esc(note)}</small>`
 }
 function magicInventory(d,paper){
   const {items,limit,count}=d.magicGear
   return `<div class="between wrapRow"><h4>Магические предметы</h4>${paper?'':button('refType','Добавить','plus','small',8)}</div>
     <div class="info">${link('glossary/attunement','Настройка')} · ${count}/${limit}${count>limit?' · Сверх лимита':''}</div>
-    ${items.map(({entry:e,equipped,attuned,effect})=>`<div class="magicItem">
-      <div>${link(e.key)} <small>${esc(effect)}${attuned?' · настроено':''}</small></div>
+    ${items.map(item=>`<div class="magicItem">
+      <div>${link(item.entry.key)} <small>${esc(item.effect)}${item.attuned?' · настроено':''}</small></div>
       ${paper?'':`<div class="row wrapRow">
-        ${button('equip',equipped?'Снять':'Надеть','','small',e.key,`aria-pressed="${equipped}"`)}
-        ${e.attune?button('attune',attuned?'Снять настройку':count>=limit?'Лимит настройки':'Настроиться','','small',e.key,!attuned&&count>=limit?'disabled':''):''}
-        ${attuned?'':ib('removeMagic','trash-2','Убрать из рюкзака · '+e.name,e.key)}
+        ${magicActions(item,d.magicGear)}
+        ${item.attuned?'':ib('removeMagic','trash-2','Убрать из рюкзака · '+item.entry.name,item.entry.key)}
       </div>`}
     </div>`).join('')}`
 }
@@ -534,7 +578,27 @@ export function pinnedRules(h,guide,paper){
   return refs.length?`<section data-part="refs" class="pfPinned"><h3>Памятки героя</h3>${refs.map(e=>
     `<div>${link(e.key)}<small>${esc(e.detail)}</small>${paper||!e.pf?`<p>${esc(e.brief)}</p>`:''}</div>`).join('')}</section>`:''
 }
-export function sheet(h,d,paper=false){
+function paperAbilities(h,d){
+  const seen=new Set()
+  function describe(key,level,name){
+    const entry=book.get(key)
+    if(!entry||name&&entry.name!==name)return ''
+    const text=entry.full||entry.brief
+    const id=entry.name+'\n'+text
+    if(!text||seen.has(id))return ''
+    seen.add(id)
+    return `<div class="ability"><h4>${esc(entry.name)}${level?' <small>· '+level+' ур.</small>':''}</h4>${paragraphs(text)}</div>`
+  }
+  const group=(title,body)=>body?'<h3>'+esc(title)+'</h3>'+body:''
+  const classes=d.jobs.map(j=>{
+    const features=j.features.map(([level,name,id])=>describe('class/'+j.id+'#'+id,level,name)).join('')
+    const choices=j.special.choices.map(g=>describe(specialKey(j,g))).join('')
+    return group([j.c.name,j.sub?.name].filter(Boolean).join(' · '),features+choices)
+  }).join('')
+  const feats=group('Черты и боевые стили',[...d.traits,...d.activeStyles].map(name=>describe(featKey(name))).join(''))
+  return classes||feats?`<section class="paperAbilities"><h2>Способности · ${esc(nameOf(h))}</h2>${classes}${feats}</section>`:''
+}
+export function sheet(h,d,paper=false,withAbilities=true){
   const prof=d.prof
   const warnings=notices(h,d)
   const sections=`${h.blocks.length?'<section><h3>Записи из Long Story Short</h3>'+h.blocks.map(b=>info(b.title,b.key==='prof'?proficiencyText(b.text,prof):b.text)).join('')+'</section>':''}
@@ -571,7 +635,7 @@ export function sheet(h,d,paper=false){
         <section><h3>Владения</h3>${info('Языки',prof.known.join(', '))}${info('Инструменты',prof.toolList.join(', '))}${info('Доспехи',d.armor)}${info('Оружие',d.arms)}
     ${prof.mastery.length?`<div class="info"><strong>Оружейное мастерство</strong> ${prof.mastery.map(equipmentLink).join(', ')}</div>`:''}${d.activeStyles.length?`<div class="info"><strong>Боевой стиль</strong> ${d.activeStyles.map(featLink).join(', ')}</div>`:''}${d.jobs.map((j,i)=>orderNames[j.id]?info('Орден · '+j.c.name,orderNames[j.id][i?h.choices['order_'+j.id]||0:h.order]):'').join('')}</section>
         <section data-part="origin"><h3>Вид и происхождение</h3>
-    <div class="info"><strong>Предыстория</strong> ${link('backgrounds/'+d.b.id)}</div>${d.traits.map(featInfo).join('')}
+    <div class="info"><strong>Предыстория</strong> ${link('backgrounds/'+d.b.id)}</div>${d.traitLabels.map(featInfo).join('')}
     ${info('Размер',d.size)}${d.dark?info('Тёмное зрение',d.dark+' фт.'):''}
     ${info('Грузоподъёмность',d.carry+' фнт.')}${info('Прыжки с разбега','В высоту '+d.jumpHigh+' фт. · в длину '+d.jumpLong+' фт.')}
     ${lore(d,h)}</section>
@@ -602,7 +666,7 @@ export function sheet(h,d,paper=false){
         </div>
       </div>
     </div>
-  </div>`
+  </div>${paper&&withAbilities?paperAbilities(h,d):''}`
 }
 export function editor(h,d,ui){
   const i=ui.step
@@ -955,10 +1019,10 @@ export function article(key,back=false,saved=false,level,pinned,carried=false,d,
     ${bookmark(e,saved)}${ib('closeReader','x','Закрыть описание')}</div>
     <div class="readerPages${sidebar?' withLinks':''}">
       <div class="readerBody">
-        ${pinned!==undefined||e.pf&&(e.type===7||e.type===12&&e.group==='Посвящение')?`<div class="pfReaderTools row">${pinned===undefined?'':button('pfPin',pinned?'На листе':'На лист',pinned?'check':'plus','small',key,`aria-pressed="${pinned}" title="Закрепить памятку у текущего героя"`)}
+        ${e.magicItem&&pinned!==undefined?`<div class="magicReader">${magicReaderTools(e,pinned,d,carried)}</div>`:
+          pinned!==undefined||e.pf&&(e.type===7||e.type===12&&e.group==='Посвящение')?`<div class="pfReaderTools row">${pinned===undefined?'':pinButton(key,pinned)}
           ${e.pf&&e.type===12&&e.group==='Посвящение'?button('pfArchetypeList','Все черты архетипа','','small',key.slice(3)):''}
           ${e.pf&&e.type===10&&pinned!==undefined&&Object.hasOwn(pfInventory,key.slice(3))?button('pfPack','В рюкзак','backpack','small',key.slice(3)):''}
-          ${e.magicItem?button('take',carried?'В рюкзаке':'В рюкзак',carried?'check':'backpack','small',key,carried?'disabled':''):''}
           ${e.pf&&e.type===7?button('pfClassList','Черты','','small',8)+button('pfClassList','Умения','','small',9):''}</div>`:''}
         ${pfEnemy(e)?'<div class="pfReaderTools row">'+button('enemy','В бой','swords','small',key)+button('pfEncounter','Сцена','','small')+'</div>':''}
         ${!e.pf&&e.cr?'<div class="pfReaderTools row">'+button('enemy','В бой','swords','small',key)+button('encounter','Сцена','','small')+button('toActions','Действия','chevron-down','small')+'</div>':''}

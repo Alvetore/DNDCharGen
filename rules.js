@@ -145,13 +145,18 @@ const sameName=(a,b)=>a.trim().toLowerCase().replaceAll('ё','е')===b.trim().to
 export function changeMagicItem(h,key,action){
   const entry=book.get(key)
   if(!entry?.magicItem)return false
-  const item=h.magicItems.find(m=>m.key===key)
+  let item=h.magicItems.find(m=>m.key===key)
   if(action==='take'){
     if(item||h.magicItems.length>=100)return false
     h.magicItems.push({key,equipped:false})
     return true
   }
-  if(!item)return false
+  // A pinned reference can be equipped directly. Only take it if the action succeeds.
+  const fromPin=!item
+  if(fromPin){
+    if(!['equip','attune'].includes(action)||!h.refs.includes(key)||h.magicItems.length>=100)return false
+    item={key,equipped:false}
+  }
   const slot=h.attunements.find(a=>sameName(a.name,entry.name)&&a.checked)
   if(action==='remove'){
     if(slot&&entry.attune)return false
@@ -167,22 +172,23 @@ export function changeMagicItem(h,key,action){
       else return false
     }
   }else return false
+  if(fromPin&&!(action==='attune'&&slot))h.magicItems.push(item)
   return true
 }
+export function magicItemState(entry,equipped,{checked,limit},jobs){
+  const index=checked.findIndex(name=>sameName(entry.name,name))
+  const attuned=entry.attune&&index!==-1
+  const reason=attunementReason(entry,jobs)
+  const active=!reason&&equipped&&(!entry.attune||attuned&&index<limit)
+  let effect='Эффекты вручную'
+  if(!active)effect=!equipped?'В рюкзаке':attuned?'Сверх лимита настройки':'Нужна настройка'
+  return {entry,equipped,attuned,reason,effect:reason||effect,active}
+}
 function itemEffects(h,scores,jobs){
-  const limit=attunementLimit(h)
-  const checked=h.attunements.filter(a=>a.checked)
-  const items=h.magicItems.map(({key,equipped})=>{
-    const entry=book.get(key)
-    const index=checked.findIndex(a=>sameName(entry.name,a.name))
-    const attuned=entry.attune&&index!==-1
-    const reason=attunementReason(entry,jobs)
-    const active=!reason&&equipped&&(!entry.attune||attuned&&index<limit)
-    let effect='Эффекты вручную'
-    if(!active)effect=!equipped?'В рюкзаке':attuned?'Сверх лимита настройки':'Нужна настройка'
-    return {entry,equipped,attuned,reason,effect:reason||effect,active}
-  })
-  return {limit,count:checked.length,items,...gearBonuses(items,scores)}
+  const checked=h.attunements.filter(a=>a.checked).map(a=>a.name)
+  const gear={checked,limit:attunementLimit(h),count:checked.length,full:h.magicItems.length>=100}
+  const items=h.magicItems.map(({key,equipped})=>magicItemState(book.get(key),equipped,gear,jobs))
+  return {...gear,items,...gearBonuses(items,scores)}
 }
 
 function proficiencies(h,c,b,r,sub,traits,row,training,jobs){
@@ -314,6 +320,25 @@ function proficiencies(h,c,b,r,sub,traits,row,training,jobs){
   return {groups,trained,expert,known,toolList,mastery,fixed}
 }
 
+export const ancientLessons='Уроки древних'
+const schoolMastery='Дар мастерства школы магии'
+const featVariants={
+  'Стихийный адепт':{label:'Тип урона',options:['Звук','Кислота','Огонь','Холод','Электричество']},
+  [schoolMastery]:{label:'Школа магии',options:[...new Set(spells.map(s=>s.school))].sort((a,b)=>a.localeCompare(b,'ru'))}
+}
+const initiateClasses=['Друид','Жрец','Волшебник']
+function featAvailable(name,traits){
+  if(name==='Посвящённый в магию')return traits.filter(t=>t.startsWith(name)).length<initiateClasses.length
+  if(featVariants[name])return traits.filter(t=>t===name).length<featVariants[name].options.length
+  return !traits.includes(name)||['Одарённый','Увеличение характеристик'].includes(name)
+}
+// Earlier slots win on import. In the editor, protect later choices as well.
+function distinctChoice(h,key,label,pool,previous){
+  const options=pool.filter(v=>!previous.some(p=>p.value===v))
+  const value=options.includes(h.choices[key])?h.choices[key]:''
+  if(value)for(const p of previous)p.options=p.options.filter(v=>v!==value)
+  return {key,label,options,value}
+}
 function growth(h,c,b,r,priority,career){
   const auto=standard.map((_,i)=>standard[priority.indexOf(i)])
   const base=h.mode==='auto'?auto:h.scores.slice()
@@ -324,7 +349,20 @@ function growth(h,c,b,r,priority,career){
   const scores=base.map((v,i)=>v+bonus[i])
   const origin=h.wow&&r.id==='wow/human'&&wowFeats.some(f=>f.kind==='origin'&&f.name===h.choices.wowOrigin)?h.choices.wowOrigin:
     backgroundFeats(b).includes(h.choices.darkGift)?h.choices.darkGift:b.feat
-  const traits=[origin], advances=[]
+  const traits=[], traitLabels=[], advances=[], initiates=[]
+  // Keep both the spell keys and list priority of pre-existing feat sources.
+  let featIndex=0,lessonMagic
+  function grantFeat(name,lessonKey,variant){
+    traits.push(name)
+    traitLabels.push(variant?name+' ('+variant+')':name)
+    if(lessonKey){
+      if(name==='Посвящённый в магию')lessonMagic={name,key:lessonKey,label:ancientLessons}
+      return
+    }
+    if(name.startsWith('Посвящённый в магию'))initiates.push({name,key:featIndex,label:featIndex?'Черта':'Предыстория'})
+    featIndex++
+  }
+  grantFeat(origin)
   const saveProfs=[...c.saves]
   let ironMind=[]
   const warnings=[]
@@ -338,10 +376,13 @@ function growth(h,c,b,r,priority,career){
     if(level===14&&c.id==='monk')saveProfs.push(2,3,4,5)
     if(level===15&&c.id==='rogue')saveProfs.push(4,5)
   }
+  const humanOrigins=r.id==='human'?origins.filter(name=>featAvailable(name,traits)):[]
   if(r.id==='human'){
-    if(!origins.includes(h.origin)||h.origin===origin) h.origin=origins.find(o=>o!==origin)
-    traits.push(h.origin)
+    if(!humanOrigins.includes(h.origin))h.origin=humanOrigins[0]
+    grantFeat(h.origin)
   }
+  const invocations=career.jobs.find(j=>j.id==='warlock')?.special.choices||[]
+  const lessons=new Set()
   const taken=new Map()
   for(const [index,step] of career.steps.entries()){
     const level=index+1,id=step.c.id
@@ -353,13 +394,25 @@ function growth(h,c,b,r,priority,career){
     }
     taken.set(id,step)
     grantSaves(step.level,step.c,step.sub)
+    if(id==='warlock'&&step.level>=2){
+      const count=Number(step.c.levels[step.level-1][step.c.labels.indexOf('Таинственные воззвания')])
+      for(const choice of invocations.slice(0,count)){
+        if(choice.value!==ancientLessons||choice.origin)continue
+        const key=choice.key+'Origin'
+        const options=origins.filter(name=>!lessons.has(name)&&featAvailable(name,traits))
+        const value=options.includes(h.choices[key])?h.choices[key]:''
+        choice.origin={key,options,value}
+        if(value){
+          lessons.add(value)
+          grantFeat(value,key)
+        }else warnings.push(choice.label+' · «'+ancientLessons+'» — выберите черту происхождения в разделе «Класс».')
+      }
+    }
     if(![4,8,12,16,19].includes(step.level)&&!(id==='fighter'&&[6,14].includes(step.level))&&!(id==='rogue'&&step.level===10))continue
     const training=equipmentTraining(h,c,taken.get(c.id).sub,traits,[...taken.values()])
     const casters=[...taken.values()].map(t=>casterType(t.c,t.sub))
     const casting=casters.some(t=>t>0)?true:casters.includes('pact')?'pact':false
-    const options=(h.wow?[...feats,...wowFeats.filter(f=>f.kind!=='origin'||r.id==='wow/human')]:feats).filter(f=>f.level<=level && ['general','origin','epic_boon'].includes(f.kind) &&
-      (f.name==='Посвящённый в магию'?traits.filter(t=>t.startsWith(f.name)).length<3:
-      !traits.includes(f.name)||['Одарённый','Увеличение характеристик'].includes(f.name)))
+    const options=(h.wow?[...feats,...wowFeats.filter(f=>f.kind!=='origin'||r.id==='wow/human')]:feats).filter(f=>f.level<=level && ['general','origin','epic_boon'].includes(f.kind) && featAvailable(f.name,traits))
     const blocked=new Map()
     for(const f of options){
       let reason=featRequirement(f,scores,traits,training,casting)
@@ -384,15 +437,27 @@ function growth(h,c,b,r,priority,career){
       changes.push({key,value,available})
     }
     if(blocked.has(feat.name))warnings.push(level+' ур. · '+feat.name+' требует '+blocked.get(feat.name))
-    advances.push({level,feat,changes,options,blocked,job:step.c.name,classLevel:step.level})
-    traits.push(feat.name)
+    const advance={level,feat,changes,options,blocked,job:step.c.name,classLevel:step.level}
+    const variant=featVariants[feat.name]
+    if(variant){
+      const previous=advances.filter(a=>a.feat===feat).map(a=>a.variant)
+      advance.variant=distinctChoice(h,'variant'+level,variant.label,variant.options,previous)
+      if(!advance.variant.value)warnings.push(level+' ур. · '+feat.name+' — выберите '+variant.label.toLowerCase()+' в разделе «Характеристики».')
+    }
+    advances.push(advance)
+    grantFeat(feat.name,undefined,advance.variant?.value)
   }
+  // Don't offer a choice that would silently displace a later feat or lesson.
+  for(const {origin} of invocations){
+    if(origin)origin.options=origin.options.filter(name=>name===origin.value||!lessons.has(name)&&featAvailable(name,traits))
+  }
+  if(lessonMagic)initiates.push(lessonMagic)
   if(career.jobs[0].levels===20 && ['barbarian','monk'].includes(c.id)){
     for(const i of c.id==='monk'?[1,4]:[0,2]) scores[i]+=clamp(25-scores[i],0,4)
   }
   if(career.jobs[0].levels===20&&c.id==='pugilist')for(const i of [0,2])scores[i]+=clamp(23-scores[i],0,2)
   if(h.adjustments.scores)scores.forEach((v,i)=>scores[i]=clamp(v+h.adjustments.scores[i],1,30))
-  return {base,bonus,scores,advances,traits,warnings,saveProfs:[...new Set(saveProfs)],ironMind}
+  return {base,bonus,scores,advances,traits,traitLabels,humanOrigins,initiates,warnings,saveProfs:[...new Set(saveProfs)],ironMind}
 }
 
 function equipmentTraining(h,c,sub,traits,jobs){
@@ -484,11 +549,45 @@ const cantripDice={
   'Shocking Grasp':8,'Poison Spray':12,'True Strike':6
 }
 const attackAliases=new Map([['мистический снаряд','eldritch blast'],['трустрайк','true strike']])
+const spear='Мистическое копьё',blast='Мучительный взрыв',repel='Отталкивающий заряд'
+export const repeatableInvocations=new Set([ancientLessons,spear,blast,repel])
+const knownSpells=src=>[...src.fixed.map(g=>g.spell),...src.groups.flatMap(g=>g.selected)]
+function invocationCantrips(h,job,src,warnings){
+  const known=[...new Set(knownSpells(src).filter(s=>!s.level&&cantripDice[s.en]))]
+  const range=s=>parseInt(book.get('spells/'+s.id).fields['Дистанция'])
+  src.cantripEffects=new Map()
+  for(const name of [spear,blast,repel]){
+    const slots=job.special.choices.filter(g=>g.value===name)
+    if(!slots.length)continue
+    const targets=known.filter(s=>{
+      if(name===spear)return range(s)>=10
+      if(name===repel)return s.info.includes('атака ')
+      return true
+    })
+    const previous=[]
+    for(const g of slots){
+      const target=distinctChoice(h,g.key+'Cantrip','Заговор колдуна',targets.map(s=>s.name),previous)
+      previous.push(target)
+      g.cantrip=target
+      const spell=targets.find(s=>s.name===target.value)
+      if(!spell){
+        warnings.push(g.label+' · «'+name+'» — '+(target.options.length?
+          'выберите заговор в разделе «Класс».':'добавьте подходящий заговор колдуна в разделе «Заклинания».'))
+        continue
+      }
+      target.spell=spell
+      const effects=src.cantripEffects.get(spell)||{}
+      if(name===spear)effects.range=(range(spell)+30*job.levels)+' фт.'
+      if(name===blast)effects.blast=true
+      if(name===repel)effects.repel=true
+      src.cantripEffects.set(spell,effects)
+    }
+  }
+}
 function combatCantrips(d){
   const count=1+[5,11,17].filter(n=>d.level>=n).length
   return d.magic.sources.flatMap(src=>{
-    const spells=[...src.fixed.map(g=>g.spell),...src.groups.flatMap(g=>g.selected)]
-    return spells.filter(s=>!s.level&&cantripDice[s.en]).filter(spell=>{
+    return knownSpells(src).filter(s=>!s.level&&cantripDice[s.en]).filter(spell=>{
       // An explicit attack may include a weapon or a chosen invocation's damage.
       // Keep that formula and link it to the spell instead of offering a second roll.
       if(spell.info.includes('Спасбросок '))return true
@@ -503,10 +602,15 @@ function combatCantrips(d){
       const {en,info,name}=spell
       const beams=en==='Eldritch Blast',strike=en==='True Strike'
       const save=info.match(/Спасбросок (\S+)/)?.[1]
-      const damage=strike?'Оружие'+(count>1?' + '+(count-1)+'к6':''):(beams?1:count)+'к'+cantripDice[en]
+      const effects=src.cantripEffects?.get(spell)
+      const bonus=effects?.blast&&d.mods[5]>0?sign(d.mods[5]):''
+      const damage=(strike?'Оружие'+(count>1?' + '+(count-1)+'к6':''):(beams?1:count)+'к'+cantripDice[en])+bonus
       const type=strike?'Обычный или Излучение':en==='Sorcerous Burst'?'На выбор':info.split(' · ')[2]
       const notes=[beams&&count>1?'Лучей · '+count+' (отдельный бросок за каждый)':'',
-        en==='Toll the Dead'?'Если цель потеряла хиты · '+count+'к12':'',
+        effects?.range?'Дистанция · '+effects.range:'',
+        effects?.repel?'При попадании можно оттолкнуть цель Большого размера или меньше на расстояние до 10 фт.':'',
+        d.advances.some(a=>a.feat.name==='Стихийный адепт'&&a.variant.value===type)?'Стихийный адепт · игнорируйте сопротивление, единицы на костях урона можно считать двойками.':'',
+        en==='Toll the Dead'?'Если цель потеряла хиты · '+count+'к12'+bonus:'',
         en==='Sorcerous Burst'?'Дополнительные к8 — см. описание':''].filter(Boolean).join(' · ')
       return {name,spell,stat:src.stat,attack:src.attack,dc:src.dc,save,damage,type,notes,source:src.label}
     })
@@ -545,8 +649,7 @@ function inventory(h,c,b,r,mods,scores,styles,sub,traits,jobs){
 }
 
 export const terrains=['Засушливая местность','Полярная местность','Умеренная местность','Тропическая местность']
-function classChoices(h,c,sub,row){
-  const l=h.level
+function classChoices(h,{c,sub,row,levels:l},prefix){
   const count=c.id==='warlock'?+row['Таинственные воззвания']:
     sub?.name==='Мастер боя'?3+2*[7,10,15].filter(x=>l>=x).length:
     c.id==='sorcerer'?2*[2,10,17].filter(x=>l>=x).length:0
@@ -555,17 +658,25 @@ function classChoices(h,c,sub,row){
   const requires={'Жаждущий клинок':'Договор клинка','Мистическая кара':'Договор клинка','Пожирающий клинок':'Жаждущий клинок','Пьющий жизни':'Договор клинка','Дар защитников':'Договор гримуара','Облачение хозяина цепи':'Договор цепи'}
   const choices=[]
   for(let i=0;i<count;i++){
-    const key=c.id+i, picked=choices.map(x=>x.value)
-    const options=specialOptions[c.id].filter(([name,min])=>min<=l&&!picked.includes(name)&&(!requires[name]||picked.includes(requires[name]))).map(([name])=>name)
-    const value=options.includes(h.choices[key])?h.choices[key]:options[0]
+    const key=prefix+c.id+i, picked=choices.map(x=>x.value)
+    const options=specialOptions[c.id].filter(([name,min])=>min<=l&&(repeatableInvocations.has(name)||!picked.includes(name))&&(!requires[name]||picked.includes(requires[name]))).map(([name])=>name)
+    const value=options.includes(h.choices[key])?h.choices[key]:options.find(name=>!picked.includes(name))
     choices.push({key,label:label+' '+(i+1),options,value})
   }
-  if(sub?.name==='Круг земли') choices.push({key:'terrain',label:'Заклинания круга земли',options:terrains,value:terrains.includes(h.choices.terrain)?h.choices.terrain:terrains[0]})
+  if(sub?.name==='Круг земли'){
+    const key=prefix+'terrain', value=h.choices[key]
+    choices.push({key,label:'Заклинания круга земли',options:terrains,value:terrains.includes(value)?value:terrains[0]})
+  }
   return {path,choices}
 }
 const spellNames=new Map(spells.map(s=>[s.en.toLowerCase(),s]))
 const byName = name=>spellNames.get(name.toLowerCase())
-function magic(h,c,r,sub,row,traits,mods,pb,style,special,advances){
+function classSpellLists(c,sub,level){
+  if(thirdCaster(sub))return [c.id==='monk'?'Чародей':'Волшебник']
+  if(c.id==='bard'&&level>=10)return [c.name,'Волшебник','Друид','Жрец']
+  return [c.baseName||c.name]
+}
+function magic(h,c,r,sub,row,initiates,mods,pb,style,special,advances,jobs){
   const l=h.level, id=c.id
   const caster={wizard:3,artificer:3,cleric:4,druid:4,ranger:4,sorcerer:5,bard:5,paladin:5,warlock:5}
   const third=thirdCaster(sub)
@@ -642,7 +753,7 @@ function magic(h,c,r,sub,row,traits,mods,pb,style,special,advances){
       if(sub.name==='Круг моря') ['Thunderwave','Shatter','Ray of Frost','Gust of Wind','Fog Cloud','Lightning Bolt','Water Breathing','Control Water','Ice Storm','Conjure Elemental','Hold Monster'].forEach((s,i)=>{if(l>=[3,3,3,3,3,5,5,7,7,9,9][i])gift(src,byName(s))})
     }
     if((id==='cleric'||id==='druid')&&h.order===1) cantrips++
-    const lists=third?[id==='monk'?'Чародей':'Волшебник']:id==='bard'&&l>=10?[c.name,'Волшебник','Друид','Жрец']:[c.baseName||c.name]
+    const lists=classSpellLists(c,sub,l)
     src.lists=lists.map(name=>classes.find(c=>c.name===name).id)
     const pool=spells.filter(s=>s.classes.some(k=>lists.includes(k)))
     if(h.wow)pool.push(...wowSpells.filter(s=>s.classes.includes(c.name)))
@@ -713,21 +824,30 @@ function magic(h,c,r,sub,row,traits,mods,pb,style,special,advances){
       } else gift(src,byName(n),i?1:0)
     })
   }
-  const initiateLists=['Друид','Жрец','Волшебник']
-  traits.forEach((feat,i)=>{
-    if(!feat.startsWith('Посвящённый в магию'))return
+  const initiateLists=[...initiateClasses]
+  for(const {name:feat,key:i,label} of initiates){
     const fixed=feat.match(/\((.+)\)/)?.[1]
     const list=fixed||chosen('list'+i,initiateLists,initiateLists.at(-1))
-    const src=source((i===0?'Предыстория':'Черта')+' · '+list,'init'+i,best,true)
+    const src=source(label+' · '+list,'init'+i,best,true)
     if(!fixed) src.chooseList={key:'list'+i,value:list,options:[...initiateLists]}
     initiateLists.splice(initiateLists.indexOf(list),1)
     const pool=spells.filter(s=>s.classes.includes(list))
     group(src,'miCantrip'+i,'Заговоры',pool.filter(s=>!s.level),2)
     group(src,'miSpell'+i,'Заклинание 1-го уровня',pool.filter(s=>s.level===1),1,true)
-  })
+  }
   for(const a of advances){
     const name=a.feat.name, key='featMagic'+a.level
     const stat=a.changes[0]?.value??a.feat.stats.find(i=>mental.includes(i))
+    if(name===schoolMastery&&a.variant.value&&!a.blocked.has(name)){
+      const school=a.variant.value
+      const src=source(name+' · '+school,key,stat)
+      const lists=jobs.flatMap(j=>classSpellLists(j.c,j.sub,j.levels))
+      const pool=(h.wow?[...spells,...wowSpells]:spells).filter(s=>s.school===school&&s.level>=1&&s.level<=7)
+      const formulas=pool.filter(s=>s.level===1&&s.classes.some(k=>lists.includes(k)))
+      if(formulas.length)group(src,key+'Formula','Заученная формула · без ячейки и компонентов',formulas,1)
+      else src.notice='В справочнике нет заклинаний 1-го уровня этой школы для ваших классов. Укажите формулу в заметках.'
+      group(src,key+'Arcanum','Фирменный арканум · раз за долгий отдых без ячейки',pool,1,true)
+    }
     if(name==='Затронутый феями'||name==='Затронутый тенью'){
       const src=source(name,key,stat),fey=name==='Затронутый феями'
       const schools=fey?['Прорицание','Очарование']:['Иллюзия','Некромантия']
@@ -840,14 +960,12 @@ function careerMagic(h,jobs,r,stats,mods,pb,style,extraStyle){
     }
     const local={...h,level:j.levels,totalLevel:h.level,order:i?h.choices['order_'+j.id]||0:h.order,
       choices:i?choices:h.choices,picks:i?picks:h.picks,arcaneStyle:!i&&extraStyle==='Воин-маг'}
-    const special=classChoices(local,j.c,j.sub,j.row)
-    const result=magic(local,j.c,i?{}:r,j.sub,j.row,i?[]:stats.traits,mods,pb,i?j.style:style,special,i?[]:stats.advances)
+    const result=magic(local,j.c,i?{}:r,j.sub,j.row,i?[]:stats.initiates,mods,pb,i?j.style:style,j.special,i?[]:stats.advances,jobs)
+    if(j.id==='warlock'&&j.levels>=2)invocationCantrips(h,j,result.sources[0],stats.warnings)
     if(i){
       for(const src of result.sources)src.key=prefix+src.key
       for(const g of result.groups){g.key=prefix+g.key;g.label=j.c.name+' · '+g.label}
-      for(const g of special.choices)g.key=prefix+g.key
     }
-    j.special=special
     j.slots=result.slots
     j.type=casterType(j.c,j.sub)
     return result
@@ -864,6 +982,7 @@ export function calculate(h){
   h.extraGold=clamp(Math.round(h.extraGold*100),-9999900,9999900)/100
   h.temp=clamp(h.temp,0,9999)
   const career=progression(h), {jobs,counts}=career
+  for(const [i,j] of jobs.entries())j.special=classChoices(h,j,i?j.id+'_':'')
   const {sub,levels:l,row,features}=jobs[0]
   const priority=[...priorities[id]].map(Number)
   const stats=growth(h,c,b,r,priority,career)

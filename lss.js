@@ -1,7 +1,7 @@
 import {classes, backgrounds, equipment, spells, specialOptions} from './catalog.js'
 import {species,originalPortraitStyle} from './species.js'
 import {jobFor,raceFor,progression,wowFolk,wowJobs} from './dnd-career.js'
-import {abilities, calculate, clamp, createHero, readHero, skillStat, skillLabel, skills, origins, codes, coinRates, physical, passiveSkills, packContents, trainingKeys, isDead} from './rules.js'
+import {abilities, calculate, clamp, createHero, readHero, skillStat, skillLabel, skills, origins, codes, coinRates, physical, passiveSkills, packContents, trainingKeys, isDead, ancientLessons, repeatableInvocations} from './rules.js'
 import {cards} from './lss-cards.js'
 import {isPF,readPF} from './pf2.js'
 
@@ -127,8 +127,9 @@ export function toLss(input){
   const lines={
     prof:['Инструменты:','Языки:','Доспехи: '+d.armor,'Оружие: '+d.arms],
     equipment:[h.gear===-1?d.pack:packContents(d.pack),packContents(d.bgPack),...h.cart.map(i=>equipment[i].name),h.extra].filter(Boolean),
-    traits:[...d.jobs.flatMap(j=>j.features.map(([level,name])=>(d.jobs.length>1?j.c.name+' ':'')+level+' ур. · '+name)),...d.activeStyles,...d.special.choices.map(g=>g.value)].filter(Boolean),
-    allies:[r.options?.[h.line],r.details?.[h.line],...r.traits].filter(Boolean),feats:d.traits,
+    traits:[...d.jobs.flatMap(j=>j.features.map(([level,name])=>(d.jobs.length>1?j.c.name+' ':'')+level+' ур. · '+name)),...d.activeStyles,
+      ...d.jobs.flatMap(j=>j.special.choices.map(g=>[g.value,g.origin?.value||g.cantrip?.value].filter(Boolean).join(' — ')))].filter(Boolean),
+    allies:[r.options?.[h.line],r.details?.[h.line],...r.traits].filter(Boolean),feats:d.traitLabels,
     attacks:[],items:[],ideals:[],bonds:[],'notes-1':[],'notes-2':[],
     'notes-3':d.magic.sources.map(s=>s.label+' · '+abilities[s.stat]+' · Сл '+s.dc+' · атака '+(s.attack>=0?'+':'')+s.attack)
   }
@@ -843,19 +844,38 @@ export function fromLss(file,resolved={}){
   const profChanged=!old||getText(sheet,'prof')!==getText(old,'prof')
   if(profChanged)readLists(h,sheet,file.wizard?.choices)
   if(!prior){
-    const featLines=getText(sheet,'feats').split('\n')
-    const origin=origins.find(o=>o!==backgrounds[h.bg].feat&&featLines.some(t=>t.startsWith(o)))
-    if(origin)h.origin=origin
-    const available=calculate(h).combatStyles
+    // The human origin precedes any extra feats from invocations in exported sheets.
+    if(r.id==='human'){
+      const lines=getText(sheet,'feats').split('\n').map(s=>s.trim())
+      const background=lines.indexOf(backgrounds[h.bg].feat)
+      if(background>=0)lines.splice(background,1)
+      for(const line of lines){
+        const origin=origins.find(o=>line.startsWith(o))
+        if(origin){h.origin=origin;break}
+      }
+    }
+    const {combatStyles:available,jobs}=calculate(h)
     const traits=getText(sheet,'traits').split('\n').map(s=>s.trim())
     const [style,second]=traits.filter(s=>available.includes(s))
     if(style)h.style=style
     if(second)h.choices.extraStyle=second
-    if(jobFor(h).id==='warlock'){
+    const warlock=jobs.find(j=>j.id==='warlock')
+    if(warlock){
       const names=new Map(specialOptions.warlock.map(([name])=>[norm(name),name]))
       names.set('маскатысячилиц','Маска многих лиц')
-      const selected=unique(traits.map(t=>names.get(norm(t))).filter(Boolean))
-      selected.slice(0,calculate(h).special.choices.length).forEach((value,i)=>h.choices['warlock'+i]=value)
+      const selected=new Set()
+      let i=0
+      for(const line of traits){
+        const [title,detail]=line.split(' — ')
+        const name=names.get(norm(title))
+        if(!name||!repeatableInvocations.has(name)&&selected.has(name))continue
+        const slot=warlock.special.choices[i++]
+        if(!slot)break
+        selected.add(name)
+        h.choices[slot.key]=name
+        if(name===ancientLessons&&origins.includes(detail))h.choices[slot.key+'Origin']=detail
+        else if(detail&&repeatableInvocations.has(name)&&spells.some(s=>!s.level&&s.name===detail))h.choices[slot.key+'Cantrip']=detail
+      }
     }
     if(fields.backgroundBonusMode==='triple')h.scheme='triple'
     for(const n of [1,2]){

@@ -13,6 +13,125 @@ const key=en=>[...book.values()].find(e=>e.magicItem&&e.en===en).key
 const ring=key('Ring of Protection'),cloak=key('Cloak of Protection')
 const bracers=key('Bracers of Defense'),stone=key('Stone of Good Luck (Luckstone)')
 const apply=(h,k,...actions)=>actions.forEach(a=>assert.ok(changeMagicItem(h,k,a),a+' '+k))
+const warlock=classes.findIndex(c=>c.id==='warlock')
+const lesson='Уроки древних'
+test('each active Lessons invocation grants its own distinct origin feat starting at warlock 2',()=>{
+  const h=make({job:warlock,level:2,bg:11,choices:{warlock0:lesson,warlock1:lesson,warlock2:'Договор цепи'}})
+  const original=calculate(h)
+  assert.equal(original.warnings.filter(w=>w.includes(lesson)).length,2)
+  assert.ok(original.special.choices[1].options.includes(lesson))
+  assert.ok(!original.special.choices[0].origin.options.includes(original.traits[0]))
+  Object.assign(h.choices,{warlock0Origin:'Крепкий',warlock1Origin:'Одарённый'})
+  const d=calculate(readHero(h))
+  assert.deepEqual(d.traits,[original.traits[0],'Крепкий','Одарённый'])
+  assert.equal(d.hp,original.hp+4)
+  assert.equal(d.prof.groups.filter(g=>g.key.startsWith('skilled')).length,3)
+  assert.ok(!d.special.choices[0].origin.options.includes('Одарённый'))
+  assert.ok(!d.special.choices[1].origin.options.includes('Крепкий'))
+  const html=editor(h,d,{step:1})
+  for(const key of ['warlock0Origin','warlock1Origin'])assert.ok(html.includes('data-key="choices.'+key+'"'))
+  assert.match(sheet(h,d),/Уроки древних.*Крепкий.*Уроки древних.*Одарённый/s)
+  h.choices.warlock1Origin='Крепкий'
+  assert.equal(calculate(h).special.choices[1].origin.value,'')
+  h.choices.warlock0='Договор цепи'
+  h.choices.warlock1Origin='Увеличение характеристик'
+  const changed=calculate(h)
+  assert.equal(changed.hp,original.hp)
+  assert.equal(changed.special.choices.filter(g=>g.value==='Договор цепи').length,1)
+  assert.deepEqual(changed.traits,original.traits)
+  h.level=1
+  assert.ok(!calculate(h).special.choices[0].options.includes(lesson))
+})
+test('lessons apply in class progression order without renumbering existing magic initiate choices',()=>{
+  const h=make({job:warlock,level:5,bg:11,choices:{feat4:'Посвящённый в магию',list1:'Волшебник'}})
+  const cantrips=calculate(h).magic.groups.find(g=>g.key==='miCantrip1')
+  h.picks.miCantrip1=[cantrips.pool.at(-1).id]
+  Object.assign(h.choices,{warlock0:lesson,warlock0Origin:'Посвящённый в магию',warlock3:lesson,warlock3Origin:'Бдительный'})
+  const d=calculate(readHero(h))
+  assert.equal(d.magic.sources.find(s=>s.key==='init1').chooseList.value,'Волшебник')
+  assert.deepEqual(d.magic.groups.find(g=>g.key==='miCantrip1').selected.map(s=>s.id),h.picks.miCantrip1)
+  const source=d.magic.sources.find(s=>s.label.startsWith(lesson))
+  assert.deepEqual(source.groups.map(g=>g.max),[2,1])
+  assert.ok(!source.chooseList.options.includes('Волшебник'))
+  h.choices.warlock3Origin='Друг-фамильяр'
+  assert.ok(calculate(h).advances[0].blocked.has('Стихийный фамильяр'))
+  h.choices.warlock0Origin='Друг-фамильяр'
+  assert.ok(!calculate(h).advances[0].blocked.has('Стихийный фамильяр'))
+})
+test('secondary warlock lessons survive native and LSS saves, including explicit LSS text without a snapshot',()=>{
+  const h=make({job:classes.findIndex(c=>c.id==='bard'),race:race('human'),origin:'Везучий',level:3,path:['warlock','warlock'],
+    choices:{warlock_warlock0:lesson,warlock_warlock1:lesson,warlock_warlock0Origin:'Крепкий',warlock_warlock1Origin:'Бдительный'}})
+  assert.match(editor(h,calculate(h),{step:1}),/choices.warlock_warlock1Origin/)
+  const file=toLss(h)
+  const external={...file}
+  delete external.forge24
+  for(const data of [h,file,external]){
+    const {hero}=importFile(JSON.stringify(data))
+    const d=calculate(hero)
+    assert.deepEqual(d.traits,[d.b.feat,'Везучий','Крепкий','Бдительный'])
+    assert.deepEqual(d.jobs[1].special.choices.slice(0,2).map(g=>g.origin.value),['Крепкий','Бдительный'])
+  }
+  h.level=2
+  assert.deepEqual(calculate(h).traits,[backgrounds[h.bg].feat,'Везучий'])
+})
+test('the print appendix describes only learned features, selected options and feats, with repeated descriptions once',()=>{
+  const h=make({job:warlock,level:4,path:['fighter'],style:'Оборона',choices:{
+    warlock0:lesson,warlock1:lesson,warlock2:'Договор цепи',warlock0Origin:'Крепкий',warlock1Origin:'Одарённый'}})
+  const d=calculate(h)
+  const main=sheet(h,d,true,false),full=sheet(h,d,true)
+  assert.ok(full.startsWith(main))
+  assert.doesNotMatch(main+sheet(h,d),/paperAbilities/)
+  const appendix=full.slice(main.length)
+  assert.match(appendix,/Способности · Элира Вейл/)
+  assert.match(appendix,/Шаг феи.*Ваш покровитель дарует вам способность/s)
+  assert.match(appendix,/Второе дыхание.*Бонусным действием/s)
+  assert.match(appendix,/Крепкий.*Ваш максимум Хитов/s)
+  assert.ok(appendix.includes(d.activeStyles[0]))
+  assert.equal(appendix.split('Вы получили знания от древней сущности').length,2)
+  assert.doesNotMatch(appendix,/Туманное исчезновение|Дар защитников|<button|undefined/)
+})
+test('magic item cards offer the same reversible actions after pin or take, without auto-equipping',()=>{
+  const h=make({})
+  const card=k=>article(k,false,false,h.level,h.refs.includes(k),false,calculate(h))
+  const ac=calculate(h).ac
+  assert.doesNotMatch(article(ring),/data-action="(?:take|equip|attune)"/)
+  assert.doesNotMatch(card(ring),/data-action="(?:equip|attune)"/)
+  h.refs.push(ring)
+  assert.match(card(ring),/Надеть.*Настроиться/s)
+  assert.equal(h.magicItems.length,0)
+  apply(h,ring,'equip')
+  assert.equal(calculate(h).ac,ac)
+  assert.match(card(ring),/Снять.*Нужна настройка/s)
+  apply(h,ring,'attune')
+  h.refs=[]
+  assert.equal(calculate(h).ac,ac+1)
+  assert.match(card(ring),/Снять настройку.*\+1 КЗ.*1\/3/s)
+  assert.equal(h.magicItems.length,1)
+  apply(h,ring,'attune','equip')
+  assert.equal(calculate(h).ac,ac)
+  const swim=key('Ring of Swimming')
+  apply(h,swim,'take')
+  assert.match(card(swim),/Надеть/)
+  assert.doesNotMatch(card(swim),/data-action="attune"/)
+})
+test('pinned items respect class, attunement and inventory limits even when attuning first',()=>{
+  const staff=key('Staff of Power')
+  const h=make({refs:[staff,ring,cloak]})
+  const card=k=>article(k,false,false,h.level,true,false,calculate(h))
+  assert.match(card(staff),/data-action="attune"[^>]+disabled.*Волшебником/s)
+  assert.ok(!changeMagicItem(h,staff,'attune'))
+  h.attunements=[1,2,3].map(n=>({name:'Амулет '+n,checked:true}))
+  assert.match(card(ring),/Лимит настройки[^>]*disabled/)
+  assert.ok(!changeMagicItem(h,ring,'attune'))
+  assert.equal(h.magicItems.length,0)
+  h.attunements.pop()
+  apply(h,ring,'attune')
+  assert.deepEqual(h.magicItems,[{key:ring,equipped:false}])
+  assert.equal(calculate(h).magicGear.items[0].active,false)
+  for(const e of book.values())if(e.magicItem&&e.key!==cloak&&h.magicItems.length<100)changeMagicItem(h,e.key,'take')
+  assert.ok(!changeMagicItem(h,cloak,'equip'))
+  assert.match(card(cloak),/уже 100 магических предметов/)
+})
 test('reference snapshot, optional Warcraft search and usable stats',()=>{
   assert.deepEqual(sectionCounts,[444,195,197,14,32,70,91,789,566,155,29,657,6,216])
   for(const k of Object.keys(conditions))assert.ok(book.has('glossary/'+k),k)

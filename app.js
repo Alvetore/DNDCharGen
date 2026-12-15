@@ -117,6 +117,14 @@ reader.addEventListener('close',()=>{
   }
 })
 const readerPanes=()=>[...reader.querySelectorAll('.readerPages,.readerBody,.related,.tableScroll')]
+function refreshMagicItem(key,action){
+  render()
+  const tools=reader.querySelector('.magicReader')
+  if(!reader.open||reader.dataset.key!==key||!tools)return
+  tools.innerHTML=view.magicReaderTools(entryFor(key),h.refs.includes(key),d)
+  const next=action==='take'?'equip':action
+  tools.querySelector('[data-action="'+next+'"]')?.focus({preventScroll:true})
+}
 function readArticle(key,previous,rank){
   const shelf=shelves.get(guideFor(key))
   shelf.recent=[key,...shelf.recent.filter(k=>k!==key)].slice(0,3)
@@ -390,7 +398,7 @@ function render(){
   save()
 }
 function clearSearch(){ui.query='';ui.queryFilter=''}
-function go(step){
+function go(step,group=''){
   if(!h)return switchSystem(system)
   modal.close()
   ui.step=step
@@ -410,7 +418,7 @@ function go(step){
     if(active)btn.setAttribute('aria-current','page')
     else btn.removeAttribute('aria-current')
   }
-  ui.group=''
+  ui.group=group
   clearSearch()
   render()
   window.scrollTo(0,0)
@@ -478,7 +486,9 @@ function showExport(){
     <p>JSON сохраняет выборы, заметки, текущий ход${h.portrait?' и загруженное фото':''}. Импортируйте его в Кузницу на другом устройстве.</p>`)
   show('Экспорт героя',`<p>${esc(nameOf(h))} · ${d.c.name} · ${h.level} ур.</p>
     <div class="exportGrid">${button('lss','JSON для LongStoryShort','download','primary')}
-      ${button('download','JSON Кузницы героев','file-json')}${button('print','Печать / Сохранить в PDF','printer')}${button('json','Посмотреть JSON Кузницы','file-text')}</div>
+      ${button('download','JSON Кузницы героев','file-json')}
+      ${button('print','Печать / PDF с описаниями способностей','printer')}${button('print','Печать / PDF без описаний','printer','','compact')}</div>
+    ${button('json','Посмотреть JSON Кузницы','file-text','plain wide')}
     <p>В разделе <a href="https://longstoryshort.app/characters/list/" target="_blank" rel="noopener noreferrer">Мои персонажи ${icon('external-link',14)}</a> нажмите «.json» → «Загрузить .json» и выберите скачанный файл.</p>
     <p>Заклинания без карточек LSS попадут в лист текстом. Оба JSON содержат заметки${h.portrait?' и загруженное фото':''}.${h.portraitHidden?' Чтобы исключить фото из файла, нажмите «Удалить фото» в редакторе портрета.':''} Для резервной копии используйте JSON Кузницы.</p>`)
 }
@@ -668,11 +678,7 @@ document.addEventListener('click',e=>{
         target.textContent=action==='take'?'Уже 100 предметов':d.magicGear.items.find(m=>m.entry.key===v)?.reason||'Проверьте лимит настройки'
         return
       }
-      if(action==='take'){
-        target.textContent='В рюкзаке'
-        target.disabled=true
-      }
-      return render()
+      return refreshMagicItem(v,action)
     }
     case 'pfWear':{
       const previous=h.worn
@@ -693,6 +699,7 @@ document.addEventListener('click',e=>{
       if(h.refs.includes(v))h.refs=h.refs.filter(k=>k!==v)
       else if(h.refs.length>=100){target.textContent='Уже 100 памяток';return}
       else h.refs.push(v)
+      if(entryFor(v).magicItem)return refreshMagicItem(v,action)
       const pinned=h.refs.includes(v)
       target.setAttribute('aria-pressed',String(pinned))
       target.setAttribute('aria-label',pinned?'На листе':'На лист')
@@ -734,6 +741,7 @@ document.addEventListener('click',e=>{
     }
     case 'switchSystem':return switchSystem(system==='pf2e'?'dnd5e24':'pf2e')
     case 'step':return go(i)
+    case 'warlockCantrips':return go(5,d.c.id==='warlock'?'cantrip':'warlock_cantrip')
     case 'builder':return go(ui.builderStep)
     case 'jump':return jumpToPart(v)
     case 'home':return go(0)
@@ -1085,6 +1093,7 @@ document.addEventListener('click',e=>{
     case 'json':return show('JSON персонажа',`<textarea readonly rows="14">${esc(JSON.stringify(h,null,2))}</textarea>${button('download','Скачать JSON','download','primary wide')}`)
     case 'print':
       modal.close()
+      ui.compactPrint=v==='compact'
       if(!android)return window.print()
       preparePaper()
       return requestAnimationFrame(()=>android.postMessage('print'))
@@ -1379,11 +1388,13 @@ $('portrait').onchange=async e=>{
   }
 }
 function preparePaper(){
-  const hero=isPF(h)?sheetHero(h):h
-  $('paper').innerHTML=hero?screenView.sheet(hero,isPF(h)?calculatePF(hero):d,true):''
+  if(isPF(h)){
+    const hero=sheetHero(h)
+    $('paper').innerHTML=pfView.sheet(hero,calculatePF(hero),true)
+  }else $('paper').innerHTML=h?view.sheet(h,d,true,!ui.compactPrint):''
 }
 window.addEventListener('beforeprint',preparePaper)
-window.addEventListener('afterprint',()=>{$('paper').innerHTML=''})
+window.addEventListener('afterprint',()=>{ui.compactPrint=false;$('paper').innerHTML=''})
 start()
 async function prepareOffline(){
   const status=$('offline')
