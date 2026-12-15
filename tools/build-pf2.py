@@ -282,6 +282,7 @@ def prepare(p,path,t,a,x):
             extra['archetype']=labels_by_id.get(parent,fallback_name)
             connect(parent)
         cost=costs(s)
+        if t==1:cost=player.action_time(en,cost,tr)
         if t==14:
             if sub=='witch':
                 group='Дар покровителя'
@@ -317,6 +318,7 @@ def prepare(p,path,t,a,x):
         freq=s.get('frequency')
         if freq:field('Частота',str(freq['max'])+' / '+{'day':'день','turn':'ход','round':'раунд','PT1M':'минуту','PT10M':'10 мин.','PT1H':'час','P1D':'день','P1W':'неделю','P1M':'месяц','P1Y':'год'}.get(freq['per'],freq['per']))
         elif t==14:field('Частота',player.familiar_frequency.get(en))
+        if t==1:field('Частота',player.action_frequency(en))
         grant('Даёт',[uuid(i.get('uuid','')) for i in s.get('rules',[]) if i.get('key')=='GrantItem'])
         field('Параметры',impact(s))
         detail=join([group if not jobs else join(jobs,' / '),str(lvl)+' ур.' if lvl!=None else cost],' · ')
@@ -726,6 +728,14 @@ for row in rows:
         row[9]=note
         row[12]['playerNote']=True
     fields=row[10]
+    if t==1:
+        if 'Признаки' in fields:fields['Признаки']=fields['Признаки'].replace('evil','Зло')
+        if en=='Undying Flesh':fields.pop('Модификаторы при выполнении условий',None)
+        if 'Параметры' in fields:
+            for lore,label in [('fireworks','фейерверков'),('esoteric','эзотерики'),('andoran','Андорана'),
+                               ('architecture','архитектуры'),('guild','гильдии'),('scouting','разведки'),
+                               ('jungle','джунглей'),('numeria','Нумерии')]:
+                fields['Параметры']=fields['Параметры'].replace(lore+' lore','Знание '+label)
     if t==10:fields.update(player.item_rules(en))
     if 'Параметры' in fields:
         params=' · '.join(part for part in fields['Параметры'].split(' · ') if part!='type')

@@ -724,8 +724,48 @@ test('vehicle filters combine alternate travel modes with standard passenger cap
   assert.ok(article(sub.key).includes('Плавание или полёт 30 фт.'))
 })
 
+test('all 800 actions have offline guidance, a source and a cost separate from their category',()=>{
+  const actions=pfGuide.byType[1]
+  assert.equal(actions.length,800)
+  assert.equal(actions.filter(e=>e.playerNote).length,726)
+  assert.equal(actions.filter(e=>e.shortText).length,47)
+  for(const e of actions){
+    assert.ok(!e.indexCard||e.playerNote||e.shortText,e.en)
+    assert.ok(e.publication&&['ORC','OGL'].includes(e.license),e.en)
+    assert.match(e.brief,/[а-яё]{3,}/i,e.en)
+    assert.ok(e.fields.Применение&&!e.group.includes('◆'),e.en)
+    assert.doesNotMatch(Object.values(e.fields).join(' '),/[a-z{}]|@UUID|\[\[/i,e.en)
+    if(e.playerNote){
+      assert.ok(referenceRows([e],new Set()).includes(e.brief),e.en)
+      assert.ok(article(e.key).replace(/<[^>]+>/g,'').includes(e.brief),e.en)
+    }
+  }
+})
+
+test('action filters combine variable costs, classes, training and text without duplicating cards',()=>{
+  const find=(actionCost,filter={},q='')=>findEntries(1,q,{actionCost,...filter},new Set(),pfGuide)
+  const costs=pfGuide.filters[1].find(([k])=>k==='actionCost')[2].map(x=>Array.isArray(x)?x[0]:x)
+  assert.equal(new Set(costs.flatMap(cost=>find(cost))).size,800)
+  for(const [name,expected] of [
+    ['Act Together',['◆','◆◆','◆◆◆']],['Drive',['◆','◆◆','◆◆◆']],
+    ['Trace Rune',['◆','◆◆']],['Elemental Blast',['◆','◆◆']],
+    ['Devise a Stratagem',['◆','Свободное']],['Shift Immanence',['◆','Свободное']],
+    ['Aid',['Реакция']],['Long-Term Rest',['Другое время']],['Scout',['Другое время']]
+  ]){
+    assert.deepEqual(costs.flatMap(c=>find(c).filter(e=>e.en===name).map(()=>c)),expected,name)
+  }
+  assert.ok(find('◆',{group:'Основные'}).some(e=>e.key==='pf/attack'))
+  assert.ok(find('◆◆',{skillNames:'Воровство',training:'Требуется обучение'}).some(e=>e.en==='Pick a Lock'))
+  assert.ok(find('◆◆',{job:'Кинетик'},'модификатор Силы').some(e=>e.en==='Elemental Blast'))
+  assert.ok(find('Реакция',{},'урон от падения').some(e=>e.en==='Arrest a Fall'))
+  const echo=entry(idOf('Mythic Echo',1))
+  assert.match(referenceRows([echo],new Set()),/1 \/ игровую встречу/)
+  assert.equal(entry(idOf('Anadi Venom',1)).fields.Частота,'По уровню в день')
+  assert.equal(entry(idOf('Pursue a Lead',1)).fields.Применение,'1 мин.')
+})
+
 test('all player titles are localized and authored summaries keep stable pack identifiers',()=>{
-  assert.equal(new Set(rows.map(([id])=>id)).size,8147)
+  assert.equal(new Set(rows.map(([id])=>id)).size,8849)
   for(const e of pfGuide.book.values()){
     if(e.scope==='Игрокам'&&/[a-z]/i.test(e.name))assert.match(e.name,/[а-яё]/i,e.key)
   }

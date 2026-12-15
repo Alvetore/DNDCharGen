@@ -797,6 +797,7 @@ const shortCasting=e=>e.fields['Сотворение'].length>26?e.spell.info.sp
 function rowFacts(e){
   if(e.pf&&e.skillActions)return {value:e.stat+' · '+e.skillActions.length+' действ.',preview:e.skillActions.map(k=>entryFor(k).name).join(' · ')}
   if(e.pf&&e.time)return {value:e.time,preview:[e.skillNames.join(' / '),e.trained&&'Нужно обучение',e.target,e.brief].filter(Boolean).join(' · ')}
+  if(e.pf&&e.type===1)return {value:e.detail,preview:[e.fields.Частота,e.brief].filter(Boolean).join(' · ')}
   if(e.pf&&e.type===6){
     const f=e.fields
     const preview=[e.group==='Редкое'&&e.group,f['Обучение'],f['Знание']&&'Знание · '+f['Знание'],f['Черты']].filter(Boolean).join(' — ')

@@ -46,6 +46,8 @@ linkSkillActions(book)
 const choices=[...book.values()]
 const passengerLimits=['1','2','4','6','10','20','50','100']
 const degrees=['Небольшая','Умеренная','Серьёзная']
+const actionCosts=['◆','◆◆','◆◆◆','Реакция','Свободное','Пассивное']
+const costChoices=actionCosts.map(c=>c.startsWith('◆')?[c,c+' · '+c.length+(c.length===1?' действие':' действия')]:c)
 const byType=sections.map(()=>[])
 const classesByName=new Map(choices.filter(e=>e.type===7).map(e=>[e.name,e]))
 const backLinks=(parent,child)=>{
@@ -94,6 +96,15 @@ for(const [id,,en] of witchPatrons){
 }
 for(const e of choices){
   byType[e.type].push(e)
+  if(e.type===1){
+    // The original articles put the action cost in the category slot.
+    if(!e.indexCard){
+      e.fields.Применение??=e.group==='Магия'?'По заклинанию':e.group
+      if(e.group!=='Магия')e.group=e.time&&e.en!=='Escape'?'Навыки':e.en==='Refocus'?'Исследование':'Основные'
+    }
+    const costs=e.fields.Применение.split(' / ')
+    e.actionCost=costs.every(c=>actionCosts.includes(c))?costs:['Другое время']
+  }
   if(e.type===9)e.group??='Класс'
   if(e.type===11||e.type===13)describeMagic(e)
   if([4,5,6,7,8,9,10,11].includes(e.type))e.access=e.indexCard?'Дополнения':'Базовый набор'
@@ -195,7 +206,8 @@ const level=t=>options(t,'level','Все уровни',n=>typeof n==='number'?n+
 const access=t=>options(t,'access','Все наборы')
 const spellRank=t=>options(t,'rank','Все ранги',n=>n?n+' ранг':'Заговоры')
 const filters={
-  0:[group(0)],1:[group(1),options(1,'skillNames','Любой навык'),options(1,'training','Любое обучение'),job(1)],2:[group(2)],3:[options(3,'stat','Все характеристики')],
+  0:[group(0)],1:[group(1),['actionCost','Любая стоимость',[...costChoices,'Другое время']],
+    options(1,'skillNames','Любой навык'),options(1,'training','Любое обучение'),job(1)],2:[group(2)],3:[options(3,'stat','Все характеристики')],
   4:[options(4,'group','Любая редкость'),access(4)],
   5:[options(5,'folk','Все народы'),access(5)],
   6:[options(6,'stats','Характеристика'),options(6,'training','Любой навык'),options(6,'group','Любая редкость'),access(6)],

@@ -17,6 +17,56 @@ def load_notes():
 
 notes = load_notes()
 
+# In the action packs "passive" is also used for activities without a
+# fixed encounter cost. Prefer the stated time, then the mode of play.
+action_times = {name: time for time, names in {
+    '1 мин.': ['Call Companion', 'Call Follower', 'Impromptu Investment', 'Pursue a Lead', 'Rally',
+               "Escape Mum's Embrace"],
+    '5 мин.': ['Entertain the Fishers'],
+    '10 мин.': ['Enter Seat Of Power', 'Enter Runewell', 'Settle Emotions', 'Royal Grace',
+                'Bond with Spirit', 'Cleanse Soul Path', 'Affix a Talisman', 'Compose Missive',
+                'Take a Breather', 'Invoke Shrine Blessing'],
+    '1 день': ['Administer', 'Build Connections', 'Check the Walls', 'Guild Investigation',
+              'Host Event', 'Influence Guild', 'Issue Challenge', 'Organize Labor', 'Seek the Hidden Forge'],
+    '1 неделя': ['Learn Name'],
+    'Сутки': ['Long-Term Rest'],
+    'По предмету': ['Invest an Item'],
+    'По ситуации': ['Nudging Whisper', 'Convince Mengkare'],
+    'Исследование гексов': ['Map the Area', 'Reconnoiter', 'Travel'],
+    'Раунд влияния': ['Discover', 'Influence'],
+    'Во сне': ['Dream Research'],
+    '◆ / ◆◆': ['Elemental Blast', 'Trace Rune'],
+    '◆ / ◆◆ / ◆◆◆': ['Act Together', 'Drive'],
+    '◆ / Свободное': ['Shift Immanence', 'Devise a Stratagem'],
+}.items() for name in names}
+
+
+def action_time(name, cost, traits):
+    if name in action_times:
+        return action_times[name]
+    if cost != 'Пассивное':
+        return cost
+    if 'exploration' in traits:
+        return 'Исследование'
+    if 'downtime' in traits:
+        return 'Свободное время'
+    return cost
+
+
+# Frequencies given only in the pack text, or varying with the hero's level.
+def action_frequency(name):
+    if name.startswith('Seasonal Boon ('):
+        return '1 / сезон'
+    return {
+        'Anadi Venom': 'По уровню в день', 'Mythic Echo': '1 / игровую встречу',
+        'Activate Resonant Reflection': '1 / день на отражение',
+        'Relentless Assault': '1 / день', 'Scrappy Defiance': '1 / день',
+        'Spellstrike': 'До перезарядки', 'Dream Research': '1 / 12 ч.',
+        'Exhale Poison': '1 / час', 'Fey Luck': 'Однократно', 'Invoke Eiseth': '1 / раунд',
+        "Little Ripple's Blessing": 'Однократно', 'Mental Ward': 'Однократно',
+        'Perception Filter': '1 / день', "Shootist's Draw": '1 / раунд', 'Soul Ward': 'Однократно',
+    }.get(name)
+
 
 def animal_profile(system):
     # The printed stat block includes modifiers missing or different in the
