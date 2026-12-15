@@ -238,7 +238,7 @@ export function refocus(h,consume=false){
   return true
 }
 export const castingTime=s=>typeof s.time==='number'?'◆'.repeat(s.time):s.time==='1–3'?'◆–◆◆◆':s.time
-export const variableActions=s=>({'1–3':[1,2,3],'◆ / ◆◆':[1,2],'◆◆ / ◆◆◆':[2,3]})[s.time]
+export const variableActions=s=>({'1–3':[1,2,3],'◆ / ◆◆':[1,2],'◆ / ◆◆◆':[1,3],'◆◆ / ◆◆◆':[2,3]})[s.time]
 export const isLong=s=>typeof s.time==='string'&&!variableActions(s)&&!['Реакция','Свободное'].includes(s.time)
 export function spellCost(s,cost){
   if(isLong(s)||s.time==='Реакция'||s.time==='Свободное')return 0

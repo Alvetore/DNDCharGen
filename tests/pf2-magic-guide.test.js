@@ -4,7 +4,7 @@ import {createPF,editPF,calculatePF,readPF,spellDice} from '../pf2.js'
 import {classes,spells} from '../pf2-play.js'
 import {pfGuide} from '../pf2-book.js'
 import {rankEffects} from '../pf2-magic-data.js'
-import {spellChoices,selectSpell,schoolSlot} from '../pf2-magic.js'
+import {spellChoices,selectSpell,schoolSlot,spellCost} from '../pf2-magic.js'
 import {spellEditor,spellPicker,rankPreview,magicSheet} from '../pf2-magic-views.js'
 import {article} from '../views.js'
 
@@ -127,6 +127,22 @@ test('rank previews match spell dice, preserve state and keep base and fixed upg
     }
     for(let i=e.rank||1;i<=10;i++)assert.doesNotMatch(rankPreview(e,i),/undefined|\bNaN\b|\[object Object\]/,k)
   }
+})
+
+test('Channel Arrogance offers one or three actions in the picker and on the sheet',()=>{
+  const h=caster('bard',9),key=idOf('Channel Arrogance')
+  const slot=h.magic.bookRanks.indexOf(4)
+  const card=pfGuide.book.get('pf/'+key)
+  assert.equal(card.fields.Сотворение,'◆ / ◆◆◆')
+  assert.deepEqual([1,2,3].map(n=>spellCost(spells[key],n)),[1,null,3])
+  assert.ok(spellPicker(h,'book.'+slot).includes(card.brief))
+  assert.ok(selectSpell(h,'book',slot,key))
+  const saved=reload(h)
+  const sheet=magicSheet(saved,calculatePF(saved),false,{assist:true,counters:''})
+  const label=card.name+' · Сотворить за '
+  assert.ok(sheet.includes(label+'1 д.')&&sheet.includes(label+'3 д.'))
+  assert.ok(!sheet.includes(label+'2 д.'))
+  assert.ok(sheet.includes('data-value="'+card.key+'"'))
 })
 
 test('ritual requirements, skill and DC references work for non-casters too',()=>{

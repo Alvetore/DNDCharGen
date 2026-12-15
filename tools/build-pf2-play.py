@@ -235,7 +235,7 @@ for p,en,key,name,t,group,fields,jobs,audience,archetype,level in rows:
         formula=dice(x['formula'] for x in d.values()) if len(d)==1 and not next(iter(d.values())).get('category') else None
         save=(s.get('defense') or {}).get('save') or {}
         results['magic'][key]=[name,0 if 'cantrip' in tr['value'] else s['level']['value'],tr['traditions'],
-            int(time) if time in ('1','2','3') else {'reaction':'Реакция','free':'Свободное','1 to 3':'1–3'}.get(time,fields.get('Сотворение') or time),
+            int(time) if time in ('1','2','3') else '1–3' if fields.get('Сотворение')=='◆–◆◆◆' else fields.get('Сотворение') or time,
             'focus' in tr['value'] or 'hex' in tr['value'],'attack' in tr['value'],save.get('statistic'),save.get('basic'),
             formula,ht.get('interval'),dice(ht.get('damage',{}).values()),tr['rarity']!='common',jobs]
     if t==10:

@@ -48,6 +48,15 @@ const passengerLimits=['1','2','4','6','10','20','50','100']
 const degrees=['Небольшая','Умеренная','Серьёзная']
 const actionCosts=['◆','◆◆','◆◆◆','Реакция','Свободное','Пассивное']
 const costChoices=actionCosts.map(c=>c.startsWith('◆')?[c,c+' · '+c.length+(c.length===1?' действие':' действия')]:c)
+const spellCosts={
+  '◆–◆◆◆':['◆','◆◆','◆◆◆'],
+  '◆◆ – 2 раунда':['◆◆','◆◆◆','2 раунда']
+}
+function actionCost(time){
+  if(Object.hasOwn(spellCosts,time))return spellCosts[time]
+  const costs=time.split(' / ')
+  return costs.every(c=>actionCosts.includes(c))?costs:['Другое время']
+}
 const byType=sections.map(()=>[])
 const classesByName=new Map(choices.filter(e=>e.type===7).map(e=>[e.name,e]))
 const backLinks=(parent,child)=>{
@@ -102,11 +111,11 @@ for(const e of choices){
       e.fields.Применение??=e.group==='Магия'?'По заклинанию':e.group
       if(e.group!=='Магия')e.group=e.time&&e.en!=='Escape'?'Навыки':e.en==='Refocus'?'Исследование':'Основные'
     }
-    const costs=e.fields.Применение.split(' / ')
-    e.actionCost=costs.every(c=>actionCosts.includes(c))?costs:['Другое время']
+    e.actionCost=actionCost(e.fields.Применение)
   }
   if(e.type===9)e.group??='Класс'
   if(e.type===11||e.type===13)describeMagic(e)
+  if(e.type===11)e.actionCost=actionCost(e.fields.Сотворение)
   if([4,5,6,7,8,9,10,11].includes(e.type))e.access=e.indexCard?'Дополнения':'Базовый набор'
   if([1,8,9,11].includes(e.type)){
     const owner=spells[e.key.slice(3)]?.owner
@@ -214,7 +223,9 @@ const filters={
   7:[group(7),options(7,'availability','Доступность')],
   8:[group(8),level(8),options(8,'audience','Народ или родословная'),job(8)],
   9:[group(9),job(9),level(9)],10:[group(10),level(10)],
-  11:[options(11,'tradition','Все традиции'),spellRank(11),group(11),options(11,'defense','Любая защита'),job(11)],
+  11:[options(11,'tradition','Все традиции'),spellRank(11),group(11),
+    ['actionCost','Время сотворения',[...costChoices.filter(c=>c!=='Пассивное'),'2 раунда','Другое время']],
+    options(11,'defense','Любая защита'),job(11)],
   12:[options(12,'archetype','Все архетипы'),group(12),level(12)],13:[spellRank(13),options(13,'helpers','Любой состав')],14:[group(14)],
   15:[group(15),options(15,'domain','Все домены'),options(15,'font','Источник силы'),
     ['degree','Степень',[...degrees,'Без степени']]],

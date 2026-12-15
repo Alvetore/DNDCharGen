@@ -764,8 +764,38 @@ test('action filters combine variable costs, classes, training and text without 
   assert.equal(entry(idOf('Pursue a Lead',1)).fields.Применение,'1 мин.')
 })
 
+test('all PF2e spell cards show the Russian effect in the list and offline article',()=>{
+  const cards=pfGuide.byType[11]
+  assert.equal(cards.length,1862)
+  assert.equal(cards.filter(e=>e.playerNote).length,1745)
+  for(const e of cards){
+    assert.ok(!e.indexCard||e.playerNote,e.en)
+    assert.match(e.brief,/[а-яё]{3,}/i,e.en)
+    assert.ok(referenceRows([e],new Set()).includes(e.brief),e.en)
+    assert.ok(article(e.key).replace(/<[^>]+>/g,'').includes(e.brief),e.en)
+  }
+  assert.match(entry(idOf('Raise Dead',11)).fields.Стоимость,/200 зм × уровень цели/)
+  assert.equal(entry(idOf('Geyser',11)).fields.Область,'Цилиндр радиусом 10 фт.')
+})
+
+test('spell filters include all casting options and compose with effect and rank searches',()=>{
+  const find=(actionCost,q='',filter={})=>findEntries(11,q,{actionCost,...filter},new Set(),pfGuide)
+  const costs=pfGuide.filters[11].find(([k])=>k==='actionCost')[2].map(x=>Array.isArray(x)?x[0]:x)
+  const byCost=costs.map(c=>find(c))
+  assert.equal(new Set(byCost.flat()).size,1862)
+  assert.equal(find('2 раунда').length,7)
+  for(const [name,expected] of [
+    ['Heal',['◆','◆◆','◆◆◆']],['Heal Animal',['◆','◆◆']],['Boneshaker',['◆◆','◆◆◆']],
+    ['Channel Arrogance',['◆','◆◆◆']],['Horizon Thunder Sphere',['◆◆','◆◆◆','2 раунда']],
+    ['Tempt Fate',['Реакция']],['Cackle',['Свободное']],['Raise Dead',['Другое время']]
+  ])assert.deepEqual(costs.filter((_,i)=>byCost[i].some(e=>e.en===name)),expected,name)
+  assert.ok(find('Реакция','обычный провал',{rank:'4'}).some(e=>e.en==='Tempt Fate'))
+  assert.ok(find('◆◆','недышащие').some(e=>e.en==='Fungal Exhalation'))
+  assert.ok(find('2 раунда','Horizon Thunder Sphere').some(e=>e.name==='Диапазонная грозовая сфера'))
+})
+
 test('all player titles are localized and authored summaries keep stable pack identifiers',()=>{
-  assert.equal(new Set(rows.map(([id])=>id)).size,8849)
+  assert.equal(new Set(rows.map(([id])=>id)).size,10558)
   for(const e of pfGuide.book.values()){
     if(e.scope==='Игрокам'&&/[a-z]/i.test(e.name))assert.match(e.name,/[а-яё]/i,e.key)
   }

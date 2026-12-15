@@ -1,6 +1,6 @@
 // Bump the revision when publishing changed app files.
 const prefix='forge24:'+self.registration.scope+':'
-const version=prefix+'2026-12-15.10'
+const version=prefix+'2026-12-15.11'
 const root=new URL(self.registration.scope)
 const files=[
   './','style.css','app.js','views.js','book.js','book-data.js','catalog.js',

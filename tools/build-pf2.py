@@ -405,9 +405,11 @@ def prepare(p,path,t,a,x):
         extra['tradition']=traditions_here or ['Особая']
         group=('Ритуал' if t==13 else 'Невозможное' if sub=='impossible-spells' else
                ('Композиция' if 'composition' in tr and not rank else 'Фокусировка') if 'focus' in tr else 'Заговор' if not rank else 'Заклинание')
-        detail=join(['Заговор' if not rank else str(rank)+' ранг',time(val(s,'time'))],' · ')
+        # Channel Arrogance explicitly offers one OR three actions despite the pack's range.
+        casting='◆ / ◆◆◆' if en=='Channel Arrogance' else time(val(s,'time'))
+        detail=join(['Заговор' if not rank else str(rank)+' ранг',casting],' · ')
         field('Традиции',join(traditions_here));field('Класс',join(jobs))
-        field('Сотворение',time(val(s,'time')))
+        field('Сотворение',casting)
         for label,k in [('Цель','target'),('Дальность','range'),('Длительность','duration')]:
             text=clean(x.get(k)) or time(val(s,k))
             if en=='Turnip Lantern' and k=='target':continue  # Pack repeats duration as target.
@@ -416,7 +418,7 @@ def prepare(p,path,t,a,x):
             field(label,text)
         if s.get('area'):
             q=s['area']
-            field('Область',{'burst':'Взрыв','emanation':'Эманация','cone':'Конус','line':'Линия','cube':'Куб','square':'Квадрат'}.get(q['type'],q['type'])+' '+str(q['value'])+' фт.')
+            field('Область',{'burst':'Взрыв','emanation':'Эманация','cone':'Конус','line':'Линия','cube':'Куб','square':'Квадрат','cylinder':'Цилиндр радиусом'}.get(q['type'],q['type'])+' '+str(q['value'])+' фт.')
         defense=s.get('defense') or {}
         save=defense.get('save')
         if save:
@@ -426,7 +428,7 @@ def prepare(p,path,t,a,x):
         ritual=s.get('ritual')
         if ritual:
             field('Основная проверка',ritual['primary']['check']);field('Помощники',ritual['secondary']['casters']);field('Доп. проверки',ritual['secondary']['checks'])
-        field('Стоимость',val(s,'cost'))
+        field('Стоимость',player.spell_costs.get(en,val(s,'cost')))
         field('Кости',join((die(v['formula'])+' '+term(v['type']) for v in s['damage'].values()),' + '))
         h=s.get('heightening') or {}
         if h.get('interval'):
@@ -569,7 +571,9 @@ def prepare(p,path,t,a,x):
 
     candidates=list(dict.fromkeys(filter(lambda k:k and k!=key,targets(s)))) if t not in [4,7,15,16,19,20,21,23] else []
     for k in candidates[:20]:connect(k)
-    if t!=7 and tr:field('Признаки',join(map(term,tr)))
+    if t!=7 and tr:
+        legacy={'evil':'Зло','good':'Добро','chaotic':'Хаотичный'} if t==11 else {}
+        field('Признаки',join(legacy.get(k,term(k)) for k in tr))
     if t not in [19,20,21,23]:field('Модификаторы при выполнении условий',join(mechanics(s),' · '))
     if t==16:fields={k:player.vehicles.get(v,v) for k,v in fields.items()}
     if t in [8,9,12,14,15,22,23,1] and candidates:

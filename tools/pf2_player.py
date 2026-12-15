@@ -315,6 +315,18 @@ def prerequisite(text, skills, ranks):
     return subject + ' — ' + ranks[rank].lower()
 
 
+spell_costs = {
+    'Anointed Ground':'Масла на 3 зм',
+    'Raise Dead':'Самоцветы на 200 зм × уровень цели (минимум 1)',
+    'Seize Soul':'Предмет стоимостью не менее 100 зм × уровень цели',
+    'Pyroclastic Truth':'Флакон лавы из действующего вулкана',
+    'The Everfull Moon':'Лунная пыль или лунный камень на 100 зм × ранг заклинания',
+    'Mind Games':'Фокус — игровая фишка за 3 зм',
+    'Call of the Quenching':'Раковина с Плана Воды стоимостью 1 000 зм × ранг заклинания',
+    'Under Sunless Skies':'Обсидиан и солнечный камень из Тёмных земель по 25 000 зм',
+    'Veil of Broken Reality':'Миля шёлка паука грёз с эссенцией Мальстрёма',
+}
+
 spell_fields = {
     '1 creature':'1 существо', '1 allied creature':'1 союзник',
     '1 humanoid creature':'1 гуманоид', '1 creature that has a shadow':'1 существо с тенью',
