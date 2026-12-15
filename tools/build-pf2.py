@@ -415,7 +415,7 @@ def prepare(p,path,t,a,x):
             if en=='Turnip Lantern' and k=='target':continue  # Pack repeats duration as target.
             if key in player.notes:text=player.spell_fields.get(text,text)
             if k=='duration' and s['duration']['sustained'] and 'поддерж' not in text.lower():text=('Поддержание · '+text).strip(' ·')
-            field(label,text)
+            field(label,die(text))
         if s.get('area'):
             q=s['area']
             field('Область',{'burst':'Взрыв','emanation':'Эманация','cone':'Конус','line':'Линия','cube':'Куб','square':'Квадрат','cylinder':'Цилиндр радиусом'}.get(q['type'],q['type'])+' '+str(q['value'])+' фт.')
@@ -429,11 +429,8 @@ def prepare(p,path,t,a,x):
         if ritual:
             field('Основная проверка',ritual['primary']['check']);field('Помощники',ritual['secondary']['casters']);field('Доп. проверки',ritual['secondary']['checks'])
         field('Стоимость',player.spell_costs.get(en,val(s,'cost')))
-        field('Кости',join((die(v['formula'])+' '+term(v['type']) for v in s['damage'].values()),' + '))
-        h=s.get('heightening') or {}
-        if h.get('interval'):
-            field('Усиление','+'+str(h['interval'])+' ранг. '+join(map(die,h.get('damage',{}).values())))
-        if h.get('levels'):field('Усиление на рангах',join(h['levels']))
+        field('Кости',join((die(v['formula'])+' '+term(v['type']) for v in player.spell_damage(en,s).values()),' + '))
+        # The rank panel owns both spell and ritual changes (build-pf2-magic.py).
         if 'focus' in tr:connect('refocus')
         if s['duration']['sustained']:connect('sustain')
         connect('cast')
@@ -572,7 +569,7 @@ def prepare(p,path,t,a,x):
     candidates=list(dict.fromkeys(filter(lambda k:k and k!=key,targets(s)))) if t not in [4,7,15,16,19,20,21,23] else []
     for k in candidates[:20]:connect(k)
     if t!=7 and tr:
-        legacy={'evil':'Зло','good':'Добро','chaotic':'Хаотичный'} if t==11 else {}
+        legacy={'evil':'Зло','good':'Добро','chaotic':'Хаотичный'} if t in (11,13) else {}
         field('Признаки',join(legacy.get(k,term(k)) for k in tr))
     if t not in [19,20,21,23]:field('Модификаторы при выполнении условий',join(mechanics(s),' · '))
     if t==16:fields={k:player.vehicles.get(v,v) for k,v in fields.items()}

@@ -1,5 +1,3 @@
-import {rankEffects} from './pf2-magic-data.js'
-
 // Short original player notes, indexed by the English rules name.
 const rituals={
   "Confound the Eye and Confuse the Mind":"Скрывает настоящее колдовство цели. Наблюдатели видят признаки другого заклинания. При обычном успехе подмена действует на следующее сотворение.",
@@ -229,43 +227,6 @@ const lore={
 for(const [key,name] of Object.entries(lore))checks[key+' lore']='Знание · '+name
 const terms=new RegExp('\\b('+Object.keys(checks).sort((a,b)=>b.length-a.length).join('|')+')\\b','gi')
 const localCheck=text=>text.replace(terms,k=>checks[k.toLowerCase()]).replaceAll('; ',', ').replaceAll(', или ',' или ')
-const costs={
-  'Confound the Eye and Confuse the Mind':'Костюмы, реквизит, реагенты и ткань · 10 зм × уровень цели',
-  'Resolute Obliteration':'Драгоценные металлы для круга · 10 зм × ранг ритуала',
-  'Sweep and Soap':'Фрукты, орехи и напитки на 5 зм',
-  'Festive Finery':'Кристаллы, украшения, еда и напитки на 15 зм',
-  'Glance of the Divine':'От каждого заклинателя — подношение большой личной ценности',
-  'Release the Ego to Restore the Soul':'Благовония и духи · 20 зм × ранг ритуала',
-  'Still Life Storage':'Подготовленный холст и краски · 10 зм × наибольший уровень цели',
-  'Beckon the Blasphemous Brethren':'Редкие благовония и подношения на 20 зм',
-  'Rolling Boulders':'Драгоценный камень за 50 зм',
-  'Sculpt Appearance':'Редкая глина и пигменты · 20 зм × ранг ритуала',
-  'Divine Keystone':'Святая вода, серебряный порошок и очищенный мел на 200 зм',
-  'Unsealing of Secrets':'Качественные чернила, перья и бумага на 150 зм',
-  'Fey Sidekick':'Редкости и дары · 2 × ранг ритуала × уровень цели',
-  "Loyalty's Ward":'Талисманы, начертанные редкими чернилами, на 500 зм',
-  'Peer Into the Past':'Предметы с места событий · 50 зм × ранг ритуала × уровень основного заклинателя',
-  'Curse of True Form':'Частица тела цели, травы Первого мира на 50 зм × уровень цели и сердце существа нужного вида',
-  'Faerie Circle Hop':'Диковинки и сладости на 500 зм',
-  'Uncouple Memory':'Хирургические принадлежности на 400 зм',
-  'Cloudborne Haven':'Кварцевая копия замкового камня здания за 4 500 зм',
-  'Create Faerie Circle':'Музыкальные инструменты, редкие грибы и диковинки на 1 000 зм',
-  'Haven in the Ether':'Стройматериалы на 25 000 зм',
-  'Separation':'Защитные эмблемы на 5 000 зм',
-  'Animate Object':'Редкие масла по таблице создания существ','Create Undead':'Чёрный оникс по таблице создания существ',
-  'Awaken Animal':'Травы на 1/5 стоимости по таблице создания существ',
-  'Rune Trap':'Пигменты и масла · 5 зм × ранг вложенного заклинания',
-  'Consecrate':'Редкие благовония и подношения · 20 зм × ранг ритуала',
-  'Atone':'Редкие благовония и подношения · 20 зм × уровень цели',
-  'Resurrect':'Самоцветы · 75 зм × уровень цели на 5-м ранге',
-  'Call Spirit':'Редкие свечи и благовония на 50 зм',
-  'Planar Servitor':'Редкие благовония и дары · 2 зм × ранг ритуала × уровень цели. Возможны дополнительные расходы.',
-  'Binding Circle':'Материалы для круга · 2 зм × ранг ритуала × уровень цели',
-  'Primal Call':'Материалы для круга фей · 1 зм × ранг ритуала × уровень цели',
-  'Commune':'Редкие благовония на 150 зм','Collective Memories':'Редкие благовония на 300 зм',
-  'Planar Displacement':'Редкие благовония, драгоценные металлы и очищенный мел на 500 зм',
-  'Wish':'Мелкий пепел, магические пигменты и самоцвет огранки «маркиз» на 100 000 зм'
-}
 export function describeMagic(e){
   const f=e.fields
   const result=outcomes[e.en]
@@ -279,7 +240,6 @@ export function describeMagic(e){
   if(e.type===13){
     e.brief=rituals[e.en]||e.brief
     for(const k of ['Основная проверка','Доп. проверки'])if(f[k])f[k]=localCheck(f[k])
-    if(costs[e.en])f['Стоимость']=costs[e.en]
     // A zero in the pack can represent a variable group. Do not promise
     // solo casting when the entry gives duties to secondary casters.
     if(f['Помощники']===0&&(f['Доп. проверки']||e.en==='Uncouple Memory'))delete f['Помощники']
@@ -288,12 +248,6 @@ export function describeMagic(e){
     if(f['Сотворение']==='Reaction'){
       f['Сотворение']='Реакция'
       e.detail=e.detail.replace('Reaction','Реакция')
-    }
-    // The rank panel gives the actual rule, including exceptions to the
-    // pack's generic dice interval. Avoid a second, sometimes conflicting row.
-    if(rankEffects[e.key.slice(3)]){
-      delete f['Усиление']
-      delete f['Усиление на рангах']
     }
     e.defense=[f['Атака']&&'Атака',f['Спасбросок']?.split(' · ')[0]].filter(Boolean)
     if(!e.defense.length)e.defense=['Другое']

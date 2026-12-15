@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createPF,editPF,calculatePF,readPF,spellDice} from '../pf2.js'
+import {createPF,editPF,calculatePF,readPF,spellDice,castPF,undoAction} from '../pf2.js'
+import {sheetRoll} from '../pf2-sheet.js'
+import {sheet} from '../pf2-views.js'
 import {classes,spells} from '../pf2-play.js'
 import {pfGuide} from '../pf2-book.js'
 import {rankEffects} from '../pf2-magic-data.js'
@@ -118,15 +120,102 @@ test('rank previews match spell dice, preserve state and keep base and fixed upg
   assert.match(preview(idOf('Breath of Life'),6),/5к8/)
   assert.match(preview(idOf('Breath of Life'),7),/6к8/)
   assert.equal(spells[idOf('Defensive Prescience')].time,'Реакция')
+})
+
+test('all spell and ritual rank rules have Russian notes, valid ranks and one source of display',()=>{
+  const counts={11:0,13:0}
+  let total=0
   for(const [k,rows] of Object.entries(rankEffects)){
     const e=pfGuide.book.get('pf/'+k)
     assert.ok(e&&[11,13].includes(e.type))
+    counts[e.type]++
+    total+=rows.length
+    const base=e.rank||1
+    assert.ok(rows.length)
+    assert.deepEqual(rows.map(([n])=>n),[...new Set(rows.map(([n])=>n))].sort((a,b)=>a-b),k)
     for(const [n,text] of rows){
-      assert.ok(n!==0&&n<=10&&text)
-      assert.doesNotMatch(text,/[<>{}]|@UUID|@item|\bNaN\b|undefined/)
+      const first=n<0?base-n:n
+      assert.ok(Number.isInteger(n)&&first>base&&first<=10,k)
+      assert.match(text,/[а-яё]/i,k)
+      assert.doesNotMatch(text,/[a-zA-Z<>{}@\[\]]/,k)
+      assert.ok(rankPreview(e,first).includes(text),k)
     }
-    for(let i=e.rank||1;i<=10;i++)assert.doesNotMatch(rankPreview(e,i),/undefined|\bNaN\b|\[object Object\]/,k)
+    for(let i=base;i<=10;i++)assert.doesNotMatch(rankPreview(e,i),/undefined|\bNaN\b|\[object Object\]/,k)
   }
+  assert.deepEqual(counts,{11:1100,13:55})
+  assert.equal(total,1520)
+  for(const e of [...pfGuide.byType[11],...pfGuide.byType[13]]){
+    assert.equal(e.fields['Усиление'],undefined,e.en)
+    assert.equal(e.fields['Усиление на рангах'],undefined,e.en)
+    for(const text of Object.values(e.fields))assert.doesNotMatch(String(text),/[a-zA-Z]/,e.en)
+  }
+  assert.equal(pfGuide.byType[13].filter(e=>e.fields['Стоимость']).length,137)
+  assert.match(ritual('Ideal Mimicry').fields['Стоимость'],/50 зм × уровень цели/)
+  assert.match(rankPreview(ritual('Ideal Mimicry'),10),/Шаг \+2.*× 2.*1к6 за каждую часть тела.*3к6/)
+})
+
+test('fixed upgrades lead with the current rule while intervals count only complete steps',()=>{
+  const preview=(en,n)=>rankPreview(pfGuide.book.get('pf/'+idOf(en)),n)
+  const shield=preview('Glass Shield',6)
+  assert.match(shield,/С 5-го.*Сейчас.*Твёрдость щита 7, урон 4к4.*7 ранг.*Далее.*3 ранг.*Ранее/)
+  assert.doesNotMatch(shield,/9 ранг|Твёрдость щита \+7/)
+  assert.doesNotMatch(preview('Glass Shield',2),/Сейчас|5 ранг/)
+  assert.doesNotMatch(preview('Glass Shield',10),/Далее/)
+  assert.match(preview('Acid Arrow',5),/Шаг \+2.*× 1.*\+2к8.*\+1к6.*Следующее усиление · 6 ранг/)
+  assert.match(preview('Zenith Star',4),/Шаг \+1.*× 3.*1 день.*4 ранг.*Сейчас.*маскировку/)
+  assert.match(preview('Devour Life',9),/урон пустотой \+10.*усиление не указано/)
+  assert.equal(preview('Foresee the Path',5),'')
+  assert.match(preview('Shadow Illusion',6),/3к8.*Удар.*\+1к8/)
+  assert.match(preview('Shadow Illusion',8),/4к8/)
+  assert.match(rankPreview(ritual('Reincarnate'),7),/Сейчас.*16-го уровня.*200 зм × уровень цели.*Далее.*300 зм/)
+})
+
+test('variable spell damage matches the rank preview and manual sheet for each action cost',()=>{
+  const h=caster('wizard',13),d=calculatePF(h)
+  for(const [en,rank,values] of [
+    ['Qi Blast',3,['2d6','3d6','4d6']],
+    ['Qi Blast',5,['4d6','7d6','8d6']],
+    ['Rip the Spirit',7,['7d6','14d6','7d6']],
+    ['Disorienting Flash',4,['3d10','4d10','4d10']],
+    ["Ibex's Harvest",5,[null,null,'4d8']],
+    ['Force Rain',5,['5d6','10d6',25]],
+    ['Concordant Choir',4,['4d4','8d4','8d4']]
+  ]){
+    const key=idOf(en),row={key,rank,source:'prepared',slot:0}
+    const preview=rankPreview(pfGuide.book.get('pf/'+key),rank)
+    const mock={...d,magic:{...d.magic,rows:[row]}}
+    const html=magicSheet(h,mock,false)
+    for(const [i,value] of values.entries()){
+      const cost=i+1
+      assert.deepEqual(spellDice(d,row,{cost}),value==null?null:[value],en)
+      const result=sheetRoll(h,mock,'spell:0:'+cost,n=>n)
+      if(value==null){
+        assert.equal(result,undefined)
+        assert.ok(!html.includes('spell:0:'+cost))
+        continue
+      }
+      const label=String(value).replace('d','к')
+      assert.ok(preview.includes(label)&&html.includes('◆'.repeat(cost)+' '+label),en)
+      assert.equal(result.total,typeof value==='number'?value:value.split('d').reduce((a,b)=>a*b),en)
+      if(typeof value==='number')assert.deepEqual(result.rolled,[])
+    }
+  }
+})
+
+test('three-action Force Rain has no roll or save, and still spends the selected slot',()=>{
+  const h=caster('wizard',11),key=idOf('Force Rain')
+  const slot=h.magic.ranks.indexOf(5)
+  assert.ok(selectSpell(h,'book',h.magic.bookRanks.indexOf(4),key))
+  assert.ok(selectSpell(h,'prepared',slot,key))
+  const i=calculatePF(h).magic.rows.findIndex(r=>r.key===key&&r.slot===slot)
+  assert.ok(castPF(h,i,{cost:3},()=>assert.fail('fixed damage must not roll')))
+  assert.equal(h.log.at(-1).amount,25)
+  assert.ok(h.magic.spent[slot])
+  const log=sheet(h,calculatePF(h),false,true).match(/<ol class="pfLog"[^>]*>(.*?)<\/ol>/s)[1]
+  assert.match(log,/25 урона/)
+  assert.doesNotMatch(log,/спасброска|Рефлекс|крит\. успех/)
+  undoAction(h)
+  assert.ok(!h.magic.spent[slot])
 })
 
 test('Channel Arrogance offers one or three actions in the picker and on the sheet',()=>{

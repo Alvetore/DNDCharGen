@@ -1,0 +1,1436 @@
+db/Fu8Ml47ZfXpSYe7E	Aberrant Form	6	Огромная форма, досягаемость +5 футов. Без места для роста заклинание теряется. КБ 21 + уровень, 26 временных ПЗ, атака +22, урон +13, Атлетика +23.
+db/qhJfRnkCRrMI4G1O	Aberrant Whispers	-3	Начальный радиус +5 футов.
+db/rqoWAxQv4RWbwyAr	Accelerated Decomposition	-1	Урон · пустотой +1к6.
+db/f8hRqLJaxBVhF1u0	Acid Arrow	-2	Начальный урон +2к8, продолжительный урон кислотой +1к6.
+db/9h9YCncqah6VNsKf	Acid Grip	-2	Начальный урон +2к8, продолжительный урон кислотой +1к6.
+db/gISYsBFby1TiXfBt	Acid Splash	3	Начальный урон 2к6, продолжительный 2.
+db/gISYsBFby1TiXfBt	Acid Splash	5	Начальный урон 3к6, продолжительный 3, урон брызгами 2.
+db/gISYsBFby1TiXfBt	Acid Splash	7	Начальный урон 4к6, продолжительный 4, урон брызгами 3.
+db/gISYsBFby1TiXfBt	Acid Splash	9	Начальный урон 5к6, продолжительный 5, урон брызгами 4.
+db/ZW8ovbu1etdfMre3	Acid Storm	-2	Урон +1к8.
+db/rnNGALRtsjspFTws	Acidic Burst	-1	Урон +2к6.
+db/GoKkejPj5yWJPIPK	Adaptive Ablation	-2	Сопротивление +5.
+db/uToa7ksKAzmEpkKC	Admonishing Ray	-1	Урон +2к6.
+db/NzXpEzcZAjuDTZjK	Aerial Form	5	Большая форма, бонус состояния к скорости полёта +10 футов. Без места для роста заклинание теряется. 10 временных ПЗ, атака +18, урон +8, Акробатика +20.
+db/NzXpEzcZAjuDTZjK	Aerial Form	6	Огромная форма, бонус состояния к скорости полёта +15 футов, досягаемость 10 футов. Без места для роста заклинание теряется. КБ 21 + уровень, 15 временных ПЗ, атака +21, урон +4 с удвоением костей, включая продолжительный урон, Акробатика +23.
+db/r8g7oSumKOHDqJsd	Agitate	-1	Урон +2к8.
+db/nplNt08TvokZUxtR	Agonizing Despair	-1	Урон +2к6.
+db/fprqWKUc0jnMIyGU	Airburst	4	Радиус эманации и отталкивание предметов и существ увеличиваются до 10 футов.
+db/6XscENSWyYRHqK0A	Airlift	6	Полёт до 120 футов, нагрузка поднимаемого предмета до 20.
+spell1439	Alarm	3	Выберите типы существ, на которых реагирует сигнал.
+db/wJi0lq4yA5Mlj0MY	All-Encompassing Hunger	-1	Урон +1к6.
+db/X3fWP6YCSzcdtg93	Allfood	-1	Удвойте предел нагрузки, максимум 256 на 10-м ранге.
+db/7tR29sQt35NfIWqN	Anathematic Reprisal	-1	Урон +1к6.
+db/xEjGEBvTfDJECSki	Ancestral Form	-2	Сопротивление +5.
+db/dtOUkMC57izf93z5	Ancestral Memories	5	Бонус +2 или штраф −2.
+db/dtOUkMC57izf93z5	Ancestral Memories	8	Бонус +3 или штраф −3.
+db/d2pi7laQkzlr3wrS	Ancestral Touch	-1	Урон · ментальный +1к4.
+db/OJ91rm1FkJSlf3nk	Ancient Dust	-2	Начальный урон пустотой +1к6, продолжительный урон +1.
+db/E3zIZ4pjlOuWeGRz	Angel Form	9	Облик балиссы или тэннина становится Большим. Без места для роста заклинание теряется. КБ 22 + уровень, 60 временных ПЗ, слабость 15 к нечестивому, атака +30, урон +20, Атлетика +33.
+db/kRsmUlSWhi6PJvZ7	Angelic Wings	5	Длительность 1 мин.
+db/Aap7nGpC7neTWm78	Animal Allies	-1	Урон +3к4.
+db/vGEgI8e7AW6FQ3tP	Animal Feature	4	Новые варианты — рыбий хвост для плавания, совиные глаза для ночного зрения или крылья для полёта. Скорость плавания или полёта равна наземной.
+db/wp09USMB3GIW1qbp	Animal Form	3	10 временных ПЗ, КБ 17 + уровень, атака +14, урон +5, Атлетика +14.
+db/wp09USMB3GIW1qbp	Animal Form	4	Большая форма с досягаемостью 10 футов. Без места для роста заклинание теряется. 15 временных ПЗ, КБ 18 + уровень, атака +16, урон +9, Атлетика +16.
+db/wp09USMB3GIW1qbp	Animal Form	5	Огромная форма с досягаемостью 15 футов. Без места для роста заклинание теряется. 20 временных ПЗ, КБ 18 + уровень, атака +18, урон +7 с удвоением числа костей, Атлетика +20.
+db/rVANhQgB8Uqi9PTl	Animate Rope	-2	Дальность и длина оживляемой верёвки увеличиваются на 50 футов.
+db/WqPhJNzLa8vSjrH6	Animated Assault	-2	Начальный урон +2к10, последующий +1к10.
+db/fWU7Qjp1JiX9g6eg	Animus Mine	-1	Урон +2к8.
+db/EUMjrJJwSgsqNidi	Anticipate Peril	-2	Бонус состояния растёт на 1, максимум +4 на 7-м ранге.
+db/5JGSo1tgDEehqbWm	Antlion Trap	-2	Область и расстояние перемещения при провале увеличиваются на 5 футов.
+db/YSLaCdfIQ2xXzvHd	Appeal to Authority	5	Целей до 4.
+db/6wLY5LnehCo3tHlr	Aqueous Blast	-1	Урон +1к8.
+db/C2GYCH3TtUFqPfdX	Arctic Rift	-1	Урон +1к8, лёд получает ещё 5 ПЗ.
+db/pSNLufPPsReKQtJR	Armor of Bones	-1	Сопротивление +1.
+db/EPTmSiURVp2ldkVB	Armor of Thorn and Claw	-2	Колющий урон +2, продолжительное кровотечение +1к4.
+db/aHu20NHj7YIqxr80	Arms of Nature	3	Оружие +1 с разящей руной.
+db/aHu20NHj7YIqxr80	Arms of Nature	5	Оружие +2 с разящей руной.
+db/aHu20NHj7YIqxr80	Arms of Nature	7	Оружие +3 с великой разящей руной.
+db/WfImUYSXyW3YdyY9	Army of Shadows	4	Ранг противодействия теней 4, модификатор +18.
+db/WfImUYSXyW3YdyY9	Army of Shadows	6	Ранг противодействия теней 6, модификатор +24.
+db/WfImUYSXyW3YdyY9	Army of Shadows	8	Ранг противодействия теней 8, модификатор +29.
+db/LX4pCagYLpc9hEji	Aromatic Lure	-2	Ещё одно существо. Выберите для него другую клетку назначения в пределах дальности.
+db/7PnjDM52lb4LEqHR	Arrow Salvo	-1	Урон +1к10.
+db/eb4FXf62NYArTqek	Artistic Flourish	7	Если вы мастер Ремесла, предмет даёт бонус предмета +2.
+db/eb4FXf62NYArTqek	Artistic Flourish	10	Если вы легенда Ремесла, предмет даёт бонус предмета +3.
+db/23cv1p49NFd0Onng	Ash Cloud	-1	Урон +1к4.
+db/2B0C22OuX9YrIJ5y	Ash Form	9	Сопротивление до 15.
+db/QqMlN9VSHfD2v4Qv	Ash-Strewn Ending	6	Радиус 1 миля, срок 1 месяц. Сопротивление или слабость к пустоте 15, бонус или штраф состояния 3.
+db/QqMlN9VSHfD2v4Qv	Ash-Strewn Ending	8	Область 10 миль, срок 1 год. Сопротивление или слабость к пустоте 20, бонус или штраф состояния 4.
+db/QqMlN9VSHfD2v4Qv	Ash-Strewn Ending	10	Как на 8-м ранге. Одно немифическое существо в области по выбору ведущего становится мифическим и благосклонным к основному заклинателю.
+db/KG7amdeXWc7MjGXe	Asterism	-1	Урон +1к6.
+db/BI4iwu3nApyIG0zY	Astral Labyrinth	10	При телепортации в область или из неё вы и перемещаемые вашими заклинаниями существа получаете как минимум успех на спасброске.
+db/nUSi2B7RhIKjaiXQ	Astral Rain	-1	Урон +1к4.
+db/7Fd4lxozd11MQ55N	Atone	-1	Предел уровня цели +2, базовая стоимость +20 зм.
+db/B4p4cD9Q71mHTpOP	Attacked from Within	-1	Урон +2к8.
+db/pSepsfCrrAKuwA0N	Augmented Body	3	Сопротивление пластин 2. Механический кулак считается оружием +1 с разящей руной.
+db/pSepsfCrrAKuwA0N	Augmented Body	5	Сопротивление пластин 3. Механический кулак считается оружием +2 с разящей руной.
+db/pSepsfCrrAKuwA0N	Augmented Body	7	Сопротивление пластин 4. Механический кулак считается оружием +2 с великой разящей руной.
+db/pSepsfCrrAKuwA0N	Augmented Body	9	Сопротивление пластин 5. Механический кулак считается оружием +3 с высшей разящей руной.
+db/T7N0LrYOLk3SwrFW	Avenging Wildwood	-2	Дерево получает ещё 10 ПЗ. Урон Удара ветвями +1к8.
+db/ZMvplR106Jxl7B15	Awaken Entropy	-1	Урон +1к6.
+db/N9KjnGyVMKgqKcCw	Bandit's Doom	-2	Урон +2к8.
+db/nKR6Xt5cPGDumX66	Banishing Touch	4	Начальный урон +1к6. Все расстояния увеличиваются на 10 футов за одно действие или на 20 за два либо три.
+db/nKR6Xt5cPGDumX66	Banishing Touch	6	Начальный урон +2к6. Все расстояния увеличиваются на 20 футов за одно действие или на 60 за два либо три.
+db/nKR6Xt5cPGDumX66	Banishing Touch	8	Начальный урон +3к6. Все расстояния увеличиваются на 30 футов за одно действие или на 100 за два либо три.
+db/bay4AfSu2iIozNNW	Banishment	9	До 10 существ. Дополнительная затрата влияет на те цели, для которых подношение служит анафемой.
+db/dQ7LrD2HxJoCzi2M	Barbed Spear	-1	Начальный урон +1к8.
+db/5WM3WjshXgrkVCg6	Beastmaster Trance	6	До 100 миль, Поддержание до 10 минут. Цель слышит вас, доступны команды животному и другие действия со слуховым признаком.
+db/5WM3WjshXgrkVCg6	Beastmaster Trance	8	В пределах планеты, Поддержание до часа. На время транса можно мысленно общаться с целью.
+db/BcqJqxIKYE0aoDiS	Bee-Man's Summons	4	Радиус эманации 1 000 футов.
+db/BcqJqxIKYE0aoDiS	Bee-Man's Summons	7	Радиус 1 миля. Вместо определения местоположения говорящего можно общаться с ним 5 минут по правилам «Послания».
+db/BcqJqxIKYE0aoDiS	Bee-Man's Summons	9	Как на 7-м ранге, но радиус 5 миль, разговор до 10 минут.
+db/q5qmNn144ZJGxnvJ	Befitting Attire	4	Целей до 20.
+db/q5qmNn144ZJGxnvJ	Befitting Attire	5	Целей до 100.
+db/1INVZLR5tMzSPZVZ	Begone	-2	Урон · дробящий +5.
+db/dKWc83KKiXoIJkhp	Beheading Buzz Saw	-1	Рубящий урон +1к10, продолжительное кровотечение +1к6.
+db/3mQkAjexj6hhAnkR	Behold the Weave	7	Затронуты все враги в пределах 30-футовой эманации.
+db/qxJE2iSJwPFLZrcK	Belittling Boast	8	Бонус +2, штраф −2.
+db/7GZVTtzN7H4Jujc1	Beseech the Sphinx	4	Бонус состояния +2.
+db/7GZVTtzN7H4Jujc1	Beseech the Sphinx	7	Бонус состояния +3.
+db/NjSzfuDu5i4rUR3a	Bind Heroic Spirit	6	Бонус состояния +2.
+db/lrFKkzgz80B5vTBb	Binding Muzzle	5	Целей до 5.
+db/yafsV0ni7rFgqJBj	Biting Words	-1	Урон +2к6.
+db/peCF6VArm8urfwxZ	Blade Barrier	-1	Урон +1к8.
+db/bZ8BibvvYOKAbYjn	Blast of the Bellows	4	Длительность 10 мин.
+db/YuCBhE9tGgN8G2zU	Blastback	-2	Радиус эманации +10 футов, урон +1к4.
+db/ywHwnXihTnXbm9Xq	Blazing Armory	4	До пяти согласных существ. Каждому можно дать разное оружие +1 с разящей и огненной рунами.
+db/ywHwnXihTnXbm9Xq	Blazing Armory	6	Как на 4-м ранге. Оружие +2 с великой разящей и огненной рунами.
+db/ywHwnXihTnXbm9Xq	Blazing Armory	8	Как на 4-м ранге. Оружие +3 с великой разящей и великой огненной рунами.
+db/ywHwnXihTnXbm9Xq	Blazing Armory	10	Как на 4-м ранге. Оружие +3 с высшей разящей и великой огненной рунами.
+db/NacrNSvfODxpZena	Blazing Blade	4	Огонь 2к6, при критическом успехе ещё 1к6 продолжительного урона духом.
+db/NacrNSvfODxpZena	Blazing Blade	6	Урон огнём 3к6. При критическом успехе продолжительный духовный урон 2к6.
+db/NacrNSvfODxpZena	Blazing Blade	8	Огонь 4к6, при критическом успехе ещё 3к6 продолжительного урона духом.
+db/ZxHC7V7HtjUsB8zH	Blazing Bolt	-1	Урон каждой цели +1к6 за одно действие или +2к6 за два либо три.
+db/KEkPxx7Sm6Xf4W3s	Blazing Dive	-1	Дробящий урон +1к4, урон огнём +1к6.
+db/OYOCWWefZPEfp8Nl	Blazing Fissure	-1	Дробящий урон +1к6, урон огнём +1к6.
+db/jj5d830iUi2ZlQfs	Blessed Boundary	-1	Урон +1к8.
+db/qt35NBcFwQDGdNFO	Blessing of Vigor	-1	Быстрое исцеление +3.
+db/7uL4XhHpxZpgNJPh	Blinding Foam	8	Начальный урон 9к10, продолжительный урон кислотой 2к6.
+db/TDaMnCtZ72uyYrz8	Blink Charge	-2	Дальность +60 футов. Любой силовой урон заклинания +1к8.
+db/59NR1hA2jPSgg2sW	Blister	-1	Урон при разрыве волдыря +1к6.
+db/hoR6w8BqX2F35Tdx	Blistering Invective	-2	Ещё две цели, продолжительный урон +2к6.
+db/ES6FkwXXqYr4ujQH	Blood Feast	-1	Колющий урон +2к6. При критическом попадании продолжительное кровотечение +1.
+db/CXpOlv2ZZq2jVbRX	Blood in the Water	-2	Урон +2к6.
+db/tFWa3ouvMC5Zz3P0	Blood Infusion	-1	Продолжительное кровотечение увеличивается на 1 при успехе, на 1к6 при провале и на 2к6 при критическом провале.
+db/Oj36W4SwlVBMMdiX	Blood Runs Cold	-2	Продолжительный урон холодом +1к6.
+db/TaaMEYdZXQXF0Sks	Blood Vendetta	-2	Продолжительное кровотечение +2к6.
+db/dFejDNEmVj3CwYLL	Blood Ward	5	Бонус состояния +2.
+db/94eJHyFPNM1Z3TZp	Blood-Feasting Breath	-1	Урон и лечение растут на 1к6.
+db/VXUrO8TwRqBpNzdU	Bloodspray Curse	-2	Дополнительный урон и продолжительное кровотечение растут на 1к6.
+db/qy5NVKy2A3LwNleW	Bloody Tendrils	-3	На одного слугу больше, урон +1к12.
+db/77Zvk75oywQ7MBVV	Blossoming Gore	-1	Продолжительное кровотечение +2.
+db/fBoiPXmcIO50OFFR	Boil Blood	-1	Урон +1к10.
+db/aYn7Xgrz4vIMNeIc	Bonding Meal	4	При цене 40 зм эффект получают участники до 8-го уровня включительно.
+db/aYn7Xgrz4vIMNeIc	Bonding Meal	6	При цене 150 зм эффект получают участники до 12-го уровня включительно.
+db/aYn7Xgrz4vIMNeIc	Bonding Meal	8	При цене 480 зм эффект получают участники до 16-го уровня включительно.
+db/aYn7Xgrz4vIMNeIc	Bonding Meal	10	При цене 2 000 зм эффект получают участники любого уровня.
+db/V4IpjSlefultlOuY	Bone Flense	-2	Продолжительное кровотечение +1к6, урон от вырывающихся шипов +4к6.
+db/nWrcBLML2mCZxW5v	Bone Shield	-2	Твёрдость щита +3.
+db/4JXxqBXigKECcpTm	Bone Spear	-1	Урон +2к6.
+db/S708JF3E0kuhuRzG	Bone Spray	-1	Колющий урон +1к10, продолжительное кровотечение +1.
+db/zdNUbHqqZzjA07oM	Boneshaker	-2	Урон +3к8.
+db/11pQoPJpSH2jp7h6	Bonewall Bulwark	-1	Дробящий урон +1к10, стена получает ещё 10 ПЗ.
+db/yfaTZv8nCsS4GtrA	Bony Barrage	-1	Урон +1к10.
+db/zPVJI8Jltt3ERkaU	Boomerang Shot	7	Урон до 9к10.
+db/zPVJI8Jltt3ERkaU	Boomerang Shot	9	Урон 12к10. Атака полностью игнорирует укрытие.
+db/IN46qySRdMdpcd0y	Boots on the Ground	8	СЛ чистой проверки снижается до 8. Можно создать до пяти иллюзорных отрядов.
+db/VUwpDY4Z91s9QCg0	Bottle the Storm	7	Сопротивление 15. Атаку заклинанием можно выполнить сразу в рамках той же реакции.
+db/VUwpDY4Z91s9QCg0	Bottle the Storm	10	Сопротивление 20. Атаку заклинанием можно выполнить сразу в рамках той же реакции.
+db/F9mA2Bg27QKniIdv	Bottomless Stomach	5	Длительность 8 ч.
+db/B0Ng2VlhEJMuUXUH	Bound in Death	-2	При каждом Поддержании можно нанести себе ещё 3к8 урона.
+db/txxm6Rj6jNxcFSQ9	Bounty of the Sky	-2	Съеденный дар восстанавливает ещё 2к6 ПЗ.
+db/k2QrUk7jWMAWozMh	Brain Drain	-1	Урон · ментальный +1к8.
+db/SspI4ijjR7N7r4Cc	Bralani Referendum	-2	Выберите ещё одно состояние. Рубящий урон за наложение любого из выбранных состояний +2к6.
+db/mAdxOQUA2cHgKViU	Bramble Bush	-2	Начальный урон +1к4, урон от опасной местности +1.
+db/PGVhjDbzC4lf6aXF	Breadcrumbs	2	Длительность 8 ч.
+db/PGVhjDbzC4lf6aXF	Breadcrumbs	3	До следующих ежедневных приготовлений.
+db/Wt94cw03L77sbud7	Breath of Drought	4	Раз в раунд при Поддержании можно переместить центр взрыва в пределах дальности.
+db/Wt94cw03L77sbud7	Breath of Drought	7	Как на 4-м ранге, но дальность 120 футов, радиус взрыва 20 футов.
+db/Hnc7eGi7vyZenAIm	Breath of Life	-2	Лечение +1к8.
+spell1457	Breathe Fire	-1	Урон +2к6.
+db/yXZMG66ROw3TjRRo	Bridge of Graves	-1	Длина моста +20 футов, прочность +20 ПЗ. Ширину можно увеличить ещё на 5 футов.
+db/VUUWjeapcyLZabVA	Bridge of Vines	-1	Мост получает ещё 10 ПЗ.
+db/DE0WDbbB4WQ6ZidE	Brimstone Rain	-1	Урон огнём и продолжительный урон ядом растут на 1к6 каждый.
+db/eidmNlfl2DUVIclc	Brine Dragon Bile	-2	Продолжительный урон +2к6.
+db/8lZhUreL1bRk1v4Z	Briny Bolt	-1	Урон +2к6.
+db/xGFAGlonNySXrunq	Buffeting Winds	-1	Урон +2к4.
+spell1971	Bullhorn	5	Голос слышен в пределах 1 200 футов.
+spell1971	Bullhorn	7	Голос слышен в радиусе мили.
+db/ILoXUDP84ru1hYLg	Buoyant Bubbles	4	Целей до 5.
+db/UkXTcJAeTOF2inPy	Burglar's Blind	5	До пяти согласных существ. Враждебное действие любого из них снимает оба заклинания со всех.
+db/kWDt0JcKPgX6MvdD	Burning Blossoms	-1	Урон +1к6.
+db/T9psKCvl7TIdKysl	Burning Trail	-2	Урон · огнём +1к10.
+db/bgX4Zfhavahu8lyN	Burrow Ward	5	Радиус эманации 30 футов.
+db/vGMbpV7GWIFPNUaZ	Bursting Bloom	-2	Начальный урон +3к6, продолжительное кровотечение +1к6.
+db/BItahht2hEHvR9Bt	Buzzing Bites	-1	Урон +1к4.
+db/yil09OX5uMCs3Z8v	Calcium Rain	-1	Колющий урон +2к4, продолжительное кровотечение +1.
+db/rillrYLb7V2mRyU7	Call of the Quenching	-1	Дробящий и колющий урон растут на 1к4 каждый. Ранг призыва животного +1.
+db/S1Msrwi990FE7uMO	Call The Blood	-1	Урон +2к4.
+db/REBo9wSxDDx7Qdcc	Call the Ten	-2	Урон +1к6, сопротивление +2.
+db/dqaCLzINHBiKjh4J	Call to Arms	6	Бонус +3.
+db/dqaCLzINHBiKjh4J	Call to Arms	9	Бонус +4.
+db/Hycyiw9xVzoIY4Dy	Camel Spit	-1	Урон +1к6. При критическом попадании продолжительный урон +1.
+db/3JQPqtE7fkscP3f6	Canopy Crawler	5	Длительность 1 час. Одним заклинанием можно охватить и себя, и своего зверя-компаньона.
+db/jXcsCpko8qNrWZ4x	Capital Dividend	-1	Дополнительное лечение +2 ПЗ.
+db/jJphHQlENHFlSElH	Captivating Adoration	-1	Радиус эманации +15 футов.
+spell1972	Carryall	4	Платформа может парить, перевозить существ и нести массу до 10.
+db/OdqM06M0wDUqZWiR	Cast into Time	-1	Урон · дробящий +2к6.
+db/mriIWoSDtJTJIBjX	Caster's Imposition	4	Длительность 1 час.
+db/mriIWoSDtJTJIBjX	Caster's Imposition	5	Длительность 1 день.
+spell1461	Caustic Blast	-2	Начальный урон +1к8, при критическом провале продолжительный урон +1.
+db/KEagmnwgsSbGmkme	Cave Fangs	-1	Урон +2к6.
+db/9WlTR9JlEcjRmGiD	Celestial Brand	-2	Урон · духом +1.
+db/TDNlDWbYb58Y55Da	Chain Lightning	-1	Урон +1к12.
+db/xPrbxyOEwy9QaPVn	Chameleon Coat	6	При попытке Красться в пределах 30 футов от наблюдателя, который заметил бы цель, критический провал Скрытности считается обычным.
+db/xPrbxyOEwy9QaPVn	Chameleon Coat	8	Как на 6-м ранге, бонус состояния +4.
+db/CVvkveEH7lonSTZd	Channel Arrogance	-1	Урон +1к10.
+db/g1eY1vN44mgluE33	Charged Javelin	-1	Начальный урон +1к6, продолжительный урон +1.
+spell1463	Charm	4	До следующих ежедневных приготовлений.
+spell1463	Charm	8	До 10 целей, до следующих ежедневных приготовлений.
+db/JkyUu62rLxcNT4K9	Chastising Retort	-1	Урон +2к6.
+db/sRfSBHWHdbIa0aGc	Chilling Darkness	-1	Урон холодом +2к6, духовный урон святым существам +2к6.
+spell1975	Chilling Spray	-1	Урон +2к4.
+db/ANtTpeXo9nw7BnEb	Chosen Gravity	6	Длительность 1 ч.
+db/NBSBFHxBm88qxQUy	Chromatic Armor	-3	Сопротивление +5.
+db/Hb8GdAhP0zBCv3zU	Chromatic Ray	6	Бросьте 1к8. На 1–4 урон красного, оранжевого, жёлтого и зелёного лучей растёт на 10 до 40, 50, 60 и 35 соответственно. На 5 — окаменение, на 6 — замешательство, на 7 — замедление на минуту и при провале Воли телепортация на 120 футов от вас. На 8 свет мешает зрению до конца вашего следующего хода, при критическом попадании ослепляет. Добавьте ещё один цвет, перебрасывая 8.
+db/forsqeofEszBNtLq	Chromatic Wall	7	Длительность 1 час. Бросьте 1к8. На 1–4 урон красной, оранжевой, жёлтой и зелёной стен растёт на 10 до 30, 35, 40 и 20 соответственно. На 5 синяя стена грозит окаменением, на 6 индиго поражает разум, на 7 фиолетовая блокирует выбор целей за стеной и грозит замедлением или изгнанием на другой план. На 8 перебросьте цвет, проходящие получают −2 обстоятельства к спасброскам.
+db/crF4g9jRN1y84MSD	Chthonian Wrath	-1	Урон каждого типа +1к6.
+db/mOUwbIN1SUp8FyPR	Cinder Gaze	-1	«Новая жизнь» даёт ещё 2 временных ПЗ.
+db/I17urWNQYVTYTM1z	Cinder Scribe	2	Длительность 1 год и 1 день.
+db/I17urWNQYVTYTM1z	Cinder Scribe	4	Без ограничения длительности.
+db/bVvGpSOg2WaTUItS	Cinder Swarm	-1	Колющий урон муравьёв и огненный урон светляков растут на 2к6 каждый.
+db/mpGCMTldMVa0pWYs	Circle of Protection	4	Длительность 1 ч.
+db/fwPNYmpOyzRehEY4	Circle of Weakness	-2	При успехе величина полученной слабости растёт на 1.
+db/7dBxguCNWCoPYxIi	Clad In Metal	-1	Максимальный уровень драгоценного металла +2.
+db/yNTfght6fu9WYKmx	Claws of the Otter	-3	Дополнительный урон холодом +1к6.
+db/7OFKYR1VY6EXDuiR	Clawsong	4	До шести согласных существ с безоружными Ударами когтями.
+db/SUKaxVZW2TlM8lu0	Cleanse Affliction	3	Можно попытаться нейтрализовать болезнь или яд.
+db/SUKaxVZW2TlM8lu0	Cleanse Affliction	4	Можно попытаться нейтрализовать проклятие, болезнь или яд.
+db/ElpqHitq4FqwLURV	Cleanse Air	3	Размер области 60 футов.
+db/ElpqHitq4FqwLURV	Cleanse Air	4	Размер области 120 футов.
+db/ElpqHitq4FqwLURV	Cleanse Air	6	Размер области 500 футов.
+db/ElpqHitq4FqwLURV	Cleanse Air	9	Размер области 1 миля.
+spell1468	Cleanse Cuisine	-2	Ещё 1 кубический фут смежной области.
+db/EfFMLVbmkBWmzoLF	Clear Mind	4	Добавьте замешательство, контроль и замедление к доступным состояниям.
+db/EfFMLVbmkBWmzoLF	Clear Mind	6	Как на 4-м ранге, плюс обречённость.
+db/EfFMLVbmkBWmzoLF	Clear Mind	8	Как на 4-м ранге, плюс обречённость и ошеломление.
+db/MraZBLJ4Be3ogmWL	Clinging Ice	-1	Урон +1к4.
+db/ba1RyDpwq6tfW8VM	Cloak of Light	-2	Лечение и урон нежити растут на 2к6 каждый.
+db/s7kVnr0EdljCamuR	Cloud Current	6	Длительность 8 часов. Облако до 50 футов в ширину и 100 миль в длину.
+db/s7kVnr0EdljCamuR	Cloud Current	8	Как на 6-м ранге, скорость путешествия увеличена вчетверо.
+db/LN7bFOw8PFs5Q5rD	Cloudborne Haven	9	Область с несколькими зданиями до 1 × 1 мили. Нужен замковый камень за 22 000 зм.
+db/LN7bFOw8PFs5Q5rD	Cloudborne Haven	10	Область до 5 × 5 миль. Нужен замковый камень за 100 000 зм.
+db/XhgMx9WC6NfXd9RP	Clouded Focus	3	Целей до 2.
+db/XhgMx9WC6NfXd9RP	Clouded Focus	6	Целей до 4.
+db/c3XygMbzrZMgV1y3	Collective Transposition	-1	Ещё одна цель.
+db/Z3kJty995FkrsZRb	Combustion	-1	Начальный урон +1к8, продолжительный +1к6.
+spell1470	Command	5	Целей до 10.
+db/NOB92Wpn7jXvtyVW	Competitive Edge	7	Базовый бонус +2, после критического успеха противника +4.
+db/ehd9PtifLMwjk4ep	Concealment's Curtain	8	Нужны зеркало за 1 000 зм и личная вещь цели. Цель узнаёт о ритуале без подробностей, получает 6к6 ментального урона и слепнет на неделю. Для досрочного снятия нужны и «Здоровое тело», и очищение от недуга 4-го ранга.
+spell1979	Concordant Choir	-1	За одно действие +1к4, за два или три действия +2к4.
+db/3puDanGfpEt6jK5k	Cone of Cold	-1	Урон +2к6.
+db/VGK9s6LCMMS027zP	Confront Selves	-1	Урон +1к6.
+db/LiGbewa9pO0yjbsY	Confusion	8	Целей до 10.
+db/2isMyTRtpZy0Xinj	Conglomerate of Limbs	-1	Слуга получает ещё 10 ПЗ.
+db/eob29LrDMH2IoeAj	Conjured Clockwork	-2	Урон +1к8.
+db/FQd6Jc3CU6wiS2U7	Conjured Conveyance	-1	У транспорта КБ и Стойкость +2, Твёрдость +1, ПЗ +20, урон при столкновении +1к6. С разрешения ведущего предел уровня транспорта растёт на 2. Длительность +1 час.
+db/rtisvvvhkpZPdgXc	Conjurer's Countermeasure	-3	Сопротивление +5.
+db/t6vJnkyAYLXrOjQI	Connective Current	4	Можно Переместиться на полную скорость.
+db/t6vJnkyAYLXrOjQI	Connective Current	6	Как на 4-м ранге. При сотворении и в начале каждого своего хода получайте ещё одну реакцию только на это движение.
+db/Dbd5W6G8U2vzWolN	Consecrate	7	Добавляется планарная печать, которая пропускает телепортацию последователей вашего божества. Цена 200 зм × ранг.
+db/DgNOpb8H9MTAu9KL	Consecrate Flesh	-3	Духовный урон за касание +1к6, от ваших безоружных Ударов +1. Лечащие заклинания восстанавливают ещё 1к4 ПЗ. Слабость к нечестивому +5.
+db/Pp88ueeq4AlkaL6g	Construct Mindscape	6	Длительность 1 неделя.
+db/Pp88ueeq4AlkaL6g	Construct Mindscape	9	Длительность 1 год. При критическом успехе область 1 × 1 миля.
+db/Pp88ueeq4AlkaL6g	Construct Mindscape	10	Без ограничения длительности. При критическом успехе область 1 × 1 миля. Цена 2 000 зм.
+db/HMTloW1hvRFJ5Z2D	Consuming Darkness	-1	Урон +1к6.
+db/Dby1eQ7y5dXBWlyc	Contagious Idea	-1	Приятная мысль даёт ещё 1 временный ПЗ.
+db/qJQADktwD0x8kLAy	Containment	-1	Поле получает ещё 5 ПЗ при успехе или 15 ПЗ при провале.
+db/WG91Z5TiR6oO5FOw	Contingency	8	Можно подготовить заклинание до 5-го ранга.
+db/WG91Z5TiR6oO5FOw	Contingency	9	Можно подготовить заклинание до 6-го ранга.
+db/WG91Z5TiR6oO5FOw	Contingency	10	Можно подготовить заклинание до 7-го ранга.
+db/dweKouFW8OdZ3LXZ	Control Currents	4	Перемещение до 20 футов, область — линия 60 футов.
+db/XkDCzMIyc0YOjw05	Control Weather	9	Выбирайте погоду любого сезона, включая спокойную. Можно сочетать несовместимые явления, например ураган и сильный мороз.
+db/h7RtKSKGViNtD5o4	Coral Eruption	-2	Начальный колющий урон +3к6, урон от опасной местности +1.
+db/vQuwLqtFFYt0K15N	Cornucopia	-1	Ещё один плод. За одно Взаимодействие можно съесть сколько угодно плодов одного сотворения. Шесть плодов заменяют человеку полноценный приём пищи.
+db/zf2OwwvIwu8JHoY2	Corpse Bloom	-1	Урон +1к4.
+db/WRmh1aKEo0dI0NJs	Corpse Communion	4	Подходят останки возрастом до 10 лет, даже сухие кости, если их достаточно, чтобы грызть. При успехе станьте мастером выбранного навыка без обучения или с рангом «обучен» на неделю.
+db/WRmh1aKEo0dI0NJs	Corpse Communion	8	Подходят останки возрастом до 100 лет, даже сухие кости, если их достаточно, чтобы грызть. При успехе станьте мастером выбранного навыка без обучения или с рангом «обучен» на месяц.
+db/WRmh1aKEo0dI0NJs	Corpse Communion	10	Достаточно черепа любой давности. При успехе повысьте выбранный навык без обучения или с рангом «обучен» до легендарного. Эффект сохраняется до повторного проведения ритуала.
+db/9aFg4EuOBVz0i3Lb	Corrosive Body	9	Прикосновение наносит 4к6 кислотой, безоружные атаки наносят дополнительно 2к4 кислотой. Получите 5к6 временных ПЗ.
+db/BlfOg9Ceymgjstjm	Corrosive Muck	-2	Создайте ещё один взрыв радиусом 10 футов.
+db/T4QKmtYPeCgYxVGe	Crashing Wave	-1	Урон +2к6.
+db/ZwwIUavMbEwcZz35	Create Demiplane	10	Площадка 2 000 × 2 000 футов с потолком на высоте 60 футов. При критическом успехе две такие смежные площадки. Цена 20 000 зм.
+db/Mt6ZzkVX8Q4xigFq	Create Food	4	Хватит на 12 Средних существ.
+db/Mt6ZzkVX8Q4xigFq	Create Food	6	Хватит на 50 Средних существ.
+db/Mt6ZzkVX8Q4xigFq	Create Food	8	Хватит на 200 Средних существ.
+db/TUj8eugNqAvB1vVR	Creation	5	Можно создать металлический предмет с включениями обычных минералов, например кварца. При этом заклинание получает признак металла.
+db/3x6eUCm17n6ROzUa	Crisis of Faith	-1	Урон +2к6, против божественного заклинателя +2к8.
+db/zVfTMpkXJDRESkl5	Croak Voice	-1	Урон за действие со слуховым признаком +1к10.
+db/h2DLv8TQV0Z83tQp	Crown of Prophets	-1	Урон ядом от ядовитого пророчества +1к4.
+db/i5h9VQ1T6MLInINM	Crucible of Iron	-2	Продолжительный урон огнём +1к10.
+db/xFY9RtDE4DQKlWNR	Crusade	10	Уровень для каждой категории увеличивается на 2.
+db/AiWtiVmyasyL42J8	Crushing Ground	-1	Начальный и дополнительный урон растут на 2к6 каждый.
+db/0H1ozccQGGFLUwFI	Cry of Destruction	-1	Урон +1к8.
+db/KrtyumXXHtUYbFO1	Cryostasis	8	Без ограничения длительности. Ледяная глыба получает ещё 20 ПЗ.
+db/elusjGnE5zuDBqoe	Crystallized Vapors	-3	Урон холодом +1к12, дробящий урон +1к12.
+db/10siFBMF4pIDhVmf	Cup of Dust	-3	Ежечасный урон от жажды +1к4, при критическом провале +2к4.
+db/nQS4vPm5zprqkzFZ	Curse of Death	-1	Урон пустотой при успехе и на первых трёх стадиях проклятия +1к6.
+db/B3eLlbaPxOYHcs1o	Curse of Lost Time	-1	Урон +1к6.
+db/1hLxZznnA2kvXlIt	Cutting Insult	-2	Ментальный урон +4к6, кровотечение +1.
+db/m2i7N8tnqar3gZDZ	Cycle of Retribution	-1	Урон · ментальный +1к4.
+db/IDkEuq5jLEDhJ31C	Cyclone Rondo	-1	Урон +1к6.
+db/ViqzVEprQVzCXZ9f	Dancing Blade	-2	Урон +1к6.
+db/8Hw3P6eurX1MYm7L	Dancing Shield	4	Если вы владеете реакцией «Блок щитом», потратьте её при угрозе физического урона подопечному. Щит блокирует за него. Дополнительные свойства вашей личной блокировки не применяются.
+db/BhJtCTLbngvZm8EA	Darkened Forest Form	2	Доступны также облики животных из соответствующего заклинания.
+db/BhJtCTLbngvZm8EA	Darkened Forest Form	5	Доступны также боевые формы элементалей.
+db/sFwoKj0TsacsmoWj	Darklight	10	Дробящий урон и урон пустотой составляют по 3к6.
+db/4GE2ZdODgIQtg51c	Darkness	4	Даже для наблюдателей с ночным зрением видимые сквозь тьму цели имеют маскировку. Сильное ночное зрение работает как обычно.
+db/pZTqGY1MLRjgKasV	Darkvision	3	Касанием можно выбрать одно согласное существо.
+db/pZTqGY1MLRjgKasV	Darkvision	5	Касание одного согласного существа. Действует до ваших следующих ежедневных приготовлений.
+db/11P3KgDTMIeQIJD7	Dawnflower's Light	7	Бонус состояния +3.
+db/11P3KgDTMIeQIJD7	Dawnflower's Light	9	Бонус состояния +4.
+db/Llx0xKvtu8S4z6TI	Day's Weight	6	Целей до 10.
+spell1482	Daze	-2	Урон +1к6.
+spell1836	Dazzling Flash	3	Конус 30 футов.
+db/aIPa7Yp4vGeKIKNG	Deathly Scream	-1	Урон · ментальный +1к4.
+db/VmqdVWCb8zAUCW8S	Debilitating Dichotomy	-1	Урон +3к6.
+db/FrKPwgFxWIGMGgs4	Deceiver's Cloak	6	Можно принять облик любого существа вашего размера, даже с совершенно другим телосложением.
+db/AvUDguV71UG7srSj	Decompose	3	Органика исчезает за минуту, все следы цели — за час.
+db/C2DwamKrW6QHoDQg	Deep Breath	2	Длительность 1 час. Речь расходует лишь 10 минут запаса дыхания.
+db/C2DwamKrW6QHoDQg	Deep Breath	4	Длительность 8 часов. Речь расходует лишь 10 минут запаса дыхания.
+db/Irlpzl1YBSJ6xF5e	Deep Sight	7	До следующих ежедневных приготовлений.
+db/oK8P3l5VvNKKDkZe	Defended by Spirits	-2	Урон +1к6.
+db/612RGV93By661ST3	Defensive Prescience	-1	Урон +1к10.
+db/f9m9DayyGy3meqUX	Dehydrate	-2	Дальность +10 футов, радиус взрыва +5 футов, продолжительный урон огнём +3к6.
+db/x9RIFhquazom4p02	Deity's Strike	9	Силовой урон +1к12, духовный +1к6.
+db/ziHDISWkFSwz3pmn	Delay Affliction	-1	Лечение +1к8 ПЗ. Можно попытаться приостановить ещё один недуг.
+db/8fEfjvC01gNclDKJ	Deluge	-1	Область расширяется на 10 футов. Летающие существа падают ещё на 10 футов.
+db/tsKnoBuBbKMXkiz5	Demonic Pact	-1	Уровень призываемого демона +2 для каждого варианта.
+db/M0jQlpQYUr0pp2Sv	Desiccate	-1	Урон +1к10.
+db/7d4DUTDIlzDa8OvX	Destructive Aura	-2	Снизьте сопротивления ещё на 2.
+detect	Detect Magic	3	Вы узнаёте ранг или уровень сильнейшего из обнаруженных эффектов.
+detect	Detect Magic	4	Кроме ранга определите положение источника с точностью до 5-футового куба.
+db/vJZ83ehQiM906lea	Detect Metal	3	Определите все обнаруженные металлы. Распознавайте иллюзии, выдающие один металл за другой, если они ниже ранга этого заклинания.
+db/QqxwHeYEVylkYjsO	Detect Poison	2	Узнайте количество и виды ядов.
+db/AnWCohzPgK4L9GVl	Detect Scrying	6	До следующих ежедневных приготовлений.
+db/DYonRU6d8uzQ2SWP	Devil's Horseshoe	-1	Урон +2к6.
+db/wTldMJx0vyBAehrI	Devouring Dark Form	2	Вместо щупалец можно принять боевую форму акулы того же ранга. Изменение тела заменяется полным превращением. При каждом Поддержании можно нанести Удар челюстями в пределах досягаемости.
+db/wTldMJx0vyBAehrI	Devouring Dark Form	5	Вместо щупалец можно принять боевую форму водного элементаля того же ранга. Изменение тела заменяется полным превращением. При каждом Поддержании можно нанести безоружный Удар в пределах досягаемости.
+db/EAuUxxnDV4v3KDAC	Devouring Void	-1	Урон · пустотой +1к8.
+db/30BBep9U4BDV0EgQ	Diabolic Pact	-1	Уровень посланного к вам дьявола +2 для каждого варианта.
+db/AWxS2lr86qNNQVDT	Diadem of Divine Radiance	-2	Духовный урон диска +2к8, продолжительный урон +1к4.
+db/wjJW9hWY5CkkMvY5	Diamond Dust	-2	Урон +1к6.
+db/5p9Y4ACrtRM4gTpN	Dimensional Assault	5	Дальность равна вашей скорости.
+db/PnZQsPSYFtTQFiU1	Dimensional Drop	5	До пяти существ в пределах дальности.
+db/MFPvs0ARxtThYPFq	Dimensional Excision	10	Базовый урон +2к10, продолжительное кровотечение +1к10.
+db/zjG6NncHyAKqSF7m	Dimensional Steps	-1	Дальность телепортации +5 футов.
+db/KhM8MhoUgoUjBMIz	Dinosaur Form	5	Огромная форма. Досягаемость 15 футов, для атак с исходными 15 футами — 20. 20 временных ПЗ, атака +18, урон +6 с удвоением костей, Атлетика +21.
+db/KhM8MhoUgoUjBMIz	Dinosaur Form	7	Исполинская форма. Досягаемость 20 футов, для атак с исходными 15 футами — 25. КБ 21 + уровень, 25 временных ПЗ, атака +25, урон +15 с удвоением костей, Атлетика +25.
+db/FCfd1zUrqPaLEtau	Dirge of Remembrance	-1	Урон +1к10.
+db/UmXhuKrYZR3W16mQ	Discern Secrets	5	Две цели вместо одной.
+db/t1e3U2eluRsp2izf	Discomfiting Whispers	-2	Урон пустотой при провале +1к6.
+spell1491	Disguise Magic	2	Можно выбрать существо и скрыть магию всех его предметов и эффектов.
+db/r7ihOgKv19eJQnik	Disintegrate	-1	Урон +2к10.
+db/NWIDE4XKtL3Nb4pO	Disintegrating Puddle	-2	Начальный урон кислотой +2к12, урон кислотной лужи +1к4.
+db/jW2asKFchuoxniSH	Dismantle	4	Длительность 10 минут.
+db/jW2asKFchuoxniSH	Dismantle	6	До ваших следующих ежедневных приготовлений.
+db/iALgymtr6vhsHFCr	Disorienting Flash	-1	Урон всех вариантов +1к10.
+db/WOM9alxiTdp0HEVD	Distortion Lens	-3	Линза меняет дальность способностей ещё на 5 футов в любую сторону.
+db/JHntYF0SbaWKq7wR	Distracting Chatter	7	Целей до 5.
+db/1xM9muPRa8hiyJtI	Dive and Breach	-1	Урон каждого всплеска +1к10.
+db/8OWA91bgm5r6QPaH	Dividing Trench	-2	Максимальная длина траншеи +15 футов.
+db/it4wx2mDIJDlZGqS	Divine Armageddon	-1	Урон пустотой +1к6, духовный урон +1к6.
+db/sX2o0HH4RjJDAZ8C	Divine Decree	-1	Урон +1к10. Порог уровня существ, которым при критическом провале нужен второй спасбросок, растёт на 2.
+db/BBiO9ZdwyEJ581ES	Divine Dragon's Watch	-1	Урон +1к4.
+db/A16eFTRh82xIjMu8	Divine Immolation	-1	Урон и продолжительный урон растут на 1к6 каждый.
+db/xKHq2Eisapixvj6q	Divine Keystone	-1	Радиус защищённой камнем эманации +20 футов.
+spell1498	Divine Lance	-1	Урон +1к4.
+db/NkeLctXo9FLGnDhi	Divine Plagues	5	Чума становится особо заразной. Неуклюжесть, ослабление или одурманенность возрастают с 1 до 2.
+db/hVU9msO9yGkxKZ3J	Divine Wrath	-1	Урон +1к10.
+db/5MTabjj3t9ctdJi2	Dome of Tranquility	3	Длительность 8 ч.
+db/5MTabjj3t9ctdJi2	Dome of Tranquility	5	Длительность 24 ч.
+db/OsOhx3TGIZ7AhD0P	Dominate	10	Без ограничения длительности.
+db/qYoukjLwXdEbPQaW	Doom Mark	-1	Урон +1к8.
+db/iMmexY6ZosLS4I5R	Door to Beyond	-1	Урон +1к6.
+db/K4LXpaBWrGy6jIER	Downpour	-1	Сопротивление огню +2.
+db/S6Kkk15MWGqzC00a	Draconic Barrage	-1	Дополнительный урон драконов +1, урон их обстрела +2к4.
+db/JcobNl4iE9HmMYtE	Dragon Breath	-1	Урон +2к6.
+db/5c692cCcTDXjSEzk	Dragon Form	8	Огромная форма. Бонус состояния к скорости полёта +20 футов. Досягаемость 10 футов, для атак с исходными 10 футами — 15. КБ 21 + уровень, 15 временных ПЗ, атака +28, урон +12, Атлетика +28. Урон дыхания +4к6.
+db/HWJODX2zPg5cg34F	Dragon Wings	8	Длительность 10 мин.
+db/cqdmSmQnM0q6wbWG	Drain Life	-1	Урон +1к4.
+db/NVeN6RrFu12HnTne	Draw Blood	-1	Колющий урон +2к4, продолжительное кровотечение и лечение растут на 1.
+db/jsWthW1Qy6tg3SwD	Draw Ire	-1	Урон +1к10.
+db/n7OgbKme4hNwxVwQ	Draw the Lightning	8	Урон первой цели +4к12, дополнительный урон первого Удара каждого хода +1к12.
+db/1QMjWGq1DPOQr4VL	Dread Ambience	7	Длительность 10 лет, цена 750 зм.
+db/1QMjWGq1DPOQr4VL	Dread Ambience	9	Без ограничения длительности, цена 5 000 зм.
+db/yM3KTTSAIHhyuP14	Dream Message	4	Одно сообщение для всех, до 10 существ, знакомых лично и по имени. Заклинание заканчивается отдельно для каждого.
+db/scTRIrTfXquVYHGw	Drop Dead	7	Враждебное действие цели не прерывает заклинание.
+db/73rToy0v5Ra9NvL6	Duplicate Foe	-1	Предельный уровень цели +2. Двойник получает ещё 10 ПЗ.
+db/K1wmI4qPmRhFczmy	Dust Storm	-2	Урон +1к6.
+db/caehfpQz7yp9yNzz	Dutiful Challenge	-3	Штрафы состояния увеличиваются на 1.
+db/AUZPwEorddewm0x1	Eagle's Cry	-2	Урон +3к8.
+db/PrlR2sLWeiuTcPF2	Earth's Bile	-2	Огненный и дробящий урон растут на 1к4 каждый, продолжительный урон огнём +1.
+db/x7SPrsRxGb2Vy2nu	Earthquake	10	Землетрясение способно разрушить поселение. Дальность полмили, радиус взрыва четверть мили.
+db/ffz6wlSMzhaDpjg6	Earthworks	4	Преграды парят в воздухе, создавая труднопроходимую местность и для летающих существ.
+db/FWuLUKIbkJZjBiuA	Eat Fire	-3	Сопротивление +5.
+db/LpMeT0CW1OEKdaQL	Echo Jump	-2	Дальность +10 футов, урон +3к8.
+db/vtCCVe869shMCJMj	Echoing Weapon	-2	Звуковой урон +1 за Удар, предел урона +4.
+db/0jadeyQIItIuRgeH	Eclipse Burst	-1	Урон холодом +1к10, урон пустотой живым существам +1к4.
+db/kuZnUNrhXHRYQ2eM	Eidolon's Wrath	-1	Урон +2к6.
+db/rVhHaWqUsVUO4GuY	Eject Soul	-3	Союзник, добровольно выбравший критический провал, может оставаться в виде души ещё раунд.
+arc	Electric Arc	-1	Урон +1к4.
+db/57ulIxg3Of2wCbEh	Electrified Crystal Ward	-2	Урон ловушки +1к12.
+db/9TauMFkIsmvKJNzZ	Elemental Absorption	-3	Сопротивление +5, максимальный урон +30.
+db/NyxQAazFBdBAqZGX	Elemental Annihilation Wave	-2	Дробящий урон +3к6, огненный +1к6. При сотворении за три действия или два раунда отталкивание увеличивается на 5 футов при провале и на 10 при критическом провале.
+db/f9uqHnNBMU0774SF	Elemental Betrayal	-2	Слабость +1.
+db/Qlp8G3knwLGhAxQ0	Elemental Blast	-1	Урон +2к6.
+db/fg5ZlSVXzGHNJfbO	Elemental Breath	-1	Урон +1к10. Для воды и дерева на каждом ранге усиления можно выбрать, какой тип урона повысить.
+db/1K6AYGisvo9gqdhs	Elemental Form	6	Большая форма с досягаемостью 10 футов. Без места для роста заклинание теряется. КБ 22 + уровень, 15 временных ПЗ, атака +23, урон +13, Акробатика или Атлетика +23.
+db/1K6AYGisvo9gqdhs	Elemental Form	7	Огромная форма с досягаемостью 15 футов. Без места для роста заклинание теряется. КБ 22 + уровень, 20 временных ПЗ, атака +25, урон +11 с удвоением костей, включая продолжительный урон, Акробатика или Атлетика +25.
+db/e36Z2t6tLdW3RUzZ	Elemental Gift	8	Один и тот же дар для пяти согласных существ или меньше.
+db/B8aCUMCHCIMUCEVK	Elemental Motion	6	Дополнительно получите бонус состояния +10 футов ко всем скоростям.
+db/B8aCUMCHCIMUCEVK	Elemental Motion	9	Бонус состояния +20 фт.
+db/wfqBbQ2RXj4VjKUZ	Elemental Sense	6	Длительность 8 часов. За минуту можно заменить стихийное чувство другим.
+db/rOwOLlfVgLMg1FND	Elemental Sentinel	4	Дух может связаться с вами телепатически в любой точке той же планеты. Его Внимание +10, при критическом успехе +12.
+db/rOwOLlfVgLMg1FND	Elemental Sentinel	6	Как на 4-м ранге. Дух видит невидимых существ как обычных. Его Внимание +15, при критическом успехе +17.
+db/WkqamCF8r4O5Gh0n	Elemental Sheath	-2	Сопротивление +5.
+db/0JUOgbbFCapp3HlW	Elemental Toss	-1	Урон +1к8.
+db/kMffb6SvhCBMMI4k	Elemental Zone	-2	Бонус состояния +1.
+db/zjYQyuBNT5VjV4mz	Elephant Form	5	Огромный слон. Досягаемость хобота и бивней 15 футов, ноги 10 футов. 20 временных ПЗ, атака +18, урон +6 с удвоением костей, Атлетика +21.
+db/zjYQyuBNT5VjV4mz	Elephant Form	7	Исполинский слон. Досягаемость хобота и бивней 20 футов, ноги 15 футов. КБ 21 + уровень, 25 временных ПЗ, атака +25, урон +15 с удвоением костей, Атлетика +25.
+db/eIQ86FOXK34HiNLs	Embed Message	4	Добавьте простой запах, образ или телесное ощущение. Эффект явно иллюзорный и длится лишь во время чтения сообщения.
+db/eIQ86FOXK34HiNLs	Embed Message	6	Как на 4-м ранге. Задайте любое число повторов сообщения до окончания заклинания.
+db/Vsy8RWuTrdIVDVSm	Ember Doppelgänger	-1	Двойник получает ещё 10 ПЗ, урон +1к6.
+db/X4On99Nti8gjWywG	Embodiment of Battle	4	Бонус состояния к атакам и урону +2.
+db/X4On99Nti8gjWywG	Embodiment of Battle	7	Бонус состояния к атакам и урону +3.
+db/ilGsyGLGjjIPHbyP	Embrace the Pit	-2	Сопротивление огню и яду +5, физическому урону, кроме серебра, +2.
+db/obVA6duK5fGbfFUY	Empathic Link	4	До четырёх согласных существ на 8 часов.
+db/0cF9HvHzzWSbCFBP	Empty Inside	5	Попытайтесь нейтрализовать любое число действующих на вас эффектов эмоций.
+db/CQWTyDxiVSW4uRn7	Empty Pack	4	До следующих ежедневных приготовлений.
+db/4c1c6eNzU1PFGkAy	Endure	-1	Временные ПЗ +5.
+db/eG1fBodYwolaXK98	Enduring Might	-1	Сопротивление +2.
+db/LoBjvguamA12iyW0	Energy Absorption	-1	Сопротивление +5.
+db/m2xFMNyQiUKQDRaj	Energy Aegis	9	Сопротивления увеличиваются до 10.
+db/eexkxcqnkXazsGfK	Enervation	-2	Продолжительный урон пустотой +1к8 при успехе или +2к8 при провале либо критическом провале.
+db/a5uwCgOe7ayHPtHe	Enhance Senses	-2	Ещё одна цель.
+db/rdTEF1hfAWbN58NE	Enhance Victuals	-1	Ещё 1 галлон воды или 5 фунтов еды.
+db/wzctak6BxOW8xvFV	Enlarge	4	Цель становится Огромной. Бонус состояния к урону вблизи +4. Досягаемость растёт на 10 футов, у Крошечных существ на 15. На Огромных и более крупных существ не действует.
+db/wzctak6BxOW8xvFV	Enlarge	6	Примените вариант 2-го или 4-го ранга к группе до 10 согласных существ.
+db/8rj45fKzCFcB0fxs	Enlarge Companion	4	Компаньон становится Огромным по правилам «Увеличения» 4-го ранга.
+db/Yph1UqZU8vMc9bJG	Entreat Spirit	4	Бонус состояния к навыку и спасброскам +2.
+db/Yph1UqZU8vMc9bJG	Entreat Spirit	8	Бонус состояния к навыку и спасброскам +3.
+db/Vg4K3dTDswNQf4Bx	Entreat the Many	-1	Урон +1к8.
+db/VDK5cQ94BszDrMiJ	Entwined Roots	7	Сопротивления увеличиваются до 10.
+db/VDK5cQ94BszDrMiJ	Entwined Roots	9	Сопротивления увеличиваются до 15.
+db/gWmLT5SkA0qH2mNE	Envenom Companion	-3	Урон ядом +1к8, при провале неуклюжесть увеличивается на 1.
+db/5esP2GVzvxWsMgaX	Environmental Endurance	3	Защищает от сильного холода и сильной жары.
+db/5esP2GVzvxWsMgaX	Environmental Endurance	5	Защищает от сильного и экстремального холода и жары.
+db/HisaZTk67YAxLGBq	Ephemeral Hazards	-1	Урон +1к6.
+db/J5MNC4xq3CHH31qT	Eradicate Undeath	-1	Урон +1к12.
+db/Tw9e2rPaNdxcM1Rp	Erase Trail	-2	Дальность +100 футов, область +20 футов. Можно удалить следы ещё одного существа.
+db/XlQBVvlDWGrGlApl	Establish Ward	-2	Область +5 футов, урон Ударов +1к8.
+db/D2nPKbIS67m9199U	Ethereal Jaunt	9	Возьмите с собой до пяти согласных существ в пределах 30 футов. Длительность до 10 минут.
+db/gasOL6a0WhOhUsgL	Etheric Shards	-2	Область +5 футов, колющий урон +1.
+db/mTpPZIJ2sdgusPP1	Euphoric Renewal	-1	Временные ПЗ +2.
+db/lV8FkHZtzZu7Cy6j	Evolution Surge	3	Эйдолон может стать Большим с досягаемостью 10 футов. Вы можете ездить на нём без потери действий. Другой вариант — карабканье с наземной скоростью.
+db/lV8FkHZtzZu7Cy6j	Evolution Surge	5	К вариантам 3-го ранга добавляются Огромный размер с досягаемостью 15 футов и теми же правилами верховой езды либо полёт со своей скоростью.
+db/GurWFDj4IjKv73kL	Excise Lexicon	-2	Удалите ещё одно слово.
+db/Z9OrRXKgAPv6Hn5l	Execute	-1	Урон +10.
+db/aXoh6OQAL57lgh0a	Expeditious Excavation	-2	Выкопайте ещё один куб земли со стороной 5 футов. Если убраны все четыре куба под Большим существом, ему нужен спасбросок Рефлекса или проверка Акробатики.
+db/v89KwyaBd6g5rWVS	Exploding Earth	-2	Урон +2к6, урон брызгами +1к6.
+db/ZvB9sV7NLdpDeoTw	Explosive Barrage	-1	Урон огнём +1к8, звуком +1к4.
+db/GBgPeMNGW4SnFxxo	Explosive Dust	-2	Урон врагу за прохождение клетки +1к4.
+db/hdzyDrRdHSse88XM	Extract Brain	8	При критическом успехе мозг можно поместить в неактивного голема из плоти.
+db/hdzyDrRdHSse88XM	Extract Brain	9	При критическом успехе мозг можно поместить в неактивного алхимического голема.
+db/DLFupJuCfzyLCQcO	Eyes of the Dead	6	До 100 миль, Поддержание до 10 минут. Во время транса можно мысленно общаться с целью. Новых обязательств подчиняться вам у неё не возникает.
+db/yH13KXUK2x093NUv	Face in the Crowd	3	Дальность 10 футов, до 10 целей.
+db/IkS3lDGUpIOMug7v	Faerie Dust	-3	Начальный радиус +5 футов.
+db/LjLSvAqnR03EnITX	Fallen Soldier's Lament	6	Подходит тело любого размера, если существо умерло не более 8 часов назад.
+db/jrBa9deU2ULFWvSl	Falling Stars	-1	Дробящий урон +1к10, энергетический +2к6.
+db/8ViwItUgwT4lOvvb	False Vitality	-1	Временные ПЗ +3.
+db/udZEKwUryIsobjBG	Falsify Heat	4	До 10 существ. Каждому можно задать свою видимую температуру тела.
+db/CHZQJg7O7991Vl4m	Familiar Form	6	Длительность 10 минут. В этом облике можно сотворять заклинания до 2-го ранга без материальных компонентов.
+db/CHZQJg7O7991Vl4m	Familiar Form	8	Длительность 10 минут. В этом облике можно сотворять заклинания до 3-го ранга без материальных компонентов.
+db/JFGOsnTeYOhaOa8f	Familiar's Call	5	Призовите фамильяра с любой точки той же планеты.
+db/JFGOsnTeYOhaOa8f	Familiar's Call	7	Призовите фамильяра с любой точки того же плана.
+db/JFGOsnTeYOhaOa8f	Familiar's Call	9	Призовите фамильяра даже с другого плана.
+db/ddYqkCoMWbuS3lgo	Familiar's Resurrection	-1	Максимальный уровень воскрешаемого фамильяра +2.
+db/nA0XlPsnMNrQMpio	Fantastic Facade	10	Радиус до 5 миль, цена 100 000 зм.
+db/O6BIfXsbiisKfLTe	Far-Flung Fetch	3	Дальность 120 фт.
+db/O6BIfXsbiisKfLTe	Far-Flung Fetch	5	Дальность 120 футов. Подходит предмет без присмотра с нагрузкой до 1.
+db/O6BIfXsbiisKfLTe	Far-Flung Fetch	7	Как на 5-м ранге. За три действия вместо одного достаньте предмет с любой точки планеты без прямой видимости. Нужно очень хорошо его знать.
+db/W0YqtSVwfFImGgdK	Fashionista	-2	Бонус состояния растёт на 1, максимум +4 на 7-м ранге.
+db/e4vxRJ4sjUXMEIGP	Fate's Travels	6	Увидьте последний час пути и точные обстоятельства смерти. Получите представление о встреченных опасностях, видах и числе существ.
+db/X3RUan7TVqo6UpUG	Fated Healing	-1	В конце своего хода каждая цель восстанавливает ещё 1к4 ПЗ.
+db/i7u6gAdNcyIyyo3h	Favorable Review	8	Дальность 60 футов, до 10 существ.
+fright	Fear	3	Целей до 5.
+db/vctIUOOgSmxAF0KG	Fear the Sun	6	Целей до 10.
+db/0qA4MfMkFklOz2Lk	Fearful Feast	-1	Урон +1к4.
+db/siU9xRlqWXeKT0mH	Feast of Ashes	-1	Ежедневный урон от голода +1к4, при критическом провале +2к4.
+db/RvBlSIJmxiqfCpR9	Feet to Fins	6	До ваших следующих ежедневных приготовлений.
+db/Ru9v8U9IRk3LtWx8	Feral Shades	-1	Рубящий урон и урон пустотой растут на 1к4 каждый.
+db/89Hj5QuqvcwVXcqj	Ferrous Form	9	Сопротивление до 15.
+db/DCC7RFqc0CQTzld8	Festive Finery	3	За 50 зм украсьте любое число комнат в области до 500 футов по каждому измерению. Без ограничения длительности.
+db/mBojKJatf9PTYC38	Fey Disappearance	5	Враждебное действие не прерывает невидимость.
+db/x5rGOmhDRDVQPrnW	Field of Life	8	Лечение и урон увеличиваются до 1к10.
+db/x5rGOmhDRDVQPrnW	Field of Life	9	Лечение и урон увеличиваются до 1к12.
+db/MLYTWHfewOpI3Cz7	Field of Razors	-1	Урон за клетку +2.
+db/oQXM2XeIDGOmFuZr	Fiendish Rift	-1	Урон +1к6.
+db/XS7Wyh5YC0NWeWyB	Fiery Body	9	Касание наносит 4к6 огнём. Безоружные атаки наносят дополнительно 2к4 огнём. Скорость полёта 60 футов.
+db/x0rWq0wS06dns4G2	Final Sacrifice	-1	Урон +2к6.
+db/oJKZi8OQgmVXHOc0	Fire Ray	-1	Начальный урон луча +2к6, урон огнём от горящей клетки +1к6.
+db/kuoYff1csM5eAcAP	Fire Seeds	8	Взрыв наносит 5к6, оставшееся пламя — 3к6 огнём.
+db/kuoYff1csM5eAcAP	Fire Seeds	9	Взрыв наносит 6к6, оставшееся пламя — 3к6 огнём.
+db/YrzBLPLd3r9m6t1p	Fire Shield	-2	Сопротивление холоду +5, ПЗ щита +10, огненный урон +1к6.
+db/nnYxDWU3Vzg9WenB	Fire's Pathway	6	Можно выйти из пламени на расстоянии до 50 миль.
+db/nnYxDWU3Vzg9WenB	Fire's Pathway	8	Можно выйти из пламени на расстоянии до 500 миль.
+db/nnYxDWU3Vzg9WenB	Fire's Pathway	9	Подходит любое выходное пламя на той же планете.
+fireball	Fireball	-1	Урон +2к6.
+db/QLTgY1AqFvX82vq2	Fireproof	4	Длительность 24 ч.
+db/QLTgY1AqFvX82vq2	Fireproof	6	Без ограничения длительности.
+db/1OiPVy1wuoXi6LR5	Firework Blast	-1	Урон +2к6.
+db/y7Tusv3CieZktkkV	Flame Barrier	-2	Сопротивление +5.
+db/p6ebe2PliRkGbmiV	Flame Dancer	7	Урон огнём 3к6, продолжительный урон огнём 3к4. Критический успех Деморализации через Исполнение заставляет врага бежать от танцора на 1 раунд.
+db/E3X2RbzWHCdz7gsk	Flame Strike	-1	Урон +2к6.
+db/Gn5deIoobHpd3SiR	Flame Vortex	-2	Дробящий урон вихря +1к4, урон огнём +1к6.
+db/3q9tBMWsWQKlXPPJ	Flame Wisp	-2	Урон +1к4.
+db/bynT1UKaDqr8dLNM	Flaming Fusillade	9	Пока действует заклинание, урон «Возгорания» получает бонус состояния, равный рангу огненного залпа.
+db/6AqH5SGchbdhOJxA	Flammable Fumes	-2	Урон ядом +1к6, огненный урон взрыва +2к6.
+db/WV2aMNN9DO5ZBjSv	Flense	-1	Рубящий урон живым и нежити +2к6, продолжительное кровотечение живых +1к4.
+db/zR67Rt3UMHKC5evy	Flicker	-2	Сопротивление +3.
+db/2ZdHjnpEQJuqOYSG	Floating Flame	-1	Урон +1к6.
+db/aZHjRVBDV9dyo1ro	Floating Harness	4	Длительность 8 ч.
+db/b6AQvzs8EotmlK56	Flourishing Flora	-1	Урон +1к4, продолжительное кровотечение от кактусов +1.
+db/K8vvrOgW4bGakXxm	Flurry of Claws	-1	Начальный урон +1к8, дополнительный урон +1к4.
+db/A2JfEKe6BZcTG1S8	Fly	7	Длительность 1 ч.
+db/yD819yTgbBFcCh5M	Fold Metal	3	Длительность 1 час.
+db/yY1H5zhO5dHmD8lz	Font of Serenity	-4	Бонус растёт на 1.
+db/QGfVFyQhoalZbE9s	Footholds and Foothills	-1	Размер области +20 футов.
+db/mtxMpGWpwwWSbySj	For Love, For Lightning	-2	Урон +1к12.
+db/qdfV4y8B6mbg4Fnm	Foraging Friends	3	Животные приносят еды на сутки для восьми Средних существ.
+db/qdfV4y8B6mbg4Fnm	Foraging Friends	5	Животные приносят еды на сутки для 30 Средних существ.
+db/lpoWfblSMLcJfxsZ	Forbidden Thought	-1	Урон +1к6.
+spell1535	Forbidding Ward	6	Бонус состояния +2.
+barrage	Force Barrage	-2	Ещё один снаряд за каждое потраченное действие.
+db/Hu38hoAUSYeFpkVa	Force Bolt	-2	Урон +1к4+1.
+db/9mPEoOPN0AMuixIv	Force Fang	-2	Урон +1к4+1.
+db/3zw2UJPEdRSLzigN	Force Rain	-1	Урон +1к6 за одно действие, +2к6 за два или +5 за три.
+db/BQMEaeJiEFC1nepg	Forced Mercy	4	Дальность 100 футов, до восьми существ.
+db/rMGkk23qWvxTmgA8	Forceful Hand	6	КБ руки 27, ПЗ 60. При сотворении замените манипуляцию или атаку на отталкивание. Рука подлетает к врагу и Толкает его, используя атаку заклинанием вместо Атлетики.
+db/rMGkk23qWvxTmgA8	Forceful Hand	7	Большая рука с КБ 30 и 70 ПЗ. Вместо манипуляции или атаки можно выбрать отталкивание либо захват. Для захвата рука подлетает к врагу и использует атаку заклинанием вместо Атлетики.
+db/rMGkk23qWvxTmgA8	Forceful Hand	8	Большая рука с КБ 32 и 80 ПЗ. Варианты замены — отталкивание, захват или удар кулаком. Кулак атакует вблизи с вашим модификатором заклинания на 7к8 силового урона. Штраф множественной атаки не применяется и не растёт.
+db/rMGkk23qWvxTmgA8	Forceful Hand	9	Большая рука с КБ 35 и 90 ПЗ. К прежним вариантам добавьте сдавливание. Ближняя атака заклинанием на 6к8 силового урона захватывает до конца вашего следующего хода, пока рука не сдвинется или цель не вырвется. Штраф множественной атаки не применяется и не растёт. Для уже схваченной цели — 6к8 силового урона с базовой Стойкостью.
+db/FTR8m4qrhYzTRyrD	Forge	-1	Урон +2к6. При критическом провале слабость увеличивается на 2.
+db/u0AtDZs6BhBPtjEs	Forgotten Lines	6	Восстановите все пропуски в сведениях об одной выбранной теме.
+db/u0AtDZs6BhBPtjEs	Forgotten Lines	9	Откройте и то, что автор сознательно решил не записывать.
+db/yRf59eFtZ50cGlem	Fortifying Brew	-1	Временные ПЗ +2, при критическом успехе +4.
+db/9AZEObUdLI2fwmPl	Freezing Rain	-1	Урон +1к6.
+db/v2KE1ueuO5EjvF78	Freezing Touch	-1	Продолжительный урон +1к4.
+db/fxRaWoeOGyi6THYH	Frenzied Revelry	4	Радиус эманации 10 футов, бонус состояния к спасброскам +2.
+db/fxRaWoeOGyi6THYH	Frenzied Revelry	7	Радиус эманации 15 футов, бонус состояния к спасброскам +3.
+db/cCFDnmFB1EGeQUeA	Friendly Push	4	Перемещение до 20 футов.
+db/cCFDnmFB1EGeQUeA	Friendly Push	7	Перемещение до 30 футов.
+db/IKBjimvThvQIu2sO	Friends to Foes	7	Целей до 5.
+db/vFkz0gVBUT2gGnm1	Frigid Flurry	-1	Урон холодом и рубящий урон растут на 1к6 каждый.
+db/cnRltZAjU9aCklqz	Frog Tongue	-1	Урон +2к8.
+db/WFSazGLCUuPsBv1p	Frost's Touch	3	Можно сделать один простой жёсткий предмет изо льда до 1-го уровня с нагрузкой до 1. При создании нового прежний сразу тает.
+db/WFSazGLCUuPsBv1p	Frost's Touch	5	Предмет до 4-го уровня с нагрузкой до 4.
+db/WFSazGLCUuPsBv1p	Frost's Touch	7	Предмет до 8-го уровня с нагрузкой до 8.
+db/WFSazGLCUuPsBv1p	Frost's Touch	9	Предмет до 12-го уровня с нагрузкой до 20.
+frost	Frostbite	-1	Урон +1к4, при критическом провале слабость +1.
+db/nOVSmPZsCm1C1sI3	Frozen Fog	-2	Урон +3к8.
+db/g90j3T60ScfWQZaf	Frozen Lungs	-2	Начальный урон холодом +2к8. При провале или критическом провале урон холодом за каждое слуховое действие или сотворение заклинания +1к8.
+db/vNc9vsGyb27POoES	Fulminating Impact	8	Первый Удар наносит дополнительно по 1к12 электричеством и звуком, последующие — по 1к4 каждого типа.
+db/5KmyO4YSGEAUdgAS	Funeral Flames	-2	Продолжительный урон огнём +1к6.
+db/H481wmQUtEUhxHzi	Fungal Exhalation	-1	Урон +2к4.
+db/oNUyCqbpGWHifS02	Fungal Hyphae	4	Действием «Удар» атакуйте ветвями или корнями любую цель, обнаруженную виброчувством. Атака заклинанием наносит 3к8 дробящего урона. Для особых растений ведущий может сменить тип урона. Другие действия через растения недоступны.
+db/oNUyCqbpGWHifS02	Fungal Hyphae	6	Как на 4-м ранге. Через растения доступны простые манипуляции, например поднять вещь или открыть дверь. Вскрыть замок или обезвредить ловушку нельзя.
+db/3VxVbZqIRvpKkg3O	Fungal Infestation	-2	Продолжительный урон +2к6. Слабость растёт на 1, при критическом провале на 2.
+spell1994	Gale Blast	-1	Урон +1к6.
+db/w4M6Vqvq8k6MOFvj	Garden of Healing	-1	Каждый импульс лечит ещё на 1к4 ПЗ.
+db/YZiPAxdZFYXu6BvA	Garden of Stone	-1	Сталагмит получает ещё 10 ПЗ, урон +1к10.
+db/nzbnTqHgNKiGZkrZ	Gathering Call	-1	Цена +5 000 зм, ещё одна цель, предел уровня целей +2.
+db/Q690d3mw3TUrKX7E	Geas	5	Можно выбрать несогласную цель. Воля отменяет эффект. При провале до недели, возможно противодействие очищающей магией.
+db/Q690d3mw3TUrKX7E	Geas	7	Для несогласной цели срок до года.
+db/Q690d3mw3TUrKX7E	Geas	9	Для несогласной цели любой срок, вплоть до бессрочного.
+db/5KobTMrZeZxuXMgl	Gecko Grip	5	Длительность 1 ч.
+db/C0D2eqzTAhiKm4j9	Gentle Breeze	-2	Лечение +10 ПЗ.
+db/i88Vi47PDDoP6gQv	Geyser	-1	Дробящий урон +1к6, урон огнём +1к6.
+db/atlgGNI1E1Ox3O3a	Ghost Sound	3	Дальность 60 фт.
+db/atlgGNI1E1Ox3O3a	Ghost Sound	5	Дальность 120 фт.
+db/JqHAxsMUZ4Mr5bTr	Ghostly Shift	-2	Сопротивление +1.
+db/E9BlwQavx05qwSpi	Gift of Dusk	6	Проклятие 11-го уровня. На третьей стадии появляется высшая тень вместо обычной.
+db/pLEhF3f7KRxFo0vp	Girzanje's March	7	Бонус состояния +2.
+db/pLEhF3f7KRxFo0vp	Girzanje's March	10	Бонус состояния +3.
+db/ZyREiMaul0VhDYh3	Glacial Heart	-1	Урон · холодом +2к6.
+db/LecsGlwWvnfyOeec	Glacial Skewer	-1	Урон холодом +1к10, колющий +1к4.
+db/3qz32XdiugYhsr32	Glass Form	-2	Сопротивления и слабости растут на 5.
+db/dgMauNKWeRIu8pMN	Glass Sand	-1	Урон +2к6.
+db/cgfl9Qr46bKaA59e	Glass Shield	3	Твёрдость щита 4, урон 3к4.
+db/cgfl9Qr46bKaA59e	Glass Shield	5	Твёрдость щита 7, урон 4к4.
+db/cgfl9Qr46bKaA59e	Glass Shield	7	Твёрдость щита 10, урон 5к4.
+db/cgfl9Qr46bKaA59e	Glass Shield	9	Твёрдость щита 12, урон 6к4.
+db/jW2q0dDanQsN3Zin	Glimpse the Netherworld	-1	Урон холодом +1к8, продолжительный урон холодом +1к6.
+db/ZjbVgIIqMstmdkqP	Glimpse the Truth	7	Можно позволить всем внутри эманации видеть сквозь иллюзии, которые вам удалось преодолеть.
+db/m1vKX4xxWQJXfupu	Glowing Trail	3	Светящийся след исчезает через сутки.
+db/m1vKX4xxWQJXfupu	Glowing Trail	5	Светящийся след исчезает через неделю.
+db/m1vKX4xxWQJXfupu	Glowing Trail	7	Светящийся след исчезает через месяц.
+db/m1vKX4xxWQJXfupu	Glowing Trail	9	Светящийся след исчезает через год.
+db/SdXFiQ4Py8761sNO	Glutton's Jaws	-1	Урон +2к6, временные ПЗ +1к4.
+db/91ZbBll8M7IXQ4yw	Gluttonous Growth	-1	Урон растений при поддержании +2к6.
+spell1546	Gouging Claw	-1	Урон +1к6, продолжительное кровотечение +1.
+db/rwWtpZpkNYvypknx	Grasp of the Deep	6	Целей до 5.
+db/Wpgt5TYcTHLDei6J	Grasping Earth	-2	При Поддержании дробящий урон схваченным +1к6, связанным +2к6.
+db/2YIr0S2Gt14PMMQp	Grasping Grave	-1	Урон +2к6.
+db/Xrz6wPXDBUr27izR	Grave Impressions	4	Длительность 1 ч.
+db/Xrz6wPXDBUr27izR	Grave Impressions	6	До ваших следующих ежедневных приготовлений.
+db/alG1y2mnNZGRywad	Gravity Wave	-1	Урон +2к4.
+spell1548	Grim Tendrils	-1	Урон пустотой +2к4, продолжительное кровотечение +1.
+db/d9sBzPOXX3KT8uTu	Grisly Growths	-1	Урон +2к6.
+db/s8gTmnNMg4H4bHEF	Gritty Wheeze	-1	Урон +2к4.
+db/R569jdqpNry8m0TJ	Guided Introspection	4	Бонус состояния +2.
+db/UJmKPm1FC6pf6txP	Halcyon Infusion	8	Для цели от 7-го уровня можно выбрать заклинание 4-го ранга.
+db/UJmKPm1FC6pf6txP	Halcyon Infusion	10	Как на 8-м ранге. Для цели от 9-го уровня можно выбрать заклинание 5-го ранга.
+db/IERHT6v4o5ISvuJG	Halcyon Mists	-1	Временные ПЗ +1к8.
+db/4bFxUA59xeq6Snhw	Hallowed Ground	-2	Урон жизненной энергией +1к6, духовный урон +1к4, слабость +1.
+db/U58aQWJ47VrI36yP	Hallucination	6	Выберите до 10 целей либо продлите эффект до следующих ежедневных приготовлений.
+db/U58aQWJ47VrI36yP	Hallucination	8	Выберите любое число целей либо сделайте длительность неограниченной.
+harm	Harm	-1	Лечение или урон +1к8. За два действия дополнительно +8 к лечению.
+db/qJZZdYBdNaWRJFER	Harmonize Self	-1	При выборе лечения восстановите ещё 8 ПЗ.
+db/ofAQyLtLEGnOIs3N	Harrowing	-1	Цель получает ещё одну особую карту. Для каждой новой карты отдельно проверьте основной навык. Когда все карты потрачены, ритуал заканчивается.
+haste	Haste	7	Целей до 6.
+spell1999	Haunting Hymn	-2	Урон +1к8.
+db/EAkuu0qgr2Hi2xGk	Haunting Spirit	-1	Урон +1к8, при критическом провале +2к8.
+heal	Heal	-1	Лечение или урон +1к8. За два действия дополнительно +8 к лечению.
+db/Zmh4ynfnCtwKeAYl	Heal Animal	-1	Лечение +1к8 ПЗ. За два действия дополнительно ещё +8 ПЗ.
+db/KIV2LqzS5KtqOItV	Heal Companion	-1	Лечение +1к10 ПЗ. За два действия дополнительно ещё +8 ПЗ.
+db/rhJyqB9g3ziImQgM	Healer's Blessing	-1	Дополнительное лечение +2 ПЗ.
+db/m5QS8q5M6K0euKcT	Healing Plaster	3	При использовании замазки для первой помощи или лечения ран получите бонус предмета +1 к проверке Медицины.
+db/CzjQtkRuRlzRvwzg	Healing Well	-1	Лечение +3.
+db/PVXqMko4yGgw90uo	Heart's Desire	-2	Ещё одна цель.
+db/ugysbQQWGvVq7iu8	Heartbolt	-2	Лечение или урон исходной цели +1к10 + 5. Лечение или урон от эманации для всех затронутых существ +5.
+db/dZV8nZUKRhGIr6g9	Heartbond	6	Цена 300 зм за помощника. При успехе помощники навсегда получают телепатию 6-го ранга для общения друг с другом.
+db/v4KzRPol5XQOOmk0	Heat Metal	-1	Начальный урон +2к6, продолжительный +1к4.
+db/73gohsek77nLGPWC	Heatvision	6	До следующих ежедневных приготовлений. Дальность 120 футов.
+db/yWySiasyPZcRoe4d	Heaving Earth	9	Выберите ещё одну цель на линии до конечной цели. На ней волна тоже взрывается.
+db/z0ffligcrkVtKZd6	Hedge Prison	4	Твёрдость изгороди 7, ПЗ 30.
+db/z0ffligcrkVtKZd6	Hedge Prison	5	Твёрдость изгороди 9, ПЗ 40. Цель вплоть до Большого размера.
+db/z0ffligcrkVtKZd6	Hedge Prison	6	Твёрдость изгороди 11, ПЗ 50. Цель вплоть до Большого размера.
+db/z0ffligcrkVtKZd6	Hedge Prison	7	Твёрдость изгороди 13, ПЗ 60. Цель вплоть до Огромного размера.
+db/z0ffligcrkVtKZd6	Hedge Prison	8	Твёрдость изгороди 15, ПЗ 70. Цель вплоть до Огромного размера.
+db/z0ffligcrkVtKZd6	Hedge Prison	9	Твёрдость изгороди 17, ПЗ 80. Цель вплоть до Огромного размера.
+db/9LHr9SuDLTicdbXs	Hellfire Plume	-1	Огненный и духовный урон растут на 1к6 каждый.
+db/0OFFXFdnMmFVlt8W	Helpful Reload	4	После перезарядки союзник получает +1 состояния к следующему Удару этим оружием.
+db/0OFFXFdnMmFVlt8W	Helpful Reload	6	Союзник выбирает боеприпас из своего снаряжения и получает +1 состояния к следующему Удару этим оружием.
+db/0OFFXFdnMmFVlt8W	Helpful Reload	8	Запас боеприпасов не требуется. Заклинание создаёт один обычный магический боеприпас до 10-го уровня. Следующий Удар этим оружием получает +1 состояния.
+db/3SJEBgXHolrSAFqD	Helpful Steps	-1	Максимальная высота +40 футов.
+db/KqvqNAfGIE5a9wSv	Heroism	6	Бонус состояния +2.
+db/KqvqNAfGIE5a9wSv	Heroism	9	Бонус состояния +3.
+db/3TuGuGZqyOBmWp7N	Hidebound	-2	Сопротивление +3.
+db/wSK0wtn8iHShYT9y	Hippocampus Retreat	-1	Урон +1к6.
+db/wykbu2KW9tMBRySr	Hologram Cage	7	Дальность 80 футов. Куб можно увеличить до 25 футов по каждой стороне.
+db/DZ9bzXYqMjAK9TzC	Holy Cascade	-1	Дробящий урон +1к6, дополнительный духовный урон +2к6.
+db/DyiD239dNS7RIxZE	Holy Light	-1	Урон огнём +2к6, духовный урон нечестивым существам +2к6.
+db/y5amezSt82FYu9HG	Horde of Underlings	-1	Ещё два прислужника.
+db/8Uzc9WKqRr755S5d	Horizon Thunder Sphere	-1	Урон при попадании и урон взрыва при сотворении за два раунда растут на 2к6 каждый. Урон за захват или попадание по вам во время искрения +1.
+db/aZg3amDcrXz3cLCz	Horrific Visage	5	Критический успех защищает полностью. Успех даёт испуг 1, провал — испуг 2, критический провал — испуг 3 и бегство на раунд.
+db/LrRyNA2bo5UwBxud	Horrifying Blood Loss	4	До четырёх свидетелей, видящих основную цель, тоже совершают спасбросок Воли с теми же исходами. Им самим кровоточить не обязательно. Снижение их испуга зависит от кровотечения основной цели.
+db/nm9Tdyb9Z59m14ZF	Hot Air	-1	Начальный урон огнём +1к6. Урон огнём за каждое слуховое действие или сотворение заклинания +1.
+db/xxWhyl81w3ckslAU	Howling Blizzard	-1	Урон +2к6.
+db/2qGqa33E4GPUCbMV	Humanoid Form	3	Получите ночное зрение или зрение при слабом свете, если оно есть у выбранной формы.
+db/2qGqa33E4GPUCbMV	Humanoid Form	5	Доступен облик Большого гуманоида. Если вы становитесь крупнее, примените эффекты «Увеличения».
+db/0EzLXIpPPH0LOKqt	Hungry Depths	9	Воронка наносит 5к8 колющего урона и 5к4 пустотой.
+db/pRKaEXnjGJXbPHPC	Hurtling Stone	-1	Урон камня +1к6.
+spell1561	Hydraulic Push	-1	Урон · дробящий +2к6.
+db/Y3G6Y6EDgCY0s3fq	Hydraulic Torrent	-1	Урон +2к6.
+spell1768	Hymn of Healing	-1	Быстрое исцеление +2 и временные ПЗ +2.
+db/P7AToTm0ulueRk63	Ibex's Harvest	-1	Временные ПЗ +3, ментальный урон за три действия +1к8.
+db/kHyjQbibRGPNCixx	Ice Storm	-2	Начальный дробящий урон и урон холодом растут на 1к8 каждый. Урон холодом в конце хода +1.
+db/M6HsK7W6JMkJXeog	Ideal Mimicry	-2	Урон цели +1к6 за каждую часть тела в составе компонентов. При критическом провале урон участникам ритуала +3к6.
+db/3GXU3ugrwLv0P7AH	Ignite Fireworks	-2	Начальный огненный и звуковой урон растут на 1к8 каждый. Продолжительный урон огнём при критическом провале +1к4.
+spell1565	Ignition	-1	Начальный урон и продолжительный огонь при критическом попадании растут на 1к4 для дальней атаки или на 1к6 вблизи.
+db/qCkxBOLMCCXEjBWo	Illuminate	-1	Максимальная область +10 футов.
+db/f8SBoXiXQjlCKqly	Illusory Creature	-1	Урон Ударов образа +1к4. Предельный размер растёт на одну категорию вплоть до Исполинского.
+spell1568	Illusory Disguise	3	Любое существо того же размера. Для копирования личности нужно видеть оригинал, для голоса нужно его слышать.
+spell1568	Illusory Disguise	4	До 10 согласных целей с разными обликами. В группе нельзя копировать конкретных личностей. Можно снять маскировку по отдельности.
+spell1568	Illusory Disguise	7	Как на 4-м ранге. Разрешены конкретные личности, которых вы видели, и голоса, которые слышали.
+spell1569	Illusory Object	2	Иллюзия обретает звук, запах и ощущается на ощупь. Длительность 1 час.
+spell1569	Illusory Object	5	Как на 2-м ранге, без ограничения длительности.
+db/Ucf8eynbZMfUucjE	Illusory Scene	6	Существа и предметы в сцене могут говорить. Заранее произнесите реплики каждого участника. Иллюзия изменит ваш голос под каждого из них.
+db/Ucf8eynbZMfUucjE	Illusory Scene	8	Как на 6-м ранге, без ограничения длительности.
+db/sUr5KCpeE6AXfvPp	Imaginary Weapon	-1	Урон +1к6.
+db/HkjeegDsA5Wq0hR2	Imitate Fauna	5	До шести согласных животных.
+db/oXeEbcUdgJGWHGEJ	Impaling Spike	-1	Урон +2к6.
+db/VJW3IzDpAFio7uls	Impart Empathy	4	Можно также выбирать растения и грибы.
+db/8VzbumNyMEdSzZSz	Impeccable Flow	5	Бонус состояния +2.
+db/8VzbumNyMEdSzZSz	Impeccable Flow	8	Бонус состояния +3.
+db/rfFZKfeCSweFv7P3	Impending Doom	-1	Урон +2к6.
+db/sUvTGELaggrBSgGm	Implement of Destruction	-2	Ментальный урон при успехе +1к6. Продолжительный ментальный урон +1к6 при провале или +2к6 при критическом провале.
+db/4WS7HrFjwNvTn8T2	Implosion	-1	Урон +10.
+db/c6CXH7WTxtS4D1Fi	Imprinting Hand	-1	Урон и величина снижения лечения растут на 4.
+db/2CNqkt2s2IYkVnv6	Imprisonment	9	Доступно заточение в предмете. Цель до 18-го уровня, базовая стоимость 2 000 зм.
+db/2CNqkt2s2IYkVnv6	Imprisonment	10	Доступно заточение в предмете или тайной темнице. Цель до 20-го уровня, базовая стоимость 6 000 зм.
+db/sDUOJoLUEvD5Xe8E	Incarnate Shadow Minuet	-1	Духовный урон +2к6 при провале, +4к6 при критическом провале.
+db/3LPFReFtMPiO0pAk	Incarnate Skeletal Giant	-1	Урон +2к6.
+db/u8ve6wRt7VlHKP64	Incarnate Wild Rose	-2	Урон при появлении розы +1к12, при исчезновении +1к6.
+db/OTd17oXwJH9qb1cS	Incendiary Ashes	-1	Рубящий урон +2к6, слабость к огню +1.
+db/AspA30tzKCHFWRf0	Incendiary Aura	-2	Продолжительный урон +1к4, радиус эманации +5 футов.
+db/xh6hPMDx2n4OaBU7	Indolent Haze	-1	Урон · духом +2к4.
+db/94IYF1lHbki390VN	Inertia Lock	5	Длительность 8 ч.
+db/94IYF1lHbki390VN	Inertia Lock	7	Без ограничения длительности.
+db/8THDHP0UC7SgOYYF	Inevitable Disaster	-1	Урон +10.
+db/oYBIs8MICYkFwtXD	Infectious Ennui	5	Замедление вторичной цели сохраняется, пока вы Поддерживаете заклинание.
+db/bFQBD4ogX22LtvFU	Infernal Supervision	4	Длительность 1 час.
+db/bFQBD4ogX22LtvFU	Infernal Supervision	6	Длительность 8 часов.
+db/U5dw9SiuVcLmdHoi	Infiltrator's Tunnel	6	При сотворении разрешите ещё пяти существам свободно перемещаться между порталами.
+spell1574	Infuse Vitality	3	Урон 2к4.
+spell1574	Infuse Vitality	5	Урон 3к4.
+db/MiTFNcqCI9f34A2V	Inkshot	-1	Базовый урон ядом +2к6.
+db/eSEmqOBuywoJ6tYd	Inner Radiance Torrent	-1	Начальный урон и дополнительный урон за два раунда растут на 2к4 каждый. Урон соседним существам во время сияния +1.
+db/ZL8NTvB22NeEWhVG	Inner Upheaval	-4	Дополнительный урон +1к6.
+db/YQWq1DZuLRk32M3h	Inscrutable Mask	6	Бонус состояния +2.
+db/YQWq1DZuLRk32M3h	Inscrutable Mask	9	Бонус состояния +3.
+db/XI6Lzd2B5pernkPd	Insect Form	4	Большая форма с досягаемостью 10 футов. 15 временных ПЗ, атака +16, урон +6, Атлетика +16.
+db/XI6Lzd2B5pernkPd	Insect Form	5	Огромная форма с досягаемостью 15 футов. 20 временных ПЗ, атака +18, урон +2 с удвоением костей, включая продолжительный урон, Атлетика +20.
+db/Einy9RNTGVq1kY3j	Inside Ropes	3	При карабканье с помощью внутренностей получите бонус предмета +1 к Атлетике.
+db/vuehhQN8gPSpqcEK	Instant Minefield	-1	Огненный и колющий урон каждой мины растут на 1к6 каждый.
+db/ET2BYfeNaHqfZIWs	Instant Pottery	2	Предметы с нагрузкой до 1 существуют 8 часов.
+db/ET2BYfeNaHqfZIWs	Instant Pottery	3	Предметы с нагрузкой до 2 существуют 24 часа.
+db/HokKyQl5g655xx9U	Interposing Earth	4	Снижение урона 8, Твёрдость барьера 8, ПЗ 20.
+db/L37RTc7K79OUpZ7X	Interstellar Void	-1	Урон · холодом +1к6.
+db/5pwK2FZX6QwgtfqX	Inveigle	6	Базовая стоимость 100 зм. Если подмешать в масла часть тела цели, она может находиться в пределах мили всё время ритуала. Кровь, волосы или чешуя дают эффект на неделю, кисть или сравнимая часть тела — на месяц.
+invisibility	Invisibility	4	Длится 1 минуту и сохраняется после враждебного действия.
+db/Nun72GTmb31YqSKh	Invisibility Cloak	6	Длительность 10 мин.
+db/Nun72GTmb31YqSKh	Invisibility Cloak	8	Длительность 1 ч.
+db/a8xXWCQhIR7o6IvP	Invisibility Curtain	7	Враждебное действие невидимого существа не прерывает заклинание.
+spell2004	Invisible Item	3	До следующих ежедневных приготовлений.
+spell2004	Invisible Item	7	Без ограничения длительности.
+db/hghGRzOSzEl4UXdS	Invoke Spirits	-2	Ментальный урон и урон пустотой растут на 1к4 каждый.
+db/82gDiXTKsCmdIF6Q	Invoke the Harrow	6	Длительность 1 минута. Для прекращения эффекта нужны два успешных спасброска. Блага и беды удвоены. Масть корон влияет в сумме на три проверки.
+db/IhwREVWG0OzzrbWA	Iron Gut	3	Длительность 8 ч.
+db/NIXXJoGuzvctynBt	Iron Rain	-1	Колющий урон +2к4, продолжительное кровотечение +1.
+spell1579	Item Facade	2	Длительность 24 ч.
+spell1579	Item Facade	3	Без ограничения длительности.
+db/8bdt1TvNKzsCu9Ct	Join Pasts	-1	Касанием добавьте ещё одну цель. Несколько участников могут Помочь тому, кто пытается Вспомнить информацию.
+spell1580	Jump	3	Коснитесь одного существа. В течение минуты оно может использовать усиленный прыжок при каждом действии Прыжок.
+db/KFpBT6FPfSFhxQ27	Juvenile Companion	2	Длительность 1 ч.
+db/SXmEI4kVWVSagK4H	Keen Smell	3	Обоняние действует на 60 футов.
+db/jrlCEw9rqBi4qU6g	Ki Cutting Sight	-1	Урон · рубящий +1к10.
+db/Rr2JGW2A4MwGpaZU	Kiss the Ring	8	Целей до 5.
+db/Rr2JGW2A4MwGpaZU	Kiss the Ring	10	Целей до 10.
+db/L6kr9AUZ8iwuxIip	Know Location	3	Дальность 10 миль.
+db/L6kr9AUZ8iwuxIip	Know Location	5	Дальность 100 миль.
+db/L6kr9AUZ8iwuxIip	Know Location	7	Дальность в пределах планеты. Можно оставить якорь в месте, которое вы видели через магическое наблюдение.
+spell1582	Know the Way	3	Место, где вы были за последнюю неделю.
+spell1582	Know the Way	7	Любое ранее посещённое место.
+db/WRRbNyGam4ytTRgr	Labyrinthine Prison	4	Цель до 10-го уровня. Цена 40 зм × уровень цели (минимум 1). Интервал 1 месяц, с тратой очков мифа — 5 лет.
+db/WRRbNyGam4ytTRgr	Labyrinthine Prison	5	Цель до 12-го уровня. Цена 75 зм × уровень цели (минимум 1). Интервал 2 месяца, с тратой очков мифа — 10 лет.
+db/WRRbNyGam4ytTRgr	Labyrinthine Prison	6	Цель до 14-го уровня. Цена 125 зм × уровень цели (минимум 1). Интервал 6 месяцев, с тратой очков мифа — 30 лет.
+db/WRRbNyGam4ytTRgr	Labyrinthine Prison	7	Цель до 16-го уровня. Цена 200 зм × уровень цели (минимум 1). Интервал 1 год, с тратой очков мифа — 50 лет.
+db/WRRbNyGam4ytTRgr	Labyrinthine Prison	8	Цель до 18-го уровня. Цена 300 зм × уровень цели (минимум 1). Интервал 2 года, с тратой очков мифа — 100 лет.
+db/WRRbNyGam4ytTRgr	Labyrinthine Prison	9	Цель до 20-го уровня. Цена 600 зм × уровень цели (минимум 1). Интервал 5 лет, с тратой очков мифа — 200 лет.
+db/T90ij2uu6ZaBaSXV	Lament	-1	Урон +1к8.
+db/sbTxe4CGP4tn6y51	Lashing Rope	-2	Урон Ударов верёвки +2к6.
+db/8rAcQOvm0nFrqAUt	Lashunta's Life Bubble	6	Пузырь держится до следующих приготовлений.
+db/8rAcQOvm0nFrqAUt	Lashunta's Life Bubble	8	До следующих приготовлений. Пузырь защищает от экстремального холода и жары, бонус состояния +2.
+db/INEAWirvb8c1eAFD	Last Night's Vigil	4	При проведении выберите либо проклятия, либо болезни.
+db/INEAWirvb8c1eAFD	Last Night's Vigil	6	Ритуал действует на проклятия и болезни одновременно.
+db/zNN9212H2FGfM7VS	Lay on Hands	-1	Лечение +6 ПЗ или урон нежити +1к6.
+spell2005	Leaden Steps	-1	Слабость +1.
+db/USKnG2ZSzVs4xn85	Let Not the Fallen Rest	-1	Лечение +1к10.
+db/fAlzXtQAASaJx0mY	Life Boost	-1	Быстрое исцеление +2.
+db/2gQYrCPwBmwau26O	Life Link	3	Две цели, кроме вас. Начальное лечение 3к4 ПЗ. Предел предотвращённого урона и ваших потерь — 5 ПЗ.
+db/2gQYrCPwBmwau26O	Life Link	6	Три цели, кроме вас. Начальное лечение 6к4 ПЗ. Предел предотвращённого урона и ваших потерь — 10 ПЗ.
+db/2gQYrCPwBmwau26O	Life Link	9	Четыре цели, кроме вас. Начальное лечение 9к4 ПЗ. Предел предотвращённого урона и ваших потерь — 15 ПЗ.
+db/vvbS69EHZuUTq0dr	Life Pact	-1	Каждый из остальных участников отдаёт ещё 1 ПЗ. Цель, которой грозит падение до 0 ПЗ, получает всю переданную сумму.
+db/FHfrCABOmGVaEpPx	Life-Draining Roots	-1	Урон +2к6.
+db/9kOI14Jep97TzGO7	Life-Giving Form	-1	Лечение за Взаимодействие +1к8 ПЗ. Урон жизненной энергией, сопротивление и слабость растут на 1.
+db/CgekONDD5jIxL8oM	Life's Flowing River	-1	Урон · ментальный +1к6.
+db/2TVc8NabmGpc092W	Life's Fresh Bloom	7	Лечение 1к8 ПЗ, тошнота 2.
+db/2TVc8NabmGpc092W	Life's Fresh Bloom	10	Лечение 1к10 ПЗ, тошнота 3.
+db/lOZhcvtej10TqlQm	Lifelink Surge	-1	Быстрое исцеление +2.
+db/6GjJtLJnwC18Y0aZ	Lift Nature's Caul	-2	Область +5 футов.
+light	Light	4	Яркий свет в радиусе 60 футов, ещё на 60 футов тусклый.
+db/9AAkVUCwF6WVNNY2	Lightning Bolt	-1	Урон +1к12.
+db/MUJe5G1zdR20Iq4y	Lightning Lasso	-1	Начальный урон электричеством +1к12, урон электричеством при Поддержании +2.
+db/JyT346VmGtRLsDnV	Lightning Storm	-2	Урон каждой молнии +1к12.
+spell2008	Live Wire	-2	Рубящий и электрический урон, а также продолжительный урон при критическом попадании растут на 1к4 каждый.
+db/cHwM7Uj74L1titXZ	Lively Flight	-1	Лечение +2к8.
+db/ygZHabZRS1ypucaw	Living Terrain	-1	Урон +1к6.
+db/BsjhLRBhQCkeO3J7	Living Thunderbolt	-2	Сопротивление электричеству +5, урон при движении через клетку существа +1к12.
+db/cBUuG1yJHGeKffpg	Localized Quake	-1	Урон +2к6.
+db/LQzlKbYjZSMFQawP	Locate	5	Можно искать конкретное существо или представителей народа, с которыми вы встречались или которых видели вблизи.
+spell1589	Lock	2	Без ограничения длительности. Дополнительно потратьте драгоценные металлы на 6 зм.
+db/qFO9HgplrShoaAPY	Lock Item	-2	Выберите ещё один удерживаемый предмет у того же либо у другого существа.
+db/XYp8htNTPkw8LLUn	Lost Things Returned	-1	Ментальный урон цели при разрушении иллюзии атакой +1к10.
+db/OuZY7VYeylub5K7l	Lotus Walk	4	Длительность 10 минут. След остаётся до окончания заклинания или его досрочного прекращения на вас.
+db/OuZY7VYeylub5K7l	Lotus Walk	6	Длительность 1 час. След постоянный даже после досрочного прекращения магии. В неподходящей воде растения гибнут через неделю. След можно рассеять магией.
+db/1H3T9UwxW44Y0YaS	Luminous Stardust Healing	-1	Лечение +8.
+db/115Xp9E38CJENhNS	Magic Passage	7	Глубина туннеля до 20 футов. Вход выглядит и действует как сплошная стена. Его можно заметить истинным зрением. Задайте пароль или условие для свободного прохода.
+db/Tx8OqkBFA2QlaldW	Magnetic Acceleration	-1	Дробящий и колющий урон растут на 1к6 каждый.
+db/24U1b9K4Lj94cgaj	Magnetic Repulsion	-3	Штраф состояния к атакам увеличивается на 1.
+db/vhMCd15ZwNJn0zen	Malicious Shadow	-2	Урон Удара +1к10.
+db/qzsQmpiQodHBBWYI	Malignant Sustenance	-1	Быстрое исцеление +2.
+db/IqBfoUaWDennHYoZ	Manifest Will	-1	У арканного проявления слабость +1, у сакрального временные ПЗ +2.
+db/O1ZLfeOJpHbG9G6B	Manifestation of Spirits	6	Целей до 5.
+db/MT8usUfwudDVUm5H	Manifold Lives	-1	Урон · ментальный +1к6.
+db/Tl1QAqre7H0sQEXt	Mantis's Grasp	7	Целей до 5.
+db/WPKJOhEihhcIm2uQ	Marvelous Mount	3	Скакун ходит по воде, но тонет, если не закончит ход на твёрдой земле.
+db/WPKJOhEihhcIm2uQ	Marvelous Mount	4	Скорость 60 футов, скакун ходит по воде.
+db/WPKJOhEihhcIm2uQ	Marvelous Mount	5	Скорость и полёт по 60 футов, скакун ходит по воде. В конце хода без опоры падает.
+db/WPKJOhEihhcIm2uQ	Marvelous Mount	6	Скорость и полёт по 80 футов.
+db/O6VQC1Bs4aSYDa6R	Mask of Terror	8	До 5 существ. Если враждебное действие или реакция затрагивает сразу несколько целей, достаточно одного спасброска против маски.
+db/10VcmSYNBrvBphu1	Massacre	10	Действует на живых существ до 19-го уровня. При успехе урон 10к6, при провале 115.
+spell1597	Mending	2	Немагический предмет массой до 1.
+spell1597	Mending	3	Немагический предмет массой до 2 или магический массой до 1.
+db/ma3sndEAZdz0Cy2H	Mercurial Stride	-1	Урон при провале +1к6, при критическом провале +2к6.
+spell1598	Message	3	Дальность 500 футов.
+db/Z7N5IxJCwrAdIgSg	Message Rune	-2	На 3-м ранге длительность 1 неделя, на 5-м — 1 месяц, на 7-м — 1 год, с 9-го — бессрочно.
+db/GNJ0rAeLwvl2sM8S	Metal Reverberation	-2	Урон +1к12.
+db/RWwiFnjxoJXn7H6D	Mind Swap	9	За 10 000 зм обмен можно сделать бессрочным, без магии для противодействия. Обратить его можно повторением ритуала или столь же мощной магией, как «Желание». Без согласия обеих целей это может нарушать запреты многих божеств.
+db/8MAHUK6jphbME4BR	Mindscape Door	8	До 100 согласных существ. При критическом провале урон 20к6, СЛ спасброска 40.
+db/HBJPsonQnWcC3qdX	Mirage	5	Можно маскировать постройки и создавать иллюзорные здания. На существ маскировка не распространяется.
+db/CmZCq4htcZ6W0TKk	Mirror Malefactors	-1	Начальный урон и урон в следующие ходы растут на 1к8 каждый.
+db/oCdcZ8EqoC1K0Drq	Missed Cue	-1	Урон +2к6.
+db/IY4cZndAnNcyFslv	Mist Sight	4	До 4 согласных существ в пределах 30 футов.
+db/8AMvNVOUEtxBCDvJ	Monstrosity Form	9	КБ 22 + уровень, 25 временных ПЗ, атака +31, ещё одна кость урона, Атлетика +33.
+db/YtesyvfAIwXOqISq	Moon Frenzy	6	10 временных ПЗ, слабость к серебру 10, атаки наносят 3 кости урона.
+db/YtesyvfAIwXOqISq	Moon Frenzy	10	20 временных ПЗ, слабость к серебру 20, атаки наносят 4 кости урона.
+db/SuBtUJiU6DbSJYIw	Moonbeam	-1	Урон луча +1к6.
+db/Shiuhdb2nO6Qgk3k	Moonburst	-1	Урон холодом +1к10, урон жизненностью по нежити +1к10.
+db/In2A7GCyxxaqZdPI	Moonlight Bridge	-1	Длина моста +20 футов, ПЗ +20. Можно увеличить ширину пролёта ещё на 5 футов.
+db/mtlyAyf30JnIvxVn	Moonlight Ray	-1	Урон холодом +2к6, урон духом по нечестивым существам +2к6.
+db/xabHqik5SoyDc5Db	Moth's Supper	-1	Лечение каждые 10 минут +1к4 ПЗ, от первого Лечения ран +2к4 ПЗ.
+db/2BV2yYPfVJ5zirZt	Mountain Resilience	6	Сопротивление до 10.
+db/2BV2yYPfVJ5zirZt	Mountain Resilience	8	Сопротивление до 15.
+db/2BV2yYPfVJ5zirZt	Mountain Resilience	10	Сопротивление до 20.
+db/e9tVGZhYW37CtbHA	Movanic Glimmer	8	До 5 животных.
+db/KT0AR9yfSV3Cq8A4	Murder of Crows	-1	Урон +3к4.
+db/kCgkreCT6g0dipMd	Murderous Vine	-2	Начальный дробящий и колющий урон растут на 1к8 каждый. Если существо заканчивает ход в захвате лозы, дробящий урон +1к6.
+db/4EmLum6EdvXxbxCj	Murmuration	-1	Урон +1к4, при критическом провале +2к4 (1к4 звуком и 1к4 колющего).
+db/lbQCmM0e89Y4ou7F	Muscle Barrier	-1	Временные ПЗ +10.
+db/xCfOskoogDf9LBlD	Mushroom Patch	3	Дальность 90 футов, взрыв радиусом 20 футов.
+db/xCfOskoogDf9LBlD	Mushroom Patch	6	Дальность 120 футов, взрыв радиусом 30 футов.
+db/xCfOskoogDf9LBlD	Mushroom Patch	9	Дальность 150 футов, взрыв радиусом 40 футов. Вместо ослепления ярким светом существо полностью теряет зрение.
+db/mnhuvqTIELcpJOFX	Musical Accompaniment	2	Длительность 10 мин.
+db/BWvGBx51RevizICD	Mutilate	-1	Урон цели +1к8, продолжительное кровотечение +1.
+spell1611	Mystic Armor	4	Бонус предмета к КБ +1, к спасброскам +1.
+spell1611	Mystic Armor	6	Бонус предмета к КБ +2, к спасброскам +1.
+spell1611	Mystic Armor	8	Бонус предмета к КБ +2, к спасброскам +2.
+spell1611	Mystic Armor	10	Бонус предмета к КБ +3, к спасброскам +3.
+db/jOWQ5wPd4xvSkjI5	Mystic Carriage	-1	У кареты КБ, Стойкость и Твёрдость растут на 2, ПЗ на 20, порог поломки на 10.
+db/vSSKyUdrHu86E5Gk	Nature's Bounty	-1	Восстановление ПЗ +6.
+db/F1qxaqsEItmBura2	Nature's Pathway	6	Дерево выхода может находиться на расстоянии до 50 миль.
+db/F1qxaqsEItmBura2	Nature's Pathway	8	Дерево выхода может находиться на расстоянии до 500 миль.
+db/F1qxaqsEItmBura2	Nature's Pathway	9	Выйдите через дерево в любой точке той же планеты.
+db/YtBZq49N4Um1cwm7	Nature's Reprisal	-1	Урон ядом от опасной местности +1.
+db/JUJYVbtNNFdvyrBS	Necromancer's Generosity	-1	Лечение +1к8+4.
+db/cg1l2AxBenLU6JFE	Necrotic Bomb	-1	Урон +1к12.
+db/29p7NMY2OTpaINzt	Necrotic Radiation	-2	Урон пустотой от излучения +1к6.
+db/6lO6uMQxbqmYho0e	Necrotize	-1	Урон +2к6.
+db/iYRDFxeVpJ5KIjmr	Needle Darts	-1	Ещё одна игла. Обычный урон +1к4, при критическом попадании продолжительное кровотечение +1.
+db/aEitTTb9PnOyidRf	Needle of Vengeance	-1	Урон +2.
+db/0fKHBh5goe2eiFYL	Negate Aroma	5	Дальность 30 футов, до 10 существ.
+db/BA143r8fCqmSjdRf	Nettleskin	-1	Урон +1к4.
+db/wzLkNU3AAqOSKFPR	Noise Blast	-1	Урон +1к10.
+db/3A3ueS9Q0s3U8KXE	Noxious Metals	-1	Начальный урон ядом +2к6.
+spell2011	Noxious Vapors	-1	Урон +1к6.
+db/QjdvYC1QkpMaemoX	Nudge the Odds	5	Бонус состояния +2 до следующих ежедневных приготовлений. Если каждый день тратить ячейку на продление, эффект можно применить при проверке Заработка во время отдыха между приключениями.
+db/pHrVvoTKygXeczVG	Nymph's Token	4	Пока союзник носит знак, вы можете применять к нему заклинания с дальностью касания на расстоянии до 30 футов.
+db/YWrfKetOqDwVFut7	Oaken Resilience	-2	Сопротивления +2, слабость +3.
+db/cokeXkDHUAo4zHsw	Oathkeeper's Insignia	3	Длительность 1 день.
+db/cokeXkDHUAo4zHsw	Oathkeeper's Insignia	5	Длительность 1 неделя.
+db/cokeXkDHUAo4zHsw	Oathkeeper's Insignia	7	Длительность 1 месяц.
+db/cokeXkDHUAo4zHsw	Oathkeeper's Insignia	9	Длительность 1 год.
+db/RztmhJrLLQWoGVdB	Object Memory	6	Ранг владения навыком — эксперт вместо обученного.
+spell2012	Object Reading	2	События за месяц.
+spell2012	Object Reading	4	За год.
+spell2012	Object Reading	6	За десять лет.
+spell2012	Object Reading	8	За сто лет.
+spell2012	Object Reading	9	Вся история предмета.
+db/0gdZrT9lwO17EIxc	Ooze Form	4	Большая форма, досягаемость 10 футов. Без места для роста заклинание теряется. 30 временных ПЗ, сопротивление кислоте, колющему и рубящему урону 7, атака +16, урон +9, Атлетика +16. Чувство движения 40 футов.
+db/0gdZrT9lwO17EIxc	Ooze Form	5	Огромная форма, досягаемость 15 футов. Без места для роста заклинание теряется. 40 временных ПЗ, сопротивление кислоте, колющему и рубящему урону 10, атака +18, урон +6 с удвоением костей, Атлетика +20. Чувство движения 60 футов.
+db/0gdZrT9lwO17EIxc	Ooze Form	8	Исполинская форма 20 × 20 футов, досягаемость 20 футов. Без места для роста заклинание теряется. 60 временных ПЗ, сопротивление кислоте, колющему и рубящему урону 12, атака +28, урон +13 с удвоением костей, Атлетика +29. Чувство движения 60 футов.
+db/CPNlhDQP3aDmLzB3	Ordained Purpose	-1	Урон +2к6.
+db/bH9cH9aDByY91l1d	Organsight	-1	Урон · точный +1к6.
+db/Cbwhd4m7qrRoRjot	Osseous Cage	-2	Длина стороны клетки +5 футов, ПЗ +20.
+db/PcmFpaHPCReNp1BD	Over the Coals	9	До 2 существ.
+db/eCniO6INHNfc9Svr	Overflowing Sorrow	-2	При сотворении можно увеличить область на 5 футов.
+db/08Or2bBJuQTV2MAN	Overload Connection	-1	Урон +1к8.
+db/eW7DqGEvU50CDHqc	Pack Attack	5	Действует на вас и до 4 согласных существ, которых вы касаетесь.
+db/YNAthsgsJjQIXbc8	Pact Broker	-1	Урон +1к4.
+db/HreHc5elibW9hVK8	Pain of Ages	-1	Урон +2к8.
+db/qTzvVnAMWL05VitC	Painful Vibrations	-1	Урон +2к6.
+db/oLylenH2jlP5UbRT	Painted Scout	6	До 5 разведчиков с дальностью передвижения по стене 500 футов. При каждом Поддержании переместите одного на расстояние до своей Скорости. Видите, слышите и ощущаете запахи через всех сразу. Погибших нельзя заменить. С гибелью последнего заклинание заканчивается.
+db/DCQHaLrYXMI37dvW	Paralyze	7	Целей до 10.
+db/Mkbq9xlAUxHUHyR2	Paranoia	6	Целей до 5.
+db/7CUgqHunmHfW2lC5	Parch	4	Целей до 4.
+db/x1YwD1E9LW8upBj6	Patron's Protector	9	У фамильяра КБ 36 и 30 временных ПЗ. Урон +2к10.
+db/mS3p6BR3LcG1WmHs	Pave Ground	4	Линия по земле длиной 120 футов.
+db/mS3p6BR3LcG1WmHs	Pave Ground	6	Линия по земле длиной 500 футов.
+db/xRgU9rrhmGAgG4Rc	Peaceful Rest	5	Без ограничения длительности. Нужны дополнительное действие и бальзамирующая жидкость за 6 зм.
+db/7ymYZ89WNBqGxWuh	Peer Into the Past	7	Воссоздайте сцену за последние 100 лет.
+db/7ymYZ89WNBqGxWuh	Peer Into the Past	9	Воссоздайте сцену за последние 1 000 лет.
+db/7ymYZ89WNBqGxWuh	Peer Into the Past	10	Выберите любое время. Для взгляда в наиболее вероятное будущее нужны памятные предметы из прошлого стоимостью 250 зм × ранг × уровень основного заклинателя.
+db/QZ7OHptO1xnwaruq	Penumbral Disguise	4	Бонус состояния +2. В тусклом свете и темноте обычное ночное зрение позволяет различить детали только с помощью Поиска. Сильное ночное зрение по-прежнему видит их.
+db/QZ7OHptO1xnwaruq	Penumbral Disguise	6	Как на 4-м ранге, бонус состояния +3. Без ночного зрения видна лишь тень. При успехе Поиска видны общие черты, при критическом успехе — детали.
+db/QZ7OHptO1xnwaruq	Penumbral Disguise	8	Как на 6-м ранге, бонус состояния +4. Даже с сильным ночным зрением для различения деталей нужен Поиск.
+db/iG1USiSRXMjCDGAr	Percussive Impact	-2	Дробящий урон +4к8, урон звуком от брызг +1к4, глухота длится ещё 2 раунда.
+db/PtX16vbWzDehj8qc	Pernicious Poltergeist	-2	Урон смертоносной атаки +1к10, телекинетической бури +1к8.
+db/g4MAIQodRDVfNp1B	Personal Blizzard	-1	Обычный и продолжительный урон холодом растут на 1 каждый, при критическом провале — на 2.
+db/kJKSLfCgqxmN2FY8	Personal Rain Cloud	-1	Сопротивление огню +2.
+db/N91EI7H1p7YXKX0o	Personal Runewell	-1	Урон разрядов рунного колодца +1к6.
+spell1626	Pest Form	4	Доступна летающая форма со скоростью полёта 20 футов.
+db/D31YX7zvRBvenTAz	Petal Storm	-2	Урон +1к10.
+db/0XP2XOxT9VSiXFDr	Phantasmal Calamity	-1	Урон +2к6.
+db/uuoPmbjEtqzWZs0v	Phantasmal Custodians	6	Уничтоженные призрачные слуги восстанавливаются следующим утром. Цена 30 зм.
+db/tlcrVRqW1MSKJ5IC	Phantasmal Killer	-1	Урон при провале +2к6, при критическом провале +3к6.
+db/IKb9EOfsrhScO3GO	Phantasmal Protagonist	-1	КБ, спасброски, навыки и Внимание персонажа растут на 3, ПЗ на 30. У героя урон +1к6, у союзника выдаваемые временные ПЗ +1к4.
+db/WfINystwLv9ohYpS	Phantom Crowd	-1	Ещё один квадрат со стороной 10 футов в пределах дальности. Соседство с остальной толпой необязательно. При наложении эффект не складывается.
+db/7idCEYHnPpVNL9vX	Phantom Orchestra	-1	Урон +1к6.
+spell1632	Phantom Pain	-1	Урон +2к4, продолжительный урон +1к4.
+db/Pwq6T7xpfAJXV5aj	Phantom Prison	8	Целей до 5.
+db/5gophZ4AOKW4VW27	Phase Bolt	-1	Урон снаряда +1к4.
+db/rMOI8JFJ0nT2mrCF	Phase Familiar	-1	Сопротивление +2.
+db/lJdAvY1sJyEmNDc6	Phoenix Ward	-1	Лечение +1к8.
+db/3cq9RTbyIFJaVLNa	Piercing Jet	-1	Колющий урон +2к6, заклинание игнорирует ещё 2 единицы Твёрдости.
+db/qr0HOiiuqj5LKlDt	Pillars of Sand	-1	Общая высота колонн +10 футов. Распределяйте её отрезками по 10 футов. Можно создать ещё одну колонну.
+db/zCcfPS4y5SrZzU2x	Plant Form	6	Огромная форма, досягаемость +5 футов. КБ 22 + уровень, 24 временных ПЗ, атака +21, урон +16, Атлетика +22.
+db/ku2MHKUoFlKQ0Bv7	Plasma Whirl	-2	Каждый вид урона растёт на 1к6 за одно действие или на 2к6 за два или три действия.
+db/TjWHgXqPv5jywMti	Pocket Library	3	Бонус состояния +2. К библиотеке можно обратиться дважды.
+db/TjWHgXqPv5jywMti	Pocket Library	6	Бонус состояния +3. К библиотеке можно обратиться трижды.
+db/TjWHgXqPv5jywMti	Pocket Library	9	Бонус состояния +4. К библиотеке можно обратиться четыре раза.
+db/BKIet436snMNcnez	Polar Ray	-1	Урон +2к8.
+db/2uEuYmlyx1R7zQeH	Pollen Pods	-1	Урон +2к8.
+db/uhEjKSFdEhXzszh6	Poltergeist's Fury	-1	Урон +1к4.
+db/9iJaD4S7ptUeq5vO	Positive Attunement	-3	Урон и лечение растут на 1к8 каждый.
+db/wU6hNzK8Yfqdmc8m	Possession	9	Длительность 10 минут. Можно физически войти в тело цели, защитив своё тело на время действия.
+db/Yk3t4ekEiFIoEz9c	Power Word Blind	-1	Пороги уровней для каждого исхода +2.
+db/m3lcOFm400lQCUps	Power Word Kill	10	Пороги уровней для каждого исхода +2.
+db/7PJSqUeKxTqOVrPk	Power Word Stun	-1	Пороги уровней для каждого исхода +2.
+db/v4QHuVOhFD1JMAqu	Powerful Inhalation	-1	Урон +2к6.
+db/v14zLiiSc4sl9RrK	Precious Gleam	-1	Урон +1к6.
+db/APTMURAW1N0Wpk4w	Precious Metals	-1	При повышении Твёрдости предмета итоговая Твёрдость ещё на 2 выше.
+db/TPN3Z6VGau6Od9rG	Primal Chorus	-2	Бонус состояния +1.
+db/4nEY2BcV85wavKLO	Prismatic Armor	9	Каждое сопротивление равно 10.
+db/0873MWM0qKDDv81O	Project Image	-2	Поддержание до 10 минут.
+db/0qDJm5z3QVtkb3aD	Propelling Air Stream	-1	Урон +2к6.
+db/n2CM3NeRuq5RSY19	Prophet's Luck	6	Бонус или штраф к спасброску +2 или −2.
+db/n2CM3NeRuq5RSY19	Prophet's Luck	9	Бонус или штраф к спасброску +3 или −3.
+db/AfOpnnwdZwHi2Tnc	Protect Companion	-2	Реакция предотвращает ещё 10 урона ценой ещё 5 ваших ПЗ. Можно выбрать обе величины с более низкого ранга, сохранив фактический ранг заклинания.
+spell1641	Protection	3	Можно распространить защиту на союзников в эманации 10 футов вокруг цели.
+spell2015	Protector Tree	-1	Дерево получает ещё 10 ПЗ.
+db/rQYob0QMJ0I1U2sU	Protector's Sacrifice	-1	Перенаправляемый урон +3.
+db/DH9Y3RQGWO0GzXGU	Protector's Sphere	-1	Сопротивление +1.
+db/pt3gEnzA159uHcJC	Prying Survey	10	Эманация 500 футов.
+db/Y1glh4WNHAlpTwH3	Psychic Outburst	-1	Урон +1к10.
+spell2016	Puff of Poison	-2	Начальный и продолжительный урон ядом растут на 1к4 каждый.
+db/ivKnEtI1z4UqEKIA	Pulse of Civilization	5	Дальность 100 миль.
+db/ivKnEtI1z4UqEKIA	Pulse of Civilization	7	Дальность 500 миль, бонус +3.
+db/E80SrXuBdZViPGiH	Pulverizing Cascade	-1	Урон +2к6.
+db/EiE1A8TCeJGVzzV2	Pulverizing Wake	-1	Урон в конусе +1к8.
+spell1642	Pummeling Rubble	-1	Урон +2к4.
+db/CBPcGH1FFDG9vf4Z	Purging Toxins	5	Проверьте противодействие любому числу ядов или болезней цели.
+db/9Ga1AOQdHKYXUY4O	Purifying Icicle	-1	Колющий урон и урон холодом растут на 1к6 каждый, урон жизненностью на 1к4.
+db/3ySPK8qwNcuESwa0	Purifying Veil	-1	Урон +1к6.
+db/CxpFy4HJHf4ACbxF	Putrefy Food and Drink	2	Можно выбрать алхимический эликсир. При успешном противодействии он портится и становится обычным предметом.
+db/CxpFy4HJHf4ACbxF	Putrefy Food and Drink	3	Можно выбрать зелье или алхимический эликсир. При успешном противодействии предмет портится и становится обычным.
+db/xnh2NBOGs4hcH9B3	Pyrefowl Rebuke	-2	Урон +1к6, предельная дальность полёта +5 футов.
+db/IeVP2xkNJf5kVAig	Pyroclastic Truth	-1	Начальный урон огнём +2к12, продолжительный +1к12.
+db/oo7YcRC2gcez81PV	Qi Blast	-1	За одно действие урон +1к6, за два или три +2к6.
+db/HGRutSvLpkgCAgvx	Quantic Dampening	8	Эманация 30 футов.
+db/02J0rDTk37KN2sjt	Quench	-1	Урон по огненным существам +2к8.
+db/F23T5tHPo3WsFiHW	Quick Sort	3	Сортировка до 500 предметов за минуту или до 75 за раунд.
+db/5LGDygjRxURUOKGR	Radiant Beam	-1	Урон +1к10.
+db/v3vFzGazNSFEDdRB	Radiant Field	4	Для наблюдателя снаружи существа за полем получают маскировку. Световая слепота может ослеплять и вне поля, пока оно видно.
+db/yfCykJ6cs0uUL79b	Radiant Heart of Devotion	-2	Дополнительный урон духом +1к6.
+db/hYK4ByCVN1ALc5gR	Rainbow's End	-2	Урон +2к4. При провале спасброска ослепление ярким светом длится на раунд дольше. Дальность телепортации союзника по радуге +10 футов.
+db/IkGYwHRLhkuoGReG	Raise Dead	7	Цель до 15-го уровня. Цена 400 зм × уровень цели (минимум 1).
+db/IkGYwHRLhkuoGReG	Raise Dead	8	Цель до 17-го уровня. Цена 800 зм × уровень цели (минимум 1).
+db/IkGYwHRLhkuoGReG	Raise Dead	9	Цель до 19-го уровня. Цена 1 600 зм × уровень цели (минимум 1).
+db/IkGYwHRLhkuoGReG	Raise Dead	10	Цель до 21-го уровня. Цена 3 200 зм × уровень цели (минимум 1).
+db/fr1AGcQo7WuvLvUi	Raise Runelord	7	Создайте восставшего рунного владыку 14-го уровня за 3 000 зм.
+db/fr1AGcQo7WuvLvUi	Raise Runelord	8	Создайте восставшего рунного владыку 16-го уровня за 5 000 зм.
+db/fr1AGcQo7WuvLvUi	Raise Runelord	9	Создайте восставшего рунного владыку 18-го уровня за 10 000 зм.
+db/fr1AGcQo7WuvLvUi	Raise Runelord	10	Создайте восставшего рунного владыку 20-го уровня за 20 000 зм.
+db/98gJvb8Xtn8OLIY7	Rally Point	7	Кроме себя выберите до 4 существ в пределах 30 футов. Каждое может один раз телепортироваться к точке сбора за одно действие с признаком концентрации. Ваша телепортация больше не завершает заклинание, но повторить её нельзя.
+db/KktHf7zIAWOr499h	Ranger's Bramble	-1	Кровотечение при критическом провале +1к4.
+db/ksJFGSGlNpUhwcsp	Ransack the Night	-1	Предел уровня затрагиваемых существ +2.
+db/VDWIZuLOJqwBthHc	Ravening Maw	-1	За поедание союзника восстановите ещё 1к8 ПЗ, иначе ещё 1к4 ПЗ. Ментальный урон +1к4.
+db/nPxYYID5JARKouSV	Ray of Corruption	-1	Урон ядом и духом растёт на 1к12 каждый.
+db/gYjPm7YwGtEa1oxh	Ray of Frost	-1	Урон +1к4.
+spell1646	Read Aura	3	До 10 предметов.
+spell1646	Read Aura	6	Любое число предметов.
+db/5p8naLYjFcG13OkU	Rebounding Barrier	-1	Сопротивление +2, урон нападающему +1.
+db/4nHYSMHito1GUXlm	Rebuke Death	-1	Лечение +1к6.
+db/lsR3RLEdBG4rcSzd	Reclined Apport	3	Оставленный без присмотра предмет с нагрузкой до 1.
+db/lsR3RLEdBG4rcSzd	Reclined Apport	5	Дальность 120 футов. Оставленный без присмотра предмет с нагрузкой до 1.
+db/lsR3RLEdBG4rcSzd	Reclined Apport	7	Дальность 120 футов. Оставленный без присмотра предмет с нагрузкой до 2.
+db/ecXhGEAX3PYd6FqK	Recurring Nightmare	8	Дополнительный урон 3к6.
+db/ifXNOhtmU4fKL68v	Redact	3	Вместо вычёркивания замените имя вместе с эпитетами и отсылками. Проверка Внимания или Общества против вашей СЛ заклинаний выявляет правку, но не исходный текст.
+db/ifXNOhtmU4fKL68v	Redact	4	По желанию без ограничения длительности.
+db/bZMwSGc9t5K7uxZV	Redistribute Potential	-1	Урон +1к4.
+db/7Ahssy0KDLzcQ2Ex	Reed Whistle	3	Длительность 4 часа.
+db/Mv5L4201uk8hnAtD	Reflective Scales	-2	Сопротивление +5, предел урона от взрыва чешуи +5к6.
+db/FQZaQXiKtHdVjSc5	Regale the Lost Ones	-1	Предел уровня затрагиваемых призрачных явлений и нежити +2.
+db/2Vkd1IxylPceUAAF	Regenerate	9	Регенерация 20.
+db/gIVaSCrLhhBzGHQY	Reincarnate	4	Цель до 10-го уровня. Цена 40 зм × уровень цели (минимум 1).
+db/gIVaSCrLhhBzGHQY	Reincarnate	5	Цель до 12-го уровня. Цена 75 зм × уровень цели (минимум 1).
+db/gIVaSCrLhhBzGHQY	Reincarnate	6	Цель до 14-го уровня, смерть не более месяца назад. Цена 125 зм × уровень цели (минимум 1).
+db/gIVaSCrLhhBzGHQY	Reincarnate	7	Цель до 16-го уровня, смерть не более месяца назад. Цена 200 зм × уровень цели (минимум 1).
+db/gIVaSCrLhhBzGHQY	Reincarnate	8	Цель до 18-го уровня, смерть не более года назад. Цена 300 зм × уровень цели (минимум 1).
+db/gIVaSCrLhhBzGHQY	Reincarnate	9	Цель до 20-го уровня, смерть не более 10 лет назад. Цена 600 зм × уровень цели (минимум 1).
+db/lZx8jZfKrMEtyGY0	Rejuvenating Flames	-1	Союзникам ещё 1к4 ПЗ, врагам ещё 1к4 урона огнём.
+db/pib9AhtUlVclvm02	Release the Ego to Restore the Soul	4	При успехе можно также противодействовать проклятиям.
+db/nrW6lGV4xDMqLS3P	Remember the Lost	-1	Урон +2к6 или +2к10 по врагу, если назвать его конкретную жертву.
+db/Y89dDWlECxG2vIeH	Rend Magic	-2	Начальный урон силой +2к10. Когда цель творит заклинание, урон силой +1к10.
+db/TLqMFgCewxuricJw	Repelling Pulse	-2	Урон силой +2к10. При провале и критическом провале цель перемещается ещё на 5 футов.
+db/srEKUvym9kDVbEhD	Replicate	-1	Предел уровня цели +2.
+db/Fr58LDSrbndgld9n	Resist Energy	4	Сопротивление 10, до 2 существ.
+db/Fr58LDSrbndgld9n	Resist Energy	7	Сопротивление 15, до 5 существ.
+db/RGmPRCBFcWVUoiZz	Resolute Obliteration	-1	Урон предметам +5, при критическом успехе +10.
+db/SnaLVgxZ9ryUFmUr	Restoration	4	Можно уменьшить Истощение. При ослаблении токсина понизьте его стадию на две. Ещё один вариант — уменьшить непостоянную Обречённость на 1.
+db/SnaLVgxZ9ryUFmUr	Restoration	6	Как на 4-м ранге. За дополнительное действие и алмазную пыль на 100 зм можно уменьшить даже постоянную Обречённость.
+db/kqhPt9344UkcGVYO	Resurrect	6	Цель до 12-го уровня. Базовая цена 125 зм.
+db/kqhPt9344UkcGVYO	Resurrect	7	Достаточно части тела. Смерть в пределах 10 лет, цель до 14-го уровня, 4 помощника, база 200 зм. Уровень каждого помощника не ниже половины уровня цели.
+db/kqhPt9344UkcGVYO	Resurrect	8	Как на 7-м ранге. Цель до 16-го уровня, база 300 зм.
+db/kqhPt9344UkcGVYO	Resurrect	9	Достаточно знать имя и когда-либо касаться тела. До 100 лет после смерти, без негативных состояний при успехе. Цель до 18-го уровня, 8 помощников не ниже половины уровня цели, база 600 зм.
+db/kqhPt9344UkcGVYO	Resurrect	10	Как на 9-м ранге, без ограничения по давности смерти. Цель до 20-го уровня, 16 помощников, база 1 000 зм.
+db/lqxh1qgJG5ujSHXI	Retrieving Hook	5	Дальность 30 фт.
+db/rsZ5c0AUyywe5yoK	Retrocognition	8	За минуту сосредоточения охватите год вместо дня. Кроме крупных событий, детали различить трудно.
+db/rsZ5c0AUyywe5yoK	Retrocognition	9	За минуту сосредоточения охватите век вместо дня. Кроме крупнейших событий, детали различить почти невозможно.
+db/ru3YdXajUREbKQDV	Return Beacon	7	Возвращение с расстояния до 100 миль в течение 8 часов.
+db/ru3YdXajUREbKQDV	Return Beacon	8	Возвращение с расстояния до 1 000 миль в течение суток. Можно взять 1 согласного союзника касанием.
+db/ru3YdXajUREbKQDV	Return Beacon	9	Возвращение с того же плана в течение недели. Можно взять до 4 согласных союзников касанием.
+db/ru3YdXajUREbKQDV	Return Beacon	10	Без ограничения срока и расстояния, даже с других планов. Можно взять до 8 согласных союзников касанием.
+db/9gMQPCaFM27PEIh4	Return the Favor	-1	Временные ПЗ +4.
+db/v8VnSMzaSYwkq6c7	Return To Essence	8	Восстановите потраченную ячейку вплоть до 4-го ранга.
+db/v8VnSMzaSYwkq6c7	Return To Essence	9	Восстановите потраченную ячейку вплоть до 5-го ранга.
+db/v8VnSMzaSYwkq6c7	Return To Essence	10	Восстановите потраченную ячейку вплоть до 6-го ранга.
+db/Eed8QBWBtpufl1iP	Revel in Retribution	-1	Временные ПЗ за успешный Ответный удар +1.
+db/5tpk4Q2QI3FVhm99	Rewinding Step	7	Вернуться можно с расстояния до 1 000 футов от точки привязки.
+db/5tpk4Q2QI3FVhm99	Rewinding Step	9	Вернуться можно с расстояния до 1 мили от точки привязки.
+db/FhOaQDTSnsY7tiam	Rewrite Memory	6	У согласной цели можно навсегда подавить все воспоминания на тему, описанную не более чем 50 словами. Пробелы заполняет смутный туман.
+db/Ey4pKybxyPAxq0ew	Rigid Form	6	Длительность 10 мин.
+db/Popa5umI3H33levx	Rime Slick	5	Урон холодом 8к4, взрыв радиусом 30 футов.
+db/Popa5umI3H33levx	Rime Slick	8	Урон холодом 14к4, взрыв радиусом 60 футов.
+db/1bw6XJMOERcbC5Iq	Rip the Spirit	-1	Урон +1к6, в варианте за два действия +2к6.
+db/zTN6zuruDUKOea6h	Rising Surf	-2	Дальность перемещения и предельная высота над землёй растут на 5 футов каждая.
+db/w00PBRjENqJa7Vxu	Rite of Repatriation	-1	Предел уровня цели +2, проведение на час дольше, базовая стоимость +10 зм.
+db/tI7wp8qybqI9eFCl	Roar of Freedom	-1	Урон +1к8, временные ПЗ +5.
+db/czO0wbT1i320gcu9	Roaring Applause	6	Целей до 10.
+db/gBJtUhewnihlqxm7	Rose's Thorns	9	Начальный урон 12к8, продолжительное кровотечение 2к8, урон от опасной местности 8.
+db/0JWyMwVnLxX9CDYQ	Rouse Skeletons	-2	Урон +1к6.
+db/zhDIiQlJmrd4UDNC	Rousing Splash	-1	Временные ПЗ +1к4.
+db/FFBYPZEmAQoll09t	Rubble Step	4	Длительность 10 минут. Оставленный след считается трудной местностью 1 минуту вместо двух раундов.
+spell1657	Runic Body	6	Безоружные атаки +2, три кости урона.
+spell1657	Runic Body	9	Безоружные атаки +3, четыре кости урона.
+db/oOaEfsdVpgTXRhrY	Runic Impression	8	Можно выбрать руну остроты и сильные версии рун коррозии, пламени, мороза, электричества и грома.
+runic	Runic Weapon	6	Оружие +2, три кости урона.
+runic	Runic Weapon	9	Оружие +3, четыре кости урона.
+db/yy2K51kK3a60rRIe	Rust Cloud	-2	Рубящий урон облака +1к10, продолжительный урон +1к4.
+db/0fYE64odlKqISzft	Rusting Grasp	-1	Начальный урон существам и опасностям +2к6. Предел нагрузки предмета +1.
+db/rVRyA7UQog633nTe	Sacred Beasts	-1	Урон +2к6.
+db/MMCQsh12TPaDdPbV	Sacred Form	8	КБ 21 + уровень, 15 временных ПЗ, сопротивление физическому урону 4, атака +28, урон +15 (дальний +12), Атлетика +29. При Среднем или меньшем размере примите Большую форму с досягаемостью 10 футов или 15 футов для излюбленного оружия с досягаемостью.
+db/GabRQPc9qD86jDGI	Sacred Nimbus	-1	Урон +1к6.
+db/IFuEzfmmWyNwVbhY	Safe Passage	5	Сопротивление 10, длина области до 120 футов.
+db/IFuEzfmmWyNwVbhY	Safe Passage	8	Сопротивление 15, длина области до 500 футов.
+db/KjC2ya8HD5AENeHI	Sand Form	5	Сопротивление 10.
+db/KjC2ya8HD5AENeHI	Sand Form	7	Сопротивление 15.
+db/5zeSxzDxMSr0wgSF	Sanguine Mist	-1	Начальный урон +2к6, вторичный +1к6.
+db/xn0V2HDrmDWNzPEt	Savor the Sting	-1	Начальный и продолжительный урон растут на 1к4 каждый.
+db/I2IgZu4Rd2dz0J6v	Sawtooth Terrain	-2	Урон +3к6, продолжительное кровотечение +1к6.
+spell2021	Scatter Scree	-1	Урон +1к4.
+db/9W2Qv0wXLg6tQg3y	Scintillating Safeguard	-1	Сопротивление +1.
+db/5QD75UbyB5EiG3yz	Scorching Blast	-1	Базовый урон +1к8, продолжительный урон огнём при критическом попадании +2.
+db/9bOqFkewRz7Z3HZ5	Scouring Pulse	8	Урон жизненностью 9к8, продолжительный 2к8. После прекращения продолжительного урона существа светятся ещё 1к4 раунда.
+db/HGmBY8KjgLV97nUp	Scouring Sand	3	Раз в раунд при Поддержании можно перенести центр взрыва в другую точку в пределах дальности.
+db/HGmBY8KjgLV97nUp	Scouring Sand	6	Как на 3-м ранге. Дальность 120 футов, взрыв радиусом 20 футов.
+db/VNv96dJPi0WXKSFN	Scrounger's Glee	-2	При досрочном прекращении заклинания восстановите ещё 1к4 ПЗ.
+db/k1apwY0ROoMKlvLt	Scrying Ripples	5	Обнаруживайте проточную воду в пределах мили и наблюдайте через неё.
+db/90CYsk0cB2V6dRPQ	Sculpt Appearance	5	Можно изменить видимые черты народа и родословной цели. Признаки, размер и показатели сохраняются.
+db/HHGUBGle4OjoxvNR	Sculpt Sound	5	До 6 существ или 6 предметов. Звук у всех меняется одинаково.
+db/tSosbMsftXcRaQgT	Sea of Thought	-1	Радиус области +5 футов.
+db/gfKhtVsXF3HKSdmY	Seal Fate	-2	Слабость +1, предел уровня для автоматической гибели +4.
+db/QYWhY5q9zKTk10ru	Searing Rain	-1	Дробящий урон и продолжительный урон огнём растут на 1к6 каждый.
+db/jwK43yKsHTkJQvQ9	See the Unseen	5	Длительность 8 часов.
+db/DOBs5ALM1titPYxe	Seize Identity	9	Ментальный урон +4к6, урон пустотой +1к8.
+db/3mINzPzup2m9qzFU	Sepulchral Mask	-2	Ментальный урон +2к4, радиус эманации +5 футов.
+db/YKexU7BkwNq4ESCc	Serrate	-2	Дополнительный урон +1к4.
+db/IqJ9URobmJ9L9UBG	Shadow Blast	-1	Урон +1к8.
+db/4MoAAkdH7RV8BDy9	Shadow Form	9	Сопротивление 15, слабость 10.
+db/EOWh6VVcSjB3WPjX	Shadow Illusion	-2	Радиус области для иллюзорного предмета +10 футов. Урон Удара иллюзорного существа +1к8.
+db/5ttAVJbWg2GVKmrN	Shadow Jump	8	После прыжка можно стать невидимым до конца своего следующего хода или до выхода из темноты и тусклого света, что наступит раньше. Невидимость считается иллюзией.
+db/8cuqRFB3mWBOgy61	Shadow Projectile	-2	Урон +1к8.
+db/VTb0yI6P1bLkzuRr	Shadow Raid	9	Начальный урон +2к8, урон за окончание хода в области +1к8 (итого 4к8).
+db/AZKN2gnZSw2IHsQc	Shadow Strike	-1	Урон +1к10.
+db/4Gl3WSUqYjVVIsOg	Shadow Zombie	4	Можно выбрать зомби до 5-го уровня.
+db/n8eEXXAtguoErW0y	Shadow's Web	-1	Урон · пустотой +2к4.
+db/nXmC2Xx9WmS5NsAo	Share Lore	3	До 5 существ, длительность 1 час.
+db/nXmC2Xx9WmS5NsAo	Share Lore	5	До 5 существ, длительность 8 часов. Можно передать до двух навыков Знаний, которым вы обучены.
+db/I0j56TNRmGcTyoqJ	Shared Invisibility	5	Вы и до 10 согласных существ на 1 час.
+db/1xbFBQDRs0hT5xZ9	Shatter	-1	Урон +1к10, заклинание игнорирует ещё 2 единицы Твёрдости.
+db/BqJAOPimCq5uCcEJ	Shatter Mind	-1	Урон +1к4.
+db/0uRpypf1Hi7ahvTl	Shattering Gem	-1	У самоцвета ещё 5 ПЗ, урон взрыва +1к8.
+db/94EfNC1jq94nyzKY	Shell Game	3	Дальность 30 футов, нагрузка каждого предмета до 1.
+db/94EfNC1jq94nyzKY	Shell Game	5	Как на 3-м ранге. Один предмет может быть у вас или у согласного существа в пределах дальности.
+db/94EfNC1jq94nyzKY	Shell Game	7	Как на 5-м ранге. Дальность 60 футов, оба предмета могут быть у вас или у согласного существа в пределах дальности.
+db/SzKkzq3Rr6vKIxbp	Shepherd of Souls	-2	Можно пожертвовать ещё 5 ПЗ.
+shield	Shield	-2	Твёрдость щита +5.
+db/4k99nOJudmeNnBTF	Shielded Arm	-2	Твёрдость +4, ПЗ +15.
+db/ZL97DcoJ8us6EwAF	Shields of the Spirit	-2	Урон +1к4.
+db/HcIAQZjNXHemoXSU	Shifting Sand	5	Штраф состояния −2, дальность 60 футов.
+db/HcIAQZjNXHemoXSU	Shifting Sand	7	Штраф состояния −3, дальность 60 футов, взрыв радиусом 30 футов.
+db/HcIAQZjNXHemoXSU	Shifting Sand	9	Штраф состояния −4, дальность 60 футов, взрыв радиусом 40 футов.
+db/yuhhRjqBzFgkKYrq	Shining Starlight Attack	-1	Урон +1к10.
+db/M5dp7ILSCKID9fDK	Shock to the System	-1	Лечение +2к8, ранг «Громового удара» +1.
+db/r3NeUnsgt9mS03Sn	Shocking Grasp	-1	Урон +1к12, продолжительный урон электричеством +1.
+db/dgCH2E0gMLMUgyFl	Shockwave	-1	Длина конуса +5 футов. На 2-м ранге это 20 футов.
+db/jLc8tHSNeXm0RvMQ	Show the Path	7	Предел бонуса состояния +3.
+db/jLc8tHSNeXm0RvMQ	Show the Path	10	Предел бонуса состояния +4.
+db/ThE5zPYKF4weiljj	Show the Way	6	При дальних переходах в режиме исследования трудная местность не замедляет группу. В особо трудной местности скорость пути равна ¾ обычной вместо ⅓.
+db/PjhUmyKnq6K5uDby	Shrink	6	Целей до 10.
+db/Q1OWufw6dUiY8yEI	Shroud of Flame	-1	Урон при касании вас +1. Урон огнём при сотворении и Поддержании +1к6.
+db/VVigI4uNdWr1XZgG	Shroud of the Mantis	6	Длительность 10 мин.
+db/VVigI4uNdWr1XZgG	Shroud of the Mantis	8	Длительность 1 ч.
+db/7c3wzL3jj3E8zRsT	Shroud of the Provinces	8	Существа под покровом также невидимы для тех, кто снаружи.
+db/wdb4XIZw1xmki5nr	Siege Weapon's Blessing	9	Длительность 8 ч.
+spell1673	Sigil	3	Знак держится месяц.
+spell1673	Sigil	5	Знак держится год.
+spell1673	Sigil	7	Знак не исчезает.
+db/SxRVCc1Q2MtVuPMo	Sign of Conviction	-2	Урон +1к10.
+db/ZrRhweQ7KQ0wKN3m	Signal Skyrocket	-1	Урон · звуком +1к10.
+db/gIdDLrbswTV3OBJy	Silence	4	В эманации 10 футов вокруг цели пропадают все звуки, включая проходящие сквозь неё. На всех внутри действует тот же эффект, что и на цель. Внезапную тишину можно заметить.
+db/Ia38Pz0FGOLMvcUN	Silver Spear	-1	Колющий урон +2к6, урон духом по бесам +2к6.
+db/7wxPCEuw7XHhnfgf	Skeletal Lancers	8	Дополнительный урон 3к6.
+db/sYd3hqv2ZQqa0PSc	Sky Signs	10	Послание видно со всей планеты.
+db/aFBnqTbrjhw0v08g	Skyglass Prison	-1	У клетки ещё 10 ПЗ, рубящий урон +1к4.
+db/1Yoipc5jNcMehtEW	Slashing Gust	-1	Урон +1к4, при критическом попадании продолжительный урон +1к4.
+spell1675	Sleep	4	Без сознания на раунд при провале или минуту при критическом провале. Цели падают, роняют предметы и не могут очнуться проверкой Внимания. Затем сон становится обычным.
+db/avEutOjF2ox947fp	Sliding Blocks	-2	У кубов ещё 10 ПЗ. При каждом Поддержании выбранные кубы можно сдвинуть ещё на 5 футов.
+db/hWtB81P2KGzGHKAJ	Slime Spit	-1	Урон +2к6.
+db/xFp4EwVcYwSG336t	Slither	-2	Продолжительный урон ядом +1к6, у змей ещё 6 ПЗ.
+slow	Slow	6	Целей до 10.
+db/wLWMswY7aBHEFTRb	Snake Fangs	-3	Дополнительный урон ядом от клыков +1к10, урон от Проглатывания целиком +6к6, порог разрыва +9.
+db/dDt8VFuLuhznT19v	Snare Hopping	-1	Дальность +10 футов.
+db/W6QlRwQLPoBSw6PZ	Snowball	-1	Урон +2к4.
+db/LTUaK3smfm5eDiFK	Song of Marching	6	Поддержание до 2 часов.
+db/LTUaK3smfm5eDiFK	Song of Marching	9	Поддержание до 4 часов.
+db/HYXyMFsH0K80etBI	Song of Silver	10	Эффект песни охватывает весь Равунель.
+db/oRKmyZPwGafCaFT2	Song of the Soul	-1	Лечение +1к8, быстрое исцеление +1.
+db/CzMCiFbgLj1irnP4	Songbird's Call	-2	Урон +1к6.
+spell1678	Soothe	-1	Лечение +1к10+4.
+db/0JigNJDRwevZOyjI	Soothing Ballad	-1	При лечении баллада восстанавливает ещё 1к8 ПЗ.
+db/RGBZrVRIEDb2G48h	Soothing Mist	-1	Лечение или урон нежити +1к8, продолжительный урон жизненностью по нежити +1.
+db/fH08MI4KP0KH2EQ9	Soothing Spring	-1	Лечение +2к8.
+db/YGRpHU5yxw73mls8	Soothing Words	5	Бонус к спасброскам +2, против эффектов эмоций +3.
+db/IRCUS6oX4SaiSMqF	Soul Cutter	-1	За одно действие урон +1к6, за два или три +2к6.
+db/D6T17BdazhNy3KPm	Soul Siphon	-1	Урон +1к4.
+db/wYSLTNvmxbe78l2c	Soulshelter Vessel	-2	Предел нагрузки предмета +1, что может увеличить запас лечения. Перенос ПЗ при каждом применении камня +5, при падении до 0 ПЗ +10. Нельзя превысить остаток запаса.
+db/Et8RSCLx8w7uOLvo	Sound Body	4	Можно также снять Истощение и Замедление.
+db/Et8RSCLx8w7uOLvo	Sound Body	6	Как на 4-м ранге, плюс Окаменение.
+db/Et8RSCLx8w7uOLvo	Sound Body	8	Как на 4-м ранге, плюс Окаменение и Ошеломление.
+db/CVyAG7mXrs868UyB	Space Fold Gate	6	Дальность 500 футов, высота и ширина порталов до 10 футов.
+db/CVyAG7mXrs868UyB	Space Fold Gate	7	Дальность 1 000 футов, высота и ширина порталов до 30 футов.
+db/trxGUCs2MB9DbeZ0	Speak With Magic	4	Можно задавать вопросы, получать ответы и применять Дипломатию к заклинаниям и магическим предметам любой традиции.
+db/trxGUCs2MB9DbeZ0	Speak With Magic	6	Как на 4-м ранге, длительность 8 часов.
+db/qvwIwJ9QBihy8R0t	Speak with Plants	4	Длительность 8 ч.
+db/YIMampGpij4Y30yE	Speak with Stones	6	Длительность 8 ч.
+db/9F4qWQ1ITWFSNDiz	Speak With Water	7	Длительность 8 ч.
+db/wzwmvdBjqRSSvfG7	Spectral Blade	-1	Урон +1к6.
+db/VrhCpCIQB8PFax77	Spellmaster's Ward	-1	Каждая руна предотвращает ещё 1 урон.
+db/3xD8DYrr8YDVYGg7	Spike Stones	-1	Урон +1.
+db/nDgrpbKICpjUz372	Spiked Carapace	-2	Начальный урон +2к8, продолжительное кровотечение +1к8.
+db/PHVHBbdHeQRfjLmE	Spirit Blast	-1	Урон +2к6.
+spell1686	Spirit Link	-1	При каждой передаче ещё 2 ПЗ.
+db/yp4w9SG4RuqRM8KD	Spirit Object	-1	Предел нагрузки цели +1, урон +2к4.
+db/wgAsL86ji5hulh7x	Spirit of the Beast	5	Бонусы состояния +2.
+db/wgAsL86ji5hulh7x	Spirit of the Beast	8	Бонусы состояния +3.
+db/3ehSrqTAm7IPqbIZ	Spirit Sense	6	До следующих ежедневных приготовлений.
+db/Ht35SDf9PDStJfoC	Spirit Song	-1	Урон +2к6.
+db/pQ3NIzZXeIIcU81C	Spirit Veil	-1	Ещё одно согласное существо в пределах 30 футов. Заклинание заканчивается, если любая цель физически Взаимодействует с нежитью или совершает враждебное действие.
+db/WPu3UE3kTXSLqO40	Spiritual Armament	-2	Урон +1к8.
+db/GjmMFEJcDd6MDG2P	Spiritual Attunement	-2	Сопротивление +5.
+db/jQdm301h6e8hIY4U	Spiritual Guardian	-2	Урон стража +1к8, ПЗ +20.
+db/tBC1QmB33KWIuBFX	Spiritual Renewal	-1	Быстрое исцеление +2.
+db/Y1YysjZ40ft0aLFN	Spiritual Torrent	-1	Урон +2к6.
+db/6o75SEEYjdaMDkoG	Spiritual Transport	7	Дальность 1 миля. Видеть место назначения необязательно, если вы там бывали и знаете направление.
+db/Fq9yCbqI2RDt6Orw	Spiritual Weapon	-2	Урон оружия +1к8.
+db/Bc6QqTmFV4q7G7L0	Splinter Volley	-2	Урон каждой цели +4к6, продолжительное кровотечение +1.
+db/lXxP1ziyf4ozkpmv	Split the Tongue	-1	Урон +1к8.
+db/UMngJlyjDWdFyKCi	Spontaneous Cartography	6	Дальность 10 миль. Крупные ориентиры подписаны, звёздочка отмечает ваше положение на момент создания карты.
+spell2031	Spout	-1	Урон +1к4.
+db/nb7qD4UXemhQJrSd	Spray of Salt	-1	Урон кислотой +2к4, продолжительный урон при провале +1к4.
+db/mlNYROcFrUF8nFgk	Spray of Stars	-1	Урон +1к4.
+db/LFcGNGLMkGlsnEKQ	Spy's Mark	4	Длительность 8 часов, восприятие через знак до 500 футов. Для стирания нужны 6 действий Взаимодействия.
+db/LFcGNGLMkGlsnEKQ	Spy's Mark	9	До следующих ежедневных приготовлений. Восприятие через знак до 1 мили. Чтобы стереть знак, нужна целая минута.
+db/HTou8cG05yuSkesj	Status	4	Дальность 30 футов, до 10 существ.
+db/0chL1b4OFIZxpN3v	Steal Shadow	-1	Урон пустотой при сотворении и Поддержании +1к4.
+db/zoY0fQYTF1NzezTg	Steal the Sky	-1	Существо должно снизиться ещё на 20 футов.
+db/Vseo7VIy8mzINUES	Sticky Fire	-2	Начальный и продолжительный урон огнём растут на 1к8 каждый.
+db/bAxjHBi37CVwInfU	Stifling Stillness	-2	Урон +3к6.
+db/RqUpZmKtfnDEKkcf	Still Life Storage	3	Можно выбрать магический предмет с уровнем до удвоенного ранга заклинания.
+db/GeUbPvwdZ4B4l0up	Stoke the Heart	-2	Бонус состояния к урону +1.
+db/ECApRjIIxD0JogOa	Stone Lance	-1	Урон +2к6, продолжительное кровотечение при попытке Вырваться +1.
+db/rwbL3oBniZZeJc2f	Stop Heart	-1	Урон · пустотой +1к10.
+db/r4HLQcYwB62bTayl	Storm of Vengeance	10	Дальность 2 200 футов, облако охватывает взрыв радиусом 1 000 футов.
+db/Ifc2b6bNVdjKV7Si	Stormburst	7	Урон 8к6, при критическом провале Ошеломление 2.
+db/Ifc2b6bNVdjKV7Si	Stormburst	9	Урон 10к6, при критическом провале Ошеломление 3.
+db/gSFg9zKwgcNZLMEs	Stormwind Flight	6	В полёте игнорируйте трудную местность, создаваемую ветром.
+db/GP3wewkQXEPrLxYj	Subconscious Suggestion	9	Целей до 10.
+db/XFtO4BBI22Uox2QP	Sudden Blight	-1	Урон +1к10.
+db/zK0e9d9DSnxC4eAD	Sudden Bolt	-1	Урон +1к12.
+db/9mm8RvPlD0wyb4S5	Sudden Swarm	-1	Урон от укусов роя +1к6, все сопротивления и слабости +1.
+db/qGWORxQ0aSsH2taf	Suffocate	9	Целей до 5.
+db/qwlh6aDgi86U3Q7H	Suggestion	8	Целей до 10.
+db/n8ckecJpatSBEp7M	Summon Anarch	6	Максимальный уровень существа 7.
+db/n8ckecJpatSBEp7M	Summon Anarch	7	Максимальный уровень существа 9.
+db/n8ckecJpatSBEp7M	Summon Anarch	8	Максимальный уровень существа 11.
+db/n8ckecJpatSBEp7M	Summon Anarch	9	Максимальный уровень существа 13.
+db/n8ckecJpatSBEp7M	Summon Anarch	10	Максимальный уровень существа 15.
+db/ba12fO37w7O37gim	Summon Axiom	6	Максимальный уровень существа 7.
+db/ba12fO37w7O37gim	Summon Axiom	7	Максимальный уровень существа 9.
+db/ba12fO37w7O37gim	Summon Axiom	8	Максимальный уровень существа 11.
+db/ba12fO37w7O37gim	Summon Axiom	9	Максимальный уровень существа 13.
+db/ba12fO37w7O37gim	Summon Axiom	10	Максимальный уровень существа 15.
+db/3r897dYO8oYvuyn5	Summon Healing Servitor	-2	При появлении временные ПЗ +8. При уходе лечение и урон нежити растут на 1к8 каждый.
+spell1703	Summon Instrument	5	Ручной инструмент виртуоза.
+spell2034	Summon Lesser Servitor	2	Существо до 1-го уровня.
+spell2034	Summon Lesser Servitor	3	Существо до 2-го уровня.
+spell2034	Summon Lesser Servitor	4	Существо до 3-го уровня.
+db/vb2dFNtbofJ7A9BW	Summoner's Visage	4	Длительность 1 ч.
+db/pMTltbI3S3UIuFaR	Sun Blade	-1	Урон огнём, духом и жизненностью растёт на 1к4 каждого вида, при ярком естественном солнечном свете на 1к6 каждого вида.
+db/a3aQxCpoj1q1NQxC	Sunburst	-1	Урон огнём +1к10, урон жизненностью по нежити +1к10.
+db/BCuHKrDeJ4eq53M6	Sure Footing	4	Добавьте состояния «Обездвижен», «Замедление» и «Связан».
+db/BCuHKrDeJ4eq53M6	Sure Footing	6	Как на 4-м ранге, плюс Окаменение.
+db/BCuHKrDeJ4eq53M6	Sure Footing	8	Как на 4-м ранге, плюс Окаменение и Ошеломление.
+db/k0qJfSZH5xUEggwU	Suspended Retribution	-1	Урон +10.
+db/4Sg6ZngswhphxiBD	Swallow Light	-2	Урон дыхания холодом +1к6, пустотой +1к6.
+db/iQD8OhhkwhvD8Blw	Swamp of Sloth	-2	Урон +1к6, начальный радиус +5 футов.
+db/lbrWMnS2pecKaSVB	Swampcall	3	Дальность 60 футов, взрыв радиусом 20 футов.
+db/Pd2M1XY8EXrSfWgJ	Swarm Form	-2	Каждое сопротивление и каждая слабость растут на 5.
+db/5wjl0ZwEvvUh7sor	Swarmsense	3	Рой получает скорость карабканья 10 футов.
+db/5wjl0ZwEvvUh7sor	Swarmsense	5	Рой получает скорость полёта 10 футов. Через него можно видеть так же, как своими глазами.
+db/5wjl0ZwEvvUh7sor	Swarmsense	7	Бонус состояния ко всем Скоростям роя +10 футов.
+db/AYN0UihkU8Fa8yC6	Swear Oath	5	Бонус состояния +2.
+db/AYN0UihkU8Fa8yC6	Swear Oath	9	Бонус состояния +3.
+db/gC8aBNZsqO95XBCs	Sweep and Soap	2	Любое число комнат в области до 250 футов по каждому измерению.
+db/BRtKFk0PKfWIlCAB	Sweet Dream	4	За сон о проницательности или очаровании бонус +2.
+db/BRtKFk0PKfWIlCAB	Sweet Dream	7	За сон о проницательности или очаровании бонус +3.
+db/ZAX0OOcKtYMQlquR	Symphony of the Unfettered Heart	9	До 4 существ.
+db/DgcSiOCR1uDXGaEA	Synchronize	2	Целей до 20 (только согласные).
+db/EeEgzWYcAY7ZQkS6	Synchronize Steps	5	Дальность 60 футов, до 10 согласных существ.
+db/OAt2ZEns1gIOCgrn	Synesthesia	9	Целей до 5.
+db/S6es42lZUxs3Aocp	Tacky Pine Sap	-2	Продолжительный урон огнём +1к6.
+fleetspell	Tailwind	2	Длительность 8 ч.
+db/ZeHeNQ5BNq6m5F1j	Take its Course	7	Можно попытаться ускорить любое число подходящих недугов цели и усилить продолжительный урон ядом.
+db/s7ILzY2xh1tc9U1v	Tame	3	Длительность 10 минут.
+db/s7ILzY2xh1tc9U1v	Tame	6	Длительность 1 час.
+spell1713	Tangle Vine	2	Длительность 2 раунда.
+spell1713	Tangle Vine	4	Длительность 1 минута.
+db/avT46uIH3xYJPSv4	Teeth to Terror	-2	Ещё 2 цели. Ментальный урон +2к4, продолжительный ментальный урон +1к4.
+db/uc4I1diSSX6XYzb3	Telekinetic Bombardment	-1	Урон +2к6.
+hand	Telekinetic Hand	3	Ничейный предмет массой до 1.
+hand	Telekinetic Hand	5	До 60 футов, масса до 1.
+hand	Telekinetic Hand	7	До 60 футов, масса до 2.
+spell1718	Telekinetic Projectile	-1	Урон +1к6.
+db/yyz029C9eqfY38PT	Telekinetic Rend	-2	Урон +1к6.
+db/HqTI6wRrck1YXp3F	Telepathy	6	Телепатия через общие мысленные образы работает даже без общего языка и теряет языковой признак.
+db/69L70wKfGDY66Mk9	Teleport	7	Переместитесь вместе с целями в любую точку в пределах 1 000 миль.
+db/69L70wKfGDY66Mk9	Teleport	8	Любая точка на той же планете. Если путь длиннее 1 000 миль, отклонение от цели составляет 10 миль.
+db/69L70wKfGDY66Mk9	Teleport	9	Любая точка другой планеты в той же звёздной системе. Если точно знаете расположение и облик места, отклонение составит 100 миль.
+db/69L70wKfGDY66Mk9	Teleport	10	Как на 9-м ранге. Доступна любая планета в той же галактике.
+db/5ZW1w9f4gWlSIuWA	Teleportation Circle	9	Цена 2 000 зм, длительность 1 месяц. Выход в любой точке той же планеты.
+db/5ZW1w9f4gWlSIuWA	Teleportation Circle	10	Цена 10 000 зм, без ограничения длительности. Выход в любой точке той же планеты.
+db/zhqnMOVPzVvWSUbC	Tempest Form	-2	Сопротивление +5, урон электричеством в форме заряженной воды +1.
+spell1860	Tempest Surge	-1	Начальный урон +1к12.
+db/EzB9i7R6aBRAtJCh	Tempest Touch	-1	Дробящий урон и урон холодом растут на 1к4 каждый.
+db/kLxJx7BECVgHh2vb	Temporal Ward	10	Без ограничения длительности, пока защита не будет снята противодействием, отменена или обезврежена.
+db/GqvKSxzN7A7kuFk4	Tempt Fate	8	Бонус к спасброску +2.
+db/alzFVef99eoNmDVP	Tenebrous Freedom	8	Пока тень отделена, у цели Ослабление 3 и Неуклюжесть 3.
+db/ok26J262gEnrWKOO	Tentacular Innervation	-1	У щупалец ещё 10 ПЗ.
+db/i8PBZsnoCrK7IWph	Tentacular Limbs	-2	Когда вы тратите дополнительное действие на временное увеличение досягаемости заклинания, оно даёт ещё 10 футов.
+db/MVrxZarUTnJxAUN8	Tether	-1	КБ привязей +3, ПЗ +10.
+db/sfiH3lBvpGR1TTUk	The Everfull Moon	-2	При сотворении и подпитке временные ПЗ +20. Все полученные безоружные Удары наносят ещё одну кость урона. Модификатор атаки +6 к прежнему значению, КБ +2.
+db/NIAHICPpNILGzTd0	The Night is Mine	-1	Урон +2к4.
+db/wZ4lIsrswCpyD7oI	Theatrical Throwdown	-1	Урон +1к6.
+db/l194BTf9cAFlSQ96	Thermal Remedy	4	На 2 часа выберите два эффекта из трёх. Доступны 10 временных ПЗ, сопротивление огню 3 и бонус +2 против болезней.
+db/l194BTf9cAFlSQ96	Thermal Remedy	7	Все три эффекта на 8 часов. Получите 15 временных ПЗ, сопротивление огню 5 и бонус +3 против болезней.
+db/dhpXpzt7TCm8TbHM	Thermal Stasis	-1	Каждое сопротивление +2.
+spell2037	Thoughtful Gift	3	Дальность 500 футов.
+spell2037	Thoughtful Gift	5	До 500 футов, масса до 1. За три действия до мили без прямой видимости, если цель очень хорошо знакома.
+db/NWDTNTpfPEc821pu	Thrall Charge	2	Дополнительный урон 2к6.
+db/NWDTNTpfPEc821pu	Thrall Charge	6	Дополнительный урон 3к6.
+db/NWDTNTpfPEc821pu	Thrall Charge	10	Дополнительный урон 4к6.
+db/3DY4vbXj0BYSWA7z	Threefold Limb	-1	Урон +2к6.
+db/LFSwMtQVP05EzlZe	Thunderburst	-2	Урон каждого вида +2к6, размер области +5 футов.
+db/mMgLHTLHjjGa206q	Thundering Dominance	-2	Бонус состояния к Запугиванию растёт на 1 до максимума +4 на 8-м ранге. Урон рёва +2к8.
+db/r82rqcm0MmGaBFkM	Thunderous Strike	-1	Урон +1.
+spell1721	Thunderstrike	-1	Электричество +1к12 и звук +1к4.
+db/9I8mp7RkjeXbkYfx	Timber	-1	Начальный урон +1к4.
+db/LbqunTurwXB3u9Vp	Time Skip	6	До 4 согласных существ в пределах дальности, кроме вас.
+db/QhBlSonRqpfq0F83	Timely Reminder	5	Отправьте напоминание другому знакомому согласному существу. Если при сотворении оно на другом плане, заклинание не срабатывает.
+db/a0MfDnUa33oWM74s	Tomorrow's Dawn	6	Сопротивление ментальному урону 10.
+db/a0MfDnUa33oWM74s	Tomorrow's Dawn	8	Сопротивление ментальному урону 15.
+db/nsWSe5ssxAPn0j8t	Tornadic Gale	-1	Урон +1к12.
+db/zHSp4PzoOE72DV4o	Torturous Trauma	-1	Урон · дробящий +1к4.
+db/Ovvflf5aFbmBxqq8	Touch of Death	-1	Урон при провале +10, при успехе +5.
+db/jFmWSIpJGGebim6y	Touch of the Void	-1	Лечение +6 ПЗ или урон живой цели +1к6.
+db/GYI4xloAgkm6tTrT	Touch of Undeath	-1	Урон +1к6.
+db/MlpbeZ61Euhl0d60	Toxic Cloud	-1	Урон +1к8.
+db/4U2ZV1v38D0y2CRl	Trade Death for Life	-1	Урон +1к4, быстрое исцеление +1.
+db/rSpGzCyYrTMiWQoG	Trade Items	5	Нагрузка каждого предмета до 1. Если только у одного она равна 1, несогласное существо получает бонус обстоятельства +2 к спасброску.
+db/YZnLggKDHkMY4cnw	Transcribe Conflict	5	Бонус к инициативе +2, длительность 8 часов.
+db/YZnLggKDHkMY4cnw	Transcribe Conflict	8	Бонус состояния к инициативе +3 до следующих ежедневных приготовлений. Он также действует на союзников из описанного боя в пределах 30 футов в момент сотворения.
+db/vTQvfYu2llKQedmY	Translate	3	Цель также может говорить на этом языке.
+db/vTQvfYu2llKQedmY	Translate	4	До 10 существ, каждое также может говорить на этом языке.
+db/VlNcjmYyu95vOUe8	Translocate	5	Дальность 1 миля. Видеть место необязательно, если вы там бывали и знаете его положение и расстояние до него. Затем вы получаете временный иммунитет на 1 час.
+db/LzfrBDxxPTiuN7uL	Transmute Rock And Mud	-2	Ещё один куб с ребром 10 футов, смежный хотя бы с одним из остальных.
+db/dk3XIx0ExDRMcN5z	Travel by Turtle	5	Огромная черепаха на 1 день, плавание 40 футов. Перевозит 1 Большое, до 4 Средних или до 16 Маленьких существ.
+db/dk3XIx0ExDRMcN5z	Travel by Turtle	7	Исполинская черепаха на неделю, плавание 50 футов. Перевозит 1 Огромное, до 4 Больших, 16 Средних или 32 Маленьких существ.
+db/dk3XIx0ExDRMcN5z	Travel by Turtle	9	Исполинская черепаха на месяц, плавание 60 футов. Перевозит до 2 Огромных, 8 Больших, 32 Средних или 64 Маленьких существ.
+db/LrhTFHUtSS9ahogL	Traveler's Transit	5	Можно выбрать скорость полёта.
+db/rzcXUF5YmJYxgxEa	Traveling Workshop	3	Владение Ремеслом и Воровством повышается до эксперта.
+db/rzcXUF5YmJYxgxEa	Traveling Workshop	5	Владение Ремеслом и Воровством повышается до мастера.
+db/rzcXUF5YmJYxgxEa	Traveling Workshop	9	Владение Ремеслом и Воровством становится легендарным.
+db/GnAuGxu72vCIQH2P	Tree of Life and Death	-1	Урон пустотой +1к4, лечение +1к4, у дерева ещё 10 ПЗ.
+db/u5FAOOXuqK7fLqKW	Tree of Seasons	-1	Урон взрыва +1к6.
+db/uMADQaASgYNsSDDM	Tremor Signs	4	Целей до 5.
+db/EAYViUegegttJF1u	Tremorsense	3	Длительность 1 час.
+db/EAYViUegegttJF1u	Tremorsense	5	Длительность 8 часов.
+db/cuKVbWWNzJj1GDpZ	Trickster's Mirrors	-1	Ментальный урон от разбитого зеркала +1к4.
+db/A7NXFVgENRVtYoe3	Trim the Blight	10	Урон духом +2к10. Эффекты на 1 час действуют 24 часа.
+db/SwUiVavHKMWG7t5K	Truespeech	7	Длительность 8 ч.
+db/Ys7BLyp2uECDpSwA	Twist Reality	6	Целей до 5.
+db/Ys7BLyp2uECDpSwA	Twist Reality	7	До 5 существ. Можно отдельно менять восприятие каждой цели, например показать им одно существо в разных обликах.
+db/DnVTBGCsai6zqMwL	Ulcerous Canker	-2	Урон пустотой и ядом растёт на 1к4 каждый, продолжительное кровотечение +2.
+db/XhfsRLfQjN3ed1zI	Unbearable Cacophony	-2	Прибавка к урону для существ крупнее Крошечного составляет 6 за категорию размера.
+db/floDCUOSzT0F6r77	Unblinking Flame Aura	-1	Восстановите ещё 3 ПЗ. Сопротивление холоду +2.
+db/KADeCawMG6WAzYHa	Unblinking Flame Emblem	9	Урон огнём 1к8, при критическом попадании продолжительный урон огнём 1к12.
+db/ytboJsyZEbE1MLeV	Unbreaking Wave Advance	-1	Урон при отталкивании в твёрдую преграду +1к6.
+db/FedTjedva2rYk33r	Undeath's Blessing	-1	Бонус состояния к восстанавливаемым ПЗ +2.
+db/bVtkBJvGLP69qVGI	Unfettered Pack	9	Цели также игнорируют особо трудную местность, вызванную условиями окружающей среды.
+db/XjNROFtWnwovhCsq	Unfolding Wind Crash	10	Урон до 20к6.
+db/tvO6Kmc2pQve9DC5	Unfolding Wind Rush	5	Стена ветра держится 3 раунда.
+db/89kInqMRs63Cx8E3	Unravel Existence	-2	Начальный и продолжительный урон силой растут на 1к10 каждый.
+db/EFLXGyIz2HZVSmll	Unravel Knowledge	-1	Урон +1к8. За базовое действие или действие навыка без обучения +1к4.
+db/PaHxcqXihXkkXPsB	Unraveling Blast	-1	Урон +3к4.
+db/gC3oEJ4WByq1LRO8	Unrelenting Gravity	4	Целей до 5.
+db/bK7EZFCxZgDcko6D	Unseen Heralds	6	За 300 зм в области 1 × 1 миля появляются 30 ртов, при критическом успехе 60.
+db/bK7EZFCxZgDcko6D	Unseen Heralds	9	За 5 000 зм в области 100 × 100 миль появляются 500 ртов, при критическом успехе 1 000. Можно задать условия размещения.
+db/5H4jsbHODdkGhJI7	Unsettling Perspective	-2	Урон +1к10.
+db/8RWfKConLYFZpQ9X	Untamed Form	2	Доступны облики из заклинания «Форма животного».
+db/0xR9vrt6uDFl0Umo	Untamed Shift	6	Выберите до двух эффектов. При попадании когти также наносят 2к6 продолжительного кровотечения, челюсти — 2к6 продолжительного урона ядом.
+db/0xR9vrt6uDFl0Umo	Untamed Shift	10	Выберите до трёх эффектов. При попадании когти наносят 4к6 продолжительного кровотечения, челюсти — 4к6 продолжительного урона ядом.
+db/8eOMAIvT7S1CJSit	Untwisting Iron Augmentation	9	Ваши безоружные атаки также считаются адамантиновыми.
+db/FPnkOYyWIaOzkmqn	Untwisting Iron Buffer	-1	Временные ПЗ +5.
+db/9o5aG5025ZczjkPb	Untwisting Iron Roots	-1	Урон +1к6.
+db/ddKBoCjmSyPSHcws	Unusual Anatomy	-2	Сопротивления +5, урон кислотой +1к6.
+db/QozxgBbcmktLKdBs	Updraft	-1	Урон +2к6.
+db/XGB77j7m0SLky8U1	Utter Destruction	-1	Урон звуком и пустотой растёт на 1к8 каждый. Порог Твёрдости уничтожаемых предметов +1.
+db/fd31tAHSSGXyOxW6	Vampiric Exsanguination	-1	Урон +2к6.
+db/N1Z1oLPdBxaSgrEE	Vampiric Feast	-1	Урон +2к6.
+db/07xYlmGX32XtHGEt	Vampiric Maiden	-1	Колющий урон и урон пустотой растут на 1к4 каждый.
+spell1737	Vanishing Tracks	2	Длительность 8 часов.
+spell1737	Vanishing Tracks	4	До 10 существ в пределах 20 футов, 8 часов.
+db/DcmWrD0V5PWQQyDm	Variable Gravity	6	Длительность 1 ч.
+db/a0AMgATvQGwDR5dR	Vector Screen	5	Длина экрана 20 футов.
+db/a0AMgATvQGwDR5dR	Vector Screen	6	Длина 20 футов. Экран мешает даже атакам без массы. Штраф обстоятельства −2 к атакам заклинаниями действует и без физических снарядов. Против областей, проходящих через экран, он даёт стандартное укрытие тем, кто за ним относительно источника или центра.
+db/8uVMoiYDzhzWJEZ2	Vengeful Glare	-1	Начальный урон +1к4, продолжительный урон +1.
+spell1740	Ventriloquism	2	Длительность 1 час. Можно менять тембр голоса. Для неверия нужно активно прислушаться или взаимодействовать со звуком.
+db/EDABphKEPUBiMmQC	Verdant Sprout	-1	Бросьте ещё одно семя. В пределах дальности вырастает ещё одно растение.
+db/nnSipUPNd3sm5vYL	Vibrant Thorns	-1	Урон +1 или +1к6 после сотворения заклинания жизненности.
+db/tPtTKe0X1dDwoDmQ	Vibrant Vibrato	-1	Урон при провале спасброска +1к10.
+db/h6VoHgPC0JCTVzgP	Vicious Jealousy	4	Целей до 10.
+db/t4hGPdh6vAEgBFgZ	Victory Cry	-2	Урон · звуком +1к6.
+db/VMABZdZyplCKTAAP	Vindicator's Judgment	7	Слабость 10.
+db/VMABZdZyplCKTAAP	Vindicator's Judgment	9	Слабость 15.
+db/LegaamqrflbArbWN	Vindicator's Mark	-2	Начальный урон +2к4, ваш дополнительный урон +1, урон при досрочном прекращении +1к6.
+db/jqb52wy7A0Eqwuzx	Vision of Beauty	-2	Ещё одно существо в пределах дальности.
+db/Jmxru8zMdYMRuO5n	Vision of Death	-1	Урон +2к6.
+db/jBGAYmR0BkkbpJvG	Visions of Danger	-1	Урон · ментальный +1к8.
+db/ikSb3LRGnrwXJBVX	Vital Beacon	-1	При каждом лечении маяк восстанавливает ещё одну кость ПЗ того же размера, что и остальные на этом этапе.
+db/8XuNn0h0rHE24m3B	Vital Luminance	-1	Начальный запас сияния и его пополнение каждый ход растут на 1.
+db/72gc0YsjBTZrK4Ki	Vital Seed	-2	Урон семени пустотой +1к12.
+spell1744	Vitality Lash	-1	Урон +1к6.
+db/g2V4ID0pl1ZGAxZj	Vitrifying Blast	-1	Урон +1к6.
+db/d18m4AAaxJQqUEh2	Voice on the Breeze	4	Дальность 1 000 миль, до 100 слов.
+spell1745	Void Warp	-1	Урон +1к4.
+db/O7ZEqWjwdKyo2CUv	Volcanic Eruption	-1	Урон в области +2к6, от сильного жара +1к6.
+db/cB17yFc9456Pyfec	Vomit Swarm	-1	Урон +1к8.
+db/drmvQJETA3WZzXyw	Voracious Gestalt	10	Начальный урон 16к6. Начальный урон ауры пустотой 7к6.
+db/DU5daB09xwfE1y38	Waking Nightmare	-1	Урон · ментальный +1.
+db/IarZrgCeaiUqOuRu	Wall of Fire	-1	Урон · огнём +1к6.
+db/ZLLY6ThJXCCrO0rL	Wall of Flesh	-2	У каждой секции стены ещё 10 ПЗ. Колющий урон от пастей +1к6.
+db/7Iela4GgVeO3LfAo	Wall of Force	-2	У стены ещё 20 ПЗ.
+db/R5FHRv7VqyRnxg2t	Wall of Ice	-2	Каждая секция получает ещё 10 ПЗ. За пересечение разрушенной секции ещё 1к6 урона холодом.
+db/CB5TlGv5ZghtMifi	Wall of Metal	7	Стена из высококачественного серебра или рассветного серебра стандартного качества.
+db/CB5TlGv5ZghtMifi	Wall of Metal	8	Стена из холодного железа стандартного качества.
+db/CB5TlGv5ZghtMifi	Wall of Metal	9	Стена из высококачественного рассветного серебра.
+db/CB5TlGv5ZghtMifi	Wall of Metal	10	Стена из высококачественного холодного железа или адамантина стандартного качества.
+db/eONVFSbBiqaDLGey	Wall Of Mirrors	-1	У каждой секции стены ещё 10 ПЗ.
+db/HWrNMQENi9WSGbnF	Wall of Radiance	4	Существа по разные стороны стены получают маскировку друг от друга. Урон огнём 3к6.
+db/DeF63UTmr7rchF60	Wall of Shadow	5	Для обычного ночного зрения цели за стеной получают маскировку. На сильное ночное зрение это не влияет.
+db/DeF63UTmr7rchF60	Wall of Shadow	7	Даже при сильном ночном зрении цели за стеной получают маскировку. Остальные не видят сквозь стену.
+db/MMIPT6jfwHfLPkm5	Wall of Shrubs	3	Высота 10 футов, толщина 5 футов, длительность 10 минут. Кусты дают стандартное укрытие, создают трудную местность, СЛ Карабканья 15.
+db/MMIPT6jfwHfLPkm5	Wall of Shrubs	5	Как на 3-м ранге. Улучшенное укрытие, длительность 1 час. Вместо линии можно создать кольцо диаметром до 30 футов.
+db/kOa055FIrO9Smnya	Wall of Stone	-2	У каждой секции стены ещё 15 ПЗ.
+db/KsWhliKfUs3IpW3c	Wall of Thorns	-1	У каждой секции стены ещё 5 ПЗ, колющий урон +1к4.
+db/ZJOQBqkNErZu1QAa	Wall of Virtue	-2	Урон духом и жизненностью растёт на 1к8 каждый.
+db/Er9XNUlL0wB0PM36	Ward Domain	-1	Добавьте смежную с исходной область 100 × 100 футов высотой до 50 футов.
+db/D4kArD91fFiREvC6	Warning Stripes	-2	Урон · ядом +1к8.
+db/fXdADBwxmBsU9xPk	Warped Terrain	4	Иллюзию можно разместить в воздухе, создав трудную местность для летающих существ.
+db/UtINSoEJ0u630ia4	Warping Pull	-2	Сопротивление +5.
+db/kIwA7kwp5E0AC3yM	Warrior's Regret	-2	Ментальный урон цели +1к8 за каждое существо, которому она навредила в этот ход. Предел урона за ход +4к8.
+db/3SzuMGusGKg8nw5A	Warshard Shot	-1	Колющий и начальный урон духом растут на 1к6 каждый. Продолжительный урон духом при критическом попадании +1.
+db/MZGkMsPBztFN0pUO	Water Breathing	3	Длительность 8 ч.
+db/MZGkMsPBztFN0pUO	Water Breathing	4	До следующих ежедневных приготовлений.
+db/Seaah9amXg70RKw2	Water Walk	4	Дальность 30 футов, длительность 1 час, до 10 существ.
+db/RS1nrqEjEi1ZlC53	Waterproof	4	Длительность 1 дн.
+db/RS1nrqEjEi1ZlC53	Waterproof	8	Без ограничения длительности.
+db/GaRQlC9Yw1BGKHfN	Wave of Despair	7	Конус 60 футов.
+db/eyKkLp8V55ydA64J	Weaken Earth	-2	Твёрдость −5, слабость +3. Размер цельного объекта можно увеличить на куб с ребром 5 футов.
+db/ZqmP9gijBmK7y8Xy	Weapon of Judgment	10	Урон +1к10.
+db/8M03UxGXjYyDFAoy	Weapon Storm	-1	Ещё одна кость урона.
+db/W37iBXLsY2trJ1rS	Weapon Surge	5	Дополнительный урон атаки духом 2к6.
+db/W37iBXLsY2trJ1rS	Weapon Surge	9	Дополнительный урон атаки духом 3к6.
+db/IV76q50T2pZemxAl	Weapon Tide	-2	Начальный урон +4к6, урон от опасной местности +1к6.
+db/TRpUjBNPQz3Eshaq	Weaponize Secret	-1	Ментальный урон +2к6, при критическом провале продолжительный ментальный урон +1.
+db/idcBYnj4DUHL0IJt	Weave Wood	-1	Предел нагрузки цели +1. Можно создать ещё 2 предмета.
+db/9s5tqqXNzcoKamWx	Web	4	Взрыв радиусом 20 футов, дальность 60 футов.
+db/72rjRm7jClesBokV	Weight of the World	-2	Дробящий урон +1к12, продолжительное кровотечение +1к12.
+db/Wi2HcreCfujKiCvW	Whirling Flames	-2	Урон +3к6. Можно добавить ещё один взрыв радиусом 5 футов без пересечения с остальными.
+db/k9x6bXXpIgAXMDsx	Whirling Scarves	-2	Штраф обстоятельства к дальнейшим атакам в ближнем бою опутанным оружием или частью тела растёт на 1. СЛ простой проверки против маскировки при дальних атаках +1.
+db/0fjz8qc9NfkmWmJZ	Whirlpool	-1	Урон · дробящий +1к10.
+db/8hKW4mWQyLnkHVta	Whirlwind	-1	Урон · дробящий +1к10.
+db/FwW2asotQE8dH1WP	Whispers of the Void	-2	Продолжительный урон пустотой при успехе +1к8, при провале или критическом провале +2к8.
+db/6JDq5d8w11ZuH4Ta	Widow’s Bite	-2	Начальный колющий урон +1к4, продолжительный урон ядом +2к4.
+db/5y3RlXMDPovOmrhp	Wild Feast	-2	Удвойте область ритуала.
+db/jks2h5pMsm8pCi8e	Wildfire	-2	Обычный и продолжительный урон растут на 1 каждый.
+db/kRxlkPPe6Gr7Du59	Wind Jump	6	В конце хода можно проверить Акробатику против СЛ 30. При успехе вы удерживаетесь в воздухе и не падаете.
+db/9ZwpT9RDwCxhYQXd	Wings of the Valkyrie	5	Длительность 1 мин.
+db/DeNz6eAUlE0IE9U3	Winter Bolt	-1	Начальный урон снаряда +1к8, урон взрыва +1к12.
+db/oYxxcgszpT242sEi	Winter's Breath	-1	Ранг заклинаний при успехе и критическом успехе +1, временные ПЗ +2.
+db/cYW9M2yE16dTTnCF	Wish Market	4	Бонус состояния +2.
+db/cYW9M2yE16dTTnCF	Wish Market	7	Бонус состояния +3.
+db/B3tbO85GBpzQ3u8l	Wish-Twisted Form	-1	Слабость растёт на 1, сопротивления снижаются ещё на 1.
+db/GF7mOra8KPTW5Ggb	With Friends like These	-2	Ещё одна цель.
+db/7tp97g0UCJ9wOrd5	Withering Grasp	-1	Урон +1к12, продолжительный урон +1. У предмета при успехе и критическом успехе Твёрдость снижается ещё на 1.
+db/Up4zLmZDgciUDpIv	Wood Walk	8	Длительность 10 минут без Поддержания. Для перемещения по-прежнему можно Поддерживать заклинание.
+db/aUMmmtPmBdCdVDed	Wooden Double	-1	У деревянного блока ещё 10 ПЗ.
+db/IHjiWCouSacC5b3g	Wooden Fists	3	Кулаки становятся магическими и наносят 2к6 дробящего урона.
+db/IHjiWCouSacC5b3g	Wooden Fists	7	Кулаки становятся магическими и наносят 3к6 дробящего урона. Длительность 10 минут.
+db/IHjiWCouSacC5b3g	Wooden Fists	9	Кулаки становятся магическими и наносят 4к6 дробящего урона. Длительность 1 час.
+db/BazbvgNmK46XjrVc	Word of Revision	9	До 10 существ в пределах дальности. Каждое должно отдельно соответствовать условию реакции. Например, после огненного дыхания подходят лишь те, кто провалил спасбросок или потерял все ПЗ.
+db/H4oF5szC7aogqtvw	Worm's Repast	-2	Начальный урон +2к6, продолжительный +1к6.
+db/yLJROsQtyrPIKcDx	Wrathful Storm	10	Дальность 2 000 футов, облако охватывает взрыв радиусом 1 000 футов.
+db/8TBgEzjZxPaOJOm1	Wronged Monk's Wrath	-2	За одно действие урон силой +1к6, электричеством +1к12. За два или три действия соответственно +2к6 и +2к12.
+db/6gEKZaGdH842RF3J	Ymeri's Mark	-1	Урон +2к6.
+db/x2LALaHXO7644GQA	You're Mine	7	При провале цель под контролем 1 раунд, при критическом провале — до 1 минуты с повторным спасброском Воли в конце каждого своего хода. Успех завершает заклинание.
+db/GYD0XZ4t3tQq6shc	Zealous Conviction	9	18 временных ПЗ, бонус состояния к спасброскам Воли +3.
+db/Yrek2Yd4k3DPC2zV	Zenith Star	-1	Длительность увеличивается на 1 день.
+db/Yrek2Yd4k3DPC2zV	Zenith Star	4	Игнорируйте маскировку целей, отмеченных звездой.
+db/FL1OxeOUDzsJYfY4	Zephyr Slip	6	Вы и 1 соседний союзник летите до 25 футов прямо от существа, вызвавшего реакцию.
+db/FL1OxeOUDzsJYfY4	Zephyr Slip	8	Вы и до 5 союзников в пределах 30 футов летите до 25 футов прямо от существа, вызвавшего реакцию.
+db/ziujByCygD3MO2CK	Zombie Horde	-1	Урон +1к4.

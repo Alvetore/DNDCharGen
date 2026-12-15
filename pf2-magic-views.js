@@ -1,5 +1,5 @@
 import {spellDice} from './pf2.js'
-import {psiReaction,psiCost,curseLimit,spellBonus,spellRank,isTouch} from './pf2-spellcasting.js'
+import {psiReaction,psiCost,curseLimit,spellBonus,spellRank,isTouch,actionDamage} from './pf2-spellcasting.js'
 import {rankEffects} from './pf2-magic-data.js'
 import {rankNames} from './pf2-advance.js'
 import {levelDC} from './pf2-tactics.js'
@@ -14,6 +14,7 @@ function details(k){
   return [s.range||f['Дальность'],s.area||f['Область'],s.attack&&'Атака',s.save&&s.save+(s.basic?' · баз.':''),s.duration||f['Длительность']].filter(Boolean).join(' · ')
 }
 function diceLabel(dice,add=0){
+  if(typeof dice[0]==='number')return String(dice[0]+add)
   const sums=new Map()
   for(const formula of dice){
     const [count,sides,bonus=0]=formula.split(/[d+]/).map(Number)
@@ -27,7 +28,13 @@ function baseFormula(key,rank){
   if(key==='shield')return 'Твёрдость '+5*Math.ceil(rank/2)
   if(key==='heal'||key==='harm')return '◆ / ◆◆◆ '+rank+'к8 · ◆◆ лечение '+rank+'к8+'+rank*8
   if(key==='barrage')return Math.ceil(rank/2)+' × (1к4+1) за действие'
-  if(key==='spell1979')return '◆ '+rank+'к4 · ◆◆ / ◆◆◆ '+2*rank+'к4'
+  if(actionDamage[key]){
+    const variants=actionDamage[key](rank)
+    return [...new Set(variants)].filter(Boolean).map(value=>{
+      const costs=variants.flatMap((v,i)=>v===value?['◆'.repeat(i+1)]:[])
+      return costs.join(' / ')+' '+diceLabel([value])+(typeof value==='number'?' без спасброска':'')
+    }).join(' · ')
+  }
   if(isTouch(key))return 'Лечение '+6*rank+' ПЗ · урон '+rank+'к6'
   if(key==='spell1565')return 'Дальняя атака '+(rank+1)+'к4 · вблизи '+(rank+1)+'к6'
   if(s?.dice&&s.interval&&s.heighten)return diceLabel(spellDice(null,{key,rank},{}))
@@ -52,15 +59,23 @@ export function rankPreview(e,rank){
     const formula=baseFormula(key,rank)
     if(formula)parts.push('<strong>Без бонусов героя · '+esc(formula)+'</strong>')
   }
-  const nextChange=changes.find(([n])=>n>rank)
-  const current=changes.filter(([n])=>n>0&&n<=rank).at(-1)
+  // An interval can coexist with a fixed change (Zenith Star).
   for(const [n,text] of changes){
-    if(n>rank&&nextChange?.[0]!==n)continue
-    const steps=n<0?Math.floor((rank-base)/-n):0
-    const next=n<0?base+(steps+1)*-n:n
-    const active=n<0?steps>0:n===current?.[0]
-    const badge=n<0?'+'+(-n)+(steps?' × '+steps:''):n+' ранг'
-    parts.push(`<div class="pfRankChange${active?' active':''}"><b>${badge}</b><span>${esc(text)}${n<0&&next<=10?' <small>Следующее усиление · '+next+' ранг</small>':''}</span></div>`)
+    if(n>=0)continue
+    const step=-n,steps=Math.floor((rank-base)/step),next=base+(steps+1)*step
+    const badge='Шаг +'+step+(steps?'<small>× '+steps+'</small>':'')
+    parts.push(`<div class="pfRankChange${steps?' active':''}"><b>${badge}</b><span>${esc(text)}${next<=10?' <small>Следующее усиление · '+next+' ранг</small>':''}</span></div>`)
+  }
+  // Keep the selected effect above long lists of earlier ranks. Earlier
+  // rules remain visible because a later rank can refer back to them.
+  const earlier=changes.filter(([n])=>n>0&&n<=rank)
+  const current=earlier.pop(),upcoming=changes.find(([n])=>n>rank)
+  for(const row of [current,upcoming,...earlier.reverse()]){
+    if(!row)continue
+    const [n,text]=row
+    const label=row===current?'Сейчас':row===upcoming?'Далее':'Ранее'
+    const badge=row===current&&n<rank?'С '+n+'-го':n+' ранг'
+    parts.push(`<div class="pfRankChange${row===current?' active':''}"><b>${badge}<small>${label}</small></b><span>${esc(text)}</span></div>`)
   }
   return parts.join('')
 }
@@ -199,12 +214,13 @@ function freeSpell(h,d,r,i){
   const s=spells[r.key],m=h.magic
   let controls=''
   const costs=variableActions(s)||[1]
-  const choices=['barrage','spell1979'].includes(r.key)?costs:[costs.includes(2)?2:costs[0]]
+  const choices=r.key==='barrage'||actionDamage[r.key]?costs:[costs.includes(2)?2:costs[0]]
   for(const cost of choices){
     const dice=spellDice(d,r,{cost})
     if(!dice?.length)continue
     const label=diceLabel(dice,spellBonus(h,r)+(r.key==='spell1906'?d.mods[h.key]:0))
-    controls+=button('pfFree',(choices.length>1?'◆'.repeat(cost)+' ':'')+label,'dices','small','spell:'+i+':'+cost)
+    const caption=(choices.length>1?'◆'.repeat(cost)+' ':'')+label
+    controls+=typeof dice[0]==='number'?'<span>'+caption+' без спасброска</span>':button('pfFree',caption,'dices','small','spell:'+i+':'+cost)
   }
   if(r.source==='prepared'){
     controls+=button('pfAdjust',r.exhausted?'Вернуть':'Потратить','','small',i+(r.exhausted?':1':':-1'))

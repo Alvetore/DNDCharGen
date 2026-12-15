@@ -4,6 +4,16 @@ import {pathMagic,healing} from './pf2-tables.js'
 import {curricula} from './pf2-magic-data.js'
 
 export const hands='db/zNN9212H2FGfM7VS',voidTouch='db/jFmWSIpJGGebim6y',spiritShield='db/ZL97DcoJ8us6EwAF'
+// Damage for one, two and three actions respectively. A number is fixed
+// damage without a save. A null variant deals no damage.
+export const actionDamage={
+  'db/oo7YcRC2gcez81PV':rank=>[(rank-1)+'d6',(2*rank-3)+'d6',(2*rank-2)+'d6'], // Qi Blast
+  'db/1bw6XJMOERcbC5Iq':rank=>[rank+'d6',2*rank+'d6',rank+'d6'], // Rip the Spirit
+  'db/3zw2UJPEdRSLzigN':rank=>[rank+'d6',2*rank+'d6',5*rank], // Force Rain
+  'db/iALgymtr6vhsHFCr':rank=>[(rank-1)+'d10',rank+'d10',rank+'d10'], // Disorienting Flash
+  'db/P7AToTm0ulueRk63':rank=>[null,null,(rank-1)+'d8'], // Ibex's Harvest
+  spell1979:rank=>[rank+'d4',2*rank+'d4',2*rank+'d4'] // Concordant Choir
+}
 const choices={champion:[hands,voidTouch,spiritShield],witch:['db/aq1yonHeYpbaj3XI','db/rMOI8JFJ0nT2mrCF']}
 const branches=['Cascade Bearers','Emerald Boughs','Rain-Scribes','Tempest-Sun Mages','Uzunjati']
 const influences={

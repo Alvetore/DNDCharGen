@@ -11,7 +11,7 @@ import {firstEvolutions} from './pf2-bonds.js'
 import {disciplineMoves} from './pf2-disciplines.js'
 import {disciplinePanel,disciplineEvent,disciplineFields,graveEvent} from './pf2-discipline-views.js'
 import {weaponGroups} from './pf2.js'
-import {curseLimit,isTouch,isHealing,spiritShield} from './pf2-spellcasting.js'
+import {curseLimit,isTouch,isHealing,spiritShield,actionDamage} from './pf2-spellcasting.js'
 import {magicSheet,spellEditor} from './pf2-magic-views.js'
 import {orc,ogl} from './pf2-licenses.js'
 import {attributes,short,skills} from './pf2-data.js'
@@ -593,6 +593,8 @@ function event(m){
   if(disciplineMoves[m.id])return disciplineEvent(m)
   if(m.id==='cast'){
     const s=spells[m.key]
+    const variant=actionDamage[m.key]?.(m.rank||1)[(m.castCost??m.cost)-1]
+    const save=variant===null||typeof variant==='number'?null:s.save
     const parts=[s.name+(m.melee?' · вблизи':''),m.cost?'◆'.repeat(m.cost):s.time,m.bond&&'Магическая связь']
     if(m.amp)parts.push('Пси-усиление')
     if(m.spirit>=0)parts.push('Ячейка явления')
@@ -609,10 +611,10 @@ function event(m){
     if(m.key===spiritShield)parts.push('Щит поднят · союзникам в ауре +1 КБ · урон атакующему')
     if(m.amp&&m.key==='spell1565')parts.push('Дополнительно '+(m.rank||1)+' урона брызг при попадании или обычном промахе')
     if((m.key==='heal'||m.key==='harm')&&m.amount!=null)parts.push('<strong>'+(m.amount+(m.cost===2?8*(m.rank||1):0))+' ПЗ лечения</strong> или')
-    if(m.amount!=null)parts.push('<strong>'+m.amount+(isHealing(m.key)?' ПЗ лечения':s.save||isTouch(m.key)?' урона до спасброска':' урона')+'</strong>')
+    if(m.amount!=null)parts.push('<strong>'+m.amount+(isHealing(m.key)?' ПЗ лечения':save||isTouch(m.key)?' урона до спасброска':' урона')+'</strong>')
     if(isTouch(m.key))parts.push('Стойкость')
-    if(s.save&&!m.disrupted)parts.push(s.save)
-    if((s.basic||isTouch(m.key))&&m.amount!=null&&!m.disrupted)parts.push(`крит. успех 0, успех ${Math.floor(m.amount/2)}, провал ${m.amount}, крит. провал ${m.amount*2}`)
+    if(save&&!m.disrupted)parts.push(save)
+    if((save&&s.basic||isTouch(m.key))&&m.amount!=null&&!m.disrupted)parts.push(`крит. успех 0, успех ${Math.floor(m.amount/2)}, провал ${m.amount}, крит. провал ${m.amount*2}`)
     if(s.composition&&!s.rank)parts.push(m.rounds+' раунд.')
     return '<li>'+parts.filter(Boolean).join(' · ')+'</li>'
   }

@@ -226,7 +226,7 @@ for p,en,key,name,t,group,fields,jobs,audience,archetype,level in rows:
             tr.get('rarity','common')!='common',grantedSkills(s),multiclass]
     if t==11:
         time=s['time']['value']
-        d=s['damage']
+        d=player.spell_damage(en,s)
         ht=s.get('heightening',{})
         if d and all(v.get('kinds')==['healing'] for v in d.values()):results['healing'][key]=1
         def dice(vals):

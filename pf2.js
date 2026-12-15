@@ -9,7 +9,7 @@ import {talents as combatFeats,equipmentRanks,hpBonus,passives,visionNames,finis
 import {normalizeWorn,wornBonuses} from './pf2-wear.js'
 import {spells,folkFeats,peoples,heritageOf,heritageRequirement,versatileHeritages,backgrounds,classes,kit,armor,classInfo,saves as saveKeys,traditions,inventory,abilities} from './pf2-play.js'
 import {modifiers as rawModifiers,milestones,advancement,requirementsAt,classGrants,movableArchetypes} from './pf2-advance.js'
-import {spellBonus,curseLimit,psiCost,psiDice,isTouch,spiritShield} from './pf2-spellcasting.js'
+import {spellBonus,curseLimit,psiCost,psiDice,isTouch,spiritShield,actionDamage} from './pf2-spellcasting.js'
 import {normalizeMagic,editMagic,castReaction,magicDay,magicInfo,activeAnthem,canSpellstrike,canCast,spellCost,paySpell,refundSpell,readCast,validateFocusLog,castingFeats} from './pf2-magic.js'
 import {senses,skills,talents} from './pf2-data.js'
 
@@ -822,7 +822,10 @@ export function spellDice(d,row,item){
   if(key==='harm'||key==='heal')dice=[key==='heal'&&d.classFeats.includes('hands')?'1d10':'1d8']
   if(key==='spell1906')dice=['1d'+d.w.die]
   if(item.melee)dice=['2d6']
-  if(key==='spell1979'&&item.cost===1)return [row.rank+'d4']
+  if(actionDamage[key]){
+    const formula=actionDamage[key](row.rank)[(item.castCost??item.cost)-1]
+    return formula==null?null:[formula]
+  }
   if(key==='barrage')dice=Array(item.cost*Math.ceil(row.rank/2)).fill('1d4+1')
   else if(key==='heal'||key==='harm')dice=Array(row.rank).fill(dice[0])
   else if(item.melee)dice=[(row.rank+1)+'d6']
@@ -840,6 +843,7 @@ export function rollSpellEffect(h,d,row,item,grade,roll=sides){
     let amount=0
     if(grade>=2||grade===1&&key==='spell2008'){
       for(const formula of grade===1?dice.slice(1):dice){
+        if(typeof formula==='number'){amount+=formula;continue}
         const [n,faces,add=0]=formula.split(/[d+]/).map(Number)
         amount+=rollDice(roll,n,faces)+add
       }
