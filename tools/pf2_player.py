@@ -290,7 +290,34 @@ groups = dict(axe='Топоры', bow='Луки', chain='Кольчуги', clot
               spear='Копья', sword='Мечи', polearm='Древковое', crossbow='Арбалеты',
               firearm='Огнестрельное', knife='Ножи', sling='Пращи', pick='Клевцы',
               brawling='Драка', skeletal='Кость', shield='Щиты')
-weapons = dict(longsword='длинный меч', morningstar='моргенштерн', claw='коготь', spear='копьё', trident='трезубец')
+# These preferred attacks do not have a single equipment entry.
+divine_attacks={'fist':'Кулак','claw':'Коготь','jaws':'Челюсти','fangs':'Клыки',
+                'nails':'Ногти','alchemical-bomb':'Алхимическая бомба','shuriken-drone':'Дрон-сюрикен'}
+
+# These rosters are in prose rather than a Pantheon Members list.
+pantheons={
+    'Demon Bringers':['Adanye','Chohar','Kazutal','Torag'],
+    "Gravelady's Guard":['Pharasma','Arazni','Gorum'],
+    'Keepers of the Hearth':['Kazutal','Milani','Iomedae'],
+    "Sorrow's Sword":['Ragathiel','Vildeis','Gorum','Iomedae'],  # Arazni varies by community.
+    'The Curtain Call':['Arshea','Bolka','Findeladlara','Nocticula','Shelyn'],
+    'The Endless Road':['Desna','Gozreh','Gruhastha'],
+    'The Freeing Flame':['Lubaiko','Cayden Cailean','Milani'],
+    'Insight of Ego Triumphant':[],  # No individual deities.
+}
+
+
+def pantheon_members(en, text):
+    if en in pantheons:return pantheons[en]
+    roster=re.search(r'Pantheon Members</strong>\s*(.*?)</p>',text)[1]
+    roster=re.sub(r'@UUID\[Compendium\.pf2e\.deities\.Item\.([^\]]+)\]',r'\1',roster)
+    return [member.removesuffix(' Zuzaristan') for member in roster.split(', ')]
+
+
+def sanctification(rule):
+    if not rule:return ''
+    choice=' или '.join({'holy':'святое','unholy':'нечестивое'}[k] for k in rule['what'])
+    return {'can':'Можно выбрать','must':'Обязательно'}[rule['modal']]+' '+choice
 
 
 def item_rules(en):

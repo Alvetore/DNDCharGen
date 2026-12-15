@@ -45,6 +45,7 @@ for(const [type,id,name,en,pack,source,group,level,detail,brief,fields,links,ext
 linkSkillActions(book)
 const choices=[...book.values()]
 const passengerLimits=['1','2','4','6','10','20','50','100']
+const degrees=['Небольшая','Умеренная','Серьёзная']
 const byType=sections.map(()=>[])
 const classesByName=new Map(choices.filter(e=>e.type===7).map(e=>[e.name,e]))
 const backLinks=(parent,child)=>{
@@ -105,7 +106,29 @@ for(const e of choices){
   if(e.type===7)e.availability=e.fields['В Кузнице']='Создание 1–20 ур.'
   if([8,9,10,12,16,19,20,21].includes(e.type)&&e.level==null)e.level=e.indexCard?'Особые':e.type===9?1:0
   if(e.type===8)e.audience??=['Без привязки к народу']
-  if(e.type===15)e.domain??=['Без домена']
+  if(e.type===15){
+    const links=e.related.map(k=>book.get(k))
+    const patrons=links.filter(x=>x.pack==='deities')
+    const owner=e.pack==='deities'?e:patrons[0]
+    e.domain=owner.domain
+    e.font=owner.fields.Источник?.split(', ')||['Без источника']
+    e.degree??='Без степени'
+    if(e.group==='Пантеон'&&patrons.length){
+      e.linkedFields={Участники:patrons.map(x=>x.key)}
+      for(const member of patrons)backLinks(member,e)
+    }
+    if(e.pack==='boons-and-curses')e.linkedFields={Покровитель:[owner.key]}
+    if(e.group==='Эффект'){
+      const cause=links.find(x=>x.pack==='boons-and-curses')
+      e.linkedFields.Причина=[cause.key]
+      backLinks(cause,e)
+    }
+    if(e.group==='Дар'||e.group==='Проклятие'){
+      backLinks(owner,e)
+      owner.interventions??=[]
+      owner.interventions.push(e.key)
+    }
+  }
   if(e.type===16){
     // The leading number is standard passenger capacity, excluding crew and refits.
     e.passengers=e.fields.Пассажиры==null?null:parseInt(e.fields.Пассажиры,10)
@@ -149,6 +172,10 @@ for(const e of choices){
   e.sourceBook=e.publication||'Кузница героев'
 }
 for(const e of choices)e.related.sort((a,b)=>book.get(a).type-book.get(b).type)
+for(const e of byType[15])if(e.interventions){
+  const order=k=>degrees.indexOf(book.get(k).degree)*2+Number(book.get(k).group==='Проклятие')
+  e.interventions.sort((a,b)=>order(a)-order(b))
+}
 // Keep hand-written references first. Within the supplement, start with translated core books.
 const nameOrder=new Intl.Collator('ru',{numeric:true})
 const priority=e=>!e.indexCard?0:(!/[а-яё]/i.test(e.name)?3:0)+(/^Pathfinder (?:Player|GM|Monster|NPC) Core/.test(e.sourceBook)?1:2)
@@ -177,7 +204,8 @@ const filters={
   9:[group(9),job(9),level(9)],10:[group(10),level(10)],
   11:[options(11,'tradition','Все традиции'),spellRank(11),group(11),options(11,'defense','Любая защита'),job(11)],
   12:[options(12,'archetype','Все архетипы'),group(12),level(12)],13:[spellRank(13),options(13,'helpers','Любой состав')],14:[group(14)],
-  15:[group(15),options(15,'domain','Все домены')],
+  15:[group(15),options(15,'domain','Все домены'),options(15,'font','Источник силы'),
+    ['degree','Степень',[...degrees,'Без степени']]],
   16:[options(16,'travel','Любая среда'),
     ['seats','Пассажиры',[...passengerLimits.map(n=>[n,'От '+n+(n==='1'?' места':' мест')]),['0','Без пассажиров'],['unknown','Не указано']]],
     options(16,'group','Любой размер'),level(16)],

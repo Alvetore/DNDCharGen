@@ -164,6 +164,7 @@ for k,t,n,en in base:
 for group in [classes,ancestries]:
     terms.update({norm(en):labels_by_id[k] for en,k in group.items()})
 print('Base matches',len(seen&stable),'of',len(stable),'classes',len(classes),'archetypes',len(archetypes))
+equipment_names={norm(a['name']):ids[path] for path,t,a in data['equipment']}
 
 def uuid(v):
     m=re.match(r'(?:Compendium\.)?pf2e\.([^.]+)\.(?:Item|Actor)\.(.+)$',v)
@@ -462,27 +463,46 @@ def prepare(p,path,t,a,x):
         field('Параметры',impact(s))
     elif t==15:
         if p=='deities':
-            group={'deity':'Божество','pantheon':'Пантеон','philosophy':'Философия'}.get(cat,'Верования')
+            group={'deity':'Божество','pantheon':'Пантеон','philosophy':'Философия','covenant':'Завет'}[cat]
+            if cat=='pantheon':
+                members=player.pantheon_members(en,val(s,'description'))
+                grant('Участники',(lookup['deities',member] for member in members))
             field('Навык',join(map(term,s['skill'])))
             field('Характеристики',join(attrs(s['attribute'])))
             field('Источник',join({'heal':'Исцеление','harm':'Нанесение ран'}.get(k,k) for k in s['font']))
+            field('Освящение',player.sanctification(s.get('sanctification')))
             field('Домены',join(domain_names.get(k,k) for k in s['domains']['primary']))
             field('Альтернативные',join(domain_names.get(k,k) for k in s['domains']['alternate']))
             extra['domain']=[domain_names.get(k,k) for k in s['domains']['primary']+s['domains']['alternate']] or ['Без домена']
             add_skills(s.get('skill',[]))
-            for k in s.get('weapons',[]):
-                label=k.replace('-',' ').title()
-                connect(lookup.get(('equipment-srd',label)))
-            field('Предпочтение',join(player.weapons.get(k,term(k)) for k in s['weapons']))
+            preferred=[]
+            for k in s['weapons']:
+                if k in player.divine_attacks:
+                    preferred.append(player.divine_attacks[k])
+                else:
+                    item=equipment_names[norm(k)]
+                    connect(item)
+                    preferred.append(labels_by_id[item])
+            field('Предпочтение',join(preferred))
             for rank,v in s['spells'].items():
                 spell=uuid(v)
                 connect(spell)
-                field('Ранг '+rank,labels_by_id.get(spell,v.split('.Item.')[-1]))
+                field('Ранг '+rank,labels_by_id[spell].replace('[Legacy]','(прежняя версия)'))
         else:
-            group='Проклятие' if 'curse' in en.lower() or 'curse' in tr else 'Дар'
-            extra['domain']=['Без домена']
-            field('Параметры',impact(s))
-            for k in [en.split("'s ")[0],en.split(' - ')[0]]:connect(lookup.get(('deities',k)))
+            # Use the named intervention, since Irori's curses have category deityboon.
+            effect=en.startswith('Effect: ')
+            intervention=en
+            if effect:
+                intervention=re.search(r'Granted by @UUID\[Compendium\.pf2e\.boons-and-curses\.Item\.([^\]]+)\]',val(s,'description'))[1]
+                grant('Причина',[lookup[p,intervention]])
+            owner,kind=intervention.split(' - ')
+            degree,flavor=kind.split()
+            group='Эффект' if effect else {'Boon':'Дар','Curse':'Проклятие'}[flavor]
+            extra['degree']={'Minor':'Небольшая','Moderate':'Умеренная','Major':'Серьёзная'}[degree]
+            grant('Покровитель',[lookup['deities',owner]])
+            field('Степень',extra['degree'])
+            field('Параметры',impact(s).replace('flat СЛ','Чистая проверка СЛ'))
+            for target in targets(s):connect(target)
     elif t in [16,19,20,21]:
         if t==16:
             group=size.get(val(tag,'size'),'Транспорт')

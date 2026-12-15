@@ -742,6 +742,11 @@ function rowFacts(e){
     const req=e.fields['Требования']
     return {value:e.detail,preview:req?req+' — '+e.brief:e.brief}
   }
+  if(e.pf&&e.type===15){
+    const f=e.fields
+    const preview=[f.Навык,f.Домены,e.brief].filter(Boolean).join(' · ')
+    return {value:e.group,preview}
+  }
   if(e.pf&&e.type===16){
     const f=e.fields
     const places=e.passengers===null?f.Экипаж:e.passengers?'Пасс. '+e.passengers:'Без пассажиров'
@@ -917,6 +922,16 @@ function skillPanel(e,d){
       <span>${esc(a.time)}</span>${icon('chevron-right',14)}</button>`
   }).join('')}</div>`
 }
+function articleBrief(e){
+  const brief=inlineRule(e.brief)
+  if(e.pack!=='deities')return '<p class="brief">'+brief+'</p>'
+  const faith=brief.replace('Анафема','<br><strong>Анафема</strong>')
+  const links=e.interventions?.map(key=>{
+    const gift=entryFor(key)
+    return button('read',gift.name.split(' — ').at(-1),'','small',key,'aria-haspopup="dialog"')
+  }).join('')
+  return `<p class="brief"><small>Кратко о вере</small><br>${faith}</p>${links?'<div class="pfIntercessions">'+links+'</div>':''}`
+}
 export function article(key,back=false,saved=false,level,pinned,carried=false,d,rank){
   const e=entryFor(key)
   const skip=e.pf&&e.type===13?['Основная проверка','Доп. проверки','Помощники']:[]
@@ -930,7 +945,8 @@ export function article(key,back=false,saved=false,level,pinned,carried=false,d,
   const repeated=new Set(fields.map(([k,v])=>(k==='Цена'?'Стоимость':k)+': '+v))
   const text=lines.filter(line=>!repeated.has(line)).join('\n')
   const feat=!e.pf&&e.type===5&&e.fields['Черта']
-  const keys=[...new Set(e.related)].filter(k=>(!feat||k!==featKey(feat))&&!e.skillActions?.includes(k))
+  const inlineLinks=new Set([...(e.skillActions||[]),...(e.interventions||[]),...Object.values(e.linkedFields||{}).flat()])
+  const keys=[...new Set(e.related)].filter(k=>(!feat||k!==featKey(feat))&&!inlineLinks.has(k))
   const sidebar=keys.length>1
   const related=keys.length?`<div class="related" tabindex="-1">${relatedLinks(keys)}</div>`:''
   return `<div class="readerBar row">
@@ -948,10 +964,11 @@ export function article(key,back=false,saved=false,level,pinned,carried=false,d,
         ${!e.pf&&e.cr?'<div class="pfReaderTools row">'+button('enemy','В бой','swords','small',key)+button('encounter','Сцена','','small')+button('toActions','Действия','chevron-down','small')+'</div>':''}
         ${key==='gm/encounter'?button('encounter','Составить сцену','swords','small'):''}
         ${key==='bastion/'&&pinned!==undefined?button('bastion','Мой бастион','home','small'):''}
-        <p class="brief">${inlineRule(e.brief)}</p>${skillPanel(e,d)}${e.pf&&[11,13].includes(e.type)?magicPanel(e,level,d,rank):''}
+        ${articleBrief(e)}${skillPanel(e,d)}${e.pf&&[11,13].includes(e.type)?magicPanel(e,level,d,rank):''}
         ${e.pack?'<div id="pfLocal" aria-live="polite"></div>':''}
         ${fields.length?`<dl>${fields.map(([name,value])=>feat&&name==='Черта'?
           `<div><dt>${featLabel(value)}</dt><dd>${featLink(value)}</dd></div>`:
+          e.linkedFields?.[name]?`<div class="pfLinkedField"><dt>${esc(name)}</dt><dd>${e.linkedFields[name].map(k=>link(k)).join('')}</dd></div>`:
           `<div><dt>${esc(name)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`:''}
         ${sidebar?'':related}
         ${text?`<details class="expanded" open><summary><span>${!e.pf&&e.cr?'Характеристики и действия':e.shortText?'Подробнее':e.pf&&e.type===8&&e.group==='Народ'||e.indexCard?'Подробности и источник':'Полное описание'}</span>${icon('chevron-down')}</summary>

@@ -1,3 +1,12 @@
+.pfIntercessions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:0 0 12px}
+.pfIntercessions button.small{padding:6px;min-height:36px;font-size:13px;white-space:normal;line-height:1.22}
+.pfIntercessions button:nth-child(odd){color:#a6e4cc;border-color:#427767;background:#1a3834}
+.pfIntercessions button:nth-child(even){color:#f3b4ba;border-color:#835464;background:#392736}
+.pfIntercessions button:hover{border-color:currentColor}
+.readerBody .brief small{color:var(--gold);font-size:12px}
+.readerBody dl>div.pfLinkedField{grid-column:1/-1;flex-basis:100%}
+.readerBody .pfLinkedField dd{display:flex;flex-wrap:wrap;gap:0 12px}
+.pfLinkedField .readLink{min-height:32px}
 /* Shared picker and portraits */
 .pfSystems,.pfOptions,.pfStats,.pfNumbers,.pfMoves,.pfHealth{display:grid;gap:8px}
 .pfSystems button{justify-content:space-between;text-align:left;padding:15px 12px;gap:12px;background:linear-gradient(125deg,#2c3445,#192130)}

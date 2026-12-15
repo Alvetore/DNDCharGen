@@ -613,6 +613,68 @@ test('all companion profiles, support benefits and maneuvers have searchable loc
   assert.match(profile('Cave Pterosaur').fields['Базовые атаки'],/Клюв 1к6.*Коготь 1к4/)
 })
 
+const faith=pfGuide.byType[15]
+const divine=en=>faith.find(e=>e.en===en)
+test('all faiths and interventions have localized offline notes and source-specific fields',()=>{
+  assert.equal(faith.length,730)
+  assert.equal(new Set(faith.map(x=>x.brief)).size,730)
+  for(const e of faith){
+    assert.ok(e.playerNote&&e.brief.length>=50,e.en)
+    assert.doesNotMatch([e.brief,...Object.values(e.fields)].join(' '),/[a-z]|@UUID|<|>|\[\[/i,e.en)
+    if(e.pack==='deities')assert.match(e.brief,/анафема/i,e.en)
+  }
+  assert.equal(divine('Abadar').fields.Освящение,'Можно выбрать святое или нечестивое')
+  assert.equal(divine('Asmodeus').fields.Освящение,'Обязательно нечестивое')
+  assert.equal(divine('Sarenrae').fields.Освящение,'Можно выбрать святое')
+  assert.equal(divine('Atheists and Free Agents').fields.Освящение,undefined)
+  assert.equal(divine('Abadar').fields.Предпочтение,'Арбалет')
+  assert.equal(divine('Irori').fields.Предпочтение,'Кулак')
+  const pantheons=faith.filter(e=>e.group==='Пантеон')
+  assert.equal(pantheons.length,39)
+  assert.equal(pantheons.filter(e=>e.fields.Участники).length,38)
+  for(const p of pantheons)for(const k of p.related){
+    const member=pfGuide.book.get(k)
+    if(member.pack==='deities'){
+      assert.ok(member.related.includes(p.key),p.name)
+      assert.ok(p.linkedFields.Участники.includes(member.key))
+      assert.equal(article(p.key).split('data-value="'+k+'"').length,2)
+    }
+  }
+  assert.ok(divine('The Godclaw').related.includes(divine('Abadar').key))
+  assert.ok(divine('The Endless Road').related.includes(divine('Desna').key))
+  assert.equal(divine('Insight of Ego Triumphant').fields.Участники,undefined)
+})
+
+test('boons and curses link to their patrons and seven effects link both ways to the right intervention',()=>{
+  const owners=faith.filter(e=>e.interventions),effects=faith.filter(e=>e.group==='Эффект')
+  assert.equal(owners.length,40)
+  assert.equal(effects.length,7)
+  for(const owner of owners){
+    const children=owner.interventions.map(k=>pfGuide.book.get(k))
+    assert.deepEqual(children.map(e=>e.group),['Дар','Проклятие','Дар','Проклятие','Дар','Проклятие'])
+    const html=article(owner.key)
+    for(const child of children){
+      assert.equal(child.fields.Покровитель,owner.name)
+      assert.ok(child.related.includes(owner.key))
+      assert.deepEqual(child.domain,owner.domain)
+      assert.deepEqual(child.font,owner.font)
+      assert.equal(html.split('data-value="'+child.key+'"').length,2)
+    }
+  }
+  for(const e of effects){
+    const cause=e.related.map(k=>pfGuide.book.get(k)).find(c=>c.name===e.fields.Причина)
+    assert.ok(cause?.related.includes(e.key),e.name)
+    assert.deepEqual(e.linkedFields.Причина,[cause.key])
+    assert.equal(e.degree,cause.degree)
+    assert.equal(e.fields.Покровитель,cause.fields.Покровитель)
+  }
+  const filters={group:'Проклятие',font:'Исцеление',degree:'Небольшая',domain:'Знание'}
+  assert.deepEqual(findEntries(15,'Irori',filters,new Set(),pfGuide),[divine('Irori - Minor Curse')])
+  assert.ok(search(15,'законного суда').includes(divine('Abadar')))
+  assert.ok(search(15,'критическим провалом обманщика').includes(divine('Abadar - Minor Boon')))
+  assert.match(article(divine('Abadar').key),/Кратко о вере.*<strong>Анафема<\/strong>/)
+})
+
 const vehicles=pfGuide.byType[16]
 const vehicle=name=>vehicles.find(e=>e.en===name)
 test('all vehicle cards have offline notes, dimensions, controls and localized mechanics',()=>{
@@ -663,7 +725,7 @@ test('vehicle filters combine alternate travel modes with standard passenger cap
 })
 
 test('all player titles are localized and authored summaries keep stable pack identifiers',()=>{
-  assert.equal(new Set(rows.map(([id])=>id)).size,7422)
+  assert.equal(new Set(rows.map(([id])=>id)).size,8147)
   for(const e of pfGuide.book.values()){
     if(e.scope==='Игрокам'&&/[a-z]/i.test(e.name))assert.match(e.name,/[а-яё]/i,e.key)
   }
