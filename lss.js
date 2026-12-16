@@ -531,7 +531,7 @@ function readSpells(h,file,sheet,prior,notes,warnings){
   }
 }
 
-function readCounters(h,sheet,{resolve}){
+function readCounters(h,sheet,old,{resolve}){
   const d=calculate(h)
   function setSpent(key,n,max){
     const amount=clamp(n,0,max)
@@ -544,12 +544,15 @@ function readCounters(h,sheet,{resolve}){
     if(!max)return
     const pact=key==='pact'||d.c.id==='warlock'&&d.jobs.length===1,slots=pact?sheet.spellsPact:sheet.spells,index=pact?0:i
     if(!slots?.[slotKey(index)])return
-    const checks=Array.from({length:max},(_,j)=>slots[checkKey(index,j)]?.isChecked)
-    const marked=checks.filter(Boolean).length
-    setSpent(key+i,marked||number(slots[slotKey(index)]?.filled)||0,max)
+    const before=pact?old?.spellsPact:old?.spells
+    const checks=Array.from({length:max},(_,j)=>checkKey(index,j)).filter(k=>typeof slots[k]?.isChecked==='boolean')
+    const filled=number(slots[slotKey(index)].filled)
+    // LSS editors may update just the checkboxes or just the aggregate count.
+    const useChecks=checks.length&&(filled==null||checks.some(k=>slots[k].isChecked!==before?.[k]?.isChecked))
+    setSpent(key+i,useChecks?checks.filter(k=>slots[k].isChecked).length:filled??0,max)
   })
   if(!sheet.resources||typeof sheet.resources!=='object')return
-  const natural=d.resources.filter(r=>!r.key.startsWith('custom')&&!r.key.startsWith('slot')&&r.key!=='hitDice')
+  const natural=d.resources.filter(r=>!r.key.startsWith('custom')&&!/^(slot|pact)\d+$/.test(r.key)&&r.key!=='hitDice')
   const charged=new Map(Object.entries(sheet.spellsInfo?.charges||{}).map(([id,ref])=>[ref,byCard.get(id)?.name]))
   h.resources=[]
   for(const [id,r] of Object.entries(sheet.resources)){
@@ -650,7 +653,7 @@ function readNumbers(h,sheet,old,math){
         if(n!==base)adj[key]=n-base
       }
     }
-    const pact=current.c.id==='warlock'
+    const pact=current.c.id==='warlock'&&current.jobs.length===1
     diff('slots',Array.from({length:9},(_,i)=>{
       const natural=current.magic.slots[i]||0
       if(pact&&!natural)return 0
@@ -866,13 +869,14 @@ export function fromLss(file,resolved={}){
     if(warlock){
       const names=new Map(specialOptions.warlock.map(([name])=>[norm(name),name]))
       names.set('маскатысячилиц','Маска многих лиц')
+      const invocations=warlock.special.choices.filter(g=>!g.article)
       const selected=new Set()
       let i=0
       for(const line of traits){
         const [title,detail]=line.split(' — ')
         const name=names.get(norm(title))
         if(!name||!repeatableInvocations.has(name)&&selected.has(name))continue
-        const slot=warlock.special.choices[i++]
+        const slot=invocations[i++]
         if(!slot)break
         selected.add(name)
         h.choices[slot.key]=name
@@ -898,7 +902,7 @@ export function fromLss(file,resolved={}){
   readNumbers(h,sheet,old,math)
   readAttacks(h,sheet,old,math)
   readSpells(h,file,sheet,prior,notes,warnings)
-  readCounters(h,sheet,math)
+  readCounters(h,sheet,old,math)
   if(Object.keys(h.adjustments).length)warnings.push('Отличия от авторасчёта сохранены в поправках LSS. Их можно сбросить на листе.')
   if(!prior)warnings.push('Перенесены данные листа. Проверьте классовые выборы и способности из дополнений.')
   h.notes=unique([h.notes,...notes].filter(Boolean)).join('\n\n')

@@ -1,3 +1,4 @@
+import {activeMagic,stopFocus,tickSession} from './dnd-session.js'
 export const damageTypes=['Дробящий','Колющий','Рубящий','Кислота','Огонь','Холод','Электричество','Звук','Яд','Психический','Некротический','Излучение','Силовой']
 export const durations={
   bless:['Благословение',10,'+1к4 к атакам и спасброскам'],
@@ -7,6 +8,7 @@ export const durations={
   haste:['Ускорение',10,'Удвоенная скорость, +2 КЗ, Преимущество на спасброски Ловкости'],
   slow:['Замедление',10,'Половина скорости, −2 КЗ и спасброски Ловкости'],
   dodge:['Уклонение',1,'Преимущество на спасброски Ловкости при возможности двигаться'],
+  innate:['Врождённое чародейство',10,'+1 Сл и Преимущество на атаки заклинаниями Чародея'],
   rage:['Ярость',100,'Сопротивление физическому урону, Преимущество на проверки и спасброски Силы'],
   resistance:['Неуязвимость · зелье',10,'Сопротивление всем типам урона'],
   armor:['Магические доспехи',4800,'Базовый КЗ 13 + Лов без доспехов'],
@@ -21,6 +23,7 @@ export function readBattle(h,input){
   for(const k of Object.keys(wardLabels))if(Array.isArray(input.wards?.[k]))h.wards[k]=damageTypes.filter(t=>input.wards[k].includes(t))
 }
 export function tickEffects(h,count=1){
+  tickSession(h,count)
   for(const k of Object.keys(h.effects))if((h.effects[k]-=count)<=0)delete h.effects[k]
 }
 export function damageAfter(d,n,type,roll){
@@ -37,9 +40,10 @@ const fixedScores={
 }
 const ioun=['strength','agility','fortitude','intellect','insight','leadership']
 const attuners={Бардом:'bard',Волшебником:'wizard',Жрецом:'cleric',Друидом:'druid',Колдуном:'warlock',Чародеем:'sorcerer',Паладином:'paladin',Следопытом:'ranger'}
-export function attunementReason(entry,jobs){
+export function attunementReason(entry,jobs,spellcaster){
   const requirement=entry.fields['Кем настраивается']
   if(!requirement)return ''
+  if(requirement==='заклинателем'&&!spellcaster)return 'Для настройки нужно уметь творить хотя бы одно заклинание'
   const ids=requirement.split(/, | или /).map(n=>attuners[n])
   if(ids.every(Boolean)&&!jobs.some(j=>ids.includes(j.id)))return 'Нужна настройка · '+requirement
   return ''
@@ -123,13 +127,33 @@ export function gearBonuses(items,scores){
   scores.forEach((v,i)=>scores[i]=Math.max(v,Math.min(20,v+boosts[i]),minimum[i]))
   return mod
 }
-export function battle(h,r,inv,gear,mods,traits){
+const classResistances={
+  'Некромант':[3,'Некротический'],'Пси-воин':[10,'Психический'],'Великий древний':[10,'Психический'],
+  'Небожитель':[6,'Излучение'],'Нежить':[10,'Некротический'],'Зимний ходок':[3,'Холод'],
+  'Домен войны':[17,'Дробящий','Колющий','Рубящий'],'Круг моря':[10,'Звук','Холод','Электричество'],
+  'Аберрантное чародейство':[6,'Психический'],'Алхимик':[15,'Кислота','Яд']
+}
+export function battle(h,r,inv,gear,mods,traits,jobs){
   const conditions=new Set(h.conditions)
   if(conditions.has('unconscious'))conditions.add('prone')
   if(['paralyzed','stunned','petrified','unconscious'].some(k=>conditions.has(k)))conditions.add('incapacitated')
   const locked=['grappled','restrained','paralyzed','petrified','unconscious'].some(k=>conditions.has(k))
-  const fx=h.effects
+  if(h.focus&&(conditions.has('incapacitated')||h.effects.rage||h.exhaustion>=6))stopFocus(h)
+  const {effects:fx,bonuses}=activeMagic(h)
+  if(fx.invisible||fx.greater)conditions.add('invisible')
   const resist=[...h.wards.resist,...gear.resist],immune=[...h.wards.immune,...gear.immune]
+  for(const {sub,levels,special} of jobs){
+    const name=sub?.name,rule=classResistances[name]
+    if(rule&&levels>=rule[0])resist.push(...rule.slice(1))
+    if(special.resistance)resist.push(special.resistance)
+    if(name==='Путь стихий'&&levels>=10&&fx.rage)resist.push('Огонь','Холод','Электричество')
+    if(name==='Алхимик'&&levels>=15)conditions.delete('poisoned')
+  }
+  for(const b of bonuses)if(b.kind==='energy')resist.push(b.choice)
+  if(fx.stoneskin)resist.push('Дробящий','Колющий','Рубящий')
+  if(fx.purity)resist.push('Яд')
+  if(fx.moonlight)resist.push('Излучение')
+  if(fx.invulnerable)immune.push(...damageTypes)
   if(conditions.has('petrified')||fx.resistance)resist.push(...damageTypes)
   if(fx.rage)resist.push(...damageTypes.slice(0,3))
   const innate={aasimar:['Некротический','Излучение'],dwarf:['Яд'],warforged:['Яд'],dhampir:['Некротический'],flamekin:['Огонь'],rimekin:['Холод'],kalashtar:['Психический']}
@@ -162,15 +186,18 @@ export function battle(h,r,inv,gear,mods,traits){
     inv.ac=Math.max(inv.ac,base)
   }
   inv.ac+=(fx.haste?2:0)+(fx.faith?2:0)+(fx.shield?5:0)-(fx.slow?2:0)
-  return {conditions,locked,effects:{...fx},wards:{resist:damageTypes.filter(t=>resist.includes(t)),immune:damageTypes.filter(t=>immune.includes(t)),weak:[...h.wards.weak]}}
+  for(const b of bonuses)if(b.scope==='ac')inv.ac+=b.value
+  return {conditions,locked,effects:fx,bonuses,wards:{resist:damageTypes.filter(t=>resist.includes(t)),immune:damageTypes.filter(t=>immune.includes(t)),weak:[...h.wards.weak]}}
 }
 export function rollEffects(d,{attack,save,initiative,stat,key}){
   const {conditions:s,effects:fx,magicGear:g}=d
   const autoFail=save&&stat<=1&&(s.has('paralyzed')||s.has('stunned')||s.has('unconscious'))
   const check=!save&&!attack
   const advantage=initiative&&s.has('invisible')||check&&key==='Скрытность'&&g.stealth||attack&&s.has('invisible')||initiative&&g.initiative||check&&key==='Восприятие'&&g.perception||
-    !attack&&stat===0&&fx.rage||save&&stat===1&&(fx.haste||fx.dodge&&d.speed&&!s.has('incapacitated'))
-  const disadvantage=attack&&(s.has('blinded')||s.has('prone')||s.has('restrained'))||
+    attack&&(attack.innate||fx.faerie||fx.mark&&d.counts.ranger>=17)||save&&(fx.aura||stat===4&&fx.hope)||
+    check&&fx.mark&&['Восприятие','Выживание'].includes(key)||!attack&&stat===0&&fx.large||
+    !attack&&stat===0&&fx.rage||save&&stat===1&&(fx.haste||(fx.evasion||fx.dodge&&d.speed)&&!s.has('incapacitated'))
+  const disadvantage=attack&&(s.has('blinded')||s.has('prone')||s.has('restrained'))||!attack&&stat===0&&fx.small||
     !save&&s.has('poisoned')||initiative&&(s.has('incapacitated')||s.has('surprised'))||save&&stat===1&&s.has('restrained')
   return {autoFail,advantage,disadvantage}
 }

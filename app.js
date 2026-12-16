@@ -2,7 +2,9 @@ import * as dictionary from './pf2-dictionary.js'
 import {classes, backgrounds, equipment} from './catalog.js'
 import {readEncounter,nextCombatant,advanceBastion,pfEnemy} from './dnd-table.js'
 import {jobFor} from './dnd-career.js'
-import {customBackground,campaignReward,featAvailable,castingOptions,castSpell} from './rules.js'
+import {customBackground,campaignReward,featAvailable,castingOptions,castSpell,convertSorcery,useClassPower,resolveFocus,recoverSlots,changeLevel} from './rules.js'
+import {stopFocus,timedSpell,spellEffects,extraDamage,readBuff,buffKey,buffDuration,endInvisibility} from './dnd-session.js'
+import {summonSpells,summonPreset,summonStats,changeSummonHP,saveSummon} from './dnd-summons.js'
 import {damageAfter,damageTypes,durations,tickEffects} from './dnd-effects.js'
 import {changeMagicItem,changeSpell,createHero, calculate, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, shopPrice, d20Test, damageRoll, coinLabels, coinValue, proficiencyOptions, skillLabel, setHitPoints, changeHitPoints} from './rules.js'
 import * as view from './views.js'
@@ -20,7 +22,7 @@ import {spellPicker,filterSpells,rankPreview} from './pf2-magic-views.js'
 import * as pfView from './pf2-views.js'
 import {cropPortrait} from './portrait.js'
 import {pfGuide} from './pf2-base.js'
-import {dndGuide,entryFor,guideFor, ALL, SAVED, findEntries} from './book.js'
+import {book,dndGuide,entryFor,guideFor, ALL, SAVED, findEntries} from './book.js'
 
 const $=id=>document.getElementById(id)
 const {icon, button, ib, esc, nameOf}=view
@@ -393,7 +395,7 @@ function use(id,hero,step=0){
   ui.pfAssist=false
   if(isPF(h))try{ui.pfAssist=localStorage.getItem(prefix+'pfAssist.'+current)==='1'}catch{}
   ui.builderStep=0
-  ui.world=''
+  clearBackgroundFilters()
   ui.filter=h.race>=10?1:0
   go(step)
 }
@@ -412,7 +414,8 @@ function render(){
   if($('results')) $('results').scrollTop=scroll
   save()
 }
-function clearSearch(){ui.query='';ui.queryFilter=''}
+function clearSearch(){ui.query=ui.queryFilter=ui.spellClass=ui.spellLevel=''}
+function clearBackgroundFilters(){ui.world=ui.bgStat=ui.bgSkill=ui.bgFeat=''}
 function go(step,group=''){
   if(!h)return switchSystem(system)
   modal.close()
@@ -507,21 +510,35 @@ function showExport(){
     <p>В разделе <a href="https://longstoryshort.app/characters/list/" target="_blank" rel="noopener noreferrer">Мои персонажи ${icon('external-link',14)}</a> нажмите «.json» → «Загрузить .json» и выберите скачанный файл.</p>
     <p>Заклинания без карточек LSS попадут в лист текстом. Оба JSON содержат заметки${h.portrait?' и загруженное фото':''}.${h.portraitHidden?' Чтобы исключить фото из файла, нажмите «Удалить фото» в редакторе портрета.':''} Для резервной копии используйте JSON Кузницы.</p>`)
 }
-function roll(label,sides,modifier,count,test){
+function roll(label,sides,modifier,count,test,extras=[]){
   const check=test&&d20Test(d,test.kind,test.key)
   if(check?.autoFail)return show(label,'<p>Автоматический провал из-за состояния.</p>'+button('close','Закрыть','check','primary'))
   const values=check?check.rolls:Array.from({length:count},()=>dice(sides))
   const bonus=check?check.modifier:modifier
-  const result=check?check.total:values.reduce((a,b)=>a+b,modifier)
+  let result=check?check.total:values.reduce((a,b)=>a+b,modifier)
+  const notes=[...(check?.notes||[])]
+  for(const [name,n,k,num=1] of extras){
+    const rolls=Array.from({length:num},()=>dice(n))
+    const add=k*rolls.reduce((a,b)=>a+b,0)
+    result+=add
+    notes.push(name+' · '+num+'к'+n+' '+sign(add)+(num>1?' ('+rolls.join(' + ')+')':''))
+  }
+  if(extras.length)result=Math.max(0,result)
   const attack=test?.kind==='attack'?d.attacks[test.key]:test?.kind==='cantrip'?d.cantrips[test.key]:null
   const damage=attack&&damageRoll(attack.damage)
-  show(label,`<div class="diceResult row" role="status"><b>${result}</b><div>${values.length}к${sides} ${bonus?sign(bonus):''} · ${values.join(check?' / ':' + ')}
-    ${check?.notes.length?`<small>${esc(check.notes.join(' · '))}</small>`:''}</div></div>
+  const onHit=test?.kind==='spellAttack'&&extraDamage(d,{spell:true})
+  if((attack||test?.kind==='spellAttack')&&d.effects.invisible){
+    endInvisibility(h)
+    render()
+  }
+  show(label,`<div class="diceResult row" role="status"><b>${result}</b><div>${count?values.length+'к'+sides+' '+(bonus?sign(bonus):'')+' · '+values.join(check?' / ':' + '):extras.length?'Дополнительный урон':'Фиксированный урон'}
+    ${notes.length?`<small>${esc(notes.join(' · '))}</small>`:''}</div></div>
     <div class="rollActions row">${button('reroll','Бросить ещё','dices','primary')}
+    ${onHit?.length?button('hitBonus','Дополнительный урон','dice-5','',test.key):''}
     ${damage?button(test.kind==='attack'?'damageRoll':'spellDamage','Урон · '+attack.damage,'dice-5','',test.key):''}</div>
-    <h4>Другие кости</h4>${test?view.diceControls():view.diceControls(count,clamp(modifier,-99,99))}`)
+    <h4>Другие кости</h4>${test||!count?view.diceControls():view.diceControls(count,clamp(modifier,-99,99))}`)
   const reroll=modal.querySelector('[data-action=reroll]')
-  reroll.onclick=()=>roll(label,sides,modifier,count,test)
+  reroll.onclick=()=>roll(label,sides,modifier,count,test,extras)
   reroll.focus({preventScroll:true})
 }
 function activeGroup(){
@@ -533,17 +550,14 @@ function update(key,value){
   if(field==='filter'){ui.filter=value;render();return}
   if(field==='track'){
     const level=Number(index)
-    if(!Number.isInteger(level)||level<2||level>20||level>h.level+1||!classes.some(c=>c.id===value))return
-    while(h.path.length<level-1)h.path.push(d.c.id)
-    h.path[level-2]=value
-    h.level=Math.max(level,h.level)
+    if(!changeLevel(h,d,level,value))return
     render()
     const panel=document.querySelector('.career details')
     if(panel)panel.open=true
     return
   }
-  if(field==='world'){ui.world=value;return render()}
-  if(field==='queryFilter'){ui.queryFilter=value;return showResults()}
+  if(['world','bgStat','bgSkill','bgFeat'].includes(field)){ui[field]=value;return render()}
+  if(['queryFilter','spellClass','spellLevel'].includes(field)){ui[field]=value;return showResults()}
   if(field==='choices') h.choices[index]=value
   else if(Object.hasOwn(proficiencyOptions,field)){
     const list=h.adjustments[field],i=Number(index)
@@ -565,7 +579,7 @@ function update(key,value){
   else if(field==='exhaustion') h.exhaustion=clamp(value,0,6)
   else if(field==='experience') h.experience=clamp(value,0,999999999)
   else if(field==='goldBg'){h.noBgPack=value==='none';h.goldBg=value==='true'}
-  else if(field==='level') h.level=clamp(value,1,20)
+  else if(field==='level') changeLevel(h,d,clamp(value,1,20))
   else if(field==='plus1'||field==='plus2'){
     const other=field==='plus1'?'plus2':'plus1'
     if(h[other]===value) h[other]=h[field]
@@ -593,6 +607,7 @@ function applyHealth(delta,critical=false,type=''){
     if(!delta){$('hpResult').textContent=type+' · урон 0';return}
   }
   const {damage,temp,deathSuccesses,deathFails,massiveDamage}=h
+  const {focus,summons}=structuredClone({focus:h.focus,summons:h.summons})
   if(!changeHitPoints(h,d,delta,critical))return
   const failures=h.deathFails-(deathSuccesses===3?0:deathFails)
   const changes=[
@@ -607,9 +622,10 @@ function applyHealth(delta,critical=false,type=''){
   const result=$('hpResult')
   result.innerHTML='<span>'+esc(changes.join(' · '))+'</span><button type="button" class="plain">Отменить</button>'
   result.querySelector('button').onclick=()=>{
-    Object.assign(h,{damage,temp,deathSuccesses,deathFails,massiveDamage})
+    Object.assign(h,{damage,temp,deathSuccesses,deathFails,massiveDamage,focus,summons})
     render()
   }
+  if(h.focus?.checks.length>focus?.checks.length)show('Концентрация',view.focusCheck(h))
 }
 function pfHealthChange(action,i){
   const {damage,temp,dying,wounded,dead,reaction,shieldHP,quickBlockSpent}=h
@@ -668,15 +684,32 @@ function changeResource(key,delta){
 function refreshGiftSpells(form){
   const {spellSearch,spellChoice}=form.elements
   const ids=new FormData(form).getAll('spell')
-  spellChoice.innerHTML=view.rewardSpellOptions(spellSearch.value,ids)
+  spellChoice.innerHTML=view.rewardSpellOptions(spellSearch.value,ids,form.elements.spellClass.value,form.elements.spellLevel.value)
   form.querySelector('[data-action=addGiftSpell]').disabled=!spellChoice.value
   if(!spellChoice.value)spellChoice.innerHTML='<option value="">Нет совпадений</option>'
 }
-function performCast(token,method){
-  const message=castSpell(h,token,method)
+function performCast(token,method,options){
+  const cast=castingOptions(h,d,token)
+  const choice=cast?.options.find(o=>o.method===method)
+  const pool=choice?.pool
+  const message=castSpell(h,token,method,options)
   modal.close()
   render()
   toast(message||'Этот способ сотворения больше недоступен.')
+  if(message&&summonSpells.includes(cast.spell)){
+    const spell=cast.spell.id
+    const index=['Find Familiar','Find Steed'].includes(cast.spell.en)?h.summons.findIndex(s=>s.spell===spell):-1
+    show('Новое существо',view.summonEditor(h,d,index,{spell,level:pool?.level||cast.spell.level,slotted:!!pool?.level,
+      recast:index>=0,wildCompanion:cast.wildCompanion,phantom:choice.phantom}))
+  }
+}
+function chooseForm(form){
+  const fields=form.elements,preset=summonPreset(fields.key.value)
+  if(!preset)return
+  const familiar=summonSpells.some(s=>s.id===fields.spell.value&&s.en==='Find Familiar')
+  if(fields.wildCompanion)preset.type='Фея'
+  else if(familiar&&preset.type==='Зверь')preset.type='Небожитель'
+  for(const [key,value] of Object.entries(preset))fields.namedItem(key).value=value??''
 }
 document.addEventListener('click',e=>{
   const target=e.target.closest('button[data-action]')
@@ -1046,6 +1079,47 @@ document.addEventListener('click',e=>{
     case 'week':advanceBastion(h,dice(100));save();return showBastion()
     case 'effects':return show('Эффекты и защита',view.effectEditor(h,d))
     case 'tick':tickEffects(h);break
+    case 'powers':return show('Умения класса',view.classMenu(h,d))
+    case 'usePower':{
+      const message=useClassPower(h,v)
+      render()
+      return show('Умения класса',view.classMenu(h,d,message||'Сейчас это умение недоступно.'))
+    }
+    case 'sorcery':return show('Очки чародейства',view.sorceryMenu(h,d))
+    case 'convert':{
+      const converted=convertSorcery(h,v)
+      render()
+      return show('Очки чародейства',view.sorceryMenu(h,d,converted?'Обмен выполнен · '+target.textContent:'Обмен недоступен.'))
+    }
+    case 'endFocus':stopFocus(h);return render()
+    case 'focusTarget':h.focus.self=!h.focus.self;return render()
+    case 'focusBonus':return show(book.get('spells/'+h.focus.id).name,view.focusBonusForm())
+    case 'clearFocusBonus':delete h.focus.bonus;return render()
+    case 'focusCheck':return show('Концентрация',view.focusCheck(h))
+    case 'resolveFocus':{
+      const result=resolveFocus(h,v)
+      render()
+      return show('Концентрация',view.focusCheck(h,result))
+    }
+    case 'buffs':return show('Бафы от союзников',view.buffMenu(h))
+    case 'dropBuff':
+      h.buffs.splice(i,1)
+      render()
+      return show('Бафы от союзников',view.buffMenu(h))
+    case 'summons':return show('Призванные существа',view.summonMenu(h,d))
+    case 'editSummon':return show(i<0?'Новое существо':'Изменить существо',view.summonEditor(h,d,i))
+    case 'dropSummon':
+      h.summons.splice(i,1)
+      render()
+      return show('Призванные существа',view.summonMenu(h,d))
+    case 'summonAttack':case 'summonDamage':{
+      const s=summonStats(d,h.summons[i])
+      if(!s.canAttack)return
+      if(action==='summonAttack')return roll('Атака · '+s.name,20,s.attack,1)
+      const parts=damageRoll(s.damage)
+      if(parts||/^\d{1,4}$/.test(s.damage))return roll('Урон · '+s.name+(s.extra?' · Иссушающий удар +'+s.extra:''),parts?.sides||0,(parts?.bonus??Number(s.damage))+s.extra,parts?.count||0)
+      return
+    }
     case 'effect':{
       if(!Object.hasOwn(durations,v)||isPF(h))return
       if(h.effects[v])delete h.effects[v]
@@ -1072,8 +1146,9 @@ document.addEventListener('click',e=>{
       const active=h.conditions.includes(v)
       if(!active&&h.conditions.length>=40)return
       h.conditions=active?h.conditions.filter(k=>k!==v):[...h.conditions,v]
-      target.setAttribute('aria-pressed',!active)
-      return render()
+      if(active)delete h.conditionRounds[v]
+      render()
+      return show('Состояния и опыт',view.statusEditor(h))
     }
     case 'death':{
       if(!/^death(Successes|Fails)\.[0-3]$/.test(v))return
@@ -1083,13 +1158,15 @@ document.addEventListener('click',e=>{
       return render()
     }
     case 'purse':return show('Монеты и настройка',view.purseEditor(h,d))
+    case 'spellAttack':return roll('Атака · '+d.magic.sources[i].label,20,0,1,{kind:action,key:i})
+    case 'hitBonus':return roll('При попадании',0,0,0,null,extraDamage(d,{spell:true}))
     case 'attack':case 'cantrip':{
       const a=action==='attack'?d.attacks[i]:d.cantrips[i]
       return roll('Атака · '+a.name,20,0,1,{kind:action,key:i})
     }
     case 'damageRoll':case 'spellDamage':{
       const a=action==='damageRoll'?d.attacks[i]:d.cantrips[i],parts=damageRoll(a.damage)
-      if(parts)return roll('Урон · '+a.name,parts.sides,parts.bonus,parts.count)
+      if(parts)return roll('Урон · '+a.name,parts.sides,parts.bonus,parts.count,null,extraDamage(d,a))
       return
     }
     case 'portrait':return $('portrait').click()
@@ -1101,7 +1178,8 @@ document.addEventListener('click',e=>{
       break
     case 'resetPortrait':h.portrait='';h.portraitHidden=false;break
     case 'rename':h.name=randomName();break
-    case 'level':h.level=clamp(h.level+i,1,20);break
+    case 'level':changeLevel(h,d,clamp(h.level+i,1,20));break
+    case 'resetBg':clearBackgroundFilters();return render()
     case 'bg':{
       const scroll=target.parentElement.scrollTop
       changeBg(i)
@@ -1144,7 +1222,8 @@ document.addEventListener('click',e=>{
       h.style=['fighter','paladin'].includes(jobFor(h).id)?'Оборона':'Стрельба'
       h.choices=Object.fromEntries(Object.entries(h.choices).filter(([k])=>!k.startsWith('class')&&!k.startsWith('mastery')))
       for(const k of ['cantrip','book','prepared','style']) delete h.picks[k]
-      for(const k of Object.keys(h.spent)) if(/^(r\d+|slot|hitDice)/.test(k)) delete h.spent[k]
+      for(const k of Object.keys(h.spent)) if(/^(r\d+|slot\d+|pact\d+|hitDice)/.test(k)) delete h.spent[k]
+      h.createdSlots=[]
       break
     case 'rollStats':h.scores=abilities.map(rollStat);break
     case 'group':ui.group=v;clearSearch();break
@@ -1152,16 +1231,21 @@ document.addEventListener('click',e=>{
     case 'spell':changeSpell(h,d.magic,activeGroup(),v);break
     case 'buy':if(equipment[i].price!=null&&shopPrice(equipment[i],d.discount)<=d.gold&&h.cart.length<500)h.cart.push(i);break
     case 'removeItem':h.cart.splice(h.cart.indexOf(i),1);break
+    case 'restSlots':return show('Восстановление ячеек',view.recoveryMenu(d))
     case 'rest':rest(h,d,v==='long',v==='recover');toast('Ресурсы восстановлены после отдыха');break
     case 'slotDetails':return show('Ячейки заклинаний',view.slotDetails(d))
     case 'cast':{
       const cast=castingOptions(h,d,v)
       if(!cast)return
       const only=cast.options.length===1&&cast.options[0]
-      if(only&&(!only.pool?.level||!cast.hasFreeUse&&only.pool.level===cast.spell.level))return performCast(v,only.method)
-      return show(cast.spell.name,view.castMenu(cast))
+      const choose=timedSpell(cast.spell)||['armor','longstrider'].includes(spellEffects[cast.spell.en])||only?.pool?.level&&cast.undead?.length
+      if(!choose&&only&&(!only.pool?.level||!cast.hasFreeUse&&only.pool.level===cast.spell.level))return performCast(v,only.method)
+      return show(cast.spell.name,view.castMenu(cast,h.focus,d.attacks))
     }
-    case 'castWith':return performCast(v,target.dataset.method)
+    case 'castWith':return performCast(v,target.dataset.method,{
+      self:modal.querySelector('[name=self]')?.value!=='off',choice:modal.querySelector('[name=choice]')?.value,
+      weapon:modal.querySelector('[name=weapon]')?.value,heal:Number(modal.querySelector('[name=heal]')?.value)
+    })
     case 'applyHp':{
       const input=$('hpAmount'),amount=Number(input.value)
       const valid=/^\d+$/.test(input.value)&&Number.isSafeInteger(amount)&&amount>0
@@ -1177,7 +1261,11 @@ document.addEventListener('click',e=>{
       for(let j=i;j<h.resources.length;j++)h.spent['custom'+j]=h.spent['custom'+(j+1)]||0
       delete h.spent['custom'+h.resources.length]
       break
-    case 'test':case 'skill':case 'saveRoll':case 'initiative':{
+    case 'saveRoll':
+      if(d.effects.circle||d.effects.purity)return show('Спасбросок · '+abilities[i],view.saveContext(d,i))
+      return roll('Спасбросок · '+abilities[i],20,0,1,{kind:'saveRoll',key:i})
+    case 'saveContext':return roll('Спасбросок · '+abilities[i],20,0,1,{kind:target.dataset.kind,key:i})
+    case 'test':case 'skill':case 'initiative':{
       const label={test:abilities[i],skill:skillLabel(v),saveRoll:'Спасбросок · '+abilities[i],initiative:'Инициатива'}
       return roll(label[action],20,0,1,{kind:action,key:action==='skill'?v:i})
     }
@@ -1236,6 +1324,11 @@ document.addEventListener('click',e=>{
 })
 document.addEventListener('input',e=>{
   if(e.target.name==='spellSearch')return refreshGiftSpells(e.target.form)
+  if(e.target.form?.id==='summonForm'&&e.target.name==='search'){
+    const form=e.target.form,{key,spell}=form.elements
+    key.innerHTML=view.formOptions(d,spell.value,key.value,e.target.value)
+    return chooseForm(form)
+  }
   const {text,search,pfNumber,fort}=e.target.dataset
   if(fort==='name'||fort==='notes'){
     h.bastion[fort]=e.target.value
@@ -1279,6 +1372,35 @@ document.addEventListener('input',e=>{
 })
 document.addEventListener('change',e=>{
   const el=e.target
+  if(el.dataset.condition){
+    const k=el.dataset.condition
+    if(h.conditions.includes(k)&&!Object.hasOwn(Object.prototype,k)){
+      if(el.value)el.value=h.conditionRounds[k]=clamp(el.value,1,14400)
+      else delete h.conditionRounds[k]
+      render()
+    }
+    return
+  }
+  if(['allyBuff','focusBuff'].includes(el.form?.id)&&['kind','scope','mode'].includes(el.name)){
+    const fields=el.form.elements
+    const {kind,scope,mode,left}=fields
+    if(el.name==='kind'){
+      $('buffName').hidden=kind.value!=='custom'
+      left.value=durations[kind.value]?.[1]??buffDuration(kind.value)
+    }
+    const skill=fields.skill?.value
+    $('buffFields').innerHTML=view.buffFields(kind?.value||'custom',scope?.value,mode?.value)
+    if(skill&&fields.skill)fields.skill.value=skill
+    return
+  }
+  if(el.form?.id==='summonForm'){
+    if(el.name==='key')return chooseForm(el.form)
+    if(el.name==='spell'){
+      const index=Number(el.form.dataset.index)
+      return show(index<0?'Новое существо':'Изменить существо',view.summonEditor(h,d,index,{spell:el.value}))
+    }
+    return
+  }
   if(el.id==='pfRunePicker')return editRuneForm(h,el.form)
   if(el.id==='pfRankPreview'){
     $('pfRankResult').innerHTML=rankPreview(entryFor(reader.dataset.key),Number(el.value))
@@ -1322,6 +1444,7 @@ document.addEventListener('change',e=>{
   }
   if(el.form?.id==='campaignReward'){
     const form=el.form
+    if(['spellLevel','spellClass'].includes(el.name))return refreshGiftSpells(form)
     for(const field of form.querySelectorAll('.customOnly'))field.hidden=!!form.elements.feat.value
     form.elements.increase.disabled=form.elements.ability.value==='-1'
     form.elements.value.closest('label').hidden=!form.elements.target.value
@@ -1370,12 +1493,56 @@ document.addEventListener('submit',e=>{
     error.textContent=msg
     error.scrollIntoView({block:'nearest'})
   }
+  if(e.target.id==='restSlots'){
+    const chosen=[]
+    for(const [key,value] of data)if(key.includes(':')&&Number(value)){
+      const [source,pool]=key.split(':')
+      chosen.push({source,pool,count:Number(value)})
+    }
+    if(!chosen.length)return formError('Выберите хотя бы одну ячейку.')
+    if(!recoverSlots(h,chosen,{sorcery:data.has('sorcery'),grimoire:data.has('grimoire')}))return formError('Превышен лимит уровней или выбрано больше ячеек, чем потрачено.')
+    modal.close()
+    render()
+    return toast('Короткий отдых завершён. Выбранные ячейки восстановлены.')
+  }
+  if(e.target.id==='focusBuff'){
+    const bonus=readBuff({...Object.fromEntries(data),kind:'custom',name:book.get('spells/'+h.focus.id).name,left:0,value:Number(data.get('value'))})
+    if(!bonus)return formError('Проверьте значение бонуса.')
+    h.focus.bonus=bonus
+    modal.close()
+    return render()
+  }
+  if(e.target.id==='allyBuff'){
+    const buff=readBuff({...Object.fromEntries(data),left:Number(data.get('left')),value:Number(data.get('value'))})
+    if(!buff)return formError('Проверьте название, значение бонуса и срок действия.')
+    if(h.buffs.length>=30)return formError('Одновременно можно отслеживать 30 эффектов.')
+    if(h.buffs.some(b=>buffKey(b)===buffKey(buff)&&b.source===buff.source))return formError('Эффект этого союзника уже добавлен.')
+    h.buffs.push(buff)
+    render()
+    return show('Бафы от союзников',view.buffMenu(h))
+  }
+  if(e.target.classList.contains('summonHp')){
+    const delta=Number(data.get('amount'))*Number(e.submitter?.value)
+    if(!changeSummonHP(h,d,Number(e.target.dataset.index),delta,data.get('type'),data.has('reaction')))return
+    render()
+    return show('Призванные существа',view.summonMenu(h,d))
+  }
+  if(e.target.id==='summonForm'){
+    const row=Object.fromEntries(data)
+    for(const k of ['hp','ac','attack','dc','level'])row[k]=row[k]?Number(row[k]):null
+    for(const k of ['bound','slotted','near','book'])row[k]=e.target.elements.namedItem(k)?data.has(k):undefined
+    for(const key of ['split','wildCompanion','phantom','recast'])row[key]=data.has(key)
+    if(row.split&&(!row.slotted||h.summons.length>18))return formError('Для разделённого вызова нужна ячейка и два свободных места.')
+    if(!saveSummon(h,d,row,Number(e.target.dataset.index)))return formError('Проверьте параметры и облик. У героя может быть только один фамильяр.')
+    render()
+    return show('Призванные существа',view.summonMenu(h,d))
+  }
   if(e.target.id==='customBackground'){
     const b=customBackground({...Object.fromEntries(data),stats:data.getAll('stat').map(Number),skills:data.getAll('skill')})
     if(!b)return formError('Укажите название, три характеристики и два разных навыка.')
     h.customBg=b
     h.goldBg=h.noBgPack=false
-    ui.world=''
+    clearBackgroundFilters()
     modal.close()
     return changeBg(-1)
   }
