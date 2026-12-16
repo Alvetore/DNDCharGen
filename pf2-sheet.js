@@ -3,6 +3,8 @@ import {battleState} from './pf2-combat.js'
 import {spells} from './pf2-play.js'
 import {curseLimit,isHealing} from './pf2-spellcasting.js'
 import {spellCost} from './pf2-magic.js'
+import {spellPool} from './pf2-archetype-magic.js'
+import {giftFor} from './pf2-innate.js'
 import {partnerChecks,partnerInfo,damageRoll} from './pf2-companions.js'
 import {dice,sign} from './rules.js'
 
@@ -32,7 +34,14 @@ export function sheetRoll(h,d,value,roll=dice){
   }
   if(type==='attack'&&['0','1','2'].includes(key))return check(d.w.name,d.baseAttack-Number(key)*d.combat.penalty)
   if(type==='damage')return amount(key==='crit'?'Критический урон':'Урон',strikeDamage(h,d,key==='crit',die).damage)
-  if(type==='spellAttack'&&d.magic)return check('Атака заклинанием',d.magic.attack)
+  if(type==='spellAttack'&&d.magic){
+    if(key==='innate'){
+      const row=d.magic.rows[Number(index)]
+      return row?.innate?check('Атака врождённым заклинанием',row.attack):undefined
+    }
+    if(key&&!Object.hasOwn(d.magic.sources,key))return
+    return check('Атака заклинанием',(key?d.magic.sources[key]:d.magic).attack)
+  }
   if(type==='spell'){
     const row=d.magic?.rows[Number(key)]
     if(!row)return
@@ -99,11 +108,23 @@ export function adjustSheet(h,d,value){
   if(/^\d+$/.test(field)){
     const row=d.magic?.rows[Number(field)]
     if(!row)return false
+    if(row.innate){
+      const gift=giftFor(h,row.innate)
+      const locked=h.log.filter(x=>x.innate===row.innate).length
+      if(!gift?.uses||gift.used-delta<locked||gift.used-delta>gift.uses)return false
+      gift.used-=delta
+      return true
+    }
+    if(row.source==='aura'){
+      if(h.log.some(x=>x.id==='cast'&&x.aura===row.aura)||row.exhausted!==(delta>0))return false
+      h.magic.auraSpent[row.aura]=delta>0?'':row.key
+      return true
+    }
     const spirit=row.source==='apparition'&&row.spirit!=null
     if(!spirit&&!['prepared','slot'].includes(row.source))return false
-    const m=h.magic,spent=spirit?m.spiritSpent:m.spent
+    const m=spellPool(h.magic,row.archetype),spent=spirit?m.spiritSpent:m.spent
     const ranks=spirit?m.spiritRanks:m.ranks
-    const locked=i=>h.log.some(x=>x.id==='cast'&&(spirit?x.spirit===i:x.slot===i||x.bond&&x.key===spent[i]))
+    const locked=i=>h.log.some(x=>x.id==='cast'&&x.archetype===row.archetype&&(spirit?x.spirit===i:x.slot===i||x.bond&&x.key===spent[i]))
     let slot=spirit?row.spirit:row.slot
     if(delta>0&&row.source!=='prepared'){
       slot=spent.findLastIndex((k,i)=>k&&ranks[i]===row.rank&&!locked(i))

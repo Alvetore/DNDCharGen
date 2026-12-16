@@ -113,7 +113,7 @@ function eidolonStats(h,d,p){
     perception:bonus(n>=3?2:1,n)+stats[4]+effects.alert,attacks}
 }
 function familiarStats(h,d,p){
-  const n=h.level,trained=n+d.mods[d.c.magic?h.key:5]
+  const n=h.level,trained=n+d.mods[d.c.magic?d.c.spellAttribute:5]
   const strong=new Set(['Акробатика','Скрытность'])
   if(p.abilities.includes(fam.skill))for(const k of [p.skill,...p.extraSkills])strong.add(k)
   const base=bonus(d.protection[d.a.medium?'medium':d.a.category],n)+10+Math.min(d.mods[1],d.a.cap)+Math.max(d.a.bonus+h.defense,d.equipment.ac||0)

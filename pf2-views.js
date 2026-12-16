@@ -1,8 +1,13 @@
+import {casterName,firstFrost} from './pf2-archetype-magic.js'
 import {sheetCounters,sheetHero} from './pf2-sheet.js'
-import {spells,peoples,versatileHeritages,backgrounds,classes,kit,armor,inventory,abilities,flexible,traditions,saves,archetypeTags} from './pf2-play.js'
+import {spells,peoples,versatileHeritages,backgrounds,classes,kit,armor,inventory,abilities,flexible,traditions,traditionKeys,saves,archetypeTags} from './pf2-play.js'
 import {advancement,modifiers,rankNames,movableArchetypes} from './pf2-advance.js'
-import {benefits,archetypeRules,featRules,campaignFeats} from './pf2-tables.js'
-import {damageNames,damageAdjustment,defenseNotes,senseLabels,talents as combatFeats} from './pf2-effects.js'
+import {benefits,archetypeRules,featRules,campaignFeats,otherCasting,deities,domains} from './pf2-tables.js'
+import {faithLocked,learnedDomains} from './pf2-faith.js'
+import {patrons as familyPatrons,signsFor,signFor,lineageConflict} from './pf2-lineage.js'
+import {lineageLocked,giftName,giftOption,giftRule,giftLocked} from './pf2-innate.js'
+
+import {damageNames,damageAdjustment,defenseNotes,senseLabels,scarTypes,talents as combatFeats} from './pf2-effects.js'
 import {wearable,itemBonuses,limitInvested} from './pf2-wear.js'
 import {canChooseInstinct,animalAttacks} from './pf2-combat.js'
 import {blastInfo,boostAllowed,driveBonus,exposed,gates,guardReaction,levelDC,resist,tactics,unstableDC} from './pf2-tactics.js'
@@ -28,12 +33,14 @@ const grid=body=>`<div class="fields two">${body}</div>`
 const list=map=>Object.entries(map).map(([k,x])=>[k,x.name||x[0]])
 const pfLink=(id,label)=>link('pf/'+id,label)
 const isTalent=e=>e?.type===8&&(e.group==='Общая'||e.group==='Навык')
+const isAncestryFeat=e=>e?.type===8&&e.group==='Народ'
 function featNote(e){
   if(!e||e.indexCard&&!e.playerNote)return ''
-  if(e.type!==9&&e.type!==12&&!(e.type===8&&(e.group==='Класс'||e.fields.Развитие))&&!isTalent(e))return ''
+  if(e.type!==9&&e.type!==12&&!(e.type===8&&(e.group==='Класс'||e.fields.Развитие))&&!isTalent(e)&&!isAncestryFeat(e))return ''
   const cost=e.fields['Применение'],frequency=e.fields['Частота']
-  const limit=frequency&&!/раз в (?:ход|раунд|минуту|10 минут|час|день|неделю|месяц|год)/i.test(e.brief)&&frequency
-  const action=cost!=='Пассивное'&&cost!=='Без отдельного действия'&&cost
+  const stated=/(?:раз|дважды|трижды) в (?:ход|раунд|минуту|10 минут|час|день|неделю|месяц|год)|ежечасно|каждый час|каждые 10 минут|^ежедневн/i.test(e.brief)
+  const limit=frequency&&!stated&&frequency
+  const action=cost!=='Пассивное'&&cost!=='Пассивная'&&cost!=='Без отдельного действия'&&cost
   return [action,limit,e.brief].filter(Boolean).join(' · ')
 }
 function classLink(id){
@@ -43,9 +50,10 @@ function classLink(id){
 function playerNote(id,fallback=''){
   const entry=pfGuide.book.get('pf/'+id)
   if(isTalent(entry)){
-    const review=featStatus({k:id})==='review'
-    return [review&&'Согласуйте с ведущим.',entry.indexCard&&featRules[id]?.manual&&entry.fields['Требования'],featNote(entry)||fallback].filter(Boolean).join(' ')
+    const manual=featRules[id]?.manual
+    return [abilities[id]?.[5]&&'Согласуйте доступ с ведущим.',manual&&manual+'.',manual&&entry.fields['Требования'],featNote(entry)||fallback].filter(Boolean).join(' ')
   }
+  if(isAncestryFeat(entry)&&!entry.indexCard)return featNote(entry)
   if(!entry?.playerNote)return fallback
   const rare=['Необычная','Редкая','Уникальная'].includes(entry.fields['Редкость'])
   return (rare?'Согласуйте доступ с ведущим. ':'')+(featNote(entry)||entry.brief)
@@ -66,6 +74,7 @@ const lines=(items,hero,d)=>items.map(row=>{
   if(isTalent(card)&&(!text||text===card.brief||!d))return feature(name,featNote(card)||text,id)
   if(!d||d.c.traits.includes(row))return feature(name,text,id)
   const advanced=d.advanced.lines.includes(row)
+  if(isAncestryFeat(card)&&!advanced)return feature(name,text===card.brief?playerNote(id,text):text,id)
   const note=featNote(card)
   if(note){
     if(!advanced&&[hero.classFeat,hero.bonusClass,hero.secondFeat].includes(id))return feature(name,playerNote(id,text),id)
@@ -73,7 +82,7 @@ const lines=(items,hero,d)=>items.map(row=>{
   }
   if(abilities[id]?.[2]==='Народ'&&advanced)
     return feature(name,[text,pfGuide.book.get('pf/'+id)?.brief].filter(Boolean).join(' · '),id)
-  if(id===hero.heritage||id===hero.ancestryFeat)return feature(name,playerNote(id,text),id)
+  if(id===hero.heritage)return feature(name,playerNote(id,text),id)
   return feature(name,text,id)
 }).join('')
 function equipmentLinks(h,d){
@@ -102,6 +111,7 @@ export function summary(h,d){
 }
 const folkOrder=Object.entries(peoples).sort(([,a],[,b])=>a.name.localeCompare(b.name,'ru'))
 const fold=s=>s.toLowerCase().replaceAll('ё','е').trim()
+const searchNames=e=>[e?.name,e?.en,e?.otherName,e?.alias].filter(Boolean).join(' ')
 export function filterProfiles(root){
   const jobs=root.querySelector('#pfKeyStat')
   const q=fold(root.querySelector(jobs?'[data-search=pfJobs]':'[data-search=folk]').value)
@@ -110,9 +120,9 @@ export function filterProfiles(root){
   for(const card of root.querySelectorAll(jobs?'[data-action=pfClass]':'[data-action=pfFolk]')){
     const r=(jobs?classes:peoples)[card.dataset.value]
     const entry=pfGuide.book.get('pf/'+r.ref)
-    const labels=jobs?[entry?.fields.Обучение]:[r.languages,...r.innate.map(id=>pfGuide.book.get('pf/'+id)?.name),...Object.values(r.heritages).map(x=>x.name)]
+    const labels=jobs?[entry?.fields.Обучение]:[r.languages,...[...r.innate,...Object.keys(r.heritages)].map(id=>searchNames(pfGuide.book.get('pf/'+id)))]
     const matches=!filter||(jobs?r.keys.includes(Number(filter)):r.rarity===filter)
-    card.hidden=!matches||!fold([r.name,r.en||entry?.en,entry?.brief,...labels].join(' ')).includes(q)
+    card.hidden=!matches||!fold([r.name,searchNames(entry),entry?.brief,...labels].join(' ')).includes(q)
     if(!card.hidden){
       count++
       if(card.getAttribute('aria-pressed')!=='true')preview=r
@@ -132,7 +142,7 @@ export function filterFeats(input){
   let count=0
   for(const row of results.querySelectorAll('[data-feat]')){
     const f=pfGuide.book.get('pf/'+row.dataset.feat)
-    row.hidden=!fold([f.name,f.en,f.brief,f.fields['Требования']].join(' ')).includes(q)
+    row.hidden=!fold([searchNames(f),f.brief,f.fields['Требования'],f.fields['Частота']].join(' ')).includes(q)
     if(!row.hidden)count++
   }
   results.querySelector('small').textContent=count?'Найдено · '+count:'По этой фразе черт не найдено'
@@ -147,9 +157,9 @@ export function filterSkills(input,d){
   for(const name of d.learned.slots[key].options){
     const t=talentOf(name)
     const card=pfGuide.book.get('pf/'+t.key)
-    const hint=[t.level+' ур.',card.fields['Требования'],featStatus({k:t.key})==='review'&&'Согласуйте с ведущим'].filter(Boolean).join(' · ')
+    const hint=[t.level+' ур.',card.fields['Требования'],abilities[t.key]?.[5]&&'Ограниченный доступ',featRules[t.key]?.manual].filter(Boolean).join(' · ')
     const note=featNote(card)
-    if(!fold([name,card.en,hint,note,...(t.skills||[])].join(' ')).includes(q))continue
+    if(!fold([name,searchNames(card),hint,note,...(t.skills||[])].join(' ')).includes(q))continue
     const pick=button(key==='skillFeat'?'pfFirstSkill':'pfSecondSkill','Выбрать','','small',name)
     rows.push(`<div data-feat="${t.key}">${pfLink(t.key,name)}${pick}<small>${esc(hint)}</small><small>${esc(note)}</small></div>`)
   }
@@ -158,16 +168,21 @@ export function filterSkills(input,d){
 function classChoice(h,d,key,title,options,blocked=[]){
   const id=h[key],all=d.c.feats
   if(!options.includes(id))return ''
+  const pending=blocked.find(([k])=>k===h.pendingFeats[key])
+  const manual=featRules[id]?.manual
   const action={classFeat:'pfFirstClassFeat',secondFeat:'pfSecondClassFeat',bonusClass:'pfBonusClassFeat'}[key]
   const rows=[...options.map(k=>[k,'']),...blocked].map(([k,reason])=>{
     const e=pfGuide.book.get('pf/'+k)
-    const hint=[abilities[k][1]+' ур.',abilities[k][5]&&'Ограниченный доступ',reason||e.fields['Требования'],featRules[k]?.manual&&'Уточните условия у ведущего'].filter(Boolean)
+    const hint=[abilities[k][1]+' ур.',abilities[k][5]&&'Ограниченный доступ',reason||e.fields['Требования'],featRules[k]?.manual].filter(Boolean)
     return `<div data-feat="${k}">${pfLink(k)}${reason?'':button(action,id===k?'Выбрано':'Выбрать','','small',k)}
       <small${reason?' class="pfReason"':''}>${esc(hint.join(' · '))}</small><small>${esc(featNote(e)||all[k][1])}</small></div>`
   })
   return `<div class="pfFeatSelect">${select(key,title,id,options.map(k=>[k,all[k][0]]))}
     <div><input type="search" data-search="pfClassFeats" data-slot="${key}" aria-label="Поиск · ${title}" placeholder="Название или эффект">
     <div class="pfFeatResults" hidden><small role="status"></small>${rows.join('')}</div></div></div>
+    ${pending?`<div role="status">Прежняя черта ${pfLink(pending[0])} временно заменена. ${esc(pending[1])}
+      ${button(action,'Оставить текущую','','small',id)}</div>`:''}
+    ${manual?info(manual,pfGuide.book.get('pf/'+id).fields.Требования||'Согласуйте выбор с ведущим.'):''}
     ${feature(all[id][0],playerNote(id,all[id][1]),id)}`
 }
 function ancestryChoice(h,d){
@@ -190,9 +205,9 @@ function ancestryChoice(h,d){
     ${pending&&blocked[pending]?`<div role="status">Прежняя черта ${pfLink(pending)} временно заменена. ${esc(blocked[pending].reason)}
       ${button('pfFeat','Оставить текущую','','small',h.ancestryFeat)}</div>`:''}
     ${feature(feat.name,playerNote(h.ancestryFeat,feat.brief),h.ancestryFeat)}
-    ${req?info('Требования',req):''}
+    ${req?info(featRules[h.ancestryFeat]?.manual||'Требования',req):''}
     ${feat.access?info('Доступ',feat.access+' · согласуйте с ведущим'):''}
-    ${feat.training?select('folkSkill','Навык от черты',h.folkSkill,feat.training):''}
+    ${feat.id===5386?info('Навык магофага',h.folkSkill):feat.training?select('folkSkill','Навык от черты',h.folkSkill,feat.training):''}
     ${feat.lore?.length>1?select('folkLore','Знание от черты',h.folkLore,feat.lore):''}
     ${h.ancestryFeat==='obsession'?textField(h,'lore','Тема Знания'):''}
     ${h.elfHeritage?select('elfHeritage','Родословная предка',h.elfHeritage,list(peoples.elf.heritages))+feature(peoples.elf.heritages[h.elfHeritage].name,peoples.elf.heritages[h.elfHeritage].brief,h.elfHeritage):''}
@@ -204,10 +219,11 @@ function ancestryChoice(h,d){
       ${unavailable.map(([k,x])=>feature(x.feat.name,x.reason,k)).join('')}</details>`:''}`
 }
 const moveLabels=d=>[d.speed+' фт.',d.swim&&'Плавание '+d.swim+' фт.',d.climb&&'Лазание '+d.climb+' фт.',d.fly&&'Полёт '+d.fly+' фт.',d.burrow&&'Копание '+d.burrow+' фт.']
-function innateFeatures(r){
+function innateFeatures(r,magiphage){
   if(!r.innate.length)return r.trait?info(r.name,r.trait):''
   return r.innate.map(id=>{
     const card=pfGuide.book.get('pf/'+id)
+    if(magiphage&&id==='db/oQ5478uONrGAWRgF')return feature(card.name+' · '+giftName(magiphage),card.brief,id)
     return feature(card.name,card.brief,id)
   }).join('')
 }
@@ -215,6 +231,27 @@ function profileHeader(ref,count){
   const card=pfGuide.book.get('pf/'+ref)
   return `<div class="between pfFolkTitle">${pfLink(ref)} <small>Всего · ${count}</small></div>
     ${card?.playerNote||card?.type===7?`<p>${esc(card.brief)}</p>`:''}`
+}
+function familyChoice(h){
+  if(h.heritage!=='h231')return ''
+  const choice=familyPatrons.find(r=>r.patron===h.familyPatron)
+  const options=familyPatrons.map(r=>[r.patron,deities[r.patron].name+(r.legacy?' (прежняя редакция)':'')+' · '+spells[r.spells[0]].name])
+  const locked=lineageLocked(h,'familyPatron')
+  return `<div class="pfBirthGift">
+    ${locked?'<small>Покровитель семьи · применение потрачено</small>':select('familyPatron','Покровитель семьи',h.familyPatron,[['','Выберите божество семьи'],...options])}
+    ${choice?'<div class="row wrapRow">'+pfLink(h.familyPatron)+pfLink(choice.spells[0])+'<small>Раз в неделю</small></div>':''}
+    <small>Личная вера и источник жреца сохраняются.</small></div>`
+}
+function signChoice(h){
+  const signs=signsFor(h)
+  if(!signs.length)return ''
+  const selected=signFor(h)
+  const list=signs.map(r=>[r.spells[0],r.sign+' · '+short[r.attribute]+' · '+spells[r.spells[0]].name])
+  const locked=lineageLocked(h,'starSign')
+  return `<div class="pfBirthGift">
+    ${locked?'<b>'+esc(selected.sign)+' · применение потрачено</b>':select('starSign','Знак рождения',h.starSign,[['','Выберите знак'],...list])}
+    ${selected?`<div class="row wrapRow">${pfLink(h.starSign)}<small>${selected.period==='week'?'Раз в неделю':selected.period==='day'?'Раз в день':'Заговор'} · +${short[selected.attribute]}</small></div>`:'<small>Знак определяет первое повышение характеристики и заклинание.</small>'}
+  </div>`
 }
 function folk(h,d){
   const {r,heritage}=d
@@ -235,6 +272,8 @@ function folk(h,d){
     ${innateFeatures(r)}
     ${grid(textField(h,'name','Имя героя','Без имени')+heritageField)}
     ${feature(heritage.name,playerNote(h.heritage,heritage.brief),h.heritage)}
+    ${familyChoice(h)}
+    ${h.magiphage?(lineageLocked(h,'magiphage')?info('Магофаг',giftName(h.magiphage)+' · применение потрачено'):select('magiphage','Традиция магофага',h.magiphage,traditionKeys.map(t=>[t,giftName(t)]))):''}
     ${r.sizes.length>1?select('size','Размер',h.size,r.sizes):''}
     ${h.adaptation?select('adaptation','Приспособление',h.adaptation,h.heritage==='h372'?[['climb','Лазание'],['swim','Плавание']]:[['land','С выходом на сушу'],['aquatic','Водное']]):''}
     ${h.heritage==='h374'?select('mighty','Стандартные повышения',Number(h.mighty),[[0,'Кобольд'],[1,'Великое падение']],true):''}
@@ -252,11 +291,30 @@ export function filterOrigins(root){
   let count=0
   for(const card of root.querySelectorAll('[data-action=pfBackground]')){
     const e=pfGuide.book.get('pf/'+originKey(card.dataset.value))
-    const match=fold([e.name,e.en,e.detail,e.brief,...Object.values(e.fields)].join(' ')).includes(q)
+    const match=fold([searchNames(e),e.detail,e.brief,...Object.values(e.fields)].join(' ')).includes(q)
     card.hidden=!match||!!(skill&&!(e.training||backgrounds[card.dataset.value].trained).includes(skill)||rare&&rare!==e.group)
     if(!card.hidden)count++
   }
   root.querySelector('#pfCount').textContent=count?'Найдено · '+count:'Ничего не найдено'
+}
+function originGift(h){
+  if(h.background==='blessed'){
+    const choice=lineageLocked(h,'otherBlessing')?'':select('otherBlessing','Благословение',Number(h.otherBlessing),[[0,'Наставление'],[1,'Другой дар ведущего']],true)
+    return '<div class="pfBirthGift">'+choice+(h.otherBlessing?textField(h,'blessingNote','Описание дара','Условие и эффект',true):pfLink('guidance'))+'</div>'
+  }
+  if(h.background==='db/xbyQ1RAF6x4ceXLf'){
+    const options=scarTypes.map(key=>[key,damageNames[key]])
+    return '<div class="pfBirthGift">'+select('energyScar','Сопротивление энергии',h.energyScar,[['','Выберите энергию'],...options])+
+      (h.energyScar?'<small>Сопротивление '+Math.max(1,Math.floor(h.level/2))+' · '+esc(damageNames[h.energyScar])+'</small>':'')+'</div>'
+  }
+  if(h.background==='db/UU4MOe7Lozt9V8tg')return pfLink('db/3ehSrqTAm7IPqbIZ')
+  const i=h.magic?.gifts?.findIndex(g=>giftRule(g).towns)
+  if(!(i>=0))return ''
+  const g=h.magic.gifts[i],rule=giftRule(g)
+  const list=rule.spells.map(key=>[key,giftOption(rule,key)+' · '+spells[key].name])
+  const choice=giftLocked(h,g)?info('Родной город',giftOption(rule,g.key)):
+    select('giftSpell.'+i,'Родной город и заговор',g.key,[['','Выберите дар города'],...list])
+  return '<div class="pfBirthGift">'+choice+(g.key?'<div class="row wrapRow">'+pfLink(g.key)+'<small>'+esc(giftOption(rule,g.key))+'</small></div>':'')+'</div>'
 }
 function background(h,d){
   const b=d.b,source=backgrounds[h.background]
@@ -277,6 +335,8 @@ function background(h,d){
     <div class="between pfFolkTitle">${pfLink(originKey(h.background))}<small id="pfCount" role="status">Всего · ${originOrder.length}</small></div>
     <p>${b.rare?'<strong>Согласуйте с ведущим.</strong> ':''}${entry?.playerNote?esc(entry.brief):b.text}</p>
     ${tags([...b.trained,...(b.custom?[]:b.lores.map(name=>skillLabel('Знание · '+name))),...h.origin.map(i=>'+'+short[i])])}
+    ${signChoice(h)}
+    ${originGift(h)}
     ${b.houses?select('originSkill','Дом Бревоя',h.originSkill,b.choice.map(skill=>[skill,b.houses[skill]+' · '+skill])):
       b.choice?select('originSkill',b.id===468?'Навык духа · выбор ведущего':b.id===438?'Навык божества':'Обучение на выбор',h.originSkill,b.choice):''}
     ${b.featOptions?select('originFeat','Черта на выбор',h.originFeat,b.featOptions):''}
@@ -284,17 +344,76 @@ function background(h,d){
     ${originLoreFields.slice(0,b.loreCount||1).map((field,i)=>{
       const label=b.loreCount?'Область Знания '+(i+1):'Область Знания'
       if(b.custom)return textField(h,field,label,b.custom)
+      const plane=h.magic?.gifts?.find(g=>giftRule(g).planes)
+      if(plane){
+        const rule=giftRule(plane)
+        const options=rule.spells.map(k=>[giftOption(rule,k),giftOption(rule,k)+' · '+spells[k].name])
+        return '<div class="pfBirthGift">'+(giftLocked(h,plane)?info('Стихийный план',h.originLore):
+          select(field,'Стихийный план и заговор',h.originLore,options))+pfLink(plane.key)+'</div>'
+      }
       return source.lore?.length>1?select(field,label,h[field],source.lore.filter(name=>!b.lores.slice(0,i).includes(name))):''
     }).join('')}
     ${b.terrains.length>1?select('originTerrain','Местность',h.originTerrain,b.terrains):''}
     ${h.craft&&b.craft.length>1?select('craft','Специализация в ремесле',h.craft,b.craft):''}
     ${lines(b.lines)}
-    ${b.id===464?pfLink('guidance'):''}
     ${button('step','Изменить повышения','chart-no-axes-column','small',3)}`
 }
 function gatePicker(h,c){
   const options=Object.entries(gates).filter(([id])=>id!==c.primary).map(([id,[label]])=>[id,label])
   return select('tactic.gate','Вторые врата',h.battle.gate,[['','Одни врата'],...options])
+}
+const patrons=Object.entries(deities).sort(([,a],[,b])=>a.name.localeCompare(b.name,'ru'))
+const fontNames=patron=>patron.fonts.map(k=>spells[k].name).join(' / ')
+const domainNames=patron=>patron.primary.map(k=>domains[k][0]).join(', ')+
+  (patron.alternate.length?' · Доп. '+patron.alternate.map(k=>domains[k][0]).join(', '):'')
+export function deityPicker(h){
+  return `<input type="search" class="pfSpellSearch" data-search="pfDeity" placeholder="Имя, домен, навык, заклинание…" aria-label="Поиск божества">
+    <div class="pfSpellFilters"><select data-deity-filter aria-label="Источник божества">
+      <option value="">Любой источник</option><option value="heal">Исцеление</option>
+      <option value="harm">Нанесение ран</option><option value="both">Оба источника</option></select>
+      <small role="status" id="deityCount">Показано · ${patrons.length}</small>
+      ${h.deity&&h.profession!=='cleric'?button('pfDeity','Снять выбор','','small',''):''}</div>
+    <div class="pfSpellList">${patrons.map(([k,a])=>
+      `<div data-deity="${k}"><div>${pfLink(k,a.name)}<small>${esc(a.group+' · '+a.skills.join(' / ')+' · '+fontNames(a))}</small></div>
+      ${button('pfDeity',k===h.deity?'Выбрано':'Выбрать','','small',k)}
+      <p>${esc(domainNames(a))}</p></div>`).join('')}</div>`
+}
+export function filterDeities(input){
+  const root=input.parentElement,filter=root.querySelector('[data-deity-filter]').value
+  const terms=fold(input.value).split(/\s+/).filter(Boolean)
+  let count=0
+  for(const row of root.querySelectorAll('[data-deity]')){
+    const a=deities[row.dataset.deity]
+    const source=filter==='both'?a.fonts.length===2:!filter||a.fonts.includes(filter)
+    const text=fold([a.name,a.en,a.group,...a.skills,domainNames(a),...a.grants.map(([k])=>searchNames(pfGuide.book.get('pf/'+k)))].join(' '))
+    row.hidden=!source||!terms.every(term=>text.includes(term))
+    if(!row.hidden)count++
+  }
+  root.querySelector('#deityCount').textContent=count?'Показано · '+count:'Совпадений нет'
+  root.querySelector('.pfSpellList').scrollTop=0
+}
+function faithPanel(h,d){
+  const a=deities[h.deity],locked=faithLocked(h)
+  const action=button('pfChooseDeity',a?'Сменить':'Выбрать божество','book-open','small','',locked?'disabled':'')
+  const domain=(field,label,value,options,used,tier=1)=>{
+    const available=options.filter(k=>k===value||!used.includes(k))
+    return '<div class="pfDomain">'+(locked||available.length===1?info(label,domains[value][0]):
+      select(field,label,value,available.map(k=>[k,domains[k][0]])))+pfLink(domains[value][tier])+'</div>'
+  }
+  return `<section class="pfClassPanel pfFaith">
+    <div class="between">${a?pfLink(h.deity,a.name):'<b>Покровитель</b>'}${action}</div>
+    ${locked?'<small>Для смены завершите ход и восстановите потраченные дары, источник и фокус.</small>':''}
+    ${!a?'<small>Можно оставить ручной выбор и сверить условия с ведущим.</small>':`
+    <small>${esc([a.group,d.c.divineSkill?'Навык · '+d.c.baseSkill:'',a.sanctification].filter(Boolean).join(' · '))}</small>
+    ${h.font&&a.fonts.length===2&&!locked?select('font','Божественный источник',h.font,a.fonts.map(k=>[k,spells[k].name]))+'<small>Выбор постоянный. Смену источника согласуйте с ведущим.</small>':
+      h.font?info('Божественный источник',spells[h.font].name):h.profession==='champion'?info('Доступные источники',fontNames(a)):''}
+    ${h.domains.map((k,i)=>domain('domains.'+i,'Домен'+(h.domains.length>1?' '+(i+1):''),k,a.primary,h.domains)).join('')}
+    ${h.alternateDomain?domain('alternateDomain','Альтернативный домен',h.alternateDomain,a.alternate,[]):''}
+    ${h.advancedDomains.map((k,i)=>domain('advancedDomains.'+i,'Высший домен',k,learnedDomains(h),h.advancedDomains,2)).join('')}
+    ${!h.domains.length?'<small>Домены · '+esc(domainNames(a))+'</small>':''}
+    ${h.profession==='cleric'&&d.magic.extra.divine.length?'<div class="row wrapRow pfLinks"><small>Заклинания божества · подготовка до '+h.magic.ranks.at(-1)+'-го ранга</small>'+
+      d.magic.extra.divine.map(({key,rank})=>'<span>'+rank+' · '+link('pf/'+key,undefined,rank)+'</span>').join('')+'</div>':''}`}
+    </section>`
 }
 function classPaths(h,d){
   const c=d.c
@@ -303,8 +422,19 @@ function classPaths(h,d){
     const description=c.pathLines.some(([,,key])=>key===id)?classLink(id):pfLink(id)
     return select('paths.'+tag,'Специализация '+(i+1),id,items.map(([key,n])=>[key,n]))+description
   }).join('')
+  if(c.dedication)fields+='<small>На 2-м уровне ячейку черты класса займёт '+pfLink(c.dedication)+'.</small>'
   fields+=disciplineFields(h,d)
+  if(c.divineSkill||h.profession==='cleric'||h.deity||Object.values(h.picks).some(k=>['cleric','champion'].includes(abilities[k]?.[7])))fields+=faithPanel(h,d)
+  if(c.choice){
+    const [label,choices]=c.choice
+    const custom=c.primary==='Empiricism Methodology'
+    const options=custom?[...choices,...(h.baseSkill.startsWith('Знание · ')?[h.baseSkill]:[]),['@lore','Своё Знание…']]:choices
+    if(options.length>1)fields+=select('baseSkill',label,h.baseSkill,options)
+    if(c.divineSkill&&!h.deity)fields+='<small>Выберите навык из карточки своего божества. Если он уже получен, освободится одно место в «Навыках».</small>'
+  }
+  if(h.profession==='magus')fields+=info('Арканные заклинания','Атаки заклинаниями и их СЛ зависят от Интеллекта. Ключевая характеристика определяет СЛ класса.')
   if(!c.fixedTradition&&flexible.includes(h.profession))fields+=select('tradition','Традиция от специализации',h.tradition,traditions)
+  if(c.traditionSkill)fields+=info('Навык традиции',c.traditionSkill)
   if(h.profession==='summoner'){
     fields+=h.log.length?'<p>Завершите ход для смены эволюции.</p>':
       select('evolution','1-й уровень · Эволюция эйдолона',h.evolution,[['','Выберите эволюцию'],...firstEvolutions.map(k=>[k,abilities[k][0]])])
@@ -326,11 +456,21 @@ function classPaths(h,d){
   }
   return fields+`<p class="muted">Уникальные эффекты, дополнительные выборы и особые требования сверяйте по ссылкам. Их можно записать в заметки.</p>`
 }
-function studyField({id,key,list,label,feat,lore,path}){
+function studyField({id,key,list,label,feat,lore,path,tradition,attribute,lineage,heritage},h){
+  if(lineage){
+    list=list.filter(([value])=>!lineageConflict(h.study,id,value))
+    if(!list.length)return '<small>Нет подходящего варианта для улучшения.</small>'
+    const option=list.find(([k])=>k===key)?.[1]
+    const control=lineageLocked(h,id)?'<small>'+esc(label+' · '+option)+' · применение потрачено</small>':
+      select('study.'+id,label,key,[['','Выберите вариант'],...list])
+    if(heritage)return control+'<small>'+pfLink(heritage)+'</small>'
+    return control+(key&&id.endsWith('_augment')?'<small>'+pfLink(key)+' · '+(Object.values(h.study).includes('feat3103')?'День простоя на каждую перенастройку':'Неделя простоя на перенастройку')+'</small>':'')
+  }
+  if(attribute)return select('study.'+id,label,key,list)
   if(lore)return `<label class="field"><span>${label}</span><input data-key="study.${id}" maxlength="70" value="${esc(key.slice('Знание · '.length))}" placeholder="Например, Геральдика"></label>`
   const values=feat?[...list].sort((a,b)=>abilities[a][1]-abilities[b][1]||abilities[a][0].localeCompare(abilities[b][0],'ru'))
     .map(k=>[k,abilities[k][1]+' ур. · '+abilities[k][0]+(abilities[k][5]||featRules[k]?.manual?' · уточнить':'')]):list
-  return select('study.'+id,label,key,[['',path?'Выберите специализацию':feat?'Выберите черту':'Выберите навык'],...values])+((feat||path)&&key?classLink(key):'')
+  return select('study.'+id,label,key,[['',tradition?'Выберите традицию':path?'Выберите специализацию':feat?'Выберите черту':'Выберите навык'],...values])+((feat||path)&&key?classLink(key):'')
 }
 function archetypePanel(h,d){
   const {timeline,archetypes}=d.advanced
@@ -342,9 +482,11 @@ function archetypePanel(h,d){
     <div class="between"><button type="button" class="pfFreeSwitch" role="switch" aria-checked="${h.freeArchetype}" data-action="pfFreeArchetype">Свободный архетип</button>
       ${pfLink('gm-variants','Правило')}</div>
     <small>${h.freeArchetype?progress:'С разрешения ведущего · по одной дополнительной черте архетипа на каждом чётном уровне.'}</small>
+    ${h.bag[otherCasting[firstFrost].item]||Object.values(h.picks).includes(firstFrost)?'<small>Если герой связан с Застывшим осколком, начните с черты '+pfLink(firstFrost,'Первый мороз')+'. Для ячеек 1–3-го рангов нужен «Снежный заклинатель».</small>':''}
     ${move.length?`<div class="row">${button('pfMoveArchetypes','Перенести из класса · '+move.length,'','small')}</div><small>Освободит ячейки класса. Переносится выбор того же уровня вместе с навыками.</small>`:''}
     ${archetypes.map(({k,count})=>`<div class="pfArchetypeLine"><div>${pfLink(k,abilities[k][0])}
-      <small>${unlocked?'Доступно новое посвящение':count>=2?'Условие выполнено':'Для перехода · '+count+' из 2 черт'}</small></div>
+      <small>${unlocked?'Доступно новое посвящение':count>=2?'Условие выполнено':'Для перехода · '+count+' из 2 черт'}
+      ${otherCasting[k]?.speaker&&count<2?' · Глас безмятежности доступен без двух черт служителя. Его черты тоже идут в зачёт.':''}</small></div>
       ${button('pfArchetypeList','Все черты','','small',k)}</div>`).join('')}
     </section>`
 }
@@ -359,19 +501,23 @@ export function disableFree(h){
 function laterFeats(h,d){
   const {timeline,training,review,pending}=d.advanced
   let filled=0
-  const slots=timeline.map(({level,label,id,free})=>{
+  const slots=timeline.map(({level,label,id,free,fixed})=>{
     const k=h.picks[id],second=id==='classFeat2'&&!k
     const fields=training.filter(row=>row.slot===id)
-    const complete=(k||second&&h.secondFeat)&&!pending[id]&&fields.every(x=>x.key)
+    const complete=(k||second&&h.secondFeat)&&(fixed||!pending[id])&&fields.every(x=>x.key)
     if(complete)filled++
     const regular=second&&h.picks.archetypeFeat2&&h.secondFeat&&!pending[id]
     const ref=regular?h.secondFeat:k
     const title=ref?abilities[ref][0]:second?'Заменить посвящением':free&&level===2?'Выбрать посвящение':'Выбрать черту'
+    if(fixed)return `<div class="pfProgression"><small>2 ур. · Обязательное посвящение от специализации</small>
+      <div>${pfLink(fixed)}</div>${abilities[fixed][5]?'<small>Согласуйте доступ с ведущим.</small>':''}
+      ${pending[id]?`<small class="pfReason">Отложено · ${pfLink(pending[id])}. ${esc(review[id])}</small>`:''}
+      ${fields.map(field=>studyField(field,h)).join('')}</div>`
     return `<div class="pfProgression${complete?'':' pfIncomplete'}${free?' pfFreeSlot':''}"><div class="pfSpellChoice"><button data-action="${regular?'pfSecondClass':'pfChooseAdvance'}" data-value="${id}">
       <small>${level} ур. · ${second&&!regular?esc(d.c.feats[h.secondFeat]?.[0]||'Черта класса'):label}${!complete&&fields.length?' · Уточните выбор':''}</small>
       <b>${esc(title)}</b></button>${ref?ib('read','book-open','Подробнее','pf/'+ref):''}</div>
       ${pending[id]?`<small class="pfReason">Снято · ${pfLink(pending[id],abilities[pending[id]][0])}. ${esc(review[id])}</small>`:''}
-      ${fields.map(studyField).join('')}</div>`
+      ${fields.map(field=>studyField(field,h)).join('')}</div>`
   })
   return `<div class="between"><h3>Развитие и архетипы</h3>${timeline.length?`<b>${filled} / ${timeline.length}</b>`:''}</div>
     ${archetypePanel(h,d)}
@@ -383,7 +529,7 @@ function featStatus({k,reason}){
 }
 export function advancePicker(h,d,id){
   const slot=d.advanced.timeline.find(s=>s.id===id)
-  if(!slot)return ''
+  if(!slot||slot.fixed)return ''
   const rows=advancement(h,d.c,d.learned,d.folk,id,true)
   const counts={ready:0,review:0,blocked:0}
   for(const row of rows)counts[featStatus(row)]++
@@ -397,7 +543,7 @@ export function advancePicker(h,d,id){
   return `<input type="search" class="pfSpellSearch" data-search="pfAdvance" placeholder="Поиск по всем чертам и требованиям" aria-label="Поиск черты">
     <div class="pfSpellFilters"><select data-advance-filter aria-label="Доступность черты">
       <option value="auto">Можно выбрать · ${available}</option><option value="ready">Без уточнений · ${counts.ready}</option>
-      <option value="review">Уточнить у ведущего · ${counts.review}</option><option value="blocked">Недоступные · ${counts.blocked}</option>
+      <option value="review">Проверить условия или доступ · ${counts.review}</option><option value="blocked">Недоступные · ${counts.blocked}</option>
       <option value="all">Все · ${rows.length}</option></select>
       ${filters.length>1?`<select aria-label="Категория или архетип" data-advance-kind><option value="">Все категории</option>
         ${filters.map(name=>`<option value="${esc(name)}">${esc(name)}</option>`).join('')}</select>`:''}
@@ -408,11 +554,11 @@ export function advancePicker(h,d,id){
       const {k,reason}=row
       const [name,n,kind,tag,,rare]=abilities[k]
       const e=pfGuide.book.get('pf/'+k)
-      const note=kind==='Народ'?e.brief:featNote(e)
+      const note=featNote(e)||(kind==='Народ'?e.brief:'')
       const rule=archetypeRules[k]
       const path=rule?.paths?.map(key=>abilities[key][0]).join(' / ')||tag
       const requirements=(!reason||n>slot.level||featRules[k]?.manual)&&e.fields['Требования']
-      const hints=[n+' ур.',kind,kind==='Архетип'&&path!==requirements&&path,rule?.classFeat&&('Черта класса · '+classes[rule.classFeat].name+' до '+(rule.advanced?Math.floor(slot.level/2):2)+' ур.'),rule?.skill&&'Навык',rare&&'Ограниченный доступ',featRules[k]?.manual&&'Уточните условия у ведущего',requirements].filter(Boolean)
+      const hints=[n+' ур.',kind,kind==='Архетип'&&path!==requirements&&path,rule?.classFeat&&('Черта класса · '+classes[rule.classFeat].name+' до '+(rule.advanced?Math.floor(slot.level/2):2)+' ур.'),rule?.skill&&'Навык',rare&&'Ограниченный доступ',featRules[k]?.manual,requirements].filter(Boolean)
       return `<div data-advance="${k}" data-state="${featStatus(row)}"${reason?' hidden':''}><div>${pfLink(k,name)}<small>${esc(hints.join(' · '))}</small></div>
         ${reason?`<p class="pfReason">${esc(reason)}</p>`:button('pfAdvance',k===h.picks[id]?'Выбрано':'Выбрать','','small',id+'.'+k)}
         ${note?`<p>${esc(note)}</p>`:''}</div>`
@@ -430,7 +576,7 @@ export function filterAdvances(input){
     const state=row.dataset.state,key=row.dataset.advance,type=abilities[key][2]
     const category=!kind||type===kind||type==='Архетип'&&archetypeTags(key).includes(kind)
     const match=category&&(mode==='all'||(mode==='auto'?state!=='blocked':mode===state))
-    if(match&&terms.length)row.dataset.searchText??=fold(row.textContent+' '+pfGuide.book.get('pf/'+row.dataset.advance).en)
+    if(match&&terms.length)row.dataset.searchText??=fold(row.textContent+' '+searchNames(pfGuide.book.get('pf/'+key)))
     row.hidden=!match||!terms.every(t=>row.dataset.searchText.includes(t))
     if(!row.hidden)count++
   }
@@ -450,7 +596,6 @@ function profession(h,d){
     <p class="muted">Смена класса сбрасывает ход и магию, подбирает повышения, черты класса и базовое снаряжение.</p>
     ${profileHeader(d.c.ref,Object.keys(classes).length)}
     ${info('Эксперт',d.checks.slice(0,4).filter(x=>x.rank===2).map(x=>x.key).join(', ')+(h.profession==='fighter'?', атаки':''))}
-    ${h.profession!=='fighter'?'':select('baseSkill','Навык воина',h.baseSkill,['Акробатика','Атлетика'])}
     ${d.magic?button('step','Выбрать заклинания','stars','picked small',9):''}
     ${classPaths(h,d)}
     ${lines(d.c.traits)}
@@ -466,7 +611,9 @@ function boosts(h,d){
     ${r.boosts?select('traditional','Повышения народа',Number(h.traditional),[[0,'Два свободных'],[1,r.boosts.map(i=>'+'+short[i]).join(', ')+(r.flaw==null?'':' и −'+short[r.flaw])+' · одно свободное']],true):''}
     ${grid(group('folk','Свободное',options.filter(([i])=>!h.traditional||!r.boosts.includes(i))))}
     <h3>Происхождение · ${d.b.name}</h3>
+    ${signChoice(h)}
     ${grid(h.origin.map((v,i)=>{
+      if(i===0&&h.starSign)return info(signFor(h).sign,attributes[v])
       const label=i===2?'Выбор ведущего':i&&!d.b.restrictedSecond||d.b.boosts===3?'Свободное':d.b.id===438?'По божеству':'На выбор'
       const allowed=i&&!d.b.restrictedSecond?options:d.b.options.map(j=>options[j])
       const choices=allowed.filter(([n])=>!h.origin.slice(0,i).includes(n))
@@ -481,7 +628,7 @@ function boosts(h,d){
 }
 const skillRef=name=>'skill/'+name.split(' · ')[0]
 export function loreForm(h,i){
-  const current=h.trained[i],value=current.startsWith('Знание · ')?current.slice('Знание · '.length):''
+  const current=i==='baseSkill'?h.baseSkill:h.trained[i],value=current.startsWith('Знание · ')?current.slice('Знание · '.length):''
   return `<form id="pfLore" data-slot="${i}">
     <label class="field"><span>Область Знания</span><input required name="lore" maxlength="70" value="${esc(value)}" placeholder="Например, Геральдика"></label>
     <p>Выберите узкую область по согласованию с ведущим. Она займёт место навыка «${esc(current)}».</p>
@@ -493,6 +640,7 @@ function training(h,d){
     <p>Уже получены от происхождения, класса, родословной и черт</p>
     <div class="row wrapRow pfLinks">${d.learned.trained.filter(k=>!h.trained.includes(k)).map(k=>pfLink(skillRef(k),k)).join('')}</div>
     <p>Дополнительные навыки с учётом Интеллекта и замен совпавших навыков · ${count}</p>
+    ${h.deferredSkills?.length?info('Вне лимита мстителя',h.deferredSkills.join(', ')+'. Эти навыки сохранены без бонуса. Выберите нужные в списках ниже.'):''}
     ${grid(h.trained.map((v,i)=>`<div class="pfTrainingSlot">
       ${select('trained.'+i,'Навык '+(i+1)+lateLabel(d,v),v,[...available.filter(x=>x===v||!h.trained.includes(x)),['@lore','Своё Знание…']])}
       ${ib('read','book-open','Правила · '+v,'pf/'+skillRef(v),'aria-haspopup="dialog"')}</div>`).join(''))}
@@ -528,7 +676,7 @@ export function campaignPreview(h,id){
   const add=(value,label)=>button('pfRecordAward',label,'plus','small',value)
   if(hasCampaignPick(h,id))return body+'<small>Уже записано</small>'
   if(h.level<rule.level)return body+'<small>Нужен уровень '+rule.level+'</small>'
-  if(rule.requires&&!h.campaignFeats.includes(rule.requires))return body+'<small>Сначала добавьте '+pfLink(rule.requires)+'</small>'
+  if(rule.requires&&(!h.campaignFeats.includes(rule.requires)||campaignIssue(h,rule.requires)))return body+'<small>Сначала проверьте требования · '+pfLink(rule.requires)+'</small>'
   if(!rule.awakening)return body+add(id,'Записать черту')
   const targets=h.campaignFeats.filter(k=>campaignFeats[k]?.deviant&&campaignFeats[k].level<=rule.level&&!hasCampaignPick(h,id+':'+k))
   body+='<small>'+esc(card.fields['Повторный выбор'])+'</small>'
@@ -546,7 +694,7 @@ export function campaignEditor(h,id=''){
     groups.get(card.progression).push(`<option value="${key}" ${key===id?'selected':''}>${rule.level} ур. · ${esc(card.name)}${hasCampaignPick(h,key)?' ✓':''}</option>`)
   }
   return `<summary>Особые и мифические черты · ${h.campaignFeats.length} <span>Добавить</span></summary>
-    <p>Запишите выбор, согласованный с ведущим. Обычные ячейки черт и расчёты листа останутся прежними. Эффекты учитывайте вручную.</p>
+    <p>Согласуйте награду с ведущим. Обычные ячейки черт сохраняются. Поддерживаемые заклинания появятся в «Магии». Сюжетные условия проверяйте по описанию.</p>
     <label class="field"><span class="select"><select id="pfAward" aria-label="Особая или мифическая черта">
       <option value="">Выберите черту по пути развития</option>
       ${[...groups].map(([group,options])=>`<optgroup label="${esc(group)}">${options.join('')}</optgroup>`).join('')}
@@ -624,11 +772,11 @@ function gear(h,d){
     <h3>Рюкзак</h3>${backpack(h,d)}
     ${textField(h,'equipment','Остальные предметы и монеты','Ручная запись вне авторасчёта',true)}`
 }
-const personal=(h,d)=>`<h2>Личность героя</h2>${editHero(h)}${textField(h,'player','Игрок')}${textField(h,'appearance','Внешность','',true)}${textField(h,'past','История','',true)}<h3>Спутники</h3>${partnerMenu(h,d)}${textField(h,'notes','Заметки','',true)}`
+const personal=(h,d)=>`<h2>Личность героя</h2>${editHero(h)}${textField(h,'player','Игрок')}${faithPanel(h,d)}${textField(h,'appearance','Внешность','',true)}${textField(h,'past','История','',true)}<h3>Спутники</h3>${partnerMenu(h,d)}${textField(h,'notes','Заметки','',true)}`
 export function editor(h,d,{step,pfAssist}){
   if(step===8)return sheet(h,d,false,pfAssist)
   const steps=order(d),i=steps.indexOf(step)
-  const body=step===9?spellEditor(h,d):[folk,background,profession,boosts,training,feats,gear,personal][step](h,d)
+  const body=step===9?(['cleric','champion'].includes(h.profession)?faithPanel(h,d):'')+spellEditor(h,d):[folk,background,profession,boosts,training,feats,gear,personal][step](h,d)
   return `<div class="pfBuilder">${body}<div class="bottom between">
     ${step?button('step','Назад','chevron-left','plain',steps[i-1]):button('library','Мои герои','users-round','plain')}
     ${button('step',labels[steps[i+1]],'arrow-right','primary',steps[i+1])}</div></div>`
@@ -658,6 +806,7 @@ function event(m){
     const variant=actionDamage[m.key]?.(m.rank||1)[(m.castCost??m.cost)-1]
     const save=variant===null||typeof variant==='number'?null:s.save
     const parts=[s.name+(m.melee?' · вблизи':''),m.cost?'◆'.repeat(m.cost):s.time,m.bond&&'Магическая связь']
+    if(m.archetype)parts.push('Архетип · '+casterName(m.archetype))
     if(m.amp)parts.push('Пси-усиление')
     if(m.spirit>=0)parts.push('Ячейка явления')
     if(m.thralls||m.key==='db/NWDTNTpfPEc821pu')parts.push(graveEvent(m))
@@ -668,7 +817,7 @@ function event(m){
     if(m.spellstrike)parts.push('Зачарованный удар · '+m.damage+' физ. урона')
     if(m.disrupted)parts.push('Заклинание сорвано')
     if(m.recharged)parts.push('Удар перезаряжен')
-    if(m.font)parts.push('Божественный источник')
+    if(m.font||m.aura>=0&&['heal','harm'].includes(m.key))parts.push('Божественный источник')
     if(isTouch(m.key))parts.push('<strong>'+6*(m.rank||1)+' ПЗ лечения</strong> или')
     if(m.key===spiritShield)parts.push('Щит поднят · союзникам в ауре +1 КБ · урон атакующему')
     if(m.amp&&m.key==='spell1565')parts.push('Дополнительно '+(m.rank||1)+' урона брызг при попадании или обычном промахе')
@@ -933,7 +1082,9 @@ export function sheet(hero,d,paper=false,assist=false){
   const profile=`<div class="sheetTop" data-part="top"><div class="profile"><div class="portrait">${portrait(h)}</div><div>
     <button class="plain hero-name" data-action="edit"><span>${esc(nameOf(h))}</span>${icon('pencil',15)}</button>
     <p>${pfLink(d.r.ref)} · ${pfLink(d.c.ref)}${d.c.path?' · '+d.c.path:''} · ${h.level} ур.</p><small>${pfLink(h.heritage)} · Происхождение — ${pfLink(originKey(h.background))}</small></div></div>
-    ${combat(h,d)}<div class="passive"><div class="between"><span>${d.c.magic?'СЛ заклинаний':'СЛ класса'}</span><b>${d.dc}</b></div>
+    ${combat(h,d)}<div class="passive${d.magic?' pfCasterStats':''}"><div class="between"><span>СЛ класса</span><b>${d.classDC}</b></div>
+    ${d.magic&&(d.c.magic||h.profession==='champion')?`<div class="between"><span>СЛ заклинаний · ${short[d.c.spellAttribute]}</span><b>${d.magic.dc}</b></div>`:''}
+    ${Object.entries(d.magic?.sources||{}).map(([job,stats])=>`<div class="between"><span>СЛ · ${casterName(job)} · ${short[h.magic.archetypes[job].attribute]}</span><b>${stats.dc}</b></div>`).join('')}
     <div class="between"><span>Очки героя</span><b>${h.heroPoints}/3</b></div><div class="between"><span>Опыт</span><b>${h.xp}</b></div></div></div>`
   const inventory=`<section data-part="inventory">${edit('Снаряжение',6)}
     ${equipmentLinks(h,d)}${info('Удар '+sign(d.baseAttack),weapon(h,d))}${h.shield?info('ПЗ щита',h.shieldHP+'/20'):''}
@@ -941,7 +1092,7 @@ export function sheet(hero,d,paper=false,assist=false){
   const notes=`<section data-part="notes">${edit('Личность',7)}
     ${lines([['Игрок',h.player],['Размер',h.size],['Движение',moveLabels(d).filter(Boolean).join(' · ')],['Чувства',[d.vision,...senseLabels(d.passive.senses)].join(' · ')],['Сопротивления и слабости',defenseNotes(d.passive)],['Языки',[d.languages,h.languages].filter(Boolean).join(', ')],['Внешность',h.appearance],['История',h.past]].filter(([,v])=>v))}
     ${paper?info('Заметки',h.notes):textField(h,'notes','Заметки','',true)}</section>`
-  const features=pinnedRules(h,pfGuide,paper)+`<section data-part="features">${edit('Черты и умения',5)}${profileNote(d.r.ref)}${innateFeatures(d.r)}${profileNote(d.c.ref)}${runeSheet(hero,paper)}${lines(d.features,h,d)}${recordedFeats(h)}</section>`
+  const features=pinnedRules(h,pfGuide,paper)+`<section data-part="features">${edit('Черты и умения',5)}${profileNote(d.r.ref)}${innateFeatures(d.r,h.magiphage)}${profileNote(d.c.ref)}${runeSheet(hero,paper)}${lines(d.features,h,d)}${recordedFeats(h)}</section>`
   const magic=magicSheet(h,d,paper,{
     assist,last:assist&&h.log.at(-1)?.id==='cast'?event(h.log.at(-1)):'',
     counters:d.magic&&!assist&&!paper?counterControls(h,d):''

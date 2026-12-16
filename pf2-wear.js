@@ -3,7 +3,10 @@ import {itemNotes} from './pf2-effects.js'
 
 const labels={'land-speed':'Скорость',bulk:'Предел нагрузки',perception:'Внимание',ac:'КБ','saving-throw':'Спасброски',
   will:'Воля',reflex:'Рефлекс',fortitude:'Стойкость'}
-export const limitInvested=h=>Object.values(h.picks).includes('talent5161')?12:10
+export function limitInvested(h){
+  const feats=Object.values(h.picks)
+  return (feats.includes('talent5161')?12:10)+Math.max(0,...feats.map(k=>benefits[k]?.invested||0))
+}
 export const wearable=k=>Object.hasOwn(wear,k)
 export function itemBonuses(k,chosen){
   if(!wearable(k))return ''

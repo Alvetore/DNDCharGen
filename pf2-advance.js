@@ -1,9 +1,13 @@
 import {craftRank} from './pf2-tactics.js'
+import {slotSources,casterName,halcyonPath,attendantPath,firstFrost,cascadeFeat} from './pf2-archetype-magic.js'
+import {influences} from './pf2-spellcasting.js'
 import {classLore} from './pf2-disciplines.js'
 import {equipmentRanks} from './pf2-effects.js'
-import {benefits,archetypeRules,featRules,heritages} from './pf2-tables.js'
+import {benefits,archetypeRules,featRules,heritages,otherCasting,deities} from './pf2-tables.js'
+import {fontRequirement,domainLimit,divineFeats} from './pf2-faith.js'
+import {canEvolve,lineageFeat,magiphageSkill} from './pf2-lineage.js'
 import {attributes,skills,talents} from './pf2-data.js'
-import {abilities,byKind,classInfo,classes,peoples,heritageOf,heritageRequirement,isClassSlot,archetypeTags,loreChoice,loreKey} from './pf2-play.js'
+import {abilities,byKind,classInfo,classes,peoples,folkFeats,heritageOf,heritageRequirement,isClassSlot,archetypeTags,loreChoice,loreKey,traditionKeys,traditions,traditionSkills,flexible,plantAccess,spells} from './pf2-play.js'
 
 export const rankNames=['—','Обучен','Эксперт','Мастер','Легенда']
 export const milestones=[5,10,15,20]
@@ -34,7 +38,7 @@ function slots(h){
   return result.sort((a,b)=>a.level-b.level)
 }
 export function movableArchetypes(h){
-  return Object.entries(h.picks).filter(([id,k])=>id.startsWith('classFeat')&&
+  return Object.entries(h.picks).filter(([id,k])=>id.startsWith('classFeat')&&!featRules[k]?.primary&&
     !h.picks[id.replace('classFeat','archetypeFeat')]&&['Посвящение','Архетип'].includes(abilities[k][2])&&!archetypeRules[k]?.skill)
 }
 const profNames={fortitude:'Стойкость',reflex:'Рефлекс',will:'Воля',perception:'Внимание',unarmed:'Безоружные атаки',advanced:'Продвинутое оружие',
@@ -45,11 +49,11 @@ const extraPaths={'db/a898miJnjgD93ZsX':'bard-muse','db/9onf3uGvZRnNLPR6':'druid
 const dedicationPaths={
   animist:'Явление',bard:'Муза',barbarian:'Инстинкт',witch:'Покровитель',exemplar:'Икона',druid:'Орден',
   inventor:'Инновация',kineticist:'Стихия',oracle:'Тайна',summoner:'Эйдолон',swashbuckler:'Стиль',
-  gunslinger:'Путь',thaumaturge:'Орудие',sorcerer:'Наследие крови',champion:'Призвание',psychic:'Сознание'
+  gunslinger:'Путь',thaumaturge:'Орудие',sorcerer:'Наследие крови',champion:'Призвание',psychic:'Сознание',wizard:'Школа'
 }
 const pathSkills=new Set(['witch','druid','oracle','summoner','gunslinger','sorcerer'])
 const classOptions=new Map(Object.keys(classes).map(job=>[job,byKind.Класс.filter(k=>abilities[k][1]<=10&&abilities[k][3].includes(job))]))
-const repeatable=new Set(['assurance','talent5114','talent5181','talent5214','talent5122',...Object.keys(extraPaths)])
+const repeatable=new Set(['assurance','talent5114','talent5181','talent5214','talent5122','feat5393',...Object.keys(extraPaths)])
 const signed=n=>n>=0?'+'+n:String(n)
 function rankReason(label,rank,min){
   return rank>=min?'':label+' · '+rankNames[min]+(rank?' (сейчас '+rankNames[rank]+')':' (нет обучения)')
@@ -75,10 +79,41 @@ export function requirementsAt(h,c,level,taken,ranks,mods,picks={},paths=new Set
     }
     return prof[key]||0
   }
-  function missing([type,key,min]){
+  function traditionIndex(job){
+    if(job===h.profession)return traditions.indexOf(c.magic)
+    for(const [slot,k] of Object.entries(picks)){
+      if(abilities[k]?.[7]!==job)continue
+      const branch=classes[job].paths[0][1].find(([id])=>id===study[slot+'_branch'])
+      if(branch)return traditionKeys.indexOf(branch[5]||study[slot+'_tradition'])
+    }
+    return -1
+  }
+  function missing([type,key,min,label]){
     switch(type){
+      case 'font':return fontRequirement(h,key)
+      case 'spellSlots':return slotSources(h,c,picks,study).length?'':'Нужна магия из ячеек заклинаний'
+      case 'affiliation':{
+        const slot=Object.keys(picks).find(s=>otherCasting[picks[s]]?.job==='attendant')
+        return slot&&study[slot+'_branch']===key?'':'Ветвь Магаамбии · '+influences['School of Rooted Wisdom'][key]
+      }
       case 'feat':return taken.has(key)?'':'Нужна черта «'+abilities[key][0]+'»'
       case 'heritage':return h.heritage===key?'':'Родословная «'+heritages[key][0]+'»'
+      case 'class':return h.profession===key?'':'Класс «'+classes[key].name+'»'
+      case 'method':return h.profession==='necromancer'&&h.battle.method===key?'':'Метод · '+(key==='reaper'?'Жнец':'Кукловод')
+      case 'count':{
+        const n=key.filter(k=>taken.has(k)).length
+        return n>=min?'':label+' · '+n+' из '+min
+      }
+      case 'differentSkills':{
+        const trained=key.filter(k=>ranks[k])
+        return trained.length>=2&&trained.some(k=>ranks[k]>=2)?'':'Два разных навыка · «Обучен» и «Эксперт» · '+key.join(', ')
+      }
+      case 'tradition':case 'traditionSkill':{
+        const i=traditionIndex(key)
+        if(i<0)return 'Укажите специализацию и традицию · '+classes[key].name
+        if(type==='traditionSkill')return rankReason(traditionSkills[i],ranks[traditionSkills[i]]||0,min)
+        return min.includes(traditionKeys[i])?'':'Традиция · '+min.map(t=>traditions[traditionKeys.indexOf(t)]).join(' или ')
+      }
       case 'path':return paths.has(key)||c.chosen.some(x=>x[0]===key)?'':'Специализация «'+min+'»'
       case 'feature':return c.features.some(([n,k])=>n<=level&&k===key)?'':'Умение класса «'+min+'»'
       case 'stat':return mods[key]>=min?'':attributes[key]+' '+signed(min)+' (сейчас '+signed(Math.floor(mods[key]))+')'
@@ -99,8 +134,10 @@ export function requirementsAt(h,c,level,taken,ranks,mods,picks={},paths=new Set
     const [,minimum,,,requirements]=abilities[k]
     if(minimum>level)return 'Доступно с '+minimum+' ур. · выбор на '+level+' ур.'
     const rule=featRules[k]
+    if(rule?.primary&&c.dedication!==k)return 'Основная специализация «'+rule.primary[1]+'»'
     if(level>1&&rule?.first)return 'Только при создании героя на 1-м уровне'
     const reasons=[]
+    if(k===divineFeats.alternate&&!deities[h.deity]?.alternate.length)reasons.push('У божества нет альтернативного домена')
     const heritage=heritageRequirement(h,k)
     if(heritage)reasons.push(heritage)
     for(const [key,min] of requirements){
@@ -137,6 +174,9 @@ function pathFor(key,dedications){
 function relevant(h,slot,k,dedications){
   const [,,kind,tags]=abilities[k]
   if(kind==='Посвящение'||kind==='Архетип'){
+    // Artifact archetypes have no dedication. Reveal First Frost from inventory
+    // and keep already recorded choices when editing the backpack.
+    if(k===firstFrost)return isClassSlot(slot.id)&&!!(h.bag[otherCasting[k].item]||h.picks[slot.id]===k)
     if(!tags||kind==='Архетип'&&!dedications.has(pathFor(k,dedications)))return false
     // Older versions offered some skill feats in class slots.
     if(archetypeRules[k]?.skill)return ['Навык','Общая'].includes(slot.label)||slot.label==='Класс'&&h.picks?.[slot.id]===k
@@ -148,6 +188,8 @@ function relevant(h,slot,k,dedications){
   // Access and the chosen source of focus are confirmed with the GM.
   if(kind==='Класс')return tags.includes(h.profession)||k==='db/JgfZOEOgnbKNYth4'
   if(kind==='Народ'){
+    if(folkFeats[k]?.owners?.includes('all'))return true
+    if(featRules[k]?.plant||abilities[k][4].some(([need])=>featRules[need]?.plant))return plantAccess(h)
     const heritage=heritageOf(h)
     return tags.some(x=>x===h.ancestry||x===heritage.kin||x===h.heritage||x===heritage.en?.toLowerCase())
   }
@@ -167,6 +209,7 @@ export function advancement(h,c,learned,race,query,explain=false){
   const focused=k=>learned.lines.filter(row=>row[2]===k).map(([name])=>name.split(' · ').slice(1).join(' · '))
   const assured=focused('assurance'),automatic=focused('talent5122')
   const extraLore=new Set(focused('talent5114').map(loreChoice).filter(key=>ranks[key]))
+  if(h.ancestryFeat==='feat5386')extraLore.add(loreKey(h.folkLore))
   const promote=(k,rank)=>{
     if(!options.includes(k))options.push(k)
     ranks[k]=Math.max(ranks[k]||0,rank)
@@ -182,8 +225,15 @@ export function advancement(h,c,learned,race,query,explain=false){
   }
   function unavailable(k,check){
     const [,,kind,tag]=abilities[k],bonus=benefits[k]
+    if(k==='feat5393'&&!canEvolve(h,study))return 'Нет свободной эволюции родословной сурки'
     if(taken.has(k)&&!bonus?.mastery&&!repeatable.has(k)&&!archetypeRules[k]?.advanced){
       let limit=featRules[k]?.limit||1
+      if(k==='domain'||k===divineFeats.advanced){
+        const earlier=[h.classFeat,h.bonusClass,...Object.values(picks)]
+        if(taken.has(h.secondFeat)&&!picks.classFeat2)earlier.push(h.secondFeat)
+        limit=domainLimit(h,k,earlier)||1
+        if(earlier.filter(f=>f===k).length>=limit)return 'Все доступные домены уже выбраны'
+      }
       if(bonus?.seaGremlin&&heritageOf(h).en==='Fuath Gremlin')limit=2
       if(bonus?.improveVision&&!peoples[h.ancestry].sight)limit=2
       if(limit===1||Number(h.ancestryFeat===k)+Object.values(picks).filter(v=>v===k).length>=limit)return 'Уже получено'
@@ -195,7 +245,8 @@ export function advancement(h,c,learned,race,query,explain=false){
     if(kind==='Посвящение'){
       if(abilities[k][7]===h.profession)return 'Это основной класс героя'
       if(dedications.has(tag))return 'Посвящение уже получено'
-      for(const [name,count] of dedications)if(count<2)return 'Сначала выберите две черты · '+name+' ('+count+'/2)'
+      const related=otherCasting[k]?.attendant
+      for(const [name,count] of dedications)if(count<2&&name!==abilities[related]?.[3])return 'Сначала выберите две черты · '+name+' ('+count+'/2)'
     }
     if(bonus?.resiliency&&classes[h.profession].hp>bonus.resiliency)return 'Класс должен давать не более '+bonus.resiliency+' ПЗ за уровень'
     if(bonus?.mastery){
@@ -205,6 +256,8 @@ export function advancement(h,c,learned,race,query,explain=false){
     return ''
   }
   function specialize(k,n,slot,nested=false){
+    if(['feat5390','feat5393','feat3103','feat3111'].includes(k))
+      return lineageFeat(h,k,slot,taken,study,training,lines)
     if(extraPaths[k]){
       const id=slot+'_path',choices=pathOptions(k)
       const path=choices.find(([key])=>key===h.study?.[id])
@@ -243,6 +296,52 @@ export function advancement(h,c,learned,race,query,explain=false){
     training.push({id,slot,list,key,label:k==='talent5214'?'Новый навык':abilities[k][0]+' · навык'})
     return key
   }
+  function chooseValue(slot,suffix,label,list,fallback){
+    const id=slot+'_'+suffix
+    const key=list.find(([k])=>k===h.study?.[id])?.[0]??fallback??list[0][0]
+    study[id]=key
+    if(list.length>1)training.push({id,slot,list,key,attribute:true,label})
+    return key
+  }
+  function castingChoice(id,slot){
+    const job=id===cascadeFeat?'halcyon':otherCasting[id].job
+    const both=['arcane','primal']
+    if(job==='attendant'){
+      const list=['Мистицизм','Природа'].filter(s=>!(ranks[s]>=2)).map(s=>[s,s])
+      if(list.length){
+        const skill=chooseValue(slot,'0','Навык Магаамбии',list)
+        promote(skill,ranks[skill]?2:1)
+      }
+      // Older sheets record branch feats but have no explicit affiliation.
+      const previous=Object.values(h.picks).flatMap(k=>featRules[k]?.groups?.flat()||[]).find(([kind])=>kind==='affiliation')
+      chooseValue(slot,'branch','Ветвь Магаамбии',influences['School of Rooted Wisdom'].map((name,i)=>[String(i),name]),previous?.[1])
+    }
+    if(job==='cathartic'){
+      const {emotions}=otherCasting[id]
+      const emotion=chooseValue(slot,'emotion','Эмоция катарсиса',Object.keys(emotions).map(name=>[name,name]))
+      const spell=emotions[emotion][0]
+      lines.push(['Катарсис · '+emotion+' · '+spells[spell].name,'Только при эмоциональном подъёме',spell])
+    }
+    const earlier=slotSources(h,c,picks,study)
+    if(job==='gunner'){
+      chooseValue(slot,'attribute','Характеристика стрелка',[3,5].map(i=>[String(i),attributes[i]]))
+    }
+    if(job==='gunner'||job==='cathartic'){
+      const list=earlier.filter(([,t])=>job==='cathartic'||both.includes(traditionKeys[traditions.indexOf(t)]))
+      if(list.length){
+        const source=chooseValue(slot,'source','Дополнительный заговор',list.map(([k,t])=>[k,casterName(k)+(k==='halcyon'?'': ' · '+t)]))
+        if(job==='cathartic'){
+          // A speaker's per-cast tradition switch must never reroll a later repertoire.
+          if(source==='halcyon')chooseValue(slot,'tradition','Традиция · '+casterName(job),both.map(k=>[k,traditions[traditionKeys.indexOf(k)]]))
+          else study[slot+'_tradition']=traditionKeys[traditions.indexOf(list.find(([k])=>k===source)[1])]
+          return
+        }
+      }
+    }
+    const options=['gunner','attendant','halcyon'].includes(job)?both:job==='archer'&&earlier.length?
+      [...new Set(earlier.flatMap(([k,t])=>k==='halcyon'?both:[traditionKeys[traditions.indexOf(t)]]))]:traditionKeys
+    chooseValue(slot,'tradition','Традиция · '+casterName(job),options.map(k=>[k,traditions[traditionKeys.indexOf(k)]]))
+  }
   function branchChoice(job,slot){
     if(!dedicationPaths[job])return
     const id=slot+'_branch',options=classes[job].paths[0][1]
@@ -253,6 +352,15 @@ export function advancement(h,c,learned,race,query,explain=false){
       paths.add(branch[0])
       branches.set(job,branch)
       lines.push([branch[1],'От посвящения · '+classes[job].name,branch[0]])
+      const variants=job==='sorcerer'&&influences[branch[2]]
+      if(variants)chooseValue(slot,'variant','Вариант наследия',variants.map((v,i)=>[String(i),v]))
+      if(flexible.includes(job)&&!branch[5]){
+        const field=slot+'_tradition',selected=h.study?.[field]
+        const key=traditionKeys.includes(selected)?selected:''
+        if(key)study[field]=key
+        training.push({id:field,slot,key,label:'Традиция · '+classes[job].name,tradition:true,
+          list:traditionKeys.map((t,i)=>[t,traditions[i]+' · '+traditionSkills[i]])})
+      }
     }
     return branch
   }
@@ -288,12 +396,45 @@ export function advancement(h,c,learned,race,query,explain=false){
     }
     for(const skill of bonus?.improve||[])promote(skill,ranks[skill]?2:1)
     const choices=[...(bonus?.choose||[])]
-    const job=abilities[k]?.[7],branch=branchChoice(job,slot)
-    const trained=[...(abilities[k]?.[6]||[])]
+    const job=abilities[k]?.[7],branch=branchChoice(job,slot),caster=otherCasting[k]?.job
+    if(['cathartic','archer','gunner','attendant','halcyon'].includes(caster)||k===cascadeFeat&&!Object.values(picks).some(id=>otherCasting[id]?.job==='halcyon'))castingChoice(k,slot)
+    if(job==='psychic'||caster==='hedge'){
+      const id=slot+'_attribute',stats=modifiers(h,race,n)
+      const hedge=caster==='hedge'
+      const list=(hedge?[3,4]:[3,5].filter(i=>stats[i]>=2)).map(i=>[String(i),attributes[i]])
+      const key=list.find(([i])=>i===h.study?.[id])?.[0]||list.find(([i])=>stats[i]>=2)[0]
+      study[id]=key
+      if(list.length>1)training.push({id,slot,list,key,attribute:true,label:hedge?'Характеристика мага-самоучки':'Характеристика экстрасенса'})
+    }
+    if(caster==='hedge'||caster==='captivator'){
+      const hedge=caster==='hedge',id=slot+(hedge?'_tradition':'_0')
+      const list=hedge?traditionKeys.map((t,i)=>[t,traditionSkills[i]+' · '+traditions[i]]):
+        ['Обман','Дипломатия'].filter(s=>!(ranks[s]>=2)).map(s=>[s,s])
+      const key=list.find(([v])=>v===h.study?.[id])?.[0]||(list.length===1?list[0][0]:'')
+      if(key){
+        study[id]=key
+        const skill=hedge?traditionSkills[traditionKeys.indexOf(key)]:key
+        promote(skill,ranks[skill]?2:1)
+      }
+      if(list.length)training.push({id,slot,list,key,label:hedge?'Навык и традиция':'Навык пленителя'})
+    }
+    // The Spellshot's Arcana is already supplied by its specialization.
+    const trained=(abilities[k]?.[6]||[]).filter(s=>k!==c.dedication||!c.skills.includes(s))
+    if(k==='feat5386'){
+      trained.push(magiphageSkill(h))
+      const lore=loreKey(peoples.surki.feats[k].lore[0])
+      extraLore.add(lore)
+      promote(lore,loreRank(n))
+    }
+    if((job==='cleric'||job==='champion')&&deities[h.deity]){
+      const list=deities[h.deity].skills.map(s=>[s,s])
+      trained.push(chooseValue(slot,'divine','Навык божества',list))
+    }
     if(branch&&pathSkills.has(job))trained.push(...branch[3])
+    if(branch&&study[slot+'_tradition'])trained.push(traditionSkills[traditionKeys.indexOf(study[slot+'_tradition'])])
     if(branch&&job==='swashbuckler')choices.push(['Акробатика',...branch[3]])
     for(const skill of trained){
-      if(ranks[skill]&&abilities[k][2]==='Посвящение')choices.push([])
+      if(ranks[skill]&&(abilities[k][2]==='Посвящение'||k==='feat5386'))choices.push([])
       promote(skill,1)
     }
     for(const [i,pool] of choices.entries()){
@@ -356,25 +497,38 @@ export function advancement(h,c,learned,race,query,explain=false){
       steps.push({level:n,choices,rank:ranks[selected]||0})
     }
     const queue=timeline.filter(slot=>slot.level===n)
+    if(n===2&&c.dedication){
+      const slot=queue.find(t=>t.id==='classFeat2')
+      slot.fixed=c.dedication
+    }
     while(queue.length){
       const check=requirementsAt(h,c,n,taken,ranks,modifiers(h,race,n),picks,paths,study)
       const fits=(slot,k)=>typeof k==='string'&&Object.hasOwn(abilities,k)&&relevant(h,slot,k,dedications)
       // Resolve an already legal choice before its same-level dependants, regardless
       // of which slot contains the dedication. Never borrow from a later level.
-      const ready=h.freeArchetype?queue.findIndex(slot=>{
+      const ready=h.freeArchetype&&!queue[0].fixed?queue.findIndex(slot=>{
         if(slot.id===query)return false
         const k=h.picks?.[slot.id]
         if(!k&&slot.id==='classFeat2')return true
         return fits(slot,k)&&!unavailable(k,check)
       }):0
       const [slot]=queue.splice(Math.max(0,ready),1)
+      if(slot.fixed){
+        if(query===slot.id)return explain?[{k:slot.fixed,reason:''}]:[slot.fixed]
+        const old=h.picks?.[slot.id]===slot.fixed?h.pendingFeats?.[slot.id]:h.picks?.[slot.id]
+        if(fits(slot,old)&&!featRules[old]?.primary){
+          pending[slot.id]=old
+          review[slot.id]='Ячейку занимает обязательное посвящение специализации.'
+        }
+      }
       const matches=k=>fits(slot,k)
       if(query===slot.id){
         const groups=slot.free?['Посвящение','Архетип']:slot.label==='Класс'?['Класс','Посвящение','Архетип']:slot.label==='Общая'?['Общая','Навык','Архетип']:slot.label==='Навык'?['Навык','Архетип']:[slot.label]
         const ids=groups.flatMap(kind=>byKind[kind]).filter(matches)
         return explain?ids.map(k=>({k,reason:unavailable(k,check)})):ids.filter(k=>!unavailable(k,check))
       }
-      const key=h.picks?.[slot.id]
+      const saved=h.picks?.[slot.id]
+      const key=slot.fixed||(typeof saved==='string'&&featRules[saved]?.primary?h.pendingFeats?.[slot.id]:saved)
       if(!matches(key)||unavailable(key,check)){
         const old=key||h.pendingFeats?.[slot.id]
         if(matches(old)||typeof old==='string'&&abilities[old]?.[2]==='Архетип'&&isClassSlot(slot.id)){
@@ -390,9 +544,11 @@ export function advancement(h,c,learned,race,query,explain=false){
       }
       const [name,,kind,tag]=abilities[key]
       if(kind==='Посвящение')dedications.set(tag,0)
-      if(kind==='Архетип'){
+      else if(key===firstFrost)dedications.set(tag,2)
+      else if(kind==='Архетип'){
         const path=pathFor(key,dedications)
         dedications.set(path,dedications.get(path)+1)
+        if(path===halcyonPath)dedications.set(attendantPath,dedications.get(attendantPath)+1)
       }
       grant(key,n,slot.id)
       const focus=specialize(key,n,slot.id)

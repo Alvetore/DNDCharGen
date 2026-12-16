@@ -1350,11 +1350,12 @@ function rowFacts(e,mount){
   if(e.species)return {value:e.detail,preview:e.species.traits.map(t=>t.split(' — ')[0]).join(' · ')}
   return {value:e.detail,preview:e.brief}
 }
-export function referenceRows(entries,saved,mount){
+export function referenceRows(entries,saved,mount,query=''){
   return entries.map(e=>{
     const {value,detail,preview,end,extra,concentration}=rowFacts(e,mount)
+    const original=query&&e.otherName&&e.en?e.en+' · ':''
     const expanded=mount&&e.heartEffects||e.itemKind&&e.playerNote||e.itemEffect||e.weaponCategory||e.pf&&[21,22].includes(e.type)
-    const subtitle=preview?`<small class="refPreview${expanded?' pfMountPreview':''}">${esc(preview)}</small>`:
+    const subtitle=preview?`<small class="refPreview${expanded?' pfMountPreview':''}">${esc(original+preview)}</small>`:
       `<small class="refFacts"><span>${esc(detail)}${extra?`<span class="components"> · ${esc(extra)}</span>`:''}</span>
         ${end?`<span${concentration?' class="concentration"':''}>${esc(end)}</span>`:''}</small>`
     return `<div class="refRow row">
@@ -1581,7 +1582,12 @@ function creatureSpellSource(e,back){
   }
   return ''
 }
-function gearRuleLinks(e){
+function ruleLinks(e){
+  if(e.grantLinks){
+    const rows=e.grantLinks.map(({title,spells,note,patron})=>
+      `<div><dt>${patron?link(patron):esc(title)}${note?'<small>'+esc(note)+'</small>':''}</dt><dd>${spells.map(k=>link(k)).join('')}</dd></div>`)
+    return `<dl class="pfItemSpells pfSpellChoices pfGrantLinks" aria-label="Врождённые заклинания">${rows.join('')}</dl>`
+  }
   if(!e.gearLinks)return ''
   const tiers=['Посвящённый','Адепт','Парагон']
   const rows=Object.entries(e.gearLinks).map(([label,keys])=>{
@@ -1678,6 +1684,10 @@ export function article(key,back=false,saved=false,level,pinned,carried=false,d,
   if(e.local&&e.background)fields.push(['Навыки',e.background.skills.map(skillLabel).join(', ')])
   const source=e.pf?e.source:e.source&&('https://next.dnd.su/'+e.source+(/^(spells|feats|equipment|backgrounds|items|bestiary)\//.test(e.source)?'/':''))
   const lines=e.full.split('\n')
+  if(e.grantLinks&&lines[0]==='Упоминаются в правиле'){
+    lines.shift()
+    while(lines[0]?.startsWith('• '))lines.shift()
+  }
   const actionTitle=creature&&lines[0]==='Действия и способности'?lines.shift():''
   const local=e.pack?'<div id="pfLocal" aria-live="polite"></div>':''
   const rulesFirst=creature||e.pf&&[21,22].includes(e.type)
@@ -1692,10 +1702,10 @@ export function article(key,back=false,saved=false,level,pinned,carried=false,d,
     table='<div class="pfItemTable'+(roll?' pfRollTable':'')+'">'+paragraphs(body.join('\n'),level,undefined,cell)+'</div>'
   }
   const spells=tableLinks?'':itemSpellList(e)
-  const gear=gearRuleLinks(e)
+  const gear=ruleLinks(e)
   const itemLinks=e.weaponCategory&&e.spellChoices?spells+gear:gear+spells
   const pfDetail=spellSource?e.detail.replace(/^(\d+) ранг/,'Базовый ранг $1'):e.detail
-  const detail=e.pf?'PF2e · '+pfDetail+(e.en?' · '+e.en:''):e.type===5?'Предыстория':e.category&&lines.length>1&&lines[0].length<70?lines.shift():e.detail
+  const detail=e.pf?['PF2e',pfDetail,e.en,e.otherName&&'PF2R · '+e.otherName].filter(Boolean).join(' · '):e.type===5?'Предыстория':e.category&&lines.length>1&&lines[0].length<70?lines.shift():e.detail
   // Only fold exact duplicates into the summary. Keep different units and qualifiers.
   if(lines[0]===e.brief)lines.shift()
   const repeated=new Set(fields.map(([k,v])=>(k==='Цена'?'Стоимость':k)+': '+v))
@@ -1705,6 +1715,7 @@ export function article(key,back=false,saved=false,level,pinned,carried=false,d,
   const inlineLinks=new Set([e.wayfinder,...(e.skillActions||[]),...(e.interventions||[]),...Object.values(e.linkedFields||{}).flat(),
     ...Object.values(e.senseLinks||{}),...Object.values(e.actionLinks||{}),
     ...Object.values(e.gearLinks||{}).flat(),
+    ...(e.grantLinks||[]).flatMap(r=>r.patron?[r.patron,...r.spells]:r.spells),
     ...(e.itemSpells||[]).flatMap(([,keys])=>keys)])
   const casting=creatureCasting(e,inlineLinks)
   const magic=e.pf&&[11,13].includes(e.type)?magicPanel(e,spellSource?undefined:level,spellSource?undefined:d,rank):''

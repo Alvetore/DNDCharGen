@@ -38,8 +38,15 @@ for(const [id,[name,en,parent,trained,rarity]] of Object.entries(tables.heritage
   dest[id]??={name,en,trained,...heritageStats[en],brief:(rarity==='common'?'':'Согласуйте доступ с ведущим. ')+'Особенности и дополнительные выборы — в статье.'}
 }
 export const heritageOf=h=>peoples[h.ancestry].heritages[h.heritage]||versatileHeritages[h.heritage]
+export function plantAccess(h){
+  return h.heritage==='ardande'||h.heritage==='h416'||heritageOf(h).en==='Dryad Nymph'||
+    h.heritage!=='h265'&&tables.peoples[h.ancestry].traits.some(t=>t==='wood'||t==='plant')
+}
 export function heritageRequirement(h,key){
   const rule=tables.featRules[key]
+  if(rule?.plant&&!plantAccess(h))return 'Нужен признак растения, дерева или арданде'
+  if(rule?.ancestry&&h.ancestry!==rule.ancestry)return 'Народ · '+peoples[rule.ancestry].name
+  if(rule?.aquatic&&h.adaptation!=='aquatic')return 'Нужно водное приспособление плавающего животного'
   if(rule?.sizes&&!rule.sizes.includes(h.size))return 'Нужен размер · '+rule.sizes.join(' или ')
   if(rule?.versatile&&!Object.hasOwn(versatileHeritages,h.heritage))return 'Нужна универсальная родословная'
   if(rule?.lowLight&&!peoples[h.ancestry].sight&&!heritageOf(h).vision&&!backgrounds[h.background].vision)
@@ -100,16 +107,22 @@ for(const [key,[name,level,kind,tags,req,rare,trained]] of Object.entries(abilit
     const c=classes[tag]
     if(c&&!c.feats[key])c.feats[key]=[name,rare?'Согласуйте доступ с ведущим.':'Условия и применение — в статье.',level===1?undefined:level]
   }
-  if(kind==='Народ'&&level===1)for(const tag of tags){
-    const target=peoples[tag]||versatileHeritages[tag]||byHeritageTrait.get(tag)
-    if(!target)continue
-    target.feats??={}
-    if(!folkFeats[key]){
-      const skill=req.length===1&&req[0][1]===1&&Object.hasOwn(base.skills,req[0][0])?req[0][0]:''
-      folkFeats[key]={name,level,trained,skill,brief:rare?'Согласуйте доступ с ведущим.':'Подробности в статье.',
-        req:skill?skill+' — обучен':req.length?'Уточните требования в статье.':''}
+  if(kind==='Народ'&&level===1){
+    const targets=tags.map(tag=>peoples[tag]||versatileHeritages[tag]||byHeritageTrait.get(tag))
+    if(tables.featRules[key]?.plant){
+      for(const [id,p] of Object.entries(peoples))if(tables.peoples[id].traits.includes('plant'))targets.push(p)
+      targets.push(...Object.values(peoples.nymph.heritages).filter(h=>h.en==='Dryad Nymph'))
     }
-    target.feats[key]??=folkFeats[key]
+    for(const target of targets){
+      if(!target)continue
+      target.feats??={}
+      if(!folkFeats[key]){
+        const skill=req.length===1&&req[0][1]===1&&Object.hasOwn(base.skills,req[0][0])?req[0][0]:''
+        folkFeats[key]={name,level,trained,skill,brief:rare?'Согласуйте доступ с ведущим.':'Подробности в статье.',
+          req:skill?skill+' — обучен':req.length?'Уточните требования в статье.':''}
+      }
+      target.feats[key]??=folkFeats[key]
+    }
   }
 }
 for(const [id,p] of Object.entries(peoples)){
@@ -132,11 +145,30 @@ function gateImpulses(h,primary){
   }
   return {chosen,options,elements:[primary,second].map(gateTag)}
 }
+// In the same order as traditions. Draconic bloodlines and dragon eidolons
+// grant the skill of the selected tradition, not a second independent choice.
+export const traditionSkills=['Мистицизм','Религия','Оккультизм','Природа']
+export const traditionKeys=['arcane','divine','occult','primal']
+const deitySkill=['Навык божества',Object.keys(base.skills)]
+function classSkillChoice(job,primary){
+  if(job==='fighter')return ['Навык воина',['Атлетика','Акробатика']]
+  if(job==='runesmith')return ['Навык рунотворца',traditionSkills]
+  if(job==='animist')return ['Навык анимиста',['Природа','Оккультизм']]
+  if(job==='champion'||primary==='Avenger')return deitySkill
+  if(primary==='Mastermind')return ['Навык тайного лидера',traditionSkills]
+  if(primary==='Palatine Detective')return ['Навык методики',['Оккультизм','Религия']]
+  if(primary==='Empiricism Methodology')return ['Навык Интеллекта',['Мистицизм','Ремесло','Оккультизм','Общество']]
+  if(primary==='Way of the Pistolero')return ['Навык пути',['Обман','Запугивание']]
+}
 export function classInfo(h){
   const c=classes[h.profession]
   const paths=c.paths.map(([tag,options])=>options.find(v=>v[0]===h.paths?.[tag])||options[0])
   const primary=paths[0]?.[2],defaultPath=!paths.length||paths[0]===c.paths[0][1][0]
   const features=c.gains.filter(([level,,,,condition])=>level<=h.level&&(!condition||condition===primary||condition==='standard'&&primary!=='Battle Creed'))
+  if(primary==='Avenger'){
+    const i=features.findIndex(([,key])=>key==='surprise')
+    if(i!==-1)features[i]=[1,'hunt','Выследить добычу',{},'',0]
+  }
   const ranks={...c.base}
   if(h.profession==='necromancer'&&h.battle?.method==='reaper'){
     ranks.martial=h.level>=11?2:1
@@ -147,8 +179,12 @@ export function classInfo(h){
     for(const [key,rank] of Object.entries(changes))ranks[key]=Math.max(ranks[key]||0,rank)
     specialization=Math.max(specialization,bonus)
   }
-  if(primary==='Warpriest'&&h.level>=13)ranks.light=ranks.medium=2
-  if(h.profession==='fighter'&&h.level>=17)ranks.heavy=3
+  if((primary==='Warpriest'||primary==='Battle Creed')&&h.level>=13){
+    ranks.light=Math.max(2,ranks.light)
+    ranks.medium=Math.max(2,ranks.medium)
+  }
+  if(primary==='Battle Creed'&&h.level>=19)ranks.unarmored=3
+  if(primary==='Avenger')ranks.medium=ranks.light
   if(h.profession==='monk'){
     if(h.level>=7)ranks[h.perfection]=3
     if(h.level>=11)ranks[h.secondPath]=3
@@ -159,10 +195,26 @@ export function classInfo(h){
   if(h.profession==='psychic')keys=paths[1][6]
   // A kineticist's skill junction is optional when expanding a gate.
   const grantsFrom=h.profession==='kineticist'?[]:paths
-  const trained=[...c.skills,...grantsFrom.flatMap(x=>x[3])]
-  if(h.profession==='fighter')trained.push(h.baseSkill)
-  if(h.profession==='cleric')trained.push('Медицина')
+  const skills=[...c.skills,...grantsFrom.flatMap(x=>x[3])]
+  const patron=tables.deities[h.deity]
+  const divine=patron&&(h.profession==='cleric'||h.profession==='champion'||primary==='Avenger')
+  const choice=divine?['Навык божества',patron.skills]:classSkillChoice(h.profession,primary)
+  let baseSkill=''
+  if(choice){
+    const options=choice[1]
+    const lore=primary==='Empiricism Methodology'&&typeof h.baseSkill==='string'&&h.baseSkill.startsWith('Знание · ')?loreChoice(h.baseSkill):''
+    baseSkill=lore||(options.includes(h.baseSkill)?h.baseSkill:options[0])
+    skills.push(baseSkill)
+  }
+  if(h.profession==='ranger'&&primary!=='Vindicator')skills.push('Природа')
+  const traditionSkill=primary==='Dragon Eidolon'||primary==='Bloodline: Draconic'?traditionSkills[traditions.indexOf(h.tradition)]||traditionSkills[0]:''
+  if(traditionSkill)skills.push(traditionSkill)
+  const trained=primary==='Avenger'?3:c.trained
   const grants=grantsFrom.flatMap(x=>x[2]==='Shaman'?x[4].slice(0,1+Number(h.level>=2)+Number(h.level>=9)):x[4])
+  // Class archetypes spend the second-level class slot. They aren't free
+  // level-one features and must participate in normal archetype progression.
+  const required=grants.findIndex(([id])=>tables.featRules[id]?.primary)
+  const dedication=required<0?'':grants.splice(required,1)[0][0]
   if(h.profession==='runesmith'&&h.level>=2)grants.push(['talent5178','Магическое ремесло'])
   if(h.profession==='summoner'&&firstEvolutions.includes(h.evolution))grants.push([h.evolution,abilities[h.evolution][0]])
   const impulses=h.profession==='kineticist'?gateImpulses(h,primary):null
@@ -174,10 +226,12 @@ export function classInfo(h){
   const described=(id,name)=>traits.some(([title,,key])=>key?key===id:title===name)
   const featureLines=features.filter(([,id,name])=>!described(id,name)).map(([n,k,name])=>[name,n+' ур.',k])
   const pathLines=paths.filter(([id,name])=>!described(id,name)).map(([k,name])=>[name,'Специализация',k])
-  const fixedTradition=traditions[['arcane','divine','occult','primal'].indexOf(paths[0]?.[5])]
+  const fixedTradition=traditions[traditionKeys.indexOf(paths[0]?.[5])]
   const magic=fixedTradition||(flexible.includes(h.profession)?h.tradition:c.magic)
   const maestro=h.profession==='bard'&&(primary==='Maestro'||Object.values(h.study||{}).includes('maestro'))
-  return {...c,magic,fixedTradition,primary,maestro,chosen:paths,path,traits,grants,impulses,fixedFeat,keys,skills:trained,ranks,features,featureLines,pathLines,specialization}
+  const spellAttribute=h.profession==='magus'?3:h.profession==='champion'?5:h.key
+  return {...c,magic,spellAttribute,fixedTradition,primary,maestro,chosen:paths,path,traits,grants,dedication,impulses,fixedFeat,keys,
+    skills,trained,choice,baseSkill,divineSkill:choice===deitySkill||!!divine,traditionSkill,ranks,features,featureLines,pathLines,specialization}
 }
 
 export const kit={},armor={none:{...base.armor.none,category:'unarmored'}}
@@ -192,7 +246,7 @@ for(const [ref,a] of Object.entries(tables.armor)){
 kit.fist={name:'Кулак',ref:'attack',die:4,price:0,bulk:0,group:'brawling',category:'unarmed',agile:true,finesse:true,traits:['agile','finesse','nonlethal']}
 export const spells={...classic}
 for(const [id,[name,rank,trad,time,focus,attack,save,basic,dice,interval,heighten,rare,jobs]] of Object.entries(tables.magic)){
-  const tradition=trad.map(k=>traditions[['arcane','divine','occult','primal'].indexOf(k)])
+  const tradition=trad.map(k=>traditions[traditionKeys.indexOf(k)])
   // The text of the rule takes precedence when a pack's dice interval differs.
   const step=rankEffects[id]?.find(([n])=>n<0)?.[0]
   spells[id]={name,rank,tradition,time:time==='Reaction'?'Реакция':time,owner:focus?'focus':null,attack,basic,dice,interval:step?-step:interval,heighten,rare,jobs,

@@ -1,8 +1,9 @@
 """Build the offline player tables after build-pf2.py, using the same pinned inputs."""
-import hashlib, json, re, subprocess, tarfile, zipfile
+import csv, hashlib, json, re, subprocess, tarfile, zipfile
 from pathlib import Path
 from pf2_effects import benefits, archetype_rules
 from pf2_requirements import feat_rules
+from pf2_innate import innate_rules
 import pf2_player as player
 
 def checked(name, sha):
@@ -16,7 +17,7 @@ source = """
 import {pfGuide as g} from './pf2-book.js'
 import {aliases,packs} from './pf2-atlas.js'
 console.log(JSON.stringify([Object.entries(aliases).map(([k,[i,en]])=>[k,packs[i],en]),
- [...g.book.values()].filter(e=>e.pack&&e.type>=4&&e.type<=12)
+ [...g.book.values()].filter(e=>e.pack&&(e.type>=4&&e.type<=12||e.pack==='deities'))
  .map(e=>[e.pack,e.packName,e.key.slice(3),e.name,e.type,e.group,e.fields,e.job,e.audience,e.packArchetype||e.archetype,e.level])]))
 """
 aliases, rows = json.loads(subprocess.check_output(['node','--input-type=module','-e',source]))
@@ -34,12 +35,18 @@ for pack in sorted(set(x[1] for x in aliases)):
 
 packs = {'classes':'classes','class-features':'classfeatures','ancestries':'ancestries',
          'heritages':'heritages','spells':'spells-srd','equipment':'equipment-srd',
-         'backgrounds':'backgrounds','feats':'feats-srd'}
+         'backgrounds':'backgrounds','feats':'feats-srd','deities':'deities'}
 data = {}
 with tarfile.open(archive,mode='r|gz') as tar:
     for m in tar:
         if not m.isreg() or '/packs/pf2e/' not in m.name or not m.name.endswith('.json'):continue
         folder=m.name.split('/packs/pf2e/')[1].split('/')[0]
+        if m.name.endswith('/journals/domains.json'):
+            domain_pages=json.load(tar.extractfile(m))['pages']
+            continue
+        if m.name.endswith('/journals/archetypes.json'):
+            catharsis=next(v['text']['content'] for v in json.load(tar.extractfile(m))['pages'] if v['name']=='Cathartic Mage')
+            continue
         if folder not in packs:continue
         o=json.load(tar.extractfile(m))
         if 'system' in o:data[o['_id']]=(packs[folder],o)
@@ -56,7 +63,17 @@ skills=dict(zip('acrobatics athletics thievery survival diplomacy intimidation p
 stats='str dex con int wis cha'.split()
 def attrs(li):return [stats.index(a) for a in li if a in stats]
 def trained(s):return [skills[x] for x in s['trainedSkills']['value'] if x in skills]
-def ranks(s):return {k:v['rank'] for k,v in s.get('subfeatures',{}).get('proficiencies',{}).items() if v.get('rank')}
+def ranks(s,job):
+    out={k:v['rank'] for k,v in s.get('subfeatures',{}).get('proficiencies',{}).items() if v.get('rank')}
+    # Shared class features have class-dependent upgrades in addition to the base ranks.
+    for rule in s.get('rules',[]):
+        if rule.get('key')!='ActiveEffectLike' or rule.get('mode')!='upgrade':continue
+        path=rule.get('path')
+        if path=='system.proficiencies.attacks.martial.rank' and 'class:'+job in rule['predicate'][0].get('or',[]):
+            out['martial']=rule['value']
+        if path=='system.proficiencies.defenses.heavy.rank' and rule['predicate'][0]['not']!='class:'+job:
+            out['heavy']=rule['value']
+    return out
 def grantedSkills(s):
     out=[]
     for rule in s.get('rules',[]):
@@ -64,13 +81,35 @@ def grantedSkills(s):
         if m and m[1] in skills and rule.get('value')==1:out.append(skills[m[1]])
     return out
 
-results={k:{} for k in 'jobs paths peoples heritages origins abilities magic weapons armor inventory wear pathMagic curses healing benefits archetypeRules'.split()}
+results={k:{} for k in 'jobs paths peoples heritages origins abilities magic weapons armor inventory wear pathMagic curses healing benefits archetypeRules deities domains'.split()}
+domain_pairs={}
+for page in domain_pages:
+    pair=re.findall(r'Compendium\.pf2e\.spells-srd\.Item\.([^\]]+)',page['text']['content'])
+    assert len(pair)==2
+    domain_pairs[page['name'].removesuffix(' Domain').lower()]=[get('spells-srd',n)[0] for n in pair]
+# Older deity records retain pre-Remaster slugs. Keep their displayed names.
+for old,current in [('void','nothingness'),('wyrmkin','dragon'),('delirium','disorientation')]:
+    domain_pairs[old]=domain_pairs[current]
 feat_sources={}
 groups='barbarian-instinct witch-patron sorcerer-bloodline wizard-arcane-school wizard-arcane-thesis rogue-racket bard-muse cleric-doctrine druid-order magus-hybrid-study summoner-eidolon kineticist-kinetic-gate swashbuckler-style ranger-hunters-edge oracle-mystery psychic-conscious-mind psychic-subconscious-mind alchemist-research-field champion-cause animistic-practice inventor-innovation investigator-methodology gunslinger-way necromancer-grim-fascination thaumaturge-implement exemplar-ikon animist-apparition'.split()
 for p,en,key,name,t,group,fields,jobs,audience,archetype,level in rows:
     if p not in packs.values():continue
     o=data.get(key.removeprefix('db/'),[None,None])[1] or byname[p,en]
     s=o['system']
+    if p=='deities':
+        if not s['font']:continue
+        primary,alternate=s['domains']['primary'],s['domains']['alternate']
+        for keys,field in [(primary,'Домены'),(alternate,'Альтернативные')]:
+            labels=fields.get(field,'').split(', ') if keys else []
+            assert len(keys)==len(labels),(en,keys,labels)
+            for domain,label in zip(keys,labels):
+                entry=[label,*domain_pairs[domain]]
+                assert results['domains'].setdefault(domain,entry)==entry
+        grants=[[get('spells-srd',v.split('.Item.')[-1])[0],int(rank)] for rank,v in s['spells'].items()]
+        results['deities'][key]=dict(name=name,en=en,group=group,skills=[skills[k] for k in s['skill']],
+            fonts=sorted(s['font'],reverse=True),primary=primary,alternate=alternate,grants=grants,
+            sanctification=fields.get('Освящение',''))
+        continue
     tr=s['traits']
     if t==7:
         job=slug(en)
@@ -88,9 +127,9 @@ for p,en,key,name,t,group,fields,jobs,audience,archetype,level in rows:
             names=[n+' ('+path+')' for path in ('Cloistered Cleric','Warpriest')] if en=='Cleric' and n.endswith(' Doctrine') else [n]
             for label in names:
                 if (p2,label) not in refs:continue
-                gains.append([v['level'],*refs[p2,label],ranks(byname[p2,label]['system']),
+                gains.append([v['level'],*refs[p2,label],ranks(byname[p2,label]['system'],job),
                     label.split('(')[1][:-1] if len(names)==2 else '',
-                    2 if label.startswith('Greater Weapon Specialization') else int(label=='Weapon Specialization')])
+                    2 if label.startswith('Greater Weapon Specialization') else int(label in ('Weapon Specialization','Psychic Weapon Specialization'))])
         if job=='cleric':
             for gain in gains:
                 if gain[1] in (refs['classfeatures','Resolute Faith'][0],refs['classfeatures','Miraculous Spell'][0]):
@@ -98,7 +137,7 @@ for p,en,key,name,t,group,fields,jobs,audience,archetype,level in rows:
             for n in ('Initial','Lesser','Moderate','Greater','Major','True','Final'):
                 label=n+' Creed'
                 creed=byname['classfeatures',label]['system']
-                gains.append([creed['level']['value'],*refs['classfeatures',label],ranks(creed),'Battle Creed',0])
+                gains.append([creed['level']['value'],*refs['classfeatures',label],ranks(creed,job),'Battle Creed',0])
         results['jobs'][job]=dict(name=name,ref=key,hp=s['hp'],keys=attrs(s['keyAbility']['value']) or [3,5],
             skills=trained(s),trained=s['trainedSkills']['additional'],base=base,gains=sorted(gains),
             schedule={k:s[k+'Levels']['value'] for k in ['classFeat','skillFeat','ancestryFeat','generalFeat','skillIncrease']})
@@ -117,11 +156,16 @@ for p,en,key,name,t,group,fields,jobs,audience,archetype,level in rows:
                 if spell['level']['value']==1 and ('focus' in traits or 'hex' in traits and 'cantrip' in traits):
                     spells.append(refs['spells-srd',n][0])
             # Keep each class's spell grants separate from focus spells and free picks.
-            if tag in ('psychic-conscious-mind','sorcerer-bloodline','oracle-mystery','bard-muse','witch-patron'):
+            if tag in ('psychic-conscious-mind','sorcerer-bloodline','oracle-mystery','bard-muse','witch-patron','magus-hybrid-study'):
                 names=re.findall(r'Compendium\.pf2e\.spells-srd\.Item\.([^\]]+)',desc)
                 ids=[refs['spells-srd',n][0] for n in names]
                 item={}
-                if tag=='psychic-conscious-mind':
+                if tag=='magus-hybrid-study':
+                    # The last three spells in each study pair with the common studious spells.
+                    common=['Gecko Grip','Haste','Fly']
+                    assert len(ids)>=4
+                    item['studious']=[[refs['spells-srd',n][0],k] for n,k in zip(common,ids[-3:])]
+                elif tag=='psychic-conscious-mind':
                     assert len(ids)==14
                     item.update(psi=ids[9:],granted=ids[:9])
                 elif tag=='sorcerer-bloodline':
@@ -130,10 +174,12 @@ for p,en,key,name,t,group,fields,jobs,audience,archetype,level in rows:
                     common={'Bloodline: Elemental':6,'Bloodline: Draconic':7,'Bloodline: Genie':7}.get(en,10)
                     assert len(ids)>=common+3 and (len(ids)-common-3)%width==0
                     item['granted']=ids[:common]
+                    item['focus']=ids[common+1:common+3]
                     if common<10:item['variants']=[ids[i:i+width] for i in range(common+3,len(ids),width)]
                 elif tag=='oracle-mystery':
                     assert len(ids)==7
                     item['granted']=ids[:4]
+                    item['focus']=ids[5:]
                 elif tag=='witch-patron':
                     item['lessons']=ids[1:]
                 else:item['granted']=ids
@@ -233,6 +279,10 @@ for p,en,key,name,t,group,fields,jobs,audience,archetype,level in rows:
             archetype if t==12 else tr['value'] if kind in ('Класс','Народ') else None,req,
             tr.get('rarity','common')!='common',grantedSkills(s),multiclass]
     if t==11:
+        if 'cold' in tr['value'] and 'arcane' in tr['traditions']:
+            results.setdefault('coldSpells',[]).append(key)
+        if 'occult' in tr['traditions'] and {'illusion','mental'}.intersection(tr['value']):
+            results.setdefault('captivatorSpells',[]).append(key)
         time=s['time']['value']
         d=player.spell_damage(en,s)
         ht=s.get('heightening',{})
@@ -280,9 +330,89 @@ for p,en,key,name,t,group,fields,jobs,audience,archetype,level in rows:
             results['weapons'][key]=dict(**item,die=int(die[1:]),range=s.get('range'),traits=tr['value'],reload=s.get('reload',{}).get('value'))
         elif s['category'] in ['light','medium','heavy']:
             results['armor'][key]=dict(**item,bonus=s['acBonus'],cap=s['dexCap'],str=s.get('strength') or 0,penalty=-s['checkPenalty'],slow=-s['speedPenalty'])
+# Bind the spellcasting progression to feat IDs, independent of translated names.
+def casting_tiers(title):
+    return {tier.lower():refs['feats-srd',f'{tier} {title}'][0] for tier in ('Basic','Expert','Master')}
+
+for name,breadth in {
+    'Animist':'Apparition Magic','Bard':'Occult Breadth','Cleric':'Divine Breadth',
+    'Druid':'Primal Breadth','Magus':None,'Necromancer':None,'Oracle':'Mysterious Breadth',
+    'Psychic':None,'Sorcerer':'Bloodline Breadth','Summoner':None,
+    'Witch':"Patron's Breadth",'Wizard':'Arcane Breadth'
+}.items():
+    casting=casting_tiers(name+' Spellcasting')
+    if breadth:casting['breadth']=refs['feats-srd',breadth][0]
+    if name=='Psychic':casting['psi']=refs['feats-srd','Psi Development'][0]
+    assert all(k in results['abilities'] for k in casting.values())
+    results['jobs'][slug(name)]['archetypeCasting']=casting
+
+# These are independent dedications. They do not unlock another class's feats.
+results['otherCasting']={}
+for job,name,dedication,title,tradition,attribute in [
+    ('captivator','Пленитель','Captivator','Captivator Spellcasting','occult',5),
+    ('hedge','Маг-самоучка','Hedge Mage','Hedge Mage Spellcasting',None,None),
+    ('pactbreaker','Нарушитель договоров','Infernal Pactbreaker','Pactbreaker Spellcasting','divine',3),
+    ('prophet','Пророк Калистрада','Prophet of Kalistrade','Prophet Spellcasting','occult',5),
+    ('rivethun','Инволюционист Риветуна','Rivethun Involutionist','Rivethun Spellcasting','divine',4),
+    ('cathartic','Маг катарсиса','Cathartic Mage','Cathartic Spellcasting',None,5),
+    ('archer','Мистический лучник','Eldritch Archer','Eldritch Archer Spellcasting',None,5),
+    ('gunner','Чудовищный стрелок','Beast Gunner','Beast Gunner Spellcasting',None,None),
+    ('mantis','Красный Богомол','Red Mantis Assassin','Red Mantis Magic','divine',5)
+]:
+    key=refs['feats-srd',dedication+' Dedication'][0]
+    tiers=casting_tiers(title)
+    if job=='prophet':
+        tiers['breadth']=refs['feats-srd','Prolific Prophet Spellcasting'][0]
+    if job=='captivator':
+        # Two conditional upgrades form one choice, never two free trainings.
+        results['abilities'][key][6]=[]
+        tiers['breadth']=refs['feats-srd','Captivating Intensity'][0]
+    if job=='hedge':
+        tiers['detect']=refs['feats-srd','Peer Past the Hedge'][0]
+        tiers['supremacy']=refs['feats-srd','Cantrip Supremacy'][0]
+    assert all(results['abilities'][k][3]==results['abilities'][key][3] for k in tiers.values())
+    rule=results['otherCasting'][key]=dict(job=job,name=name,tradition=tradition,attribute=attribute,**tiers)
+    if job=='mantis':
+        school=byname['classfeatures','Red Mantis Magic School']['system']['description']['value']
+        names=re.findall(r'Compendium\.pf2e\.spells-srd\.Item\.([^\]]+)',school)
+        rule['additional']=[refs['spells-srd',n][0] for n in names if 'focus' not in byname['spells-srd',n]['system']['traits']['value']]
+        assert len(rule['additional'])==20
+    if job=='prophet':
+        rule['bonus']=[refs['spells-srd',n][0] for n in ('Prestidigitation','Read Aura')]
+
+def feat_id(name):return refs['feats-srd',name][0]
+attendant=feat_id('Magaambyan Attendant Dedication')
+speaker=feat_id('Halcyon Speaker Dedication')
+results['otherCasting'][attendant]=dict(job='attendant',name='Служитель Магаамбии',speaker=speaker,
+    cascade=feat_id("Cascade Bearer's Spellcasting"))
+results['otherCasting'][speaker]=dict(job='halcyon',name='Глас безмятежности',attendant=attendant,
+    basic=feat_id('Halcyon Spellcasting Initiate'),expert=feat_id('Halcyon Spellcasting Adept'),
+    master=feat_id('Halcyon Spellcasting Sage'),breadth=feat_id('Flexible Halcyon Spellcasting'))
+emotions={}
+labels=dict(Anger='Гнев',Awe='Благоговение',Dedication='Преданность',Fear='Страх',Hatred='Ненависть',
+    Joy='Радость',Love='Любовь',Misery='Горе',Pride='Гордость',Remorse='Раскаяние')
+for section in catharsis.split('<h3>')[1:]:
+    label=labels.pop(re.sub('<[^>]+>','',section.split('</h3>')[0]))
+    pair=re.findall(r'Compendium\.pf2e\.spells-srd\.Item\.([^\]]+)',section)
+    assert len(pair)==2 and 'focus' in byname['spells-srd',pair[1]]['system']['traits']['value']
+    emotions[label]=[refs['spells-srd',n][0] for n in pair]
+assert not labels
+results['otherCasting'][feat_id('Cathartic Mage Dedication')].update(emotions=emotions,focus=feat_id('Cathartic Focus Spell'))
+results['otherCasting'][feat_id('First Frost')]=dict(job='gelid',name='Застывший осколок',tradition='arcane',attribute=5,
+    item=refs['equipment-srd','Gelid Shard'][0],basic=feat_id('Snowcaster'),expert=feat_id('Expert Snowcasting'),
+    master=feat_id('Master Snowcasting'),breadth=feat_id('Frozen Breadth'),
+    fixed=[refs['spells-srd',n][0] for n in ('Frostbite',"Frost's Touch")])
 for rule in results['campaignFeats'].values():
     if rule.get('requires') not in results['campaignFeats']:rule.pop('requires',None)
-results['featRules']=feat_rules(results,refs,feat_sources,skills)
+assert all(results['magic'][k][1]>0 for _,a,b in results['domains'].values() for k in (a,b))
+assert all(k in results['magic'] for v in results['deities'].values() for k,_ in v['grants'])
+results['innateRules']=innate_rules(results,refs)
+audit=[]
+results['featRules']=feat_rules(results,refs,feat_sources,skills,audit)
+with Path('.work/pf2-requirements-review.tsv').open('w',encoding='utf-8-sig',newline='') as report:
+    writer=csv.writer(report,delimiter='\t',lineterminator='\n')
+    writer.writerow(['Ключ','Название','Тип','Уровень','Условие источника','Проверка','Уточнить'])
+    writer.writerows(audit)
 print({k:len(v) for k,v in results.items()},len(translated))
 for name,values in [('pf2-tables',results),('pf2-aliases',dict(translated=translated))]:
     with Path(name+'.js').open('w',encoding='utf8',newline='\n') as f:

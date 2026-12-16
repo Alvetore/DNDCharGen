@@ -39,6 +39,78 @@
 
 Условия использования правил Paizo и авторы указаны в [ORC.md](ORC.md) и [OGL.md](OGL.md). Сводная библиография основана на [уведомлениях Archives of Nethys](https://2e.aonprd.com/Licenses.aspx). Для каждой опубликованной в атласе записи сохраняется исходная отметка ORC или OGL. Уведомления также доступны в приложении без сети. Обозначения продуктов и собственные имена принадлежат правообладателям.
 
+### Pathfinder 2e в версии 2.76.0
+
+По [происхождениям Foundry PF2e](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/backgrounds) проверены Local Savior, Elementally Infused, Energy Scarred, Blessed и Seer of the Dead. Для пяти городов использованы русские названия Кузницы. Соответствие десяти заговоров городам и шести заговоров стихийным планам задано в [таблице правил](tools/pf2_innate.py).
+
+В [чертах той же ревизии](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/feats) сверены последствия Lingering Chill, Glass Skin и Fey Life, СЛ Lingering Echoes, четыре выбора Axuma's Awakening, таблица Anarchic Arcana и ограничения восьми других черт народов. Ранги сопоставлены с [заклинаниями](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/spells) того же набора. Краткие пояснения написаны для листа. Шесть таблиц в справочнике формируются из тех же данных, что и выборы героя.
+
+### Pathfinder 2e в версии 2.75.0
+
+В [происхождениях Foundry PF2e](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/backgrounds) сверены Sign Bound и Zodiac Bound. В [правилах выдачи](tools/pf2_innate.py) для каждого знака записаны характеристика, традиция, заклинание и частота. Русские названия знаков и памятки подготовлены для Кузницы.
+
+Для Forge-Blessed Dwarf заклинания 1-го ранга взяты из [списков божеств](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/deities). Использованы восемь записей dwarven-gods, Тораг из core-gods и Грундиннар из in-memoriam. Последний в списке помечен как вариант прежней редакции.
+
+Выбор вторичной адаптации, эволюций, традиции сурки и улучшений автоматона опирается на [родословные](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/heritages) и [черты](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/feats) той же версии. В [модуле выбора](pf2-lineage.js) используются собственные краткие описания со ссылками на местный справочник. Условия реакции и сроки перенастройки остаются памятками для игрока.
+
+### Pathfinder 2e в версии 2.74.0
+
+Для врождённой магии использованы [родословные](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/heritages), [происхождения](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/backgrounds), [черты](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/feats) и [заклинания](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/spells) закреплённой версии Foundry PF2e. Русские названия берутся из справочника Кузницы. Короткие подсказки составлены для листа.
+
+В [таблице правил](tools/pf2_innate.py) отдельно заданы получение нескольких заклинаний, выбор из списка, ограничения традиции, ранг и частота. [Сборщик](tools/build-pf2-play.py) проверяет ссылки на источники, заклинания и родословные. Отдельно учтены замены заклинаний фадрим, усиление заговора киракора и зависимость магии гнома, спрайта, кентавра и других народов от родословной. Способности, которые только имитируют эффект заклинания, не дают его на листе.
+
+### Pathfinder 2e в версии 2.73.0
+
+Использованы [записи божеств](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/deities), [журнал доменов](https://github.com/foundryvtt/pf2e/blob/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/journals/domains.json), [классовые умения](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/class-features), [черты](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/feats) и [заклинания](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/spells) того же набора Foundry PF2e.
+
+[Сборщик](tools/build-pf2-play.py) связывает 476 записей с источником с офлайн-справочником. Имена, навыки и подписи доменов взяты из русской версии Кузницы. В журнале 61 пара начального и высшего заклинания. Для прежних обозначений void, wyrmkin и delirium Кузница использует пары nothingness, dragon и disorientation соответственно. Исходные названия в карточках сохранены.
+
+Из 1 478 связей с даруемыми заклинаниями в десяти записях ранг дара выше базового. У Arazni для Never Mind указан 5-й ранг при базовом 6-м, у The Last Breath для Prismatic Sphere указан 7-й при базовом 9-м. Для этих двух исключений конструктор ограничивает подготовку базовым рангом заклинания. Различия остаются видны в исходных карточках. [Тесты](tests/pf2-faith.test.js) сверяют доступность связей и поведение расходуемых ячеек.
+
+### Pathfinder 2e в версии 2.72.0
+
+Правила шести веток сверены по [чертам](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/feats) и [журналу архетипов](https://github.com/foundryvtt/pf2e/blob/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/journals/archetypes.json) Foundry PF2e. В исходнике это Cathartic Mage, Eldritch Archer, Beast Gunner, Magaambyan Attendant, Halcyon Speaker и Gelid Shard. Из журнала извлечены пары идентификаторов заклинаний для десяти эмоций. Условия их применения игрок проверяет вручную.
+
+[Сборщик](tools/build-pf2-play.py) использует признаки, традиции и ранги из [заклинаний](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/spells) и варианты наследий из [классовых умений](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/class-features). Связь «Первого мороза» с наличием осколка в рюкзаке служит подсказкой в интерфейсе. Обновлены 25 собственных [русских памяток](tools/pf2_player.tsv). Проверки находятся в [тестах особых источников магии](tests/pf2-special-casting.test.js).
+
+### Pathfinder 2e в версии 2.71.0
+
+Для шести архетипов использованы [посвящения и черты](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/feats) открытого набора Foundry PF2e. В исходнике они называются Captivator, Hedge Mage, Infernal Pactbreaker, Prophet of Kalistrade, Red Mantis Assassin и Rivethun Involutionist. Для пленителя использованы признаки и традиции из [записей заклинаний](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/spells). Программа [школы Красного Богомола](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/class-features) учитывается отдельно от заклинаний фокусировки.
+
+Связи с чертами и списки заклинаний формирует [сборщик](tools/build-pf2-play.py), повышение навыков и лимита инвестирования описано в [правилах бонусов](tools/pf2_effects.py). Обновлены 25 авторских русских памяток. [Проверки шести архетипов](tests/pf2-other-casting.test.js) охватывают уровни со 2-го по 20-й.
+
+### Pathfinder 2e в версии 2.70.0
+
+Ранги ячеек, владение магией и число коронных заклинаний сверены с разделом Spellcasting Archetypes в [правилах архетипов Foundry PF2e](https://github.com/foundryvtt/pf2e/blob/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/journals/archetypes.json). Начальные заговоры, исключения для отдельных классов, дополнительные ячейки и усиление пси-заговоров сверены с [посвящениями и чертами развития](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/feats) той же ревизии.
+
+[Сборщик](tools/build-pf2-play.py) связывает 12 мультиклассов с чертами развития магии по идентификаторам. Обновлены 29 авторских русских памяток в [таблице справочника](tools/pf2_player.tsv). Примеры расчётов и сохранений приведены в [тестах магии архетипов](tests/pf2-archetype-magic.test.js).
+
+### Pathfinder 2e в версии 2.69.0
+
+Базовые ячейки 12 классов сверены с таблицами Spells per Day в [Archives of Nethys](https://2e.aonprd.com/Classes.aspx). Идентификаторы страниц указаны в [проверке классов](tests/pf2-classes.test.js). Для [магуса](https://2e.aonprd.com/Classes.aspx?ID=74) и [призывателя](https://2e.aonprd.com/Classes.aspx?ID=77) используется редакция Pathfinder Impossible Magic. Способность Unlimited Signature Spells из Secrets of Magic сохранена в справочнике как правило предыдущей редакции. Для [анимиста](https://2e.aonprd.com/Classes.aspx?ID=64) отдельно сверены два вида ячеек.
+
+Условные повышения владений, таблица Battle Creed, заклинания гибридных обучений, наследий крови и тайн, а также черты 20-го уровня сверены с [данными классовых умений](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/class-features) и [черт](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/feats) Foundry PF2e. В [тестах](tests/pf2-high-level.test.js) приведены числа ячеек по уровням. Русские сводки написаны для Кузницы.
+
+### Pathfinder 2e в версии 2.68.0
+
+Условия проверены по полям `prerequisites`, `traits` и `rules` в [чертах](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/feats) и [специализациях](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/class-features) той же закреплённой ревизии Foundry PF2e. У восьми специализаций в тексте правила указано, что обязательное посвящение занимает ячейку черты класса 2-го уровня.
+
+[Разбор условий](tools/pf2_requirements.py) отделяет проверяемые группы от подсказок игроку. Сборка `python -B -X utf8 tools/build-pf2-play.py` создаёт локальную таблицу `.work/pf2-requirements-review.tsv` с условием источника, типом проверки и темой ручной сверки. В офлайн-ресурсы приложения попадают структурированные проверки и русские подсказки. Таблица остаётся в рабочем каталоге.
+
+### Pathfinder 2e в версии 2.66.0
+
+Для [черт народа](pf2-feats.js) проверены затраты действий, частота применения и отсылки к заклинаниям по [данным Foundry PF2e, ревизия 3bfd356](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/feats/ancestry). Русские памятки подготовлены для Кузницы. У [Homeward Bound](https://2e.aonprd.com/Feats.aspx?ID=4437) текст правила указывает два применения в неделю, хотя в числовом поле пакета стоит одно. Сохранены два применения. У [Oni Form](https://2e.aonprd.com/Feats.aspx?ID=6835) перерыв отсчитывается с возвращения в обычный облик. Различия Surprise Attack и Sneak Attack сверены по [правилам плута](https://2e.aonprd.com/Classes.aspx?ID=37).
+
+[Сборщик справочника](tools/build-pf2.py) добавляет только явные ссылки на заклинания и ритуалы из соответствующей записи черты. Для поиска использованы альтернативные названия из PF2R 2.2.3 (Doctor и сообщество). [Исключения и причины](tools/pf2_names.py) привязаны к идентификаторам карточек. Словарь полных описаний по-прежнему подключается отдельно.
+
+Для сверки названий с личной копией словаря PF2R 2.2.3 положите архив в `.work/pfsource/pf2r-2.2.3.zip` и выполните `python -B -X utf8 tools/audit-pf2-names.py` из корня проекта. Скрипт проверяет контрольную сумму архива и сохраняет расхождения в `.work/pf2-name-review.tsv`. Архив и таблица остаются локальными и в сборку не входят.
+
+### Pathfinder 2e в версии 2.65.0
+
+Стартовые параметры сверены с блоками Initial Proficiencies в [перечне 29 классов Archives of Nethys](https://2e.aonprd.com/Classes.aspx). Идентификаторы страниц, ПЗ, количество дополнительных навыков, ключевые характеристики и начальные ранги Внимания и спасбросков зафиксированы в [тесте классов](tests/pf2-classes.test.js). Для [Magus](https://2e.aonprd.com/Classes.aspx?ID=74) использовано правило Magus Spellcasting об Интеллекте, для [экстрасенса](https://2e.aonprd.com/Classes.aspx?ID=68) учтена Psychic Weapon Specialization на 13-м уровне.
+
+Выбор навыков сверен по [рунотворцу](https://2e.aonprd.com/Classes.aspx?ID=76), [анимисту](https://2e.aonprd.com/Classes.aspx?ID=64), [чемпиону](https://2e.aonprd.com/Classes.aspx?ID=58), [следопыту](https://2e.aonprd.com/Classes.aspx?ID=36) и записям специализаций в [Foundry PF2e, ревизия 3bfd356](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/class-features). Учтены отличия Avenger и Vindicator, выборы Mastermind, Palatine Detective, Empiricism Methodology и Way of the Pistolero, а также соответствие навыка традиции для Dragon Eidolon и Bloodline: Draconic.
+
 ### Pathfinder 2e в версии 2.62.0
 
 [Руны рунотворца](pf2-runes.js) используют перечень, уровни и параметры из [Pathfinder Impossible Magic, стр. 55–61](https://2e.aonprd.com/RunesmithRunes.aspx), ORC. Для 44 рун, включая 12 диакритических знаков, подготовлены краткие русские описания. Каждая карточка ведёт на свою страницу Archives of Nethys. Лимиты репертуара и гравировок сверены с [таблицей класса](https://2e.aonprd.com/Classes.aspx?ID=76) и чертами Expanded Glossary, Living Lexicon и Forge New Word. В Living Lexicon исправлено количество дополнительных рун. Замена при ежедневной подготовке остаётся за игроком.

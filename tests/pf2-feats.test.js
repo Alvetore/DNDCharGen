@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {createPF,editPF,calculatePF,readPF,nextTurn,limit} from '../pf2.js'
 import {peoples,versatileHeritages,folkFeats} from '../pf2-folk.js'
 import {pfGuide} from '../pf2-book.js'
+import {alternateNames,ancestrySpells} from '../pf2-atlas.js'
+import {article as renderArticle,referenceRows} from '../views.js'
 import {findEntries} from '../book.js'
 import {editor,sheet} from '../pf2-views.js'
 
@@ -19,6 +21,68 @@ function pick(h,key){
   return calculatePF(h)
 }
 const article=id=>pfGuide.book.get('pf/'+id)
+
+test('alternative translations keep distinct rules and saved IDs when names overlap',()=>{
+  assert.equal(Object.keys(alternateNames).length,1268)
+  for(const [id,title] of Object.entries(alternateNames)){
+    assert.equal(article(id).otherName,title,id)
+    assert.notEqual(article(id).name,title,id)
+  }
+  const search=(type,q,filter={},saved)=>findEntries(type,q,filter,saved,pfGuide)
+  const hits=search(9,'Внезапная атака')
+  assert.deepEqual(hits.slice(0,2).map(e=>e.en),['Surprise Attack','Sneak Attack'])
+  const html=referenceRows(hits,new Set(),null,'Внезапная атака')
+  assert.match(html,/Surprise Attack · В первом раунде/)
+  assert.match(html,/Sneak Attack · Подходящий Удар/)
+  assert.match(renderArticle('pf/sneak-attack',false),/PF2R · Внезапная атака/)
+  assert.ok(article('sneak-attack').related.includes('pf/surprise'))
+  assert.match(article('sneak-attack').full,/17–20\t4к6/)
+  assert.deepEqual(search(8,'Быстрое восстановление').slice(0,3).map(e=>e.en).sort(),['Bounce Back','Fast Recovery','Quick Recovery'])
+  assert.equal(search(8,'Быстрое восстановление',{group:'Общая'})[0].en,'Fast Recovery')
+  assert.deepEqual(search(-2,'Внезапная атака',{},new Set(['pf/sneak-attack'])).map(e=>e.key),['pf/sneak-attack'])
+  assert.equal(search(11,'плавное падение')[0].en,'Gentle Landing')
+  assert.equal(search(5,'Зимний коточеловек')[0].en,'Winter Catfolk')
+  assert.equal(search(6,'Полевой врач')[0].en,'Field Medic')
+  assert.equal(article('db/ZFWmfZezeJDWSMFA').otherName,undefined)
+  assert.equal(article('db/SEzkqVJxr2eJDsuJ').otherName,undefined)
+})
+
+test('ancestry frequency and cost appear once in the builder, sheet, print and linked rules',()=>{
+  const h=make('sprite'),d=pick(h,'feat9639')
+  for(const html of [editor(h,d,{step:0}),sheet(h,d),sheet(h,d,true)]){
+    assert.match(html,/◆ Одно действие · Раз в раунд · Совершите Полёт/)
+    assert.doesNotMatch(html,/Раз в раунд · Раз в раунд/)
+  }
+  const limit=k=>article('feat'+k).fields['Частота']
+  assert.equal(limit(6835),'После 10 минут в обычном облике')
+  assert.equal(limit(3940),'Каждое заклинание раз в день')
+  assert.equal(limit(5349),'Одно из двух заклинаний раз в день')
+  assert.equal(limit(4437),'Дважды в неделю')
+  assert.equal(limit(4566),undefined)
+  assert.equal(Object.values(folkFeats).filter(e=>e.frequency).length,381)
+  assert.equal(article('feat6888').name,'Горловой карман')
+  const nagaji=make('nagaji')
+  pick(nagaji,'feat6888')
+  assert.equal(findEntries(8,'защечный карман',{},new Set(),pfGuide)[0].key,'pf/feat6888')
+})
+
+test('ancestry references link the exact spell or ritual rather than a namesake',()=>{
+  assert.equal(Object.keys(ancestrySpells).length,230)
+  for(const [id,refs] of Object.entries(ancestrySpells)){
+    const feat=article(id)
+    assert.equal(feat.group,'Народ')
+    for(const ref of refs){
+      assert.ok([11,13].includes(article(ref).type),ref)
+      assert.equal(feat.related.filter(key=>key==='pf/'+ref).length,1,id)
+    }
+  }
+  assert.ok(article('feat3099').related.includes('pf/invisibility'))
+  assert.ok(article('feat3099').related.includes('pf/blur'))
+  assert.ok(article('feat4313').related.includes('pf/db/Qj36ramjkoKE8kzJ'))
+  assert.equal(article('db/Qj36ramjkoKE8kzJ').type,1)
+  assert.ok(!article('feat4313').related.includes('pf/db/AvUDguV71UG7srSj'))
+  assert.ok(article('feat5316').related.some(key=>pfGuide.book.get(key).type===13))
+})
 
 test('ancestry catalog has unique IDs and one first-level pool per owner, with links both ways',()=>{
   const all=Object.values(folkFeats)

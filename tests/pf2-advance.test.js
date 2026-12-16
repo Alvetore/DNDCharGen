@@ -128,7 +128,7 @@ test('PF2e: heightened spells and spontaneous slots use the right rank and refun
   roundTrip(bard)
   const cleric=make('cleric',15)
   assert.equal(calculatePF(cleric).magic.font,6)
-  assert.deepEqual(calculatePF(make('magus',9)).magic.rows.filter(r=>r.source==='prepared').map(r=>r.rank),[4,4,5])
+  assert.deepEqual(calculatePF(make('magus',9)).magic.rows.filter(r=>r.source==='prepared').map(r=>r.rank),[1,1,2,2,3,3,4,4,5])
 })
 test('PF2e: inventory, untrusted imports, dictionary and encounter budgets',()=>{
   const h=createPF()

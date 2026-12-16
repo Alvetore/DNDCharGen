@@ -1,6 +1,6 @@
 // Class-specific spells that do not come from the standard tradition list.
 import {classInfo,spells,traditions} from './pf2-play.js'
-import {pathMagic,healing} from './pf2-tables.js'
+import {pathMagic,healing,deities} from './pf2-tables.js'
 import {curricula} from './pf2-magic-data.js'
 
 export const hands='db/zNN9212H2FGfM7VS',voidTouch='db/jFmWSIpJGGebim6y',spiritShield='db/ZL97DcoJ8us6EwAF'
@@ -16,7 +16,7 @@ export const actionDamage={
 }
 const choices={champion:[hands,voidTouch,spiritShield],witch:['db/aq1yonHeYpbaj3XI','db/rMOI8JFJ0nT2mrCF']}
 const branches=['Cascade Bearers','Emerald Boughs','Rain-Scribes','Tempest-Sun Mages','Uzunjati']
-const influences={
+export const influences={
   'School of Rooted Wisdom':['Несущие каскад','Изумрудные ветви','Писцы дождя','Маги бури-солнца','Узунджати'],
   'Bloodline: Elemental':['Воздух','Земля','Огонь','Металл','Вода','Дерево'],
   'Bloodline: Genie':['Джанни','Джаатум','Ифрит','Файдаан','Джабали']
@@ -28,7 +28,8 @@ export const spellRank=h=>Math.ceil(h.level/2)
 export function classSpells(h,c=classInfo(h)){
   const {primary,chosen}=c,job=h.profession
   const path=pathMagic[chosen[0]?.[0]]||{}
-  const options=choices[job]||[]
+  const patron=deities[h.deity]
+  const options=job==='champion'&&patron?choices.champion.filter(k=>k===spiritShield||patron.fonts.includes(k===hands?'heal':'harm')):choices[job]||[]
   const special=options.includes(h.magic?.special)?h.magic.special:options[0]||''
   const labels=influences[primary]||path.lessons?.map(k=>spells[k].name)||[]
   const variant=primary==='Bloodline: Draconic'?traditions.indexOf(c.magic):
@@ -42,11 +43,15 @@ export function classSpells(h,c=classInfo(h)){
     return {key,rank}
   }).filter(x=>x.rank<=spellRank(h))
   const curriculum=job==='wizard'?[...curricula[primary]||[],...primary==='School of Rooted Wisdom'?curricula[branches[variant]]:[]]:[]
-  return {options,special,variant,labels,lesson,psi,granted,curriculum}
+  const studious=path.studious?.filter((_,i)=>h.level>=[7,11,13][i]).flat()||[]
+  const divine=job==='cleric'&&patron?patron.grants.map(([key,rank])=>({key,rank:Math.max(rank,spells[key].rank)})):[]
+  return {options,special,variant,labels,lesson,psi,granted,curriculum,studious,divine,
+    focus:path.focus||[],battleFont:primary==='Battle Creed'}
 }
 export const curseLimit=h=>2+Number(h.level>=11)+Number(h.level>=17)
 export function spellBonus(h,row){
-  if(h.profession==='sorcerer'&&row.source==='slot')return row.rank
+  if(row.innate)return 0
+  if(h.profession==='sorcerer'&&!row.archetype&&row.source==='slot')return row.rank
   if(h.battle.psyche&&!isHealing(row.key))return 2*row.rank
   return 0
 }
@@ -73,4 +78,32 @@ export function psiDice(key,rank,amp,melee){
     case 'db/ViqzVEprQVzCXZ9f':return [3+Math.floor((rank-5)/2)+'d10']
     default:return null
   }
+}
+
+const spellLists=new Map()
+export function traditionLists(tradition,additional=[]){
+  const key=tradition+':'+additional.join(',')
+  if(!spellLists.has(key)){
+    const ranks=Array.from({length:11},()=>[])
+    for(const [id,s] of Object.entries(spells)){
+      if(s.owner||!s.tradition.includes(tradition)&&!additional.includes(id))continue
+      ranks[s.rank].push(id)
+    }
+    for(const r of ranks)r.sort((a,b)=>Number(!!spells[a].rare)-Number(!!spells[b].rare)||spells[a].name.localeCompare(spells[b].name,'ru'))
+    spellLists.set(key,ranks)
+  }
+  return spellLists.get(key)
+}
+export function fill(values,available,n){
+  const valid=Array.isArray(values)?values.slice(0,60).filter(k=>available.includes(k)):[]
+  return [...new Set([...valid,...available])].slice(0,n)
+}
+// Reconcile both directions (saved expenditure and its undo log) by rank and copy.
+export function correspondingSlot(from,to,index){
+  if(!Number.isInteger(index)||index<0||index>=50)return -1
+  if(!Array.isArray(from)||!Array.isArray(to))return index
+  const rank=from[index],start=to.indexOf(rank)
+  if(start<0||!Number.isInteger(rank))return -1
+  const slot=start+index-from.indexOf(rank)
+  return to[slot]===rank?slot:-1
 }

@@ -74,16 +74,17 @@ test('medic grants expert before future increases and preserves progression orde
   assert.equal(skill(h,'Медицина').rank,3)
   check(h)
 })
-test('fighter dedication training, maximum HP, reaction and rank increase follow acquired feats only',()=>{
+test('fighter dedication grants training, HP and a reaction without reducing class proficiency',()=>{
   const h=build('investigator',12)
   editPF(h,'folk.1',1)
   const before=stat(h).hp
+  assert.equal(stat(h).protection.martial,2)
   pick(h,2,'Fighter Dedication')
   const row=stat(h).advanced.training[0]
   assert.ok(row.list.length>1)
   editPF(h,'study.'+row.id,row.list[0])
   assert.equal(skill(h,row.list[0]).rank,1)
-  assert.equal(stat(h).protection.martial,1)
+  assert.equal(stat(h).protection.martial,2)
   pick(h,4,'Fighter Resiliency')
   assert.equal(stat(h).hp,before+6)
   pick(h,6,'Reactive Striker')
@@ -97,6 +98,14 @@ test('fighter dedication training, maximum HP, reaction and rank increase follow
   editPF(h,'picks.classFeat2','')
   assert.equal(stat(h).hp,before)
   assert.deepEqual(h.study,{})
+  assert.equal(stat(h).protection.martial,2)
+  const monk=build('monk',12)
+  editPF(monk,'folk.1',1)
+  assert.equal(stat(monk).protection.martial,0)
+  pick(monk,2,'Fighter Dedication')
+  assert.equal(stat(monk).protection.martial,1)
+  pick(monk,12,'Diverse Weapon Expert')
+  assert.equal(stat(monk).protection.martial,2)
   const ranger=build('ranger')
   pick(ranger,2,'Monk Dedication')
   editPF(ranger,'picks.classFeat4',feat('Monk Resiliency'))
@@ -272,7 +281,7 @@ const choices=(h,slot)=>{
 }
 test('shared paths resolve to real dedications and skill slots unlock later dedications',()=>{
   const rules=Object.values(archetypeRules)
-  assert.equal(rules.filter(x=>x.paths).length,33)
+  assert.equal(rules.filter(x=>x.paths).length,34)
   assert.equal(rules.filter(x=>x.skill).length,107)
   for(const rule of rules)for(const path of rule.paths||[])assert.equal(abilities[path][2],'Посвящение')
   const h=build('champion')

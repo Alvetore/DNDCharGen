@@ -1,3 +1,6 @@
+.passive.pfCasterStats{grid-template-columns:repeat(2,minmax(0,1fr))}
+.passive.pfCasterStats>div:first-child{grid-column:auto;border-bottom:0}
+.playing .passive.pfCasterStats>div:first-child{grid-column:auto}
 .pfIntercessions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:0 0 12px}
 .pfIntercessions button.small{padding:6px;min-height:36px;font-size:13px;white-space:normal;line-height:1.22}
 .pfIntercessions button:nth-child(odd){color:#a6e4cc;border-color:#427767;background:#1a3834}
@@ -30,6 +33,8 @@
 .pfItemSpells>div{display:grid;grid-template-columns:5em minmax(0,1fr);align-items:baseline;gap:8px;font-size:13px;padding:3px 0}
 .pfSpellChoices>div{grid-template-columns:min(38%,11em) minmax(0,1fr)}
 .pfSpellChoices small{color:#bbcdc9}
+.pfGrantLinks dt{overflow-wrap:anywhere}
+.pfGrantLinks dt small{display:block;font-size:12px;font-weight:400}
 .pfItemSpells>div+div{border-top:1px solid #355057}
 .readerBody .pfItemSpells dt{color:#a6e4cc;font-weight:650}
 .readerBody .pfItemSpells dd{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 13px;margin:0;min-height:32px}
@@ -146,6 +151,13 @@
 .pfClassPanel small,.pfInvest small,.pfBagLine small{font-size:12px;line-height:1.45;color:var(--sub)}
 .pfClassPanel .row{margin-top:5px}
 .pfClassPanel .between{width:100%}
+.pfFaith .between,.pfDomain{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.pfFaith>.between>.readLink,.pfDomain>*{flex:1 1 130px;min-width:0;overflow-wrap:anywhere}
+.pfFaith>small{display:block;margin:4px 0}
+.pfFaith>.field,.pfDomain{margin-block:8px}
+.pfFaith .readLink{overflow-wrap:anywhere}
+.pfFaith>.between>.readLink,.pfDomain>.readLink{text-align:left;justify-content:start}
+.pfFaith .pfLinks>span{max-width:100%}
 .pfClassPanel button.small,.pfBagLine button.small{padding:5px 9px}
 .pfClassPanel button[aria-pressed=true],.pfBagLine button[aria-pressed=true]{color:#a7e6cb;border-color:#487e72}
 .pfInvest{margin:12px 0;font-size:13px}
@@ -359,11 +371,36 @@
 .pfSpellList{margin-top:5px;max-height:53dvh;overflow-y:auto;scrollbar-color:#746247 #141923}
 .pfJobs{max-height:min(350px,43vh);overflow-y:auto;scrollbar-color:#746247 #141923;padding:2px}
 .pfJobs button{overflow-wrap:anywhere}
-.pfSpellList>[data-advance]:not([hidden]),.pfSpellList>[data-spell]:not([hidden]),.pfCastRow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px;padding:7px 1px;border-bottom:1px solid var(--line);break-inside:avoid}
+.pfSpellList>:is([data-advance],[data-deity],[data-spell]):not([hidden]),.pfCastRow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px;padding:7px 1px;border-bottom:1px solid var(--line);break-inside:avoid}
 .pfSpellList p{grid-column:1/-1;font-size:13px;margin:0;line-height:1.4}
 .pfMagic h4{font-size:13px;margin:14px 0 0;color:var(--gold)}
 .pfMagic p,.pfMagicTurn,.pfCastRow{font-size:14px}
 .pfPool{margin:8px 0}
+.pfSourceHead{padding:10px 0 4px;border-top:1px solid var(--line);margin-top:12px;font-size:14px;break-after:avoid}
+.pfSourceHead .row{gap:6px 12px}
+.pfSourceHead .field{flex:0 1 220px;max-width:100%}
+.pfSourceHead .row>span{color:var(--muted)}
+.pfSourceHead .row>b{white-space:nowrap}
+.pfSourceLinks{font-size:13px;color:var(--muted);margin:8px 0}
+.pfSourceHead{scroll-margin-top:135px}
+.pfSource{padding-bottom:8px;margin-bottom:12px;border-bottom:1px solid var(--line)}
+.pfSource .pfSourceHead{border:0;margin:0}
+.pfGiftGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:10px 14px}
+.pfGift{display:grid;align-content:start;gap:5px;font-size:14px;min-width:0;overflow-wrap:anywhere}
+.pfBirthGift{display:grid;gap:6px;min-width:0;margin-block:8px 12px}
+.pfBirthGift small{color:var(--muted)}
+.pfBirthGift .field,.pfBirthGift .select,.pfBirthGift select{min-width:0;max-width:100%;margin:0}
+.pfGift .readLink,.pfBirthGift .readLink,.pfProgression small .readLink{max-width:100%;overflow-wrap:anywhere}
+.pfGift>small{color:var(--muted);line-height:1.35}
+.pfGift .pfSpellChoice>span{padding:8px 10px;flex:1;min-width:0}
+.pfGift .field{display:flex;align-items:center;gap:8px;font-size:13px;margin:0}
+.pfGift .field .select{flex:1;min-width:0}
+.pfGift select{min-height:32px;padding-block:4px;font-size:13px}
+.pfCastRow small .readLink{font-size:inherit}
+.pfCastRow [data-action=pfPickSpell]{padding:4px;min-height:28px;width:30px;vertical-align:middle;margin-left:4px}
+.pfRankCounts{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:6px 0;font-size:13px;font-variant-numeric:tabular-nums}
+.pfRankCounts span:first-child{color:var(--muted)}
+.pfRankCounts b{display:inline-block;min-width:1.55em;padding:1px 3px;text-align:center;border:1px solid var(--line);border-radius:5px;color:var(--gold)}
 .pfMagicTurn{border-block:1px solid var(--line);padding:5px 0;flex-wrap:wrap}
 .pfCastBtns,.pfRest{display:flex;gap:5px;flex-wrap:wrap}
 .pfCastBtns{justify-content:flex-end;max-width:175px}
@@ -381,7 +418,7 @@
   .pfSpellChoice small{font-size:11px}
   .pfCastBtns{max-width:112px}
   .pfCastRow .pfCastBtns button{padding-inline:6px;font-size:12px}
-  .pfCastRow:has(button:nth-child(3)) .pfCastBtns{max-width:none;grid-column:1/-1}
+  .pfCastRow:has(.pfCastBtns>button:nth-child(3)) .pfCastBtns{max-width:none;grid-column:1/-1}
   .pfSpellList button.small{padding-inline:7px}
 }
 .pfScopes,.pfReaderTools{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}

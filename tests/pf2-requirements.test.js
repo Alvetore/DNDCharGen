@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import '../pf2-book.js'
+import {pfGuide} from '../pf2-book.js'
 import {createPF,editPF,calculatePF,readPF} from '../pf2.js'
-import {advancement} from '../pf2-advance.js'
+import {advancement,requirementsAt} from '../pf2-advance.js'
 import {advancePicker,editor} from '../pf2-views.js'
-import {abilities,archetypeRules,featRules} from '../pf2-tables.js'
+import {abilities,archetypeRules,featRules,paths} from '../pf2-tables.js'
 
 function hero(job='fighter',level=12){
   const h=createPF()
@@ -20,6 +20,198 @@ function reason(h,id,k){
   return rows(h,id).find(x=>x.k===k).reason
 }
 const roundTrip=h=>assert.deepEqual(readPF(JSON.parse(JSON.stringify(h))),h)
+const feats=new Map(Object.keys(abilities).map(k=>[pfGuide.book.get('pf/'+k).en,k]))
+function id(name){
+  assert.ok(feats.has(name),name)
+  return feats.get(name)
+}
+const path=(tag,name)=>paths[tag].find(row=>row[2]===name)[0]
+
+test('PF2e: Magus requires Intelligence AND either physical attribute at the chosen level',()=>{
+  const magus=id('Magus Dedication'),h=hero('wizard')
+  assert.match(reason(h,'classFeat2',magus),/Сила \+2.*или Ловкость \+2/)
+  assert.equal(reason(h,'classFeat6',magus),'')
+  editPF(h,'free.3',0)
+  assert.equal(reason(h,'classFeat2',magus),'')
+  const f=hero()
+  assert.match(reason(f,'classFeat2',magus),/Интеллект \+2/)
+  assert.equal(reason(f,'classFeat2',id('Marshal Dedication')),'')
+  assert.match(reason(h,'classFeat2',id('Marshal Dedication')),/Воинское оружие/)
+  const mixed=id('Spellmaster Dedication')
+  editPF(f,'origin.1',2)
+  editPF(f,'advances.5.3',3)
+  assert.match(reason(f,'classFeat6',mixed),/Интеллект.*или.*Мудрость.*или.*Харизма/)
+  assert.match(featRules[mixed].manual,/фокусировку.*членство/)
+  assert.match(advancePicker(h,calculatePF(h),'classFeat6'),new RegExp('data-advance="'+mixed+'" data-state="review"'))
+})
+
+test('PF2e: both shared archetypes honor independent training and restore a pending pick by explicit confirmation',()=>{
+  const k=id('Feeling Your Oats')
+  assert.deepEqual(archetypeRules[k].paths,[id('Celebrity Dedication'),id('Dandy Dedication')])
+  for(const entry of archetypeRules[k].paths){
+    const h=hero()
+    editPF(h,'trained.2','Дипломатия')
+    editPF(h,'picks.classFeat2',entry)
+    if(entry===id('Celebrity Dedication'))assert.match(reason(h,'classFeat6',k),/Обман/)
+    editPF(h,'trained.1','Обман')
+    assert.equal(reason(h,'classFeat6',k),'')
+    editPF(h,'picks.classFeat6',k)
+    assert.equal(h.picks.classFeat6,k)
+    assert.equal(calculatePF(h).advanced.archetypes[0].count,1)
+    if(entry===id('Celebrity Dedication')){
+      editPF(h,'trained.1','Мистицизм')
+      assert.equal(h.pendingFeats.classFeat6,k)
+      roundTrip(h)
+      editPF(h,'trained.1','Обман')
+      assert.equal(h.pendingFeats.classFeat6,k)
+      editPF(h,'picks.classFeat6',k)
+      assert.deepEqual(h.pendingFeats,{})
+    }
+    roundTrip(h)
+  }
+})
+
+test('PF2e: distinct skills, mixed minima, saves and specific Lore use only the ranks in the snapshot',()=>{
+  const h=hero('fighter',20),d=calculatePF(h)
+  const check=(name,ranks)=>requirementsAt(h,d.c,20,
+    new Set(abilities[id(name)][4].filter(t=>t.length===1).map(t=>t[0])),ranks,d.mods)(id(name))
+  assert.match(check('Magical Knowledge',{Природа:2}),/разных/)
+  assert.equal(check('Magical Knowledge',{Природа:1,Религия:2}),'')
+  assert.match(check('Halcyon Spellcasting Sage',{Природа:3,Мистицизм:3}),/Легенда/)
+  assert.match(check('Halcyon Spellcasting Sage',{Природа:4,Мистицизм:2}),/Мистицизм.*Мастер/)
+  for(const pair of [[3,4],[4,3]])assert.equal(check('Halcyon Spellcasting Sage',{Природа:pair[0],Мистицизм:pair[1]}),'')
+  assert.equal(check('Steal Essence',{Религия:3}),'')
+  assert.equal(check('Steal Essence',{Воровство:4}),'')
+  assert.match(check('Steal Essence',{Воровство:3}),/Легенда/)
+  assert.equal(check("Perfection's Path",{}),'')
+  assert.equal(check('Seasoned',{'Знание · знания кулинарии':1}),'')
+  assert.equal(check('Seasoned',{Ремесло:1}),'')
+  assert.match(check('Seasoned',{'Знание · Военное дело':3}),/Кулинария/)
+  assert.equal(check('Recognize Threat',{'Знание · Травы':3}),'')
+  assert.match(check('Recognize Threat',{Атлетика:4}),/Вспомнить информацию/)
+})
+
+test('PF2e: specialization, additional order, and class feat alternatives depend on earlier choices',()=>{
+  const h=hero('inventor')
+  const megaton=id('Megaton Strike'),mortar=id('Munitions Master Dedication')
+  assert.equal(reason(h,'classFeat4',megaton),'')
+  assert.match(reason(h,'classFeat2',mortar),/специализация/)
+  editPF(h,'paths.inventor-innovation',path('inventor-innovation','Light Mortar Innovation'))
+  assert.match(reason(h,'classFeat4',megaton),/или/)
+  assert.equal(reason(h,'classFeat2',mortar),'')
+  assert.equal(h.picks.classFeat2,mortar)
+  const druid=hero('druid')
+  assert.match(reason(druid,'classFeat4',id('Brutal Crush')),/Специализация/)
+  editPF(druid,'secondFeat',id('Order Explorer'))
+  editPF(druid,'study.classFeat2_path',path('druid-order','Untamed Order'))
+  assert.equal(reason(druid,'classFeat4',id('Brutal Crush')),'')
+  const wizard=hero('wizard')
+  assert.match(reason(wizard,'classFeat6',id('Shrink Spell')),/Контрзаклинание/)
+  editPF(wizard,'secondFeat',id('Counterspell (Prepared)'))
+  assert.equal(reason(wizard,'classFeat6',id('Shrink Spell')),'')
+  roundTrip(wizard)
+})
+
+test('PF2e: all eight class archetypes use the required level-two slot once and unlock their own progression',()=>{
+  const entries=Object.entries(featRules).filter(([,r])=>r.primary)
+  assert.equal(entries.length,8)
+  for(const [k,{primary:[key]}] of entries){
+    const tag=Object.keys(paths).find(t=>paths[t].some(row=>row[0]===key))
+    const h=hero(tag.split('-')[0],1)
+    editPF(h,'paths.'+tag,key)
+    assert.ok(!calculatePF(h).features.some(t=>t[2]===k))
+    assert.ok(!h.picks.classFeat2)
+    editPF(h,'level',12)
+    const d=calculatePF(h)
+    assert.equal(h.picks.classFeat2,k,tag)
+    assert.equal(d.features.filter(t=>t[2]===k).length,1)
+    assert.equal(d.advanced.archetypes[0].k,k)
+    assert.ok(rows(h,'classFeat12').some(t=>abilities[t.k][2]==='Архетип'&&abilities[t.k][3]===abilities[k][3]),tag)
+    assert.match(editor(h,d,{step:5}),/Обязательное посвящение от специализации/)
+    assert.equal(advancePicker(h,d,'classFeat2'),'')
+    editPF(h,'freeArchetype',1)
+    editPF(h,'picks.classFeat2',id('Celebrity Dedication'))
+    assert.equal(h.picks.classFeat2,k)
+    assert.equal(h.pendingFeats.classFeat2,id('Celebrity Dedication'))
+    assert.ok(!h.picks.archetypeFeat2)
+    roundTrip(h)
+    editPF(h,'paths.'+tag,paths[tag].find(row=>row[0]!==key)[0])
+    assert.equal(h.picks.classFeat2,id('Celebrity Dedication'))
+    roundTrip(h)
+  }
+})
+
+test('PF2e: a saved second-level class feat is retained while its cause is missing',()=>{
+  const oath=id('Vengeful Oath'),h=readPF({...hero('champion'),secondFeat:oath})
+  assert.notEqual(h.secondFeat,oath)
+  assert.equal(h.pendingFeats.secondFeat,oath)
+  assert.match(editor(h,calculatePF(h),{step:5}),/Клятва мести.*временно заменена.*Справедливость/)
+  roundTrip(h)
+  editPF(h,'paths.champion-cause',path('champion-cause','Justice'))
+  assert.equal(h.secondFeat,oath)
+  assert.equal(reason(h,'classFeat12',id('Enforce Oath')),'')
+  editPF(h,'paths.champion-cause',path('champion-cause','Grandeur'))
+  editPF(h,'secondFeat',h.secondFeat)
+  assert.ok(!h.pendingFeats.secondFeat)
+  roundTrip(h)
+})
+
+test('PF2e: dragon dedications choose a tradition independently from the main class and validate higher ranks',()=>{
+  const h=hero('bard',18),arcane=id('Arcane Evolution')
+  editPF(h,'picks.classFeat2',id('Sorcerer Dedication'))
+  editPF(h,'study.classFeat2_branch',path('sorcerer-bloodline','Bloodline: Draconic'))
+  assert.match(editor(h,calculatePF(h),{step:5}),/Выберите традицию/)
+  const choose=v=>editPF(h,'study.classFeat2_tradition',v)
+  choose('constructor')
+  assert.ok(!h.study.classFeat2_tradition)
+  choose('primal')
+  assert.equal(calculatePF(h).c.magic,'Оккультная')
+  assert.equal(calculatePF(h).advanced.ranks.Природа,1)
+  editPF(h,'picks.classFeat4',id('Basic Sorcerer Spellcasting'))
+  const expert=id('Expert Sorcerer Spellcasting'),master=id('Master Sorcerer Spellcasting')
+  assert.match(reason(h,'classFeat12',expert),/Природа · Мастер/)
+  editPF(h,'increases.3','Природа')
+  editPF(h,'increases.7','Природа')
+  editPF(h,'picks.classFeat12',expert)
+  assert.match(reason(h,'classFeat18',master),/Природа · Легенда/)
+  editPF(h,'increases.15','Природа')
+  editPF(h,'picks.classFeat18',master)
+  assert.equal(h.picks.classFeat18,master)
+  roundTrip(h)
+  editPF(h,'study.classFeat2_branch',path('sorcerer-bloodline','Bloodline: Imperial'))
+  assert.ok(!h.study.classFeat2_tradition)
+  assert.equal(h.pendingFeats.classFeat12,expert)
+  assert.equal(h.pendingFeats.classFeat18,master)
+  assert.match(reason(h,'classFeat12',expert),/Мистицизм · Мастер/)
+  roundTrip(h)
+  const mage=hero('sorcerer')
+  editPF(mage,'paths.sorcerer-bloodline',path('sorcerer-bloodline','Bloodline: Draconic'))
+  editPF(mage,'tradition','Природная')
+  assert.match(reason(mage,'classFeat4',arcane),/Арканная/)
+  editPF(mage,'tradition','Арканная')
+  assert.equal(reason(mage,'classFeat4',arcane),'')
+})
+
+test('PF2e: rare cross-ancestry feats stay reviewable, follow-ups and plant traits are enforced',()=>{
+  const h=hero('fighter',17)
+  assert.equal(reason(h,'ancestryFeat5','feat1239'),'')
+  assert.match(advancePicker(h,calculatePF(h),'ancestryFeat5'),/data-advance="feat1239" data-state="review"/)
+  assert.match(reason(h,'ancestryFeat9','feat4047'),/Влияние фей/)
+  editPF(h,'picks.ancestryFeat5','feat1239')
+  assert.equal(reason(h,'ancestryFeat9','feat4047'),'')
+  for(const ancestry of ['ghoran','conrasu','nymph','leshy']){
+    editPF(h,'ancestry',ancestry)
+    if(ancestry==='nymph')editPF(h,'heritage','db/Z4CePgqCp9iQTlL9')
+    if(ancestry==='leshy')editPF(h,'heritage','h265')
+    assert.equal(!!calculatePF(h).feats.feat7612,ancestry!=='leshy')
+    assert.equal(rows(h,'ancestryFeat5',false).includes('feat7615'),ancestry!=='leshy')
+  }
+  editPF(h,'heritage','ardande')
+  assert.match(reason(h,'ancestryFeat17','feat7621'),/Едкий нектар/)
+  editPF(h,'ancestryFeat','feat7612')
+  assert.equal(reason(h,'ancestryFeat17','feat7621'),'')
+  roundTrip(h)
+})
 
 test('PF2e: the chooser, import and saved choices use the same OR and AND prerequisites',()=>{
   const h=hero()

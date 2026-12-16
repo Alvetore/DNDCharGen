@@ -1,4 +1,4 @@
-import {atlas,aliases,packs,sources} from './pf2-atlas.js'
+import {atlas,aliases,packs,sources,alternateNames,ancestrySpells} from './pf2-atlas.js'
 import {addChapters,classTips} from './pf2-chapters.js'
 import {pfGuide,add,key} from './pf2-base.js'
 import {attributes,classes,short} from './pf2-data.js'
@@ -10,7 +10,7 @@ import {describeMagic} from './pf2-magic-guide.js'
 import {abilities,archetypeTags,inventory,peoples,classes as playableClasses} from './pf2-play.js'
 import {damageTypes,giftForPatron,speeds} from './pf2-bonds.js'
 import {animals} from './pf2-companion-data.js'
-import {archetypeRules} from './pf2-tables.js'
+import {archetypeRules,innateRules} from './pf2-tables.js'
 import {runes} from './pf2-runes.js'
 const {book,sections}=pfGuide
 for(const id of translated)if(book.has(key(id)))book.get(key(id)).hasText=true
@@ -39,11 +39,21 @@ for(const [type,id,name,en,pack,source,group,level,detail,brief,fields,links,ext
     const tip=type===7&&classTips[en]
     const full=[tip&&'Как играть',tip,text,'Источник',sources[source].join(' · ')].filter(Boolean).join('\n')
     add(type,id,name,en,detail,brief,full,links,fields,
-      {group,level,...extra,indexCard:true,original:'https://2e.aonprd.com/Search.aspx?q='+encodeURIComponent(en)})
+      {group,level,...extra,indexCard:true,...(type===7?{}:{original:'https://2e.aonprd.com/Search.aspx?q='+encodeURIComponent(en)})})
   }
   attach(book.get(key(id)),pack,en,source)
 }
 book.get(key('km/events/the-trial')).alias='Испытание'
+// Keep dictionary names separate from full-text keywords and older labels.
+for(const [id,title] of Object.entries(alternateNames))book.get(key(id)).otherName=title
+for(const [id,alias] of Object.entries({
+  [playableClasses.investigator.ref]:'Следователь',feat4530:'Дева рассола',feat4533:'Дева шлака',
+  feat5674:'Прыжок на одной ноге',feat6888:'Защёчный карман',feat9002:'Водная ткань трипки',
+  feat5372:'Природная ориентация',feat6943:'Облик катящейся бутылки',feat2327:'Оживить ловушку',
+  feat5296:'Атакующий запах',feat5671:'Позвать стаю'
+})){
+  book.get(key(id)).alias=alias
+}
 const runeRules=['db/nTI9tKJ2yriFFL3h','db/tWglojKfzQjwm4af','db/WcpJPssJB98lsdI5','db/gP5oTU1Mh6GkuseX']
 for(const r of runes){
   const group='Руны рунотворца'
@@ -78,6 +88,28 @@ const byType=sections.map(()=>[])
 const classesByName=new Map(choices.filter(e=>e.type===7).map(e=>[e.name,e]))
 const backLinks=(parent,child)=>{
   if(parent&&child&&parent!==child&&!parent.related.includes(child.key))parent.related.push(child.key)
+}
+for(const [id,refs] of Object.entries(ancestrySpells)){
+  const feat=book.get(key(id))
+  for(const ref of refs)backLinks(feat,book.get(key(ref)))
+}
+// Use the very same assignments as the builder, including separate rows for
+// two patrons granting the same spell and two dice sharing the same table.
+for(const [id,rules] of Object.entries(innateRules)){
+  const first=rules[0],entry=book.get(key(id))
+  let rows
+  if(first.towns)rows=first.towns.map((name,i)=>[name,first.spells.slice(2*i,2*i+2)])
+  else if(first.planes)rows=first.planes.map((name,i)=>[name,[first.spells[i]]])
+  else if(first.die)rows=first.spells.map((k,i)=>['к'+first.die+' · '+(i+1),[k]])
+  else if(first.sign)rows=rules.map(r=>[r.sign+' · +'+short[r.attribute],r.spells,
+    r.period==='week'?'Раз в неделю':r.period==='day'?'Раз в день':'Заговор'])
+  else if(first.patron)rows=rules.map(r=>[book.get(key(r.patron)).name,r.spells,r.legacy?'Прежняя редакция':'',r.patron])
+  else continue
+  entry.grantLinks=rows.map(([title,ids,note,patron])=>{
+    for(const ref of patron?[patron,...ids]:ids)backLinks(entry,book.get(key(ref)))
+    return {title,spells:ids.map(key),note,patron:patron&&key(patron)}
+  })
+  entry.alias=[entry.alias,...rows.map(([title])=>title)].filter(Boolean).join(' ')
 }
 for(const folk of Object.values(peoples)){
   const parent=book.get(key(folk.ref))

@@ -1,5 +1,5 @@
 // Resolve validated choices only. Runtime data contains no executable rule expressions.
-import {benefits,archetypeRules} from './pf2-tables.js'
+import {benefits,archetypeRules,campaignFeats} from './pf2-tables.js'
 import {abilities,classes,heritageOf} from './pf2-play.js'
 import {damageTypes,physical,speeds} from './pf2-bonds.js'
 import {resist} from './pf2-tactics.js'
@@ -9,8 +9,11 @@ export const talents={
   shieldStride:'db/tHqlcgcxHXzqLHPZ',nimble:'db/dNH8OHEvx3vI9NBQ',sneak:'db/bCAvo59b5RyW12iI',
   reactiveStrike:'db/OqU6QXkMrZqToEEi',monk:'db/renUpSO6MJXPSXow'
 }
-export const damageNames={...damageTypes,mental:'ментальный',bleed:'кровотечение',precision:'точный урон','cold-iron':'холодное железо',
+export const damageNames={...damageTypes,force:'силовой урон',mental:'ментальный',bleed:'кровотечение',precision:'точный урон','cold-iron':'холодное железо',
   'persistent-damage':'продолжительный урон','all-damage':'любой урон'}
+export const scarTypes=['acid','cold','electricity','fire','force','sonic','vitality','void']
+export const scarLore=key=>key==='force'?'Силовая энергия':key?damageNames[key][0].toUpperCase()+damageNames[key].slice(1):''
+const lingeringChill='db/douVMHDuQQv8U8aq'
 const senses={scent:'Обоняние',lifesense:'Чувство жизни',tremorsense:'Виброчувствительность',wavesense:'Чувство волн',motion:'Чувство движения'}
 export const visionNames=['Обычное','Сумеречное зрение','Ночное зрение','Высшее ночное зрение']
 const strongest=(map,key,v)=>{if(v>0)map[key]=Math.max(map[key]||0,v)}
@@ -68,6 +71,9 @@ export function passives(h,feats,armor,con){
   const summary={resistances:{},weak:{},senses:{},movement:[],vision:0,perception:0,saves:0,poisonSave:0,
     speed:0,ancestrySpeed:0,initiative:0,improvise:0,languages:0,language:[],reactiveShield:feats.includes(talents.reactiveShield)}
   strongest(summary.resistances,'physical',resist(h,armor))
+  if(h.energyScar)strongest(summary.resistances,h.energyScar,magnitude('halfMin',n,con))
+  if(n>=campaignFeats[lingeringChill].level&&h.campaignFeats.includes(lingeringChill))
+    strongest(summary.resistances,'cold',magnitude('half',n,con))
   const heritage=heritageOf(h)
   each(heritage.resist,(key,v)=>strongest(summary.resistances,key,magnitude(v,n,con)))
   each(heritage.senses,(key,v)=>strongest(summary.senses,key,v))
