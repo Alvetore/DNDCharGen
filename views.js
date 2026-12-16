@@ -621,7 +621,8 @@ export function importSummary(h,d){
     ${d.exhaustion?info('Истощение',d.exhaustion+' · учтён штраф −'+2*d.exhaustion+' к броскам атаки'):''}</div>`
 }
 export function slotDetails(d){
-  return d.magic.slotPools.map(p=>info((p.pact?'Магия договора':'Ячейки')+' · '+p.level+' ур.',p.left+' / '+p.max+' · '+resets[p.reset])).join('')
+  return d.magic.slotPools.map(p=>info((p.pact?'Магия договора':'Ячейки')+' · '+p.level+' ур.',p.left+' / '+p.max+' · '+resets[p.reset])).join('')+
+    rodAction(d.magic.rodRecovery)
 }
 export function castMenu(cast){
   return info(cast.source,cast.spell.level?cast.spell.level+' ур.':'Заговор')+
@@ -656,8 +657,20 @@ function magicActions({entry:e,equipped,attuned,reason},{limit,count}){
       `aria-pressed="${attuned}" ${atLimit||!attuned&&reason?'disabled':''}`):'')
 }
 const pinButton=(key,pinned)=>button('pfPin',pinned?'На листе':'На лист',pinned?'check':'plus','small',key,`aria-pressed="${pinned}" title="Закрепить памятку у текущего героя"`)
-const wandOptions=item=>item?.wandBonus?`<div class="row wrapRow" role="group" aria-label="Бонус палочки">Бонус палочки
-  ${[1,2,3].map(n=>button('wandBonus','+'+n,'','small'+(n===item.wandBonus?' picked':''),item.entry.key,`data-bonus="${n}" aria-pressed="${n===item.wandBonus}"`)).join('')}</div>`:''
+function rodAction(recovery){
+  if(!recovery)return ''
+  const {key,reason,uses}=recovery
+  return `<div class="rodRecovery">${button('recoverPact','Вернуть ячейку жезлом','sparkles','small',key,reason?'disabled':'')}
+    <small>${esc(reason||'Действие Магия · раз за долгий отдых')} · жезл ${uses.left}/${uses.max}</small></div>`
+}
+function focusOptions(item,d){
+  if(!item?.focus)return ''
+  const {kind,bonus,variable}=item.focus
+  const label=kind==='rod'?'Бонус жезла':'Бонус палочки'
+  const options=variable?`<div class="row wrapRow" role="group" aria-label="${label}">${label}
+    ${[1,2,3].map(n=>button(kind+'Bonus','+'+n,'','small'+(n===bonus?' picked':''),item.entry.key,`data-bonus="${n}" aria-pressed="${n===bonus}"`)).join('')}</div>`:''
+  return options+(d.magicGear.rod===item?rodAction(d.magic.rodRecovery):'')
+}
 export function magicReaderTools(e,pinned,d,carried=false){
   const gear=d?.magicGear
   const item=gear?.items.find(m=>m.entry===e)
@@ -673,7 +686,7 @@ export function magicReaderTools(e,pinned,d,carried=false){
     note=[status,state.attuned&&'Настроено',e.attune&&'Места настройки '+gear.count+'/'+gear.limit].filter(Boolean).join(' · ')
   }
   return `<div class="pfReaderTools row">${take}${pinButton(e.key,pinned)}${state&&!full?magicActions(state,gear):''}</div>
-    ${wandOptions(item)}<small role="status">${esc(note)}</small>`
+    ${focusOptions(item,d)}<small role="status">${esc(note)}</small>`
 }
 function magicInventory(d,paper){
   const {items,limit,count}=d.magicGear
@@ -681,7 +694,7 @@ function magicInventory(d,paper){
     <div class="info">${link('glossary/attunement','Настройка')} · ${count}/${limit}${count>limit?' · Сверх лимита':''}</div>
     ${items.map(item=>`<div class="magicItem">
       <div>${link(item.entry.key)} <small>${esc(item.effect)}${item.attuned?' · настроено':''}</small></div>
-      ${paper?'':wandOptions(item)+`<div class="row wrapRow">
+      ${paper?'':focusOptions(item,d)+`<div class="row wrapRow">
         ${magicActions(item,d.magicGear)}
         ${item.attuned?'':ib('removeMagic','trash-2','Убрать из рюкзака · '+item.entry.name,item.entry.key)}
       </div>`}

@@ -124,7 +124,7 @@ function refreshMagicItem(key,action){
   if(!reader.open||reader.dataset.key!==key||!tools)return
   tools.innerHTML=view.magicReaderTools(entryFor(key),h.refs.includes(key),d)
   const next=action==='take'?'equip':action
-  tools.querySelector('[data-action="'+next+'"]'+(action==='wandBonus'?'[aria-pressed=true]':''))?.focus({preventScroll:true})
+  tools.querySelector('[data-action="'+next+'"]'+(action.endsWith('Bonus')?'[aria-pressed=true]':''))?.focus({preventScroll:true})
 }
 const readerLinks=(key,rank)=>[...reader.querySelectorAll('[data-action=read]')].filter(el=>
   el.dataset.value===key&&el.dataset.magicRank===rank)
@@ -702,6 +702,7 @@ document.addEventListener('click',e=>{
     case 'removeMagic':
     case 'equip':
     case 'wandBonus':
+    case 'rodBonus':
     case 'attune':{
       if(!h||isPF(h))return
       if(!changeMagicItem(h,v,action==='removeMagic'?'remove':action,Number(target.dataset.bonus))){
@@ -709,6 +710,13 @@ document.addEventListener('click',e=>{
         return
       }
       return refreshMagicItem(v,action)
+    }
+    case 'recoverPact':{
+      if(!h||isPF(h))return
+      const restored=changeMagicItem(h,v,action)
+      refreshMagicItem(v,action)
+      if(dialog)show('Ячейки заклинаний',view.slotDetails(d))
+      return toast(restored?'Возвращена одна ячейка Магии договора':'Восстановление жезлом недоступно.')
     }
     case 'pfWear':{
       const previous=h.worn

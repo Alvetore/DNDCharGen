@@ -698,13 +698,17 @@ function readAttacks(h,sheet,old,{apply,resolve}){
     const damage=string(w.dmg)+(extra?(extra>0?'+':'')+extra:'')
     const type=string(w.dmgType),notes=string(w.notes)
     const prev=old?.weaponsList.find(a=>string(a.name)===name)
-    if(prev&&d.attacks.some(a=>a.name===name)&&attack===number(prev.mod)&&damage===string(prev.dmg)&&notes===string(prev.notes)&&
+    const existing=d.attacks.find(a=>a.name===name&&a.stat===stat)
+    if(prev&&existing&&attack===number(prev.mod)&&damage===string(prev.dmg)&&notes===string(prev.notes)&&
       string(prev.ability)===w.ability&&prev.isProf===trained&&norm(string(prev.dmgType)).startsWith(norm(type))){
       const custom=prior.find(a=>a.name===name)
       if(custom)h.attacks.push(custom)
       continue
     }
-    h.attacks.push({name,stat,trained,bonus:attack-base,damage,type,notes})
+    // Editing a linked cantrip's text keeps its exported attack, which includes
+    // gear. Older exports may still contain the original, unmodified attack.
+    const included=prev&&existing?.gearAttack&&number(w.mod)===number(prev.mod)?existing.gearAttack:0
+    h.attacks.push({name,stat,trained,bonus:attack-base-included,damage,type,notes})
   }
 }
 

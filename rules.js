@@ -1,7 +1,7 @@
 import {classes, backgrounds, spells, equipment, feats, specialOptions} from './catalog.js'
 import {species,originalPortraitStyle} from './species.js'
 import {readBastion} from './dnd-table.js'
-import {readBattle,tickEffects,gearBonuses,battle,rollEffects,attunementReason,variableWand} from './dnd-effects.js'
+import {readBattle,tickEffects,gearBonuses,battle,rollEffects,attunementReason,spellFocus} from './dnd-effects.js'
 import {wowFolk,wowFeats,wowSpells,jobFor,raceFor,normalizePath,progression,combineMagic,extraTraining,featRequirement,classRequirement,casterType,thirdCaster} from './dnd-career.js'
 import {book} from './book.js'
 import {articles} from './book-data.js'
@@ -218,14 +218,21 @@ export function changeMagicItem(h,key,action,bonus){
   const entry=book.get(key)
   if(!entry?.magicItem)return false
   let item=h.magicItems.find(m=>m.key===key)
-  const variable=entry.en===variableWand
-  const valid=[1,2,3].includes(bonus)
-  if(action==='wandBonus'){
-    if(!variable||!valid||!item)return false
+  const focus=spellFocus(entry,bonus)
+  if(action==='wandBonus'||action==='rodBonus'){
+    if(!item||!focus?.variable||action!==focus.kind+'Bonus'||bonus!==focus.bonus)return false
     item.bonus=bonus
     return true
   }
-  const newItem=()=>({key,equipped:false,...(variable?{bonus:valid?bonus:1}:{})})
+  if(action==='recoverPact'){
+    const recovery=calculate(h).magic.rodRecovery
+    if(!recovery||recovery.key!==key||recovery.reason)return false
+    const {slot,uses}=recovery
+    h.spent[slot.key]=slot.max-slot.left-1
+    h.spent[uses.key]=1
+    return true
+  }
+  const newItem=()=>({key,equipped:false,...(focus?.variable?{bonus:focus.bonus}:{})})
   if(action==='take'){
     if(item||h.magicItems.length>=100)return false
     h.magicItems.push(newItem())
@@ -269,7 +276,7 @@ function itemEffects(h,scores,jobs){
   const gear={checked,limit:attunementLimit(h),count:checked.length,full:h.magicItems.length>=100}
   const items=h.magicItems.map(({key,equipped,bonus})=>{
     const state=magicItemState(book.get(key),equipped,gear,jobs)
-    if(state.entry.en===variableWand)state.wandBonus=[1,2,3].includes(bonus)?bonus:1
+    state.focus=spellFocus(state.entry,bonus)
     return state
   })
   return {...gear,items,...gearBonuses(items,scores)}
@@ -701,14 +708,14 @@ function combatCantrips(d){
         const name=itemName(a.name.replace(/[\[(].*$/,''))
         return name===itemName(spell.name)||(attackAliases.get(name)||name)===itemName(spell.en)
       })
-      if(attack&&!attack.linkedSpell){
-        attack.linkedSpell=spell
-        if(spell.en!=='True Strike'&&d.magicGear.wand){
-          attack.attack+=d.magicGear.wand
-          attack.bonus+=d.magicGear.wand
-        }
+      if(!attack||attack.linkedSpell)return true
+      attack.linkedSpell=spell
+      if(spell.en!=='True Strike'&&src.gearAttack){
+        attack.gearAttack=src.gearAttack
+        attack.attack+=src.gearAttack
+        attack.bonus+=src.gearAttack
       }
-      return !attack
+      return false
     }).map(spell=>{
       const {en,info,name}=spell
       const beams=en==='Eldritch Blast',strike=en==='True Strike'
@@ -723,7 +730,7 @@ function combatCantrips(d){
         d.advances.some(a=>a.feat.name==='Стихийный адепт'&&a.variant.value===type)?'Стихийный адепт · игнорируйте сопротивление, единицы на костях урона можно считать двойками.':'',
         en==='Toll the Dead'?'Если цель потеряла хиты · '+count+'к12'+bonus:'',
         en==='Sorcerous Burst'?'Дополнительные к8 — см. описание':''].filter(Boolean).join(' · ')
-      const attack=src.attack-(strike||save?d.magicGear.spell:0)
+      const attack=src.attack-(strike||save?src.gearAttack:0)
       return {name,spell,stat:src.stat,attack,dc:src.dc,save,damage,type,notes,source:src.label}
     })
   })
@@ -848,6 +855,7 @@ function magic(h,c,r,sub,row,initiates,mods,pb,style,special,advances,jobs){
   let slots=[], cantrips=+row['Заговоры']||0, prepared=+row['Подготовленные заклинания']||0
   if(ability!==undefined){
     const src=source(third?sub.name:c.name,'job',ability)
+    src.jobId=id
     if(third){
       slots=classes.find(x=>x.id==='wizard').levels[Math.ceil(l/3)-1].slice(2).map(Number).filter(Boolean)
       cantrips=l>=10?3:2
@@ -1021,7 +1029,10 @@ function magic(h,c,r,sub,row,initiates,mods,pb,style,special,advances,jobs){
 function counters(h,d){
   const {c,r,traits,pb,mods,magic,level:l}=d, list=[]
   const add=(name,max,reset='long',key)=>{
-    if(max>0) list.push({name,max,reset,key,left:max-clamp(h.spent[key],0,max)})
+    if(!(max>0))return
+    const resource={name,max,reset,key,left:max-clamp(h.spent[key],0,max)}
+    list.push(resource)
+    return resource
   }
   const diceBySize=new Map()
   for(const j of d.jobs)diceBySize.set(j.c.die,(diceBySize.get(j.c.die)||0)+j.levels)
@@ -1095,6 +1106,15 @@ function counters(h,d){
   magic.slotPools=list.filter(r=>/^(slot|pact)\d$/.test(r.key)).map(r=>({
     ...r,level:Number(r.key.at(-1))+1,pact:pactOnly||r.key.startsWith('pact')
   }))
+  const rod=d.magicGear.rod
+  if(rod){
+    const slot=magic.slotPools.find(p=>p.pact)
+    const uses=add('Жезл хранителя договора · возврат ячейки',1,'long','pactRod')
+    const reason=!uses.left?'Использовано до долгого отдыха':
+      !slot||slot.left===slot.max?'Нет потраченных ячеек Магии договора':
+      d.conditions.has('incapacitated')||h.damage>=d.hp||isDead(h,d)?'Герой недееспособен':''
+    magic.rodRecovery={key:rod.entry.key,slot,uses,reason}
+  }
   const freeKeys=new Set()
   for(const src of magic.sources){
     for(const g of src.fixed) if(g.free){
@@ -1291,8 +1311,11 @@ export function calculate(h){
       src.attack=pb+mods[src.stat]
     }
     const spellBonus=key=>(adj[key]||0)-(src.key==='job'?0:h.adjustments[key]||0)
-    src.dc=8+src.attack+magicGear.dc+spellBonus('spellDC')
-    src.attack+=magicGear.spell+spellBonus('spellAttack')
+    // Sharing a casting ability or spending a pact slot does not make a spell a warlock spell.
+    const rod=src.jobId==='warlock'?magicGear.rod?.focus.bonus||0:0
+    src.gearAttack=magicGear.spell+rod
+    src.dc=8+src.attack+magicGear.dc+rod+spellBonus('spellDC')
+    src.attack+=src.gearAttack+spellBonus('spellAttack')
   }
   const result={c,r,b,sub,magicGear,...state,jobs,counts,classLevel:l,level:h.level,row,pb,...stats,...inv,prof,special,skillBonus,checks,saveProfs,saves,aura,auraBonus,
     initiative,features,magic:magicData,combatStyles,style,extraStyles,extraStyle,activeStyles,hp,speed,size,dark,mods,passive,

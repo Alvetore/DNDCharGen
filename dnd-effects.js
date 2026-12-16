@@ -46,16 +46,39 @@ export function attunementReason(entry,jobs){
 }
 const resistant=['Boots of the Winterlands','Brooch of Shielding','Cloak of Arachnida','Frost Brand','Staff of Fire','Staff of Frost','Belt of Dwarvenkind','Sword of Kas','Staff of the Spirit Aegis','Armor of Invulnerability']
 const attributes=['Сил','Лов','Тел','Инт','Мдр','Хар']
-export const variableWand='Wand of the War Mage, +1, +2, or +3'
+// The general card and the three fixed rarities represent the same item.
+const focusTypes=new Map()
+for(const [kind,name] of [['wand','Wand of the War Mage'],['rod','Rod of the Pact Keeper']]){
+  focusTypes.set(kind==='wand'?name+', +1, +2, or +3':name,{kind,variable:true})
+  for(const bonus of [1,2,3])focusTypes.set(name+', +'+bonus,{kind,bonus})
+}
+export function spellFocus(entry,bonus){
+  const type=focusTypes.get(entry.en)
+  return type?.variable?{...type,bonus:[1,2,3].includes(bonus)?bonus:1}:type
+}
 export function gearBonuses(items,scores){
   const boosts=[0,0,0,0,0,0],minimum=[...boosts]
   const mod={pb:0,ac:0,checks:0,saves:0,spell:0,dc:0,dark:0,initiative:false,perception:false,resist:[],immune:[]}
-  let wand
+  const strongest={}
   for(const m of items){
     if(!m.active)continue
     const {en,fields}=m.entry
+    if(m.focus){
+      const {kind,bonus}=m.focus
+      const other=strongest[kind]
+      const duplicate=kind==='rod'?'Бонусы жезлов не складываются':'Бонусы палочек не складываются'
+      if(other&&other.focus.bonus>=bonus){m.effect=duplicate;continue}
+      if(other)other.effect=duplicate
+      strongest[kind]=m
+      m.effect='+'+bonus+(kind==='rod'?' к атакам и Сл заклинаний колдуна':' к атакам заклинаниями · игнорируете укрытие наполовину')
+      continue
+    }
     const effects=[]
     const add=(k,n,label)=>{mod[k]+=n;effects.push('+'+n+' '+label)}
+    for(const [key,field] of [['spell','Атаки заклинаниями'],['dc','Сл заклинаний']]){
+      const bonus=Number(fields[field])
+      if(Number.isInteger(bonus)&&bonus>0)add(key,bonus,key==='spell'?'к атакам заклинаниями':'к Сл заклинаний')
+    }
     if(fixedScores[en]){
       const [i,n]=fixedScores[en]
       minimum[i]=Math.max(n,minimum[i])
@@ -69,15 +92,6 @@ export function gearBonuses(items,scores){
       effects.push('Сопротивление · '+types.join(', '))
     }
     switch(en){
-      case variableWand:case 'Wand of the War Mage, +1':case 'Wand of the War Mage, +2':case 'Wand of the War Mage, +3':{
-        const bonus=m.wandBonus||Number(en.at(-1))
-        if(!wand||bonus>wand.bonus){
-          if(wand)wand.item.effect='Бонусы палочек не складываются'
-          wand={item:m,bonus}
-          effects.push('+'+bonus+' к атакам заклинаниями · игнорируете укрытие наполовину')
-        }else effects.push('Бонусы палочек не складываются')
-        break
-      }
       case 'Ring of Protection':case 'Cloak of Protection':mod.ac++;mod.saves++;effects.push('+1 КЗ и спасброски');break
       case 'Bracers of Defense':mod.bracers=m;break
       case 'Stone of Good Luck (Luckstone)':mod.checks++;mod.saves++;effects.push('+1 проверки и спасброски');break
@@ -86,9 +100,8 @@ export function gearBonuses(items,scores){
       case 'Ioun Stone (mastery)':add('pb',1,'бонус владения');break
       case 'Repulsion Shield':mod.repulsion=m;break
       case 'Luck Blade':case 'Robe of Stars':add('saves',1,'спасброски');break
-      case 'Staff of Power':add('ac',2,'КЗ');add('saves',2,'спасброски');add('spell',2,'атаки заклинаниями');break
-      case 'Staff of the Magi':case 'Staff of the Woodlands':add('spell',2,'атаки заклинаниями');break
-      case 'Robe of the Archmagi':mod.robe=true;mod.dc+=2;add('spell',2,'атаки и Сл заклинаний');break
+      case 'Staff of Power':add('ac',2,'КЗ');add('saves',2,'спасброски');break
+      case 'Robe of the Archmagi':mod.robe=true;break
       case 'Goggles of Night':add('dark',60,'фт. Тёмного зрения');break
       case 'Belt of Dwarvenkind':mod.darkMin=60;break
       case 'Sentinel Shield':mod.sentinel=m;break
@@ -105,8 +118,8 @@ export function gearBonuses(items,scores){
     }
     if(effects.length)m.effect=effects.join(' · ')
   }
-  mod.wand=wand?.bonus||0
-  mod.spell+=mod.wand
+  mod.spell+=strongest.wand?.focus.bonus||0
+  mod.rod=strongest.rod
   scores.forEach((v,i)=>scores[i]=Math.max(v,Math.min(20,v+boosts[i]),minimum[i]))
   return mod
 }
