@@ -1,13 +1,13 @@
 import {atlas,aliases,packs,sources} from './pf2-atlas.js'
 import {addChapters,classTips} from './pf2-chapters.js'
 import {pfGuide,add,key} from './pf2-base.js'
-import {classes} from './pf2-data.js'
+import {attributes,classes,short} from './pf2-data.js'
 import {spells} from './pf2-spells.js'
 
 import {translated} from './pf2-aliases.js'
 import {linkSkillActions} from './pf2-skill-actions.js'
 import {describeMagic} from './pf2-magic-guide.js'
-import {abilities,archetypeTags,peoples,classes as playableClasses} from './pf2-play.js'
+import {abilities,archetypeTags,inventory,peoples,classes as playableClasses} from './pf2-play.js'
 import {damageTypes,giftForPatron,speeds} from './pf2-bonds.js'
 import {animals} from './pf2-companion-data.js'
 import {archetypeRules} from './pf2-tables.js'
@@ -103,6 +103,36 @@ for(const [id,,en] of witchPatrons){
   backLinks(patron,gift)
   backLinks(gift,patron)
 }
+const equipmentFamilies=new Map(),fundamentalRunes={}
+function equipmentFamily(e){
+  if(e.runeFamily)return e.runeFamily
+  if(e.group==='Боеприпасы'){
+    // Stock entries are separate supplies. Keep elemental upgrades within one element.
+    if(e.en.startsWith('Rounds ('))return
+    if(e.en.startsWith('Elemental Ammunition ('))return e.en.replace(/\([^,]+, /,'(')
+    if(e.en.startsWith('Depth Charge '))return 'Depth Charge'
+  }
+  if(e.itemEffect||e.group==='Оружие')return e.en.split(' (')[0]
+  if(e.group!=='Предметы'||e.itemKind.includes('Камни эонов'))return
+  if(e.itemKind.includes('Драгоценные материалы'))return e.en.slice(0,e.en.lastIndexOf(' ')).replace('Djezet Alloy','Djezet')
+  if(e.itemKind.includes('Чудесные фигурки'))return 'Wondrous Figurine'
+  if(e.itemKind.includes('Глаза карг'))return 'Hag Eye'
+  if(e.en.startsWith('Necklace of Fireballs '))return 'Necklace of Fireballs'
+  if(e.en.startsWith('Energy Robe of '))return 'Energy Robe'
+  if(e.en.startsWith('Highhelm Drill Mark '))return 'Highhelm Drill'
+  if(e.en.startsWith('Poisonous Cloak Type '))return 'Poisonous Cloak'
+  if(e.en.endsWith(' Fulcrum Lens'))return 'Fulcrum Lens'
+  if(e.en==='Cursed Dreamstone')return 'Dreamstone'
+  if(e.en.startsWith("Warcaller's Chime of "))return "Warcaller's Chime"
+  if(e.en.endsWith(' Scroll Case of Simplicity'))return 'Scroll Case of Simplicity'
+  if(e.en.endsWith(' Book of Translation (Tien)'))return 'Book of Translation (Tien)'
+  if(e.en.endsWith('Astrolabe')||e.en==='Astrolabe of the Falling Stars')return 'Astrolabe'
+  if(['Lucky Copper','Lucky Silver','Lucky Gold'].includes(e.en))return 'Guarded Fortune'
+  if(['Catch Pole','Giant Catch Pole','Superior Catch Pole'].includes(e.en))return 'Catch Pole'
+  if(e.en==="Cordelia's Greater Construct Key")return "Cordelia's Construct Key"
+  if(e.en.startsWith('Eternal Eruption'))return 'Eternal Eruption'
+  return e.en.split(' (')[0]
+}
 for(const e of choices){
   byType[e.type].push(e)
   if(e.type===1){
@@ -115,6 +145,69 @@ for(const e of choices){
   }
   if(e.type===9)e.group??='Класс'
   if(e.type===10){
+    e.mount??='Без отметки'
+    const family=equipmentFamily(e)
+    if(family){
+      const id=e.group+'/'+family
+      if(!equipmentFamilies.has(id))equipmentFamilies.set(id,[])
+      equipmentFamilies.get(id).push(e)
+    }
+    if(e.group==='Руны'){
+      e.runeKind=e.fields['Вид руны']
+      if(e.runeSlot){
+        const grades=fundamentalRunes[e.runeSlot]??={}
+        grades[e.runeGrade]=e.key
+      }
+    }
+    const weapon=e.group==='Оружие'
+    if(e.group==='Предметы'||e.itemEffect||weapon){
+      if(e.gearLinks){
+        for(const [label,ids] of Object.entries(e.gearLinks))e.gearLinks[label]=ids.map(key)
+      }
+      if(!e.gearLinks||weapon){
+        // Keep rules and creature statistics within reach above long spell lists.
+        for(const k of e.related){
+          const type=book.get(k).type
+          const label=type===1?'Действия':type===19?'Существа':type===17?'Спутники':
+            type===8||type===12?'Черты':(e.itemEffect||weapon)&&type===2?'Состояния':
+            (e.itemEffect||weapon)&&type===0&&k!=='pf/bulk'?'Правила':null
+          if(!label)continue
+          e.gearLinks??={}
+          e.gearLinks[label]??=[]
+          e.gearLinks[label].push(k)
+        }
+      }
+    }
+    if(weapon){
+      e.weaponCategory=e.fields.Категория
+      e.weaponGroup=e.fields.Группа||'Без группы'
+      e.weaponTraits=e.fields.Признаки?.split(', ')||[]
+      e.weaponRunes=(e.gearLinks?.Руны||[]).map(k=>book.get(k).name)
+      if(e.weaponRunes.length)e.alias=[e.alias,...e.weaponRunes].filter(Boolean).join(' ')
+    }
+    if(e.itemEffect)e.itemConditions=(e.gearLinks?.Состояния||[]).map(k=>book.get(k).name)
+    if(e.group==='Предметы'){
+      e.placement??=e.fields.Размещение
+      if(e.itemKind.includes('Камни эонов'))e.wayfinder=e.related.find(k=>book.get(k).en==='Wayfinder')
+      if(e.playerNote)e.itemKind.push('С памяткой')
+      if(e.fields.Применение)e.itemKind.push('С активацией')
+      if(e.itemSpells)e.itemKind.push('Связаны с заклинанием')
+    }
+    if(e.group==='Наивысшие предметы')e.apex=e.fields.Повышение
+    if(e.heartMount)e.heartEffects=e.brief.slice('Броня — '.length).split(' Оружие — ')
+    if(e.fields.Масть){
+      const deck=e.related.map(k=>book.get(k)).find(card=>card.en==='The Deck of Destiny')
+      e.suit=e.fields.Масть
+      deck.linkedFields??={}
+      const cards=deck.linkedFields[e.suit]??=[]
+      cards.push(e.key)
+      deck.fields[e.suit]=cards.map(k=>book.get(k).name).join(', ')
+      backLinks(deck,e)
+    }
+    if(e.group==='Ценности'){
+      e.treasureType=e.fields.Категория
+      e.treasurePrice=inventory[e.key.slice(3)][0]
+    }
     if(e.itemSpells)e.itemSpells=e.itemSpells.map(([rank,ids])=>[rank,ids.map(key)])
     const ranks=e.itemSpells?.flatMap(([rank])=>rank===null?[]:[String(rank)])
     e.itemRanks=ranks?.length?ranks:'none'
@@ -164,7 +257,26 @@ for(const e of choices){
   if(e.type===11&&e.group==='Фокусировка')backLinks(e,book.get('pf/focus-guide'))
   if(e.type===14)backLinks(e,book.get('pf/familiar-guide'))
   if(e.type===21)backLinks(e,book.get('pf/gm-hazard'))
-  if(e.type===19||e.type===20)backLinks(e,book.get('pf/gm-template'))
+  if(e.type===19||e.type===20){
+    backLinks(e,book.get('pf/gm-template'))
+    const rules=new Set()
+    for(const field of ['senseLinks','actionLinks']){
+      if(!e[field])continue
+      e[field]={...e[field]}
+      for(const [i,id] of Object.entries(e[field])){
+        e[field][i]=key(id)
+        const rule=book.get(key(id))
+        rules.add(rule)
+        backLinks(e,rule)
+      }
+    }
+    e.creatureAbilities=rules.size?[...rules].map(rule=>rule.name):['Без ссылок на общие умения']
+    if(rules.size)e.alias=[...rules].map(rule=>rule.en).join(' ')
+  }
+  if(e.type===22){
+    e.actionCost=actionCost(e.fields.Применение)
+    e.family=e.group==='Общая'?'Общие умения':e.name.replace(/^\(/,'').split(/\) | · /)[0]
+  }
   if(e.type===7)backLinks(e,book.get('pf/advance'))
   if(e.type===0||e.type===18||e.type===24){
     for(const k of e.related)backLinks(book.get(k),e)
@@ -196,6 +308,20 @@ for(const e of choices){
   if(e.job)for(const job of e.job)backLinks(e,classesByName.get(job))
   e.sourceBook=e.publication||'Кузница героев'
 }
+for(const family of equipmentFamilies.values()){
+  if(family.length<2)continue
+  family.sort((a,b)=>(a.runeGrade??a.level)-(b.runeGrade??b.level))
+  for(const e of family){
+    const others=family.filter(other=>other!==e)
+    const label=e.group==='Руны'?'Другие степени':'Другие варианты'
+    e.fields[label]=others.map(other=>other.name.replace(' [Legacy]','').replace(' [PFS Guide]','')
+      .replace('[Extinction Curse]','[Проклятие вымирания]').replace('[Lost Omens]','[Утраченные пророчества]')
+      .replace(/^Глубинный заряд (I|II|III|IV|V|VI|VII)$/,(_,n)=>'Глубинный заряд '+(['I','II','III','IV','V','VI','VII'].indexOf(n)+1))
+      .replace(/\((Вид|Версия) (I{1,3})\)/,(_,label,n)=>'('+label+' '+n.length+')')).join(', ')
+    e.linkedFields={[label]:others.map(other=>other.key)}
+    for(const other of others)backLinks(e,other)
+  }
+}
 for(const e of choices)e.related.sort((a,b)=>book.get(a).type-book.get(b).type)
 for(const e of byType[15])if(e.interventions){
   const order=k=>degrees.indexOf(book.get(k).degree)*2+Number(book.get(k).group==='Проклятие')
@@ -206,6 +332,7 @@ const nameOrder=new Intl.Collator('ru',{numeric:true})
 const priority=e=>!e.indexCard?0:(!/[а-яё]/i.test(e.name)?3:0)+(/^Pathfinder (?:Player|GM|Monster|NPC) Core/.test(e.sourceBook)?1:2)
 const orderLevel=e=>e.rank??(typeof e.level==='number'?e.level:0)
 for(const entries of byType)entries.sort((a,b)=>{
+  if(a.type===22&&a.group!==b.group)return a.group==='Общая'?-1:1
   const delta=priority(a)-priority(b)
   if(delta||!a.indexCard)return delta
   return orderLevel(a)-orderLevel(b)||nameOrder.compare(a.name,b.name)
@@ -227,7 +354,7 @@ const filters={
   6:[options(6,'stats','Характеристика'),options(6,'training','Любой навык'),options(6,'group','Любая редкость'),access(6)],
   7:[group(7),options(7,'availability','Доступность')],
   8:[group(8),level(8),options(8,'audience','Народ или родословная'),job(8)],
-  9:[group(9),job(9),level(9)],10:[group(10),level(10),
+  9:[group(9),job(9),level(9)],10:[group(10),level(10),options(10,'mount','Куда крепится'),
     ['itemRanks','Ранг в предмете',[...Array.from({length:11},(_,n)=>[String(n),n?n+' ранг':'Заговоры']),['none','Без фиксированного ранга']]]],
   11:[options(11,'tradition','Все традиции'),spellRank(11),group(11),
     ['actionCost','Время сотворения',[...costChoices.filter(c=>c!=='Пассивное'),'2 раунда','Другое время']],
@@ -239,8 +366,9 @@ const filters={
     ['seats','Пассажиры',[...passengerLimits.map(n=>[n,'От '+n+(n==='1'?' места':' мест')]),['0','Без пассажиров'],['unknown','Не указано']]],
     options(16,'group','Любой размер'),level(16)],
   17:[group(17)],18:[group(18)],
-  19:[group(19),level(19)],20:[group(20),level(20)],21:[group(21),level(21)],
-  22:[group(22)],23:[group(23)],24:[group(24)]
+  19:[group(19),level(19),options(19,'creatureAbilities','Любое общее умение')],
+  20:[group(20),level(20),options(20,'creatureAbilities','Любое общее умение')],21:[group(21),level(21)],
+  22:[group(22),options(22,'family','Все семейства'),['actionCost','Любая стоимость',costChoices]],23:[group(23)],24:[group(24)]
 }
 const player=[7,4,5,6,8,9,12,11,13,10,1,3,2,0,14,17,15,16]
 const gm=[18,19,20,21,22,23,24]
@@ -253,5 +381,53 @@ for(const t of sectionOrder){
   filters[t].push(['sourceBook','Все книги',titles.map(([name,n])=>[name,name.replace(/^Pathfinder /,'')+' · '+n])])
 }
 const sectionCounts=byType.map(a=>a.length)
-Object.assign(pfGuide,{sectionOrder,sectionCounts,filters,player,gm,byType,all:sectionOrder.flatMap(t=>byType[t])})
+// Only offer filters that apply to the selected kind of equipment.
+const equipmentFilters=kind=>{
+  const all=filters[10]
+  if(profileFilters.has(kind))return all.flatMap(f=>f[0]==='mount'?profileFilters.get(kind):f[0]==='itemRanks'?[]:[f])
+  if(kind==='Руны')return all.flatMap(f=>f[0]==='mount'?runeFilters:[f])
+  if(kind==='Артефакты')return all.map(f=>f[0]==='mount'?suitFilter:f)
+  if(kind==='Ценности')return [all[0],treasureFilter,priceFilter,...all.filter(f=>f[0]==='sourceBook')]
+  if(kind==='Сердца заклинаний')return all.map(f=>f[0]==='mount'?heartFilter:f)
+  if(kind==='Наивысшие предметы')return all.map(f=>f[0]==='mount'?apexFilter:f)
+  if(kind==='Предметы')return all.flatMap(f=>f[0]==='mount'?[itemKindFilter,placementFilter]:[f])
+  if(kind==='Жезлы'||kind==='Фокусирующие предметы'||kind==='Приращения')
+    return all.filter(([k])=>k!=='mount'&&(kind!=='Приращения'||k!=='itemRanks'))
+  return all
+}
+const itemValues=k=>[...new Set(byType[10].flatMap(e=>e[k]).filter(v=>v!=null))]
+const itemFilter=(key,title)=>[key,title,itemValues(key).sort(nameOrder.compare)]
+function itemRankFilter(items){
+  const ranks=new Set(items.flatMap(e=>e.itemRanks))
+  const [key,title,options]=filters[10].find(([key])=>key==='itemRanks')
+  return [key,title,options.filter(([rank])=>ranks.has(rank))]
+}
+const profileFilters=new Map([['Оружие',[
+  itemFilter('weaponCategory','Владение'),itemFilter('weaponGroup','Основная группа'),
+  itemFilter('weaponTraits','Основной признак'),itemFilter('weaponRunes','Руна'),
+  itemRankFilter(byType[10].filter(e=>e.weaponCategory))
+]]])
+for(const kind of ['Яды','Западни','Боеприпасы','Бомбы']){
+  const items=byType[10].filter(e=>e.group===kind)
+  const values=k=>[...new Set(items.flatMap(e=>e[k]))].sort(nameOrder.compare)
+  profileFilters.set(kind,[
+    ['itemSave','Спасбросок',values('itemSave')],
+    ['itemConditions','Состояние',values('itemConditions')],
+    ['itemEffect','Вид эффекта',values('itemEffect')],
+    ...(kind==='Бомбы'?[['itemDamage','Тип урона',values('itemDamage')]]:[]),
+    ...(kind==='Боеприпасы'?[itemRankFilter(items)]:[])
+  ])
+}
+const runeFilters=[
+  ['runeTarget','Куда наносится',itemValues('runeTarget').sort(nameOrder.compare)],
+  ['runeKind','Вид руны',itemValues('runeKind').sort(nameOrder.compare)]
+]
+const placementFilter=['placement','Размещение',itemValues('placement').sort(nameOrder.compare)]
+const itemKindFilter=['itemKind','Вид предмета',itemValues('itemKind').sort(nameOrder.compare)]
+const heartFilter=['heartMount','Куда крепится',['Металлическая броня','Неметаллическая броня','Оружие']]
+const apexFilter=['apex','Характеристика',short.map((k,i)=>[k,attributes[i]])]
+const suitFilter=['suit','Все масти харро',itemValues('suit').sort(nameOrder.compare)]
+const treasureFilter=['treasureType','Вид ценности',itemValues('treasureType').sort(nameOrder.compare)]
+const priceFilter=['treasurePrice','Любая цена',itemValues('treasurePrice').sort((a,b)=>a-b).map(n=>[n,(n/100).toLocaleString('ru')+' зм'])]
+Object.assign(pfGuide,{sectionOrder,sectionCounts,filters,equipmentFilters,fundamentalRunes,player,gm,byType,all:sectionOrder.flatMap(t=>byType[t])})
 export {pfGuide}

@@ -27,7 +27,12 @@ const fact=(ico,value)=>`<span class="fact">${icon(ico,16)}${esc(value)}</span>`
 export const info=(label,value)=>`<div class="info"><strong>${esc(label)}</strong> ${esc(value)}</div>`
 const warn=msg=>`<p class="warning">${icon('circle-alert')}${esc(msg)}</p>`
 const details=(title,body,open=false)=>`<details ${open?'open':''}><summary>${esc(title)}${icon('chevron-down')}</summary>${body}</details>`
-export const link=(key,label=entryFor(key)?.name,rank)=>`<button type="button" class="plain readLink" data-action="read" data-value="${esc(key)}" ${Number.isInteger(rank)?'data-magic-rank="'+rank+'" ':''}aria-haspopup="dialog" aria-label="Открыть описание — ${esc(entryFor(key).name)}">${esc(label)} ${icon('book-open',14)}</button>`
+export function link(key,label,rank){
+  const entry=entryFor(key)
+  label??=entry.name
+  const title=entry.pf&&entry.type===22?label:entry.name
+  return `<button type="button" class="plain readLink" data-action="read" data-value="${esc(key)}" ${Number.isInteger(rank)?'data-magic-rank="'+rank+'" ':''}aria-haspopup="dialog" aria-label="Открыть описание — ${esc(title)}">${esc(label)} ${icon('book-open',14)}</button>`
+}
 const itemKeys=new Map(equipment.map(e=>[e.name.toLowerCase(),'equipment/'+e.id]))
 const equipmentLink=name=>{
   const key=itemKeys.get(name.toLowerCase())
@@ -721,8 +726,9 @@ export function guideTitle(type,home,{sections,sectionOrder}=dndGuide){
       ${option(ALL,'Все разделы',type)}${sectionOrder.map(i=>option(i,sections[i],type)).join('')}${option(SAVED,'Закладки',type)}
     </select></h2>`
 }
-export function referenceFilters(type,{filters}=dndGuide){
-  return (filters[type]||[]).map(([key,title,values])=>`<span class="select">
+export function referenceFilters(type,catalog=dndGuide,group=''){
+  const fields=type===10&&catalog.equipmentFilters?catalog.equipmentFilters(group):catalog.filters[type]||[]
+  return fields.map(([key,title,values])=>`<span class="select">
     <select data-ref-filter="${key}" aria-label="${title}">
       ${option('',title,'')}${values.map(v=>Array.isArray(v)?option(...v):option(v,v)).join('')}
     </select>${icon('chevron-down',15)}</span>`).join('')
@@ -794,7 +800,36 @@ function bookmark(e,saved){
   return ib('bookmark','bookmark',bookmarkTitle(e,saved),e.key,`aria-pressed="${saved}"`)
 }
 const shortCasting=e=>e.fields['Сотворение'].length>26?e.spell.info.split(' · ')[0]:e.fields['Сотворение']
-function rowFacts(e){
+const supply=e=>e?.type===10&&(e.group==='Гаджеты'||e.group==='Расходники')
+function supplyUses(n){
+  return n+' '+({one:'применение',few:'применения',many:'применений'})[plurals.select(n)]
+}
+export function equipmentFacts(e){
+  if(e?.type!==10)return ''
+  const f=e.fields
+  if(e.weaponCategory)return [f.Урон,f['Бонус атаки']&&'Бонус к атаке '+f['Бонус атаки'],
+    f.Категория,f.Группа,f['Второй профиль']&&'Второй профиль · '+f['Второй профиль']].filter(Boolean).join(' · ')
+  if(e.itemEffect)return [f.Урон,f.Брызги&&'Брызги '+f.Брызги,
+    f['Продолжительный урон']&&'Продолжительный урон '+f['Продолжительный урон'],
+    f['Бонус атаки']&&'Бонус к атаке '+f['Бонус атаки'],
+    f.Спасбросок,f.Спасбросок&&e.itemEffect.includes('Базовый спасбросок')&&'Базовый',
+    e.itemEffect.includes('Вирулентные')&&'Вирулентный',f.Отсрочка&&'Отсрочка '+f.Отсрочка,
+    f.Интервал&&'Интервал '+f.Интервал,f['Предел длительности']&&'Предел '+f['Предел длительности'],f.Применение].filter(Boolean).join(' · ')
+  if(e.group==='Предметы')return [f.Размещение,f.Применение,f.Частота,f.Аура&&'Аура '+f.Аура].filter(Boolean).join(' · ')
+  if(e.group==='Руны')return [f.Нанесение,f.Применение].filter(Boolean).join(' · ')
+  if(e.group==='Сердца заклинаний')return [f.Крепление,f['Атака заклинанием']&&'Атака '+f['Атака заклинанием'],
+    f['СЛ заклинаний']&&'СЛ '+f['СЛ заклинаний']].filter(Boolean).join(' · ')
+  if(e.group==='Жезлы')return e.itemRanks[0]+' ранг · '+f.Применение
+  if(e.apex)return 'Повышение '+e.apex+' · '+f.Размещение
+  if(e.group==='Фокусирующие предметы')return 'Фокус · '+f['Получить фокус']+' · раз в день'
+  if(e.group==='Приращения')return 'После приживления · 1 место инвестирования'
+  if(supply(e)&&f.Заряды>1)return supplyUses(f.Заряды)+' на предмет'
+  if(e.group==='Щиты'||e.group==='Артефакты'&&f['Порог поломки']!=null)return `КБ ${f['Бонус КБ']} · Твёрдость ${f.Твёрдость} · ${f.ПЗ} ПЗ · Поломка при ${f['Порог поломки']} ПЗ`
+  if(e.group==='Броня'||e.group==='Артефакты'&&f['Предел ЛОВ']!=null)return [f.Категория,'КБ '+f['Бонус КБ'],'Предел ЛОВ +'+f['Предел ЛОВ'],
+    f.СИЛ!=null&&'СИЛ +'+f.СИЛ,f.Спасброски&&'Спасброски '+f.Спасброски].filter(Boolean).join(' · ')
+  return ''
+}
+function rowFacts(e,mount){
   if(e.pf&&e.skillActions)return {value:e.stat+' · '+e.skillActions.length+' действ.',preview:e.skillActions.map(k=>entryFor(k).name).join(' · ')}
   if(e.pf&&e.time)return {value:e.time,preview:[e.skillNames.join(' / '),e.trained&&'Нужно обучение',e.target,e.brief].filter(Boolean).join(' · ')}
   if(e.pf&&e.type===1)return {value:e.detail,preview:[e.fields.Частота,e.brief].filter(Boolean).join(' · ')}
@@ -806,6 +841,35 @@ function rowFacts(e){
   if(e.pf&&e.type===8&&e.group==='Навык'){
     const req=e.fields['Требования']
     return {value:e.detail,preview:req?req+' — '+e.brief:e.brief}
+  }
+  if(e.pf&&e.type===10){
+    const f=e.fields
+    const stats=equipmentFacts(e)
+    if(e.weaponCategory)return {value:e.detail,preview:[stats,f.Признаки||e.brief].filter(Boolean).join(' · ')}
+    if(e.itemEffect)return {value:e.detail,preview:[stats,e.brief].filter(Boolean).join(' · ')}
+    if(e.group==='Предметы'){
+      const spells=e.itemSpells?.map(([rank,ks])=>
+        (rank?'Ранг '+rank+' · ':'')+ks.map(k=>entryFor(k).name).join(', ')).join(' · ')
+      const summary=e.playerNote?e.brief:[f.Параметры,f['Модификаторы при выполнении условий'],f.Признаки].filter(Boolean).join(' · ')
+      const where=f.Аура?'Аура '+f.Аура:e.wayfinder?'':f.Размещение
+      const effect=e.wayfinder||!e.playerNote?spells||summary:summary
+      const frequency=f.Частота&&!effect?.startsWith(f.Частота)?f.Частота:''
+      return {value:e.detail,preview:[where,f.Применение,frequency,effect].filter(Boolean).join(' · ')}
+    }
+    if(e.group==='Руны')return {value:e.detail,preview:stats+' · '+e.brief}
+    if(supply(e))return {value:e.detail,preview:[stats,f.Применение,f.Размещение,e.brief].filter(Boolean).join(' · ')}
+    if(e.group==='Артефакты')return {value:e.detail,preview:[stats,f.Масть,f.Применение,f.Частота,e.brief].filter(Boolean).join(' · ')}
+    if(e.group==='Ценности')return {value:f.Цена,preview:f.Категория+' · '+e.brief}
+    if(e.heartEffects){
+      if(mount)return {value:e.detail,preview:e.heartEffects[mount==='Оружие'?1:0]}
+      const spells=e.itemSpells.flatMap(([,ks])=>ks.map(k=>entryFor(k).name))
+      return {value:e.detail,preview:[f['СЛ заклинаний']&&'СЛ '+f['СЛ заклинаний'],...spells].filter(Boolean).join(' · ')}
+    }
+    if(e.group==='Жезлы')return {value:e.detail,preview:e.itemRanks[0]+' ранг · '+e.brief}
+    if(e.group==='Приращения'||e.group==='Фокусирующие предметы')return {value:e.detail,preview:e.brief}
+    if(e.apex)return {value:e.detail,preview:e.apex+' · '+e.brief}
+    if(stats||f.Крепление||f.Удержание||e.group==='Татуировки')
+      return {value:e.detail,preview:[stats||f.Крепление||f.Удержание,f.Применение,e.brief].filter(Boolean).join(' · ')}
   }
   if(e.pf&&e.type===15){
     const f=e.fields
@@ -842,10 +906,11 @@ function rowFacts(e){
   if(e.species)return {value:e.detail,preview:e.species.traits.map(t=>t.split(' — ')[0]).join(' · ')}
   return {value:e.detail,preview:e.brief}
 }
-export function referenceRows(entries,saved){
+export function referenceRows(entries,saved,mount){
   return entries.map(e=>{
-    const {value,detail,preview,end,extra,concentration}=rowFacts(e)
-    const subtitle=preview?`<small class="refPreview">${esc(preview)}</small>`:
+    const {value,detail,preview,end,extra,concentration}=rowFacts(e,mount)
+    const expanded=mount&&e.heartEffects||e.itemKind&&e.playerNote||e.itemEffect||e.weaponCategory||e.pf&&e.type===22&&e.group==='Общая'
+    const subtitle=preview?`<small class="refPreview${expanded?' pfMountPreview':''}">${esc(preview)}</small>`:
       `<small class="refFacts"><span>${esc(detail)}${extra?`<span class="components"> · ${esc(extra)}</span>`:''}</span>
         ${end?`<span${concentration?' class="concentration"':''}>${esc(end)}</span>`:''}</small>`
     return `<div class="refRow row">
@@ -914,7 +979,12 @@ function monsterLine(s){
   }).join('')
   return '<strong>'+esc(name)+'</strong> · '+body+'<output class="monsterResult" aria-live="polite"></output>'
 }
-function paragraphs(text,level,monster=false){
+function creatureLine(text,rule){
+  if(!rule)return labeledRule(text)
+  const [name,...facts]=text.split(' · ')
+  return link(rule,name)+(facts.length?' · '+inlineRule(facts.join(' · ')):'')
+}
+function paragraphs(text,level,listHtml=labeledRule,cellHtml=esc){
   const lines=text.replace(/^(Снаряжение: Выберите А или Б:) (\(А\) .*?) (или \(Б\) )/gm,'$1\n$2\n$3').split('\n')
   let result=''
   for(let i=0;i<lines.length;i++){
@@ -931,7 +1001,7 @@ function paragraphs(text,level,monster=false){
       for(;i<lines.length&&lines[i].includes('\t');i++){
         const cells=lines[i].split('\t')
         const current=progression&&Number(cells[0])===level
-        rows+=`<tr${current?' aria-current="true"':''}>`+cells.map(s=>`<td>${esc(s)}</td>`).join('')+'</tr>'
+        rows+=`<tr${current?' aria-current="true"':''}>`+cells.map(s=>`<td>${cellHtml(s)}</td>`).join('')+'</tr>'
       }
       i--
       result+=`<div class="tableScroll" tabindex="0" role="region" aria-label="Таблица правил"><table${progression?' class="progression"':''}>${rows}</table></div>`
@@ -946,7 +1016,7 @@ function paragraphs(text,level,monster=false){
     }else if(listItem.test(line)){
       const list=[line]
       while(listItem.test(lines[i+1]))list.push(lines[++i])
-      result+='<ul>'+list.map(s=>'<li>'+(monster?monsterLine:labeledRule)(s.replace(/^[•-] /,''))+'</li>').join('')+'</ul>'
+      result+='<ul>'+list.map((s,i)=>'<li>'+listHtml(s.replace(/^[•-] /,''),i)+'</li>').join('')+'</ul>'
     }else result+=ruleLine(line)
   }
   return result
@@ -987,18 +1057,77 @@ function skillPanel(e,d){
       <span>${esc(a.time)}</span>${icon('chevron-right',14)}</button>`
   }).join('')}</div>`
 }
+function linkedFieldLink(k){
+  const e=entryFor(k)
+  if(e.group==='Руны'){
+    const rank=e.fields['Предел ранга']
+    if(rank)return link(k,rank+' ранг')
+    return link(k,e.detail)
+  }
+  return link(k,e.name.replace(/^Карта харро \((.+)\)$/,'$1'))
+}
+// A roll table names the spell first, followed by any exceptions to its usual effect.
+function rollSpellLinks(e,body){
+  const cells=new Map(body.map(row=>row.split('\t')[1]).filter(Boolean).map(s=>[s.split(' · ',1)[0],s]))
+  const links=new Map()
+  for(const [rank,keys] of e.itemSpells){
+    for(const k of keys){
+      const name=entryFor(k).name,cell=cells.get(name)
+      if(!cell||!rank||links.has(cell))return null
+      links.set(cell,link(k,name+' · '+rank+' ранг',rank)+esc(cell.slice(name.length)))
+    }
+  }
+  return links
+}
 function itemSpellList(e){
   if(!e.itemSpells)return ''
   const rows=e.itemSpells.map(([rank,keys])=>{
-    const label=rank===null?(e.itemRanks==='none'?'В описании':'Уточнить'):rank===0?'Заговоры':rank+' ранг'
+    const label=rank===null?(e.itemRanks==='none'||e.group==='Предметы'?'В описании':'Уточнить'):rank===0?'Заговоры':rank+' ранг'
+    if(e.spellChoices)return keys.map((k,i)=>
+      `<div><dt>${esc(e.spellChoices[i])}</dt><dd>${link(k,undefined,rank||undefined)}<small>${rank?label:'Заговор'}</small></dd></div>`).join('')
     const spells=keys.length?keys.map(k=>link(k,undefined,rank||undefined)).join(''):
       e.itemSpells.length===1?'Заклинание на выбор при создании':'Заклинание требует уточнения'
     return `<div><dt>${label}</dt><dd>${spells}</dd></div>`
   })
-  return `<dl class="pfItemSpells" aria-label="Заклинания предмета">${rows.join('')}</dl>`
+  return `<dl class="pfItemSpells${e.spellChoices?' pfSpellChoices':''}" aria-label="Заклинания предмета">${rows.join('')}</dl>`
+}
+function gearRuleLinks(e){
+  if(!e.gearLinks)return ''
+  const tiers=['Посвящённый','Адепт','Парагон']
+  const rows=Object.entries(e.gearLinks).map(([label,keys])=>{
+    const links=keys.map((k,i)=>link(k,label==='Ступени'?tiers[i]:undefined))
+    return `<div><dt>${esc(label)}</dt><dd>${links.join('')}</dd></div>`
+  })
+  return `<dl class="pfItemSpells pfClassGear" aria-label="Связанные правила">${rows.join('')}</dl>`
+}
+function placementLinks(e){
+  const held=e.itemKind.includes('В руках')
+  const places=[e.placement].flat()
+  let label=held?'Подобрать по размещению':'Подобрать по месту ношения'
+  if(held&&places.length>1)label='Размещение · '+places.shift()
+  return `<div class="pfLinkedField"><dt>${esc(label)}</dt><dd>${
+    places.map(place=>button('pfPlacement',place,'search','plain readLink',place)).join('')
+  }</dd></div>`
 }
 function articleBrief(e){
   const brief=inlineRule(e.brief)
+  if(e.itemEffect||e.weaponCategory){
+    const stats=equipmentFacts(e)
+    return `<p class="brief">${stats?`<strong class="pfEffectFacts">${esc(stats)}</strong>`:''}${brief}</p>`
+  }
+  if(e.wayfinder){
+    const [main,resonance]=e.brief.split(' Резонанс — ')
+    return `<div class="brief pfSpellheart"><p><strong>Эффект</strong> · ${inlineRule(main)}</p>
+      <p><strong>Резонанс</strong> · ${inlineRule(resonance)} ${link(e.wayfinder)}</p></div>`
+  }
+  if(e.heartEffects){
+    const [armor,weapon]=e.heartEffects
+    const label=e.heartMount.length===2?e.heartMount[1]:'Броня'
+    return `<div class="brief pfSpellheart"><p><strong>${esc(label)}</strong> · ${inlineRule(armor)}</p>
+      <p><strong>Оружие</strong> · ${inlineRule(weapon)}</p></div>`
+  }
+  if(e.pf&&e.group==='Мутагены')return `<p class="brief">${brief}</p>
+    <p class="brief pfDrawback"><strong>Недостаток</strong> · ${inlineRule(e.fields.Недостаток)}</p>`
   if(e.pack!=='deities')return '<p class="brief">'+brief+'</p>'
   const faith=brief.replace('Анафема','<br><strong>Анафема</strong>')
   const links=e.interventions?.map(key=>{
@@ -1010,17 +1139,47 @@ function articleBrief(e){
 export function article(key,back=false,saved=false,level,pinned,carried=false,d,rank){
   const e=entryFor(key)
   const skip=e.pf&&e.type===13?['Основная проверка','Доп. проверки','Помощники']:[]
+  const creature=e.pf&&(e.type===19||e.type===20)
+  if(creature)skip.push('КБ','ПЗ','Внимание','Спасброски','Уровень')
+  if(e.pf&&e.type===22&&e.group==='Общая')skip.push('Применение')
+  if(e.weaponCategory){
+    skip.push('Урон','Бонус атаки','Категория','Группа','Второй профиль')
+    if(e.brief===e.fields.Признаки)skip.push('Признаки')
+  }
+  if(e.itemEffect)skip.push('Спасбросок','Отсрочка','Интервал','Предел длительности','Применение')
+  if(e.group==='Бомбы')skip.push('Урон','Брызги','Продолжительный урон','Бонус атаки')
+  if(e.group==='Боеприпасы')skip.push('Лечение')
+  if(e.pf&&e.group==='Мутагены')skip.push('Недостаток')
   const fields=Object.entries(e.fields).filter(([k])=>!skip.includes(k))
   if(e.local&&e.background)fields.push(['Навыки',e.background.skills.map(skillLabel).join(', ')])
   const source=e.pf?e.source:e.source&&('https://next.dnd.su/'+e.source+(/^(spells|feats|equipment|backgrounds|items|bestiary)\//.test(e.source)?'/':''))
   const lines=e.full.split('\n')
+  const actionTitle=creature&&lines[0]==='Действия и способности'?lines.shift():''
+  const local=e.pack?'<div id="pfLocal" aria-live="polite"></div>':''
+  const rulesFirst=creature||e.pf&&e.type===22&&e.group==='Общая'
+  // Keep the lookup table ahead of long spell lists on small screens.
+  let table='',tableLinks
+  if((e.itemKind||e.itemEffect||e.weaponCategory)&&lines.some(line=>line.includes('\t'))){
+    const sourceLine=lines.indexOf('Источник')
+    const body=lines.splice(0,sourceLine<0?lines.length:sourceLine)
+    const roll=/^1к\d+\t/.test(body[0])
+    if(roll&&e.weaponCategory&&e.itemSpells)tableLinks=rollSpellLinks(e,body)
+    const cell=s=>tableLinks?.get(s)??esc(s)
+    table='<div class="pfItemTable'+(roll?' pfRollTable':'')+'">'+paragraphs(body.join('\n'),level,undefined,cell)+'</div>'
+  }
+  const spells=tableLinks?'':itemSpellList(e)
+  const gear=gearRuleLinks(e)
+  const itemLinks=e.weaponCategory&&e.spellChoices?spells+gear:gear+spells
   const detail=e.pf?'PF2e · '+e.detail+(e.en?' · '+e.en:''):e.type===5?'Предыстория':e.category&&lines.length>1&&lines[0].length<70?lines.shift():e.detail
   // Only fold exact duplicates into the summary. Keep different units and qualifiers.
   if(lines[0]===e.brief)lines.shift()
   const repeated=new Set(fields.map(([k,v])=>(k==='Цена'?'Стоимость':k)+': '+v))
   const text=lines.filter(line=>!repeated.has(line)).join('\n')
   const feat=!e.pf&&e.type===5&&e.fields['Черта']
-  const inlineLinks=new Set([...(e.skillActions||[]),...(e.interventions||[]),...Object.values(e.linkedFields||{}).flat(),
+  const listHtml=e.actionLinks?(text,i)=>creatureLine(text,e.actionLinks[i]):!e.pf&&e.cr?monsterLine:labeledRule
+  const inlineLinks=new Set([e.wayfinder,...(e.skillActions||[]),...(e.interventions||[]),...Object.values(e.linkedFields||{}).flat(),
+    ...Object.values(e.senseLinks||{}),...Object.values(e.actionLinks||{}),
+    ...Object.values(e.gearLinks||{}).flat(),
     ...(e.itemSpells||[]).flatMap(([,keys])=>keys)])
   const keys=[...new Set(e.related)].filter(k=>(!feat||k!==featKey(feat))&&!inlineLinks.has(k))
   const sidebar=keys.length>1
@@ -1032,25 +1191,31 @@ export function article(key,back=false,saved=false,level,pinned,carried=false,d,
     <div class="readerPages${sidebar?' withLinks':''}">
       <div class="readerBody">
         ${e.magicItem&&pinned!==undefined?`<div class="magicReader">${magicReaderTools(e,pinned,d,carried)}</div>`:
-          pinned!==undefined||e.pf&&(e.type===7||e.type===12&&e.group==='Посвящение')?`<div class="pfReaderTools row">${pinned===undefined?'':pinButton(key,pinned)}
+          pinned!==undefined||creature||e.pf&&(e.type===7||e.type===12&&e.group==='Посвящение')?`<div class="pfReaderTools row">${pinned===undefined?'':pinButton(key,pinned)}
+          ${pfEnemy(e)?button('enemy','В бой','swords','small',key)+button('pfEncounter','Сцена','','small'):''}
+          ${actionTitle?button('toActions','Действия','chevron-down','small'):''}
           ${e.pf&&e.type===12&&e.group==='Посвящение'?button('pfArchetypeList','Все черты архетипа','','small',key.slice(3)):''}
           ${e.pf&&e.type===10&&pinned!==undefined&&Object.hasOwn(pfInventory,key.slice(3))?button('pfPack','В рюкзак','backpack','small',key.slice(3)):''}
           ${e.pf&&e.type===7?button('pfClassList','Черты','','small',8)+button('pfClassList','Умения','','small',9):''}</div>`:''}
-        ${pfEnemy(e)?'<div class="pfReaderTools row">'+button('enemy','В бой','swords','small',key)+button('pfEncounter','Сцена','','small')+'</div>':''}
         ${!e.pf&&e.cr?'<div class="pfReaderTools row">'+button('enemy','В бой','swords','small',key)+button('encounter','Сцена','','small')+button('toActions','Действия','chevron-down','small')+'</div>':''}
         ${key==='gm/encounter'?button('encounter','Составить сцену','swords','small'):''}
         ${key==='bastion/'&&pinned!==undefined?button('bastion','Мой бастион','home','small'):''}
-        ${articleBrief(e)}${itemSpellList(e)}${skillPanel(e,d)}${e.pf&&[11,13].includes(e.type)?magicPanel(e,level,d,rank):''}
-        ${e.pack?'<div id="pfLocal" aria-live="polite"></div>':''}
+        ${articleBrief(e)}${table}${itemLinks}${skillPanel(e,d)}${e.pf&&[11,13].includes(e.type)?magicPanel(e,level,d,rank):''}
+        ${e.pf&&e.en==='Wayfinder'?button('pfStones','Все камни эонов','','small'):''}
+        ${rulesFirst?'':local}
         ${fields.length?`<dl>${fields.map(([name,value])=>feat&&name==='Черта'?
           `<div><dt>${featLabel(value)}</dt><dd>${featLink(value)}</dd></div>`:
-          e.linkedFields?.[name]?`<div class="pfLinkedField"><dt>${esc(name)}</dt><dd>${e.linkedFields[name].map(k=>link(k)).join('')}</dd></div>`:
+          name==='Заряды'&&supply(e)?`<div><dt>Запас</dt><dd>${esc(supplyUses(value))}</dd></div>`:
+          name==='Размещение'&&(e.itemKind?.includes('С местом ношения')||e.itemKind?.includes('В руках'))?placementLinks(e):
+          name==='Чувства'&&e.senseLinks?`<div class="pfLinkedField"><dt>Чувства</dt><dd>${value.split(' · ').map((s,i)=>e.senseLinks[i]?link(e.senseLinks[i],s):'<span>'+esc(s)+'</span>').join('')}</dd></div>`:
+          e.linkedFields?.[name]?`<div class="pfLinkedField"><dt>${esc(name)}</dt><dd>${e.linkedFields[name].map(linkedFieldLink).join('')}</dd></div>`:
           `<div><dt>${esc(name)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`:''}
         ${sidebar?'':related}
-        ${text?`<details class="expanded" open><summary><span>${!e.pf&&e.cr?'Характеристики и действия':e.shortText?'Подробнее':e.pf&&e.type===8&&e.group==='Народ'||e.indexCard?'Подробности и источник':'Полное описание'}</span>${icon('chevron-down')}</summary>
-          ${paragraphs(text,level,!e.pf&&e.cr)}
+        ${text?`<details class="expanded" open><summary><span>${actionTitle||(!e.pf&&e.cr?'Характеристики и действия':e.shortText?'Подробнее':e.pf&&e.type===8&&e.group==='Народ'||e.indexCard?'Подробности и источник':'Полное описание')}</span>${icon('chevron-down')}</summary>
+          ${paragraphs(text,level,listHtml)}
           ${e.spell?info('Классы',e.spell.classes.join(', ')):''}
         </details>`:''}
+        ${rulesFirst?local:''}
         ${e.srdText?`<details class="expanded"><summary><span>Описание · SRD 5.2 (EN)</span>${icon('chevron-down')}</summary>${paragraphs(e.srdText,level)}</details>`:''}
       </div>
       ${sidebar?related:''}

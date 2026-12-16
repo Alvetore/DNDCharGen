@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {ALL,SAVED,book,guideFor,findEntries} from '../book.js'
 import {pfGuide} from '../pf2-book.js'
 import {createPF,calculatePF,editPF,readPF} from '../pf2.js'
@@ -9,6 +10,82 @@ import {editor,sheet} from '../pf2-views.js'
 import {offsets} from '../pf2-atlas.js'
 
 const search=(type,q,f={},saved)=>findEntries(type,q,f,saved,pfGuide)
+
+test('all common creature abilities have offline notes with stable sources and rule links',()=>{
+  const rows=readFileSync(new URL('../tools/pf2_creature_abilities.tsv',import.meta.url),'utf8').trim().split(/\r?\n/)
+  const common=search(22,'',{group:'Общая'})
+  assert.equal(common.length,55)
+  assert.deepEqual(pfGuide.byType[22].slice(0,55),common)
+  assert.deepEqual(new Set(rows.map(row=>'pf/'+row.split('\t')[0])),new Set(common.map(e=>e.key)))
+  for(const row of rows){
+    const [id,en,brief,details,refs]=row.split('\t')
+    const card=pfGuide.book.get('pf/'+id)
+    assert.equal(card.en,en)
+    assert.equal(card.pack,'bestiary-ability-glossary-srd')
+    assert.equal(card.brief,brief)
+    assert.ok(card.full.startsWith(details.replaceAll('|','\n')+'\nИсточник\n'),en)
+    assert.ok(card.full.includes(card.license))
+    assert.doesNotMatch(JSON.stringify(card.fields),/(?:^|\D)0 фт\./)
+    for(const ref of refs.split(' '))assert.ok(card.related.includes('pf/'+ref),en+' → '+ref)
+  }
+  const get=en=>common.find(e=>e.en===en)
+  assert.match(get('Frightful Presence').full,/испуг 1.*испуг 2.*испуг 4/s)
+  assert.match(get('Improved Grab').full,/продление.*одно действие/i)
+  assert.match(get('Regeneration').full,/до конца следующего хода/)
+  assert.ok(get('Knockdown').related.includes('pf/trip'))
+  assert.equal(get('Change Formation').fields['Модификаторы при выполнении условий'],undefined)
+  assert.equal(search(22,'',{group:'Общая',actionCost:'Реакция'}).length,8)
+  assert.equal(search(22,'',{family:'Адамантиновый дракон',actionCost:'◆◆'}).length,4)
+  const family=search(22,'',{group:'Семейство'})
+  assert.equal(new Set(family.map(e=>e.family)).size,93)
+  assert.equal(family.length,487)
+  for(const e of family)assert.ok(e.name.startsWith('('+e.family+') ')||e.name.startsWith(e.family+' · '),e.name)
+  assert.deepEqual(search(22,'Stench',{family:'Гаст'}).map(e=>e.en),['(Ghast) Stench'])
+})
+
+test('creature sense ranges and actions link to the exact common rule within the stat block',()=>{
+  for(const type of [19,20]){
+    const linked=pfGuide.byType[type].filter(e=>e.senseLinks||e.actionLinks)
+    assert.equal(linked.length,type===19?5693:118)
+    for(const e of linked){
+      const actions=e.full.split('\n').slice(1).map(s=>s.slice(2))
+      const senses=e.fields.Чувства?.split(' · ')
+      for(const [links,labels] of [[e.senseLinks,senses],[e.actionLinks,actions]]){
+        for(const [i,k] of Object.entries(links||{})){
+          const rule=pfGuide.book.get(k)
+          assert.equal(rule.type,22)
+          assert.equal(rule.group,'Общая')
+          assert.ok(e.related.includes(k)&&e.creatureAbilities.includes(rule.name))
+          assert.ok(labels[i].startsWith(rule.name),e.en+' → '+rule.name)
+        }
+      }
+    }
+  }
+  const wolf=search(19,'Wolf',{level:'1',creatureAbilities:'Нокдаун',sourceBook:'Pathfinder Monster Core'}).find(e=>e.en==='Wolf')
+  assert.ok(search(19,'Knockdown').includes(wolf))
+  const html=article(wolf.key)
+  assert.match(html,/data-action="toActions"/)
+  assert.match(html,/Нюх 30 фт\. \(неточное\)/)
+  assert.match(html,/data-value="pf\/db\/BCLvAx4Pz4MLa2pu"[^>]+>Нокдаун/)
+  assert.equal(html.split('data-value="pf/db/BCLvAx4Pz4MLa2pu"').length,2)
+  const swarm=pfGuide.book.get('pf/db/BrGvmcM6jl3xUs4d')
+  assert.match(swarm.fields.Чувства,/40 фт\. \(точное\).*80 фт\. \(неточное\)/)
+  assert.equal(swarm.senseLinks[0],swarm.senseLinks[1])
+  assert.match(article(swarm.key),/aria-label="Открыть описание — Виброчувствительность 80 фт\. \(неточное\)"/)
+  assert.match(search(20,'Prisoner',{creatureAbilities:'Внезапная атака'})[0].full,/1к6 точного урона/)
+  // Neither a family-specific variant nor a conflicting compendium ID is a match.
+  assert.ok(!pfGuide.book.get('pf/db/VC7rtYR4hLxwg7WZ').creatureAbilities.includes('Вонь'))
+  assert.ok(!pfGuide.book.get('pf/db/AcUb8s5fiktYw8Fx').creatureAbilities.includes('Внезапная атака'))
+})
+
+test('common rules keep the individual DCs, damage modifiers and limits of each creature',()=>{
+  const monster=id=>pfGuide.book.get('pf/db/'+id)
+  assert.match(monster('gvCCATlH9mPGWbsp').full,/Регенерация 20 .*кислота или огонь/)
+  assert.match(monster('gvCCATlH9mPGWbsp').full,/Раздирать · ◆ · Удар — Коготь/)
+  assert.match(monster('tpNP1UooPPHMyZye').full,/Проглотить целиком · ◆ · Размер ≤ Средний · 3к6\+8 · дробящий · Разрыв 26/)
+  assert.match(monster('TZcDdN5o7s4alZNE').full,/Рефлекс СЛ 19 · 2к6 · кислота · Вырваться СЛ 19 · Разрыв 7 · Есть особые условия/)
+  assert.match(search(19,'Ygracix')[0].full,/Изменение формы .*1к10-1.*20 фт\. · 10 фт\./)
+})
 
 test('player and GM scopes partition the library and class tables lead to real choices',()=>{
   const {book,byType,player,gm}=pfGuide

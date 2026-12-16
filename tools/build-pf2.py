@@ -22,8 +22,12 @@ def checked(name, digest):
 
 glossary = zipfile.ZipFile(checked('pf2r-2.2.3.zip', '0e542323c3f6a5d58e9fec0e7179bafcdfb781b5d58e69706c60ecf0995fd8f8'))
 archive = checked('pf2e-srd.tar.gz', 'b2c53caa667abe43a6399dce2a22fff9f127db00f28c111cf6c270acb1dc73b2')
-source = "import {pfGuide as g} from './pf2-base.js'; console.log(JSON.stringify([...g.book.values()].slice(0,g.baseSize).map(e=>[e.key.slice(3),e.type,e.name,e.en])))"
-base = json.loads(subprocess.check_output(['node','--input-type=module','-e',source]))
+source = """import {pfGuide as g} from './pf2-base.js'
+import {addChapters} from './pf2-chapters.js'
+const chapters=[]
+addChapters((type,id)=>chapters.push(id))
+console.log(JSON.stringify([[...g.book.values()].slice(0,g.baseSize).map(e=>[e.key.slice(3),e.type,e.name,e.en]),chapters]))"""
+base,chapters = json.loads(subprocess.check_output(['node','--input-type=module','-e',source]))
 def dump(x):
     return json.dumps(x,ensure_ascii=False,separators=(',',':'))
 
@@ -118,6 +122,7 @@ for p,path,t,a in load():data[p].append((path,t,a))
 spell_ranks={a['name']:0 if 'cantrip' in a['system']['traits']['value'] else val(a['system'],'level')
              for _,t,a in data['spells'] if t==11}
 fire_staff=next(val(a['system'],'description') for _,_,a in data['equipment'] if a['name']=='Staff of Fire (Greater)')
+crystal_balls={a['name']:a['system'] for _,_,a in data['equipment'] if a['name'].startswith('Crystal Ball (')}
 ids={}
 gm_titles={}
 for line in Path(__file__).with_name('pf2_gm.tsv').read_text(encoding='utf-8-sig').splitlines():
@@ -167,7 +172,46 @@ for k,t,n,en in base:
 for group in [classes,ancestries]:
     terms.update({norm(en):labels_by_id[k] for en,k in group.items()})
 print('Base matches',len(seen&stable),'of',len(stable),'classes',len(classes),'archetypes',len(archetypes))
+common_pack='bestiary-ability-glossary-srd'
+common={a['name']:a for _,_,a in data[common_pack]}
+ability_notes={}
+for line in Path(__file__).with_name('pf2_creature_abilities.tsv').read_text(encoding='utf-8-sig').splitlines():
+    key,en,brief,details,refs=line.split('\t')
+    if (key in ability_notes or lookup.get((common_pack,en))!=key or en not in common
+        or not refs or key in refs.split() or not all(re.search('[а-яё]',s,re.I) for s in (brief,details))
+        or re.search(r'[<>@]|\[\[',brief+details)):
+        raise ValueError(f'Invalid common creature ability: {key} {en}')
+    ability_notes[key]=(brief,details.split('|'),refs.split())
+if len(ability_notes)!=len(common):raise ValueError('Missing common creature ability notes')
+
+# Group by the source family even when different cards spell its translation differently.
+family_labels={'Ghast':'Гаст','Vampire, Basic':'Вампир','Ravener':'Пожиратель',
+               'Blackfrost Dead':'Мертвец чёрного инея','Vampire, Vetalarana, Manipulator':'Вампир, Веталарана, Манипулятор'}
+for path,_,a in data['bestiary-family-ability-glossary']:
+    family=re.match(r'^\((.+?)\) ',a['name'])[1]
+    key=ids[path]
+    prefix,rest=re.split(r'\) | · ',labels_by_id[key],maxsplit=1)
+    if family in family_labels:labels_by_id[key]='('+family_labels[family]+') '+rest
+
 equipment_names={norm(a['name']):ids[path] for path,t,a in data['equipment']}
+feature_text={a['_id']:val(a['system'],'description') for _,_,a in data['class-features']}
+action_costs={ids[path]:costs(a['system']) for path,t,a in data['actions'] if t==1}
+
+def gear_class_links(en,description):
+    match=re.search(r'@Embed\[Compendium\.pf2e\.classfeatures\.Item\.(\w+) inline\]',description)
+    if not match:return
+    feature=lookup['classfeatures',match[1]]
+    if en.endswith(' Implement'):
+        implement=en.removesuffix(' Implement')
+        links={'Орудие':[feature]}
+        if implement in player.implement_actions:
+            links['Действие']=[lookup['actionspf2e',player.implement_actions[implement]]]
+        # The source embeds the Amulet adept benefit twice. Match all three
+        # benefits by tier and implement, never by position in the text.
+        links['Ступени']=[lookup['classfeatures',f'{tier} Benefit ({implement})'] for tier in ('Initiate','Adept','Paragon')]
+        return 'Орудия тауматурга',links
+    action=re.search(r'@Embed\[Compendium\.pf2e\.actionspf2e\.Item\.(\w+) inline\]',feature_text[match[1]])
+    if action:return 'Иконы экземплара',{'Икона':[feature],'Превосхождение':[lookup['actionspf2e',action[1]]]}
 
 def uuid(v):
     m=re.match(r'(?:Compendium\.)?pf2e\.([^.]+)\.(?:Item|Actor)\.(.+)$',v)
@@ -182,9 +226,71 @@ def targets(s):
 def actor_items(a,x):
     names={v.get('id'):v.get('name') for v in x.get('items',[]) if isinstance(v,dict)}
     for item in a.get('items',[]):
-        yield (item['type'],clean(names.get(item['_id'])) or item['name'],item['system'],item['name'])
+        yield item,clean(names.get(item['_id'])) or item['name']
 
-def impact(s):
+regen_types={'cold iron':'холодное железо','holy':'святость','unholy':'нечестивость','silver':'серебро',
+             'orichalcum':'орихалк','vorpal weapons':'стрижающее оружие','glass':'стекло','chaotic':'хаос',
+             'lawful':'порядок','good':'добро','bright light':'яркий свет','earthbane':'Earthbane',
+             'sloughstone weapons':'оружие из Sloughstone'}
+def creature_action(item):
+    # A template ID alone is insufficient. Some variants reuse the +1 vs magic
+    # template for a different bonus, or replace the effect with a family rule.
+    en=item['name']
+    match=re.fullmatch(r'(.+?)(?: \((Imprecise|Precise)\))? \(?(\d+)( [fF]eet)?\)?',en)
+    regen=re.fullmatch(r'Regeneration( \d+)? \(Deactivated by (.+?)\)?',en,re.I)
+    base='Regeneration' if regen else match[1] if match else en
+    if base not in common:return None
+    key=lookup[common_pack,base]
+    system=item['system']
+    template=common[base]['system']
+    if costs(system)!=costs(template):return None
+    source=(item.get('_stats') or {}).get('compendiumSource')
+    if source and uuid(source)!=key:return None
+    glossary=r'@Localize\[PF2E\.NPC\.Abilities\.Glossary\.[A-Za-z]+\]'
+    rule=re.search(glossary,val(template,'description') or '')
+    if rule and rule[0] not in (val(system,'description') or ''):return None
+    if regen:
+        types=re.split(r',? or |, ',regen[2].lower())
+        blocked=' или '.join(regen_types.get(k,term(k)) for k in types)
+        label=labels_by_id[key]+(regen[1] or '')+' (отключение — '+blocked+')'
+    else:label=labels_by_id[key]
+    if match:
+        label+=' '+match[3]+(' фт.' if match[4] else '')
+        if match[2]:label+=' ('+acuity[match[2].lower()]+')'
+    return key,label
+
+sense_rules={norm(name):lookup[common_pack,name] for name in common}
+acuity={'precise':'точное','imprecise':'неточное'}
+actor_sizes={**size,'small':size['sm'],'medium':size['med'],'large':size['lg'],'gargantuan':size['grg']}
+
+def creature_effects(original,s,strikes):
+    text=val(s,'description') or ''
+    # Parenthesized rolls include the flat modifier inside the damage term.
+    numeric=re.sub(r'\((\d+d\d+[+-]\d+)\)(?=\[)',r'\1',text)
+    facts=[impact({'description':numeric},limit=None)]
+    if original=='Sneak Attack':
+        dice=re.search(r'\b(\d+d\d+(?:[+-]\d+)?) (?:extra |additional )?(precision )?damage',text)
+        if dice:facts.append(die(dice[1])+(' точного урона' if dice[2] else ' доп. урона'))
+    if original in ('Swallow Whole','Engulf'):
+        escape=re.search(r'/act escape dc=(\d+)',text)
+        if escape:facts.append('Вырваться СЛ '+escape[1])
+        rupture=re.search(r'Rupture (\d+)(?: \(([^)]+)\))?',text)
+        if rupture:
+            note=(rupture[2] or '').replace('bludgeoning only','только дробящий').replace('when using Metallify','при металлизации')
+            facts.append('Разрыв '+rupture[1]+(' ('+note+')' if note else ''))
+        if 'no damage' in text:facts.append('Без урона')
+        if re.search(r'</p>\s*<p>(?!@Localize)',text) or 'dimensional swallow' in text:
+            facts.append('Есть особые условия')
+    if original in ('Swallow Whole','Trample','Rend'):
+        first=re.sub(r'<[^>]+>','',text.split('@')[0]).strip().lower()
+        parts=re.split(r'[,;] *',first.replace('jaws only, ',''))
+        limit=actor_sizes.get(parts[0].removesuffix(' or smaller'))
+        if limit:facts.insert(0,'Размер ≤ '+limit)
+        strike=parts[0].removeprefix('strike: ').split('.')[0] if original=='Rend' else parts[1] if original=='Trample' and len(parts)>1 else ''
+        if strike in strikes:facts.insert(0,'Удар — '+strikes[strike])
+    return join(facts,' · ')
+
+def impact(s,limit=8):
     # Extract numeric checks and effects, never free-form adventure or setting text.
     text=val(s,'description') or ''
     result=[]
@@ -195,7 +301,7 @@ def impact(s):
         result.append(die(n)+' · '+term(typ))
     for n,unit in re.findall(r'\b(\d+)[ -](foot|feet|rounds?|minutes?|hours?|days?)\b',text):
         result.append(time(n+' '+unit.replace('foot','feet')))
-    return join(result[:8],' · ')
+    return join(result[:limit],' · ')
 
 domain_names=dict(zip('abomination air ambition change cities cold confidence creation darkness death decay delirium destruction disorientation dragon dreams dust duty earth family fate fire freedom glyph healing indulgence introspection knowledge lightning luck magic metal might moon naga nature nightmares nothingness pain passion perfection plague protection repose secrecy sorrow soul star sun swarm time toil travel trickery truth tyranny undeath vigil void water wealth wood wyrmkin zeal'.split(),
     'Мерзость Воздух Амбиции Изменения Города Холод Уверенность Созидание Тьма Смерть Разложение Бред Разрушение Дезориентация Дракон Сны Пыль Долг Земля Семья Судьба Огонь Свобода Глиф Исцеление Наслаждение Самопознание Знание Молния Удача Магия Металл Мощь Луна Нага Природа Кошмары Ничто Боль Страсть Совершенство Чума Защита Покой Тайны Скорбь Душа Звёзды Солнце Рой Время Труд Путешествие Хитрость Истина Тирания Нежить Бдение Пустота Вода Богатство Дерево Драконье_родство Рвение'.replace('_','-').split()))
@@ -444,40 +550,298 @@ def prepare(p,path,t,a,x):
         elif 'staff' in tr:group='Посохи'
         elif 'grimoire' in tr:group='Гримуары'
         elif 'tattoo' in tr:group='Татуировки'
-        elif 'rune' in tr or ' rune ' in en.lower():group='Руны'
         elif 'artifact' in tr:group='Артефакты'
+        elif group=='Предметы':
+            rune=player.rune_data(en,val(s,'usage'))
+            if rune:
+                group='Руны'
+                fields.update(rune[0])
+                extra.update(rune[1])
+                connect(lookup['equipment-srd','Runestone'])
+                if 'Щит' in extra['runeTarget']:connect('block')
+                if extra['runeTarget']=='Броня':connect('ac')
+                if extra['runeFamily']=='Reinforcing Rune':connect('broken')
+                if extra['runeFamily']=="Dragon's Breath":connect('widen')
+                if extra['runeFamily']=='Astral':connect(lookup['equipment-srd','Ghost Touch'])
+                if en=='Adamantine Echo':connect(lookup['equipment-srd','Armor Potency (+1)'])
+            elif 'wand' in tr and en!='Wand Cane':group='Жезлы'
+            elif 'spellheart' in tr:group='Сердца заклинаний'
+            elif 'apex' in tr:group='Наивысшие предметы'
+            elif 'focused' in tr:group='Фокусирующие предметы'
+            elif 'graft' in tr:group='Приращения'
         pr=s.get('price',{})
         cost=price(value(pr) or {})
         if pr.get('per',1)>1 and cost:cost+=' за '+str(pr['per'])
         detail=join([str(lvl)+' ур.' if lvl!=None else '',cost],' · ')
         bulk=val(s,'bulk')
+        if group=='Ценности' and cat=='coin':bulk='1 за 1 000 монет'
         field('Цена',cost);field('Нагрузка','Л' if bulk==0.1 else '—' if bulk==0 else bulk)
-        if s.get('acBonus')!=None:field('Бонус КБ',bonus(s['acBonus']))
+        if group=='Ценности':
+            field('Категория',player.treasure_types[cat])
+            connect('money')
+            if cat=='coin':connect('bulk')
+        if group=='Артефакты':
+            fields.update(player.artifact_fields(en,val(s,'description') or ''))
+            if 'Масть' in fields:connect(lookup['equipment-srd','The Deck of Destiny'])
+            if en in player.artifact_owners:
+                connect(lookup['bastion-of-blasphemies-bestiary',player.artifact_owners[en]+' Arudora'])
+            if en=='Gauntlight':connect(lookup['abomination-vaults-bestiary','Belcorra Haruvex'])
+            if en=='Dream Lens':
+                for grade in ('Pure','Refined','Experimental'):connect(lookup['equipment-srd',f'Midnight Milk ({grade})'])
+            if 'invested' in tr:connect('invest')
+        if group in ('Артефакты','Ценности'):
+            for bundle in player.artifact_sets:
+                if en in bundle:
+                    for other in bundle:connect(lookup['equipment-srd',other])
+        if group in ('Предметы',*player.wear_groups):
+            field('Размещение',player.gear_placement(val(s,'usage')))
+        if group in player.wear_groups:
+            if 'invested' in tr:connect('invest')
+            if group=='Наивысшие предметы':
+                field('Повышение',stats[s['apex']['attribute']])
+            if group=='Фокусирующие предметы':
+                field('Очко фокуса','1 раз в день')
+                connect('refocus')
+        if en=='Wand Cane':
+            field('Настройка','1 минута')
+            connect(lookup['equipment-srd','Magic Wand (1st-Rank Spell)'])
+        if group=='Жезлы' and a['type']=='equipment':
+            connect('cast')
+            if en.startswith('Wand of Purification'):connect('sustain')
+        if group=='Сердца заклинаний':
+            fields.update(player.spellheart_fields(en,val(s,'description')))
+            usage=val(s,'usage')
+            extra['heartMount']=['Оружие']
+            if 'non-metal' not in usage:extra['heartMount'].append('Металлическая броня')
+            if 'to-metal' not in usage:extra['heartMount'].append('Неметаллическая броня')
+            connect('cast')
+        if group in (*player.charms,'Сердца заклинаний'):
+            placement,*mounts=player.charm_mount(en,val(s,'usage'))
+            if mounts:
+                field('Крепление',placement)
+                extra['mount']=mounts
+                action='Affix a Talisman' if 'talisman' in tr or group=='Сердца заклинаний' else 'Affix a Fulu'
+                connect(lookup['actionspf2e',action])
+            else:field('Удержание',placement)
+        if group in player.supply_groups:
+            field('Размещение',player.placements[val(s,'usage')])
+        if group=='Контейнеры':
+            field('Вместимость',player.container_capacity(en,s['bulk']))
+            connect('bulk')
+        if group=='Броня' or (group=='Артефакты' and a['type']=='armor'):
+            runes=s['runes']
+            potency=runes['potency'] or 0
+            field('Бонус КБ',bonus(s['acBonus']+potency))
+            if potency:field('Расчёт КБ',f"Основа {bonus(s['acBonus'])} · руна {bonus(potency)}")
+            if runes['resilient']:
+                saves_bonus=3 if en=='Armor of the Holy Warrior' else runes['resilient']
+                field('Спасброски',bonus(saves_bonus)+' предмета')
+            field('Категория',player.armor_categories.get(cat))
+            connect('ac')
+            for rune in player.armor_runes(runes):connect(lookup['equipment-srd',rune])
+        elif s.get('acBonus')!=None:field('Бонус КБ',bonus(s['acBonus']))
         if a['type']=='armor':
-            field('Предел ЛОВ',s.get('dexCap'));field('Штраф проверок',s.get('checkPenalty'));field('СИЛ',s.get('strength'))
-        if a['type']=='shield':field('Твёрдость',s.get('hardness'));field('ПЗ',s['hp']['max'])
+            field('Предел ЛОВ',s.get('dexCap'))
+            field('Штраф проверок',-1 if en.startswith('Swarmsuit') else s.get('checkPenalty'))
+            field('СИЛ',s.get('strength'))
+        if group=='Щиты' or (group=='Артефакты' and a['type']=='shield'):
+            hardness,hp,grade,note=player.shield_stats(en,s)
+            field('Твёрдость',hardness);field('ПЗ',hp);field('Порог поломки',hp//2)
+            field('Уточнить',note)
+            connect('raise');connect('block');connect('broken')
+            if grade:
+                rune=lookup['equipment-srd','Reinforcing Rune ('+player.reinforcing[grade][0]+')']
+                field('Учтена руна',labels_by_id[rune])
+                connect(rune)
+        elif a['type']=='shield':field('Твёрдость',s.get('hardness'));field('ПЗ',s['hp']['max'])
         if s.get('speedPenalty'):field('Скорость',str(s['speedPenalty'])+' фт.')
         damage=s.get('damage') or {}
         if damage.get('die'):field('Урон',die(str(damage.get('dice',1))+damage['die'])+' '+term(damage.get('damageType')))
-        if damage.get('formula'):field('Кости',die(damage['formula'])+' '+term(damage.get('type')))
+        description=val(s,'description') or ''
+        if group=='Предметы':
+            facts,data_extra=player.gear_data(en,tr,val(s,'usage'),description,s.get('rules',[]))
+            fields.update(facts)
+            extra.update(data_extra)
+            family=en.partition(' (')[0]
+            for other in player.gear_equipment.get(family,[]):connect(lookup['equipment-srd',other])
+            for action in player.gear_actions.get(en,player.gear_actions.get(family,[])):connect(lookup['actionspf2e',action])
+            table=player.gear_tables.get(en) or player.gear_tables.get(family)
+            if table:lines.append(table)
+            if en=='Fireworks Display':connect(lookup['feats-srd','Firework Technician Dedication'])
+            if en=="Winder's Ring":connect(lookup['pathfinder-monster-core-2','Clockwork Spy'])
+            if en=='Ka Stone':connect(lookup['feats-srd','Living Monolith Dedication'])
+            if family=='Horned Hand Rests':connect('ac/2DHIdNZsWW0QMktP')
+            if en=='Thresholds of Truth':connect(lookup['feats-srd','Eldritch Researcher Dedication'])
+            if en=='Pyrite Rat':connect(lookup['pathfinder-monster-core','Giant Rat'])
+            if en=='Silver Snake Cane':connect(lookup['pathfinder-monster-core','Giant Viper'])
+            if en=='Fossil Fragment (Petrified Wood)':connect(lookup['pathfinder-monster-core','Awakened Tree'])
+            if en.endswith(' Fulcrum Lens'):connect(lookup['equipment-srd','Fulcrum Lattice'])
+            class_item=gear_class_links(en,description)
+            if class_item:
+                kind,groups=class_item
+                extra['itemKind'].append(kind)
+                extra['gearLinks']=groups
+                for label,group_keys in groups.items():
+                    for target in group_keys:connect(target)
+                    if label in ('Действие','Превосхождение'):
+                        field('Применение',action_costs[group_keys[0]])
+            if en=="Druid's Crown":
+                connect(lookup['equipment-srd','Living Mantle'])
+                lines.append('Материал\tНавык\tЗаклинание\nРога\tЗапугивание\tУвеличение\nЦветы\tДипломатия\tЖивотные союзники\nЛистья\tСкрытность\tЕдинство с растениями')
+            if en.startswith('Instinct Crown ('):connect(lookup['classfeatures','Quick-Tempered'])
+            if en=="St. Alkitarem's Eye":connect(lookup['equipment-srd','Wayfinder'])
+            if en=='Ghost Scarf':connect(lookup['equipment-srd','Ghost Touch'])
+            if 'invested' in tr:connect('invest')
+            if en=='Wayfinder':connect(lookup['equipment-srd','Compass'])
+            if en in player.gear_rolls:
+                lines.append('Направьте заклинание на выбранное существо или поместите его в центр области. Если дистанция меньше 60 футов, увеличьте её до 60 футов.')
+                lines.append(player.gear_rolls[en])
+            if en=='Rod of Wonder':connect(lookup['equipment-srd','Animated'])
+            if en in ('Aeon Stone (Lavender and Green Ellipsoid)','Aeon Stone (Pale Lavender Ellipsoid)'):
+                connect(lookup['equipment-srd','Aeon Stone (Consumed)'])
+            if en=='Aeon Stone (Lavender and Green Ellipsoid)':connect(lookup['equipment-srd','Aeon Stone (Pale Lavender Ellipsoid)'])
+            if 'Wayfinder' in en or en.startswith('Aeon Stone ('):connect(lookup['equipment-srd','Wayfinder'])
+            if en.startswith('Aeon Stone ('):
+                lines.append('После инвестирования камень кружит вокруг головы. Уберите его Взаимодействием, чтобы приостановить эффект без потери инвестирования. Для резонанса вставьте камень в путеводный компас.')
+            if 'precious' in tr:
+                table=player.material_table(description)
+                if table:lines.append(table)
+        healing=player.consumable_healing(en,damage,description) if group in (*player.consumables,*player.supply_groups,'Боеприпасы') else None
+        if healing:field('Лечение',healing)
+        # The source calls this counteract check "healing". It never restores HP.
+        elif en.startswith('Potion of Annulment ('):field('Противодействие',die(damage['formula']))
+        elif damage.get('formula'):field('Кости',die(damage['formula'])+' '+term(damage.get('type')))
         if s.get('range'):field('Дистанция',str(s['range'])+' фт.')
         if s.get('group'):field('Группа',player.groups.get(s['group'],term(s['group'])))
         if cat in ['simple','martial','advanced','light','medium','heavy']:field('Категория',{'simple':'Простое','martial':'Воинское','advanced':'Сложное','light':'Лёгкая','medium':'Средняя','heavy':'Тяжёлая'}[cat])
-        if s.get('uses',{}).get('max'):field('Заряды',s['uses']['max'])
-        field('Параметры',impact(s))
+        # The twig explicitly lasts three uses despite the default single-use counter.
+        if s.get('uses',{}).get('max'):field('Заряды',3 if en=='Twig of Knowledge and Memory' else s['uses']['max'])
+        if group=='Оружие':
+            facts,runes=player.weapon_profile(en,s)
+            fields.update(facts)
+            if cat=='unarmed':field('Категория','Безоружные атаки')
+            partner=player.weapon_partner.get(en)
+            for label,names in [('Пара',[partner] if partner else []),('Руны',runes),
+                                ('Сменные руны',player.variable_runes.get(en))]:
+                if names:
+                    keys=[lookup['equipment-srd',name] for name in names]
+                    extra.setdefault('gearLinks',{})[label]=keys
+                    for target in keys:connect(target)
+            family=en.partition(' (')[0]
+            if family in player.weapon_afflictions:
+                lines.append(player.weapon_afflictions[family])
+                connect('affliction')
+            elif en in player.gear_tables:lines.append(player.gear_tables[en])
+            if family in ('Ouroboros Flail','Spider Gun','Rowan Rifle'):connect('escape')
+            if family=='Tentacle Cannon':connect('grapple')
+            if alt:=s.get('meleeUsage'):
+                field('Признаки второго профиля',join(player.weapon_trait(t,term(t)) for t in alt.get('traits',[])))
+            actions=list(dict.fromkeys(lookup['actionspf2e',player.weapon_actions[t]] for t in tr if t in player.weapon_actions))
+            for action in actions:connect(action)
+            connect('map')
+            connect('attack')
+            if 'invested' in tr:connect('invest')
+            if 'attached-to-shield' in tr:connect('raise')
+            if 'modular' in tr:connect('interact')
+            if 'backstabber' in tr:connect('offguard')
+            if 'nonlethal' in tr:connect('unconscious')
+            if '|basic' in description:connect('basic-save')
+            if 'persistent' in damage:connect('persistent')
+            if key not in player.notes and lvl<=1:
+                brief=player.basic_weapon_note(s,[labels_by_id[k] for k in actions])
+                extra['playerNote']=True
+            params='' if extra.get('playerNote') or key in player.notes else impact(s)
+        elif group in player.ammo_groups:
+            family=en.partition(' (')[0]
+            facts,filters,table=player.ammo_effects(en,group,s,description)
+            fields.update(facts)
+            if 'itemDamage' in filters:
+                filters['itemDamage']=[term(k).capitalize() for k in filters['itemDamage']] or ['Без урона']
+            extra.update(filters)
+            lines.extend(table)
+            if key not in player.notes and group=='Боеприпасы' and lvl<=1:
+                brief=player.ammo_stock(s)
+                extra['playerNote']=True
+            for target in player.ammo_links.get(family,[]):connect(target)
+            if 'Базовый спасбросок' in filters['itemEffect']:connect('basic-save')
+            if 'Продолжительный урон' in filters['itemEffect']:connect('persistent')
+            if 'escape' in description.lower():connect('escape')
+            if 'Interact' in description:connect('interact')
+            if family in ('Aromatic Ammunition','Sticky Algae Bomb','Skunk Bomb'):connect(lookup['actionspf2e','Track'])
+            if family=='Blightburn Bomb':connect(lookup['actionspf2e','Treat Disease'])
+            if en=='Harpoon Bolt':connect(lookup['actionspf2e','Force Open'])
+            if en=='Magekiller Bullet':connect(lookup['spells-srd','Cleanse Affliction'])
+            if en=='Tripline Arrow':connect(lookup['actionspf2e','Trip'])
+            if group=='Бомбы':connect('damage-order')
+            # These cards distinguish immediate, ongoing and splash effects.
+            params=''
+        elif group in player.effect_groups:
+            facts,filters,table=player.save_effects(en,group,description,tr)
+            fields.update(facts)
+            extra.update(filters)
+            lines.extend(table)
+            # A single die or list of DCs from the description loses the outcome it belongs to.
+            fields.pop('Кости',None)
+            for link in player.effect_links.get(en.partition(' (')[0],[]):connect(link)
+            if 'По стадиям' in filters['itemEffect']:
+                connect('affliction')
+                connect(lookup['actionspf2e','Treat Poison'])
+            if 'Базовый спасбросок' in filters['itemEffect']:connect('basic-save')
+            if group=='Западни' and 'escape' in description.lower():connect('escape')
+            params=''
+        else:params=impact(s)
+        magic_name=en
+        # A cursed orb keeps the activation, spells and DC of its matching crystal ball.
+        if en.startswith('Tattletale Orb ('):
+            magic_name=en.replace('Tattletale Orb','Crystal Ball')
+            connect(lookup['equipment-srd',magic_name])
+            ball=crystal_balls[magic_name]
+            description=val(ball,'description')
+            params=impact(ball)
+        if en.startswith('Cyrusian Wand (') or group in player.wear_groups or group=='Предметы':
+            params=params.replace('flat СЛ','Чистая проверка СЛ')
+        if group=='Предметы':
+            params=params.replace('games lore','Знание игр')
+            if en.endswith('Fulcrum Lens'):params=' · '.join(v for v in params.split(' · ') if v!=en.lower())
+        if en=='Bottled Screams':params='1к6 продолжительного урона · при критическом провале 2к6'
+        if healing:params=re.sub(r'^\d+к\d+ · Исцеление(?: · |$)','',params)
+        field('Параметры',params)
         # Bounty's Light explicitly functions as a greater staff of fire.
-        description=fire_staff if en=="Bounty's Light" else val(s,'description') or ''
-        magic=player.magic_equipment(group,en,description,spell_ranks)
+        if en=="Bounty's Light":description=fire_staff
+        magic=player.magic_equipment(group,magic_name,description,spell_ranks,lvl)
         if magic:
             activation,note,spell_rows=magic
-            field('Применение',activation)
-            lines.append(note)
+            field('Получить фокус' if group=='Фокусирующие предметы' else 'Применение',activation)
+            if note:lines.append(note)
             if spell_rows:
                 extra['itemSpells']=[]
                 for rank,names in spell_rows:
                     keys=[lookup['spells-srd',name] for name in names]
                     extra['itemSpells'].append([rank,keys])
                     for target in keys:connect(target)
+                if en in player.gear_spell_choices:
+                    options=player.gear_spell_choices[en]
+                    assert len(spell_rows)==1 and set(spell_rows[0][1])==set(options),en
+                    extra['spellChoices']=[options[name] for name in spell_rows[0][1]]
+        if en.startswith('Oil of Potency'):
+            grade=en[len('Oil of Potency'):]
+            for rune in ('Striking','Resilient'):connect(lookup['equipment-srd',rune+grade])
+        if en=='Holy Steam Ball Refill':connect(lookup['equipment-srd','Holy Steam Ball'])
+        if en=="Lover's Ink":connect(lookup['equipment-srd','Writing Set'])
+        if en in player.dragon_set:
+            for other in player.dragon_set:connect(lookup['equipment-srd',other])
+        if en=='Horn of Plenty':connect(lookup['classfeatures',en])
+        if en in ('Ghost Courier Fulu','Ghost Delivery Fulu'):
+            for other in ('Ghost Courier Fulu','Ghost Delivery Fulu'):connect(lookup['equipment-srd',other])
+        if en=='Ghostbane Fulu':connect(lookup['equipment-srd','Ghost Touch'])
+        if en=='Light Writer Plates':connect(lookup['equipment-srd','Light Writer'])
+        if en=='Alkenstar Ice Wine':connect(lookup['equipment-srd','Alcohol'])
+        if en=='Panacea Fruit':connect(lookup['equipment-srd','Feather Token (Tree)'])
+        if en in ('Fake Blood Pack','Blood Pack Squib'):
+            for other in ('Fake Blood Pack','Blood Pack Squib'):connect(lookup['equipment-srd',other])
+        if en in ('Moritype','Moritype (Greater)','Krasovnatype'):
+            for other in ('Moritype','Moritype (Greater)','Krasovnatype'):connect(lookup['equipment-srd',other])
+        for rule in player.gear_rules.get(en.partition(' (')[0],[]):connect(rule)
     elif t==15:
         if p=='deities':
             group={'deity':'Божество','pantheon':'Пантеон','philosophy':'Философия','covenant':'Завет'}[cat]
@@ -546,7 +910,15 @@ def prepare(p,path,t,a,x):
         else:
             group=next((term(k) for k in tr if k in ['aberration','animal','astral','beast','celestial','construct','dragon','elemental','ethereal','fey','fiend','fungus','giant','humanoid','monitor','ooze','plant','spirit','undead','swarm','troop']), 'Другие')
             field('Внимание',bonus(s.get('perception',{}).get('mod')))
-            field('Чувства',join(term(v.get('type'))+(' '+str(v['range'])+' фт.' if v.get('range') else '') for v in s.get('perception',{}).get('senses',[])))
+            senses=[]
+            for v in s.get('perception',{}).get('senses',[]):
+                rule=sense_rules.get(norm(v['type']))
+                if rule:extra.setdefault('senseLinks',{})[len(senses)]=rule
+                label=labels_by_id[rule] if rule else term(v['type'])
+                if v.get('range'):label+=' '+str(v['range'])+' фт.'
+                if v.get('acuity'):label+=' ('+acuity[v['acuity']]+')'
+                senses.append(label)
+            field('Чувства',' · '.join(senses))
             field('Размер',size.get(val(tag,'size')))
             speed=att.get('speed',{})
             if speed:field('Скорость',join([str(val(att,'speed'))+' фт.' if val(att,'speed') else '',*[term(v['type'])+' '+str(v['value'])+' фт.' for v in speed.get('otherSpeeds',[])]]))
@@ -561,7 +933,10 @@ def prepare(p,path,t,a,x):
         if t!=16:
             brief=join([label+' '+str(fields[label]) for label in ['КБ','ПЗ','Внимание','Скрытность','Спасброски'] if label in fields],' · ')
         detail=join([group,str(lvl)+' ур.'],' · ')
-        for typ,item,r,original in actor_items(a,x):
+        items=list(actor_items(a,x))
+        strikes={record['name'].lower():name for record,name in items if record['type']=='melee'}
+        for record,item in items:
+            typ,r,original=record['type'],record['system'],record['name']
             if t==16:
                 # The explicit Space entry overrides token dimensions in some packs.
                 if original=='Space':
@@ -576,7 +951,12 @@ def prepare(p,path,t,a,x):
             elif typ in ['action','spellcastingEntry','spell']:
                 if typ=='spell':
                     connect(lookup.get(('spells-srd',original)))
-                effects=impact(r) if typ=='action' else ''
+                rule=creature_action(record) if t in (19,20) and typ=='action' else None
+                if rule:
+                    target,item=rule
+                    extra.setdefault('actionLinks',{})[len(lines)]=target
+                    effects=creature_effects(original,r,strikes)
+                else:effects=impact(r) if typ=='action' else ''
                 if t==16:effects=effects.replace('flat СЛ','Чистая проверка СЛ')
                 lines.append('• '+join([item,costs(r),effects],' · '))
         if lines:lines.insert(0,'Действия и способности')
@@ -587,19 +967,38 @@ def prepare(p,path,t,a,x):
         candidates=[k for k in candidates if k not in (lookup['familiar-abilities','Darkvision'],lookup['familiar-abilities','Plant Form'])]
     for k in candidates[:20]:connect(k)
     if t!=7 and tr:
-        legacy={'evil':'Зло','good':'Добро','chaotic':'Хаотичный'} if t in (11,13) else {}
-        field('Признаки',join(legacy.get(k,term(k)) for k in tr))
+        legacy={'evil':'Зло','good':'Добро','chaotic':'Хаотичный'} if t in (11,13) or group in (*player.protection_groups,'Артефакты') else {}
+        if group=='Предметы':legacy.update({'good':'Добро','chaotic':'Хаотичный','lawful':'Законный','barding':'Доспех животного'})
+        if group in player.protection_groups:
+            legacy.update({'launching-dart':'Запуск дротика','barding':'Доспех животного'})
+        field('Признаки',join(player.weapon_trait(k,term(k)) if group=='Оружие' else legacy.get(k,term(k)) for k in tr))
+    if group=='Оружие' and not brief:
+        brief=fields.get('Признаки') or 'Особые эффекты смотрите в описании источника.'
     if t not in [19,20,21,23]:field('Модификаторы при выполнении условий',join(mechanics(s),' · '))
+    if group in ('Оружие',*player.ammo_groups) and (key in player.notes or extra.get('playerNote')):
+        fields.pop('Модификаторы при выполнении условий',None)
+    if group=='Предметы' and 'Модификаторы при выполнении условий' in fields:
+        label='Модификаторы при выполнении условий'
+        fields[label]=fields[label].replace('precision','точный урон')
     if t==16:fields={k:player.vehicles.get(v,v) for k,v in fields.items()}
     if t in [8,9,12,14,15,22,23,1] and candidates:
         brief=join([fields.get('Требования'),fields.get('Частота'),fields.get('Модификаторы при выполнении условий'),fields.get('Параметры'),join(labels_by_id[k] for k in candidates[:4])],' · ')
+    if key in ability_notes:
+        brief,lines,refs=ability_notes[key]
+        for ref in refs:connect(ref)
+        # Empty radii and unconditional modifiers in the templates aren't
+        # creature statistics. Formation bonuses depend on the chosen formation.
+        if en in ('Stench','Frightful Presence'):fields['Параметры']=fields['Параметры'].replace(' · 0 фт.','')
+        if en=='Change Formation':
+            fields.pop('Модификаторы при выполнении условий',None)
+            fields.pop('Даёт',None)
     if not brief:
         brief=join([str(v) if k in ['Применение','Признаки','Частота','Класс','Традиции','Параметры','Народ','Архетип'] else k+' · '+str(v)
                     for k,v in fields.items() if k not in ['Цена','Редкость','Уровень','В Кузнице']][:5],' · ')
     if not brief:brief=join([group,book,name if key in gm_titles else en],' · ')
     if tag.get('rarity'):field('Редкость',rarity.get(tag['rarity']))
     if lvl is not None and t not in [11,13]:field('Уровень',lvl)
-    if not lines and candidates:
+    if not lines and candidates and group not in (*player.consumables,'Контейнеры','Артефакты','Руны','Предметы','Оружие',*player.protection_groups,*player.supply_groups,*player.wear_groups,*player.effect_groups,*player.ammo_groups):
         lines.append('Упоминаются в правиле')
         lines.extend('• '+labels_by_id[k] for k in candidates[:8])
     if not detail:detail=group
@@ -728,7 +1127,9 @@ with tarfile.open(kingdom) as tar:
         supplemental(23,'km/'+cat+'/'+v['id'],name,en,'kingmaker-tools',['Pathfinder Kingmaker','OGL'],categories[cat],v.get('level'),f,
                      ['gm-camp'] if cat in ['camping-activities','recipes'] else ['gm-kingdom'])
 
-known=seen|stable|{'gm-encounter','gm-kingdom','companion-guide','gm-camp'}
+known=seen|stable|set(chapters)
+effect_names={row[3] for row in rows if row[6] in player.effect_groups}
+if player.outcomes.keys()-effect_names:raise ValueError(f'Unknown item outcomes: {player.outcomes.keys()-effect_names}')
 pending=set(player.notes)
 pending_gm=set(gm_titles)
 for row in rows:
@@ -757,7 +1158,18 @@ for row in rows:
                 fields['Параметры']=fields['Параметры'].replace(lore+' lore','Знание '+label)
     if t==10:
         fields.update(player.item_rules(en))
-        if row[6]=='Посохи':fields['Признаки']=re.sub(r'\bd(?=\d)', 'к', fields['Признаки'])
+        if row[6]=='Сердца заклинаний' and (not note.startswith('Броня — ') or note.count(' Оружие — ')!=1):
+            raise ValueError(f'Expected both spellheart benefits: {en}')
+        if row[6] in (*player.wear_groups,'Руны','Предметы'):
+            # The generic modifier loses conditions such as "only to Recall
+            # Knowledge". The player notes keep both the value and the scope.
+            fields.pop('Модификаторы при выполнении условий',None)
+        if row[6] in (*player.protection_groups,'Артефакты'):
+            if 'Признаки' in fields:fields['Признаки']=die(fields['Признаки'])
+            # The summaries specify the energy choices and conditional increases.
+            if en.partition(' (')[0] in ('Broadleaf Shield',"Wyrm's Wingspan",'Warding Tattoo','Sparkwarden','Armor of the Holy Warrior','Swarmsuit','Serithtial'):
+                fields.pop('Модификаторы при выполнении условий',None)
+        if row[6] in ('Посохи','Артефакты'):fields['Признаки']=re.sub(r'\bd(?=\d)', 'к', fields['Признаки'])
     if 'Параметры' in fields:
         params=' · '.join(part for part in fields['Параметры'].split(' · ') if part!='type')
         if params:fields['Параметры']=params

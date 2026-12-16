@@ -242,6 +242,10 @@ for p,en,key,name,t,group,fields,jobs,audience,archetype,level in rows:
         cp=sum(s.get('price',{}).get('value',{}).get(x,0)*v for x,v in zip(['cp','sp','gp','pp'],[1,10,100,1000]))
         bulk=round(10*(s.get('bulk',{}).get('value') or 0))
         results['inventory'][key]=[cp,bulk,s.get('price',{}).get('per',1)]
+        if o['type']=='treasure':
+            # Coins share one Bulk per full thousand across denominations.
+            if s.get('category')=='coin':results['inventory'][key][1]=0
+            results['inventory'][key].append(s.get('category') or 'art-object')
         # Unconditional, numeric bonuses only. Conditional activations stay in the entry.
         usage=s.get('usage',{}).get('value') or ''
         if o['type']=='equipment' and usage.startswith('worn') and 'invested' in tr['value']:

@@ -8,7 +8,7 @@ import {animals,familiar} from '../pf2-companion-data.js'
 import {giftForPatron} from '../pf2-bonds.js'
 import {calculatePF,createPF,editPF,packPF,readPF,recoveryDC} from '../pf2.js'
 import {advancePicker,editor,sheet} from '../pf2-views.js'
-import {article,referenceRows} from '../views.js'
+import {article,referenceFilters,referenceRows} from '../views.js'
 
 const rows=readFileSync(new URL('../tools/pf2_player.tsv',import.meta.url),'utf8').trim().split(/\r?\n/).map(line=>line.split('\t'))
 const entry=id=>pfGuide.book.get('pf/'+id)
@@ -795,7 +795,7 @@ test('spell filters include all casting options and compose with effect and rank
 })
 
 test('all spell equipment has a player note, backpack entry and resolvable local links',()=>{
-  const counts={Посохи:198,Жезлы:120,Свитки:10,Гримуары:62,Катализаторы:87}
+  const counts={Посохи:198,Жезлы:200,Свитки:10,Гримуары:62,Катализаторы:87}
   let ranked=0,cantrips=0,references=0
   for(const [group,count] of Object.entries(counts)){
     const items=pfGuide.byType[10].filter(e=>e.group===group)
@@ -809,7 +809,7 @@ test('all spell equipment has a player note, backpack entry and resolvable local
       const links=[]
       for(const [rank,keys] of e.itemSpells||[]){
         if(rank!==null)assert.ok(Number.isInteger(rank)&&rank>=0&&rank<=10,e.en)
-        if(!keys.length)assert.match(e.en,/^Magic Wand |^Scroll of |^Wand of Choking Mist \(4th-Rank\)$/)
+        if(!keys.length)assert.match(e.en,/^(?:Magic Wand |Cyrusian Wand |Wand of (?:Continuation|Hybrid Form|Legerdemain|Mercy|Reaching|Widening) |Scroll of |Wand of Choking Mist \(4th-Rank\)$)/)
         for(const k of keys){
           const spell=pfGuide.book.get(k)
           assert.ok(e.related.includes(k)&&[11,13].includes(spell.type),e.en+' '+k)
@@ -824,7 +824,7 @@ test('all spell equipment has a player note, backpack entry and resolvable local
       assert.deepEqual(rendered,links,e.en)
     }
   }
-  assert.deepEqual([ranked,cantrips,references],[1914,209,127])
+  assert.deepEqual([ranked,cantrips,references],[1949,209,127])
 })
 
 test('item spell search matches the requested rank independently of item level',()=>{
@@ -857,8 +857,1406 @@ test('item spell search matches the requested rank independently of item level',
   }
 })
 
+test('potions, elixirs and oils have readable offline notes and preserve the source activation',()=>{
+  const item=en=>entry(idOf(en,10))
+  const all=[]
+  for(const [group,count] of Object.entries({Зелья:183,Эликсиры:149,Масла:66})){
+    const items=pfGuide.byType[10].filter(e=>e.group===group)
+    assert.equal(items.length,count)
+    for(const e of items){
+      assert.ok(e.playerNote&&e.fields.Применение&&inventory[e.key.slice(3)],e.en)
+      assert.doesNotMatch(e.brief,/[{}|]|@UUID|ЭНЕРГИЯ/)
+      assert.doesNotMatch(e.full,/Упоминаются в правиле/)
+      const html=article(e.key,false,false,undefined,false)
+      assert.match(html,/data-action="pfPack"/)
+      assert.ok(html.includes(e.fields.Применение),e.en)
+      assert.ok(referenceRows([e],new Set()).includes(e.brief),e.en)
+      all.push(e)
+    }
+  }
+  assert.equal(all.filter(e=>e.fields.Применение.includes('церемонию')).length,7)
+  assert.equal(item('Oil of Mending').fields.Применение,'1 минута')
+  assert.equal(item('Beetle Gel (Greater)').fields.Применение,'3 действия')
+  assert.equal(item('Skinstitch Salve').fields.Применение,'1 действие или свободное действие')
+  assert.equal(item('Grasping Tree').fields.Применение,'Силок · при входе в клетку')
+  assert.match(item('Moon Blossom Tea').brief,/до 4 часов/)
+  assert.match(item('Energy Breath Potion (Sonic, Lesser)').brief,/4к6 звуком, базовая Стойкость СЛ 23/)
+  assert.match(item('Energy Breath Potion (Acid, Greater)').brief,/линией 30 футов.*10к6 кислотой, базовый Рефлекс СЛ 37/)
+  assert.match(item('Numbing Tonic (True)').brief,/25 временных ПЗ/)
+  assert.match(item('Soothing Tonic (Greater)').brief,/быстрое исцеление 5/)
+  for(const [name,target] of [['Oil of Potency (Greater)','Striking (Greater)'],['Holy Steam Ball Refill','Holy Steam Ball'],["Lover's Ink",'Writing Set']]){
+    assert.ok(item(name).related.some(k=>pfGuide.book.get(k).en===target),name)
+  }
+})
+
+test('consumable spell previews distinguish exact ranks, comparisons and rituals',()=>{
+  const items=pfGuide.byType[10].filter(e=>['Зелья','Эликсиры','Масла'].includes(e.group)&&e.itemSpells)
+  assert.equal(items.length,34)
+  let ranked=0
+  for(const e of items){
+    const html=article(e.key)
+    for(const [rank,keys] of e.itemSpells)for(const k of keys){
+      const target=pfGuide.book.get(k)
+      assert.ok(e.related.includes(k)&&[11,13].includes(target.type))
+      assert.equal(html.split('data-value="'+k+'"').length,2,e.en)
+      if(rank===null){
+        assert.doesNotMatch(html,/data-magic-rank=/)
+        assert.equal(e.itemRanks,'none')
+      }else{
+        ranked++
+        assert.ok(target.type===11&&rank>=target.rank&&rank<=10)
+        assert.ok(html.includes('data-value="'+k+'" data-magic-rank="'+rank+'"'),e.en)
+      }
+    }
+  }
+  assert.equal(ranked,16)
+  const find=(text,rank)=>findEntries(10,text,{group:'Зелья',itemRanks:rank},new Set(),pfGuide).map(e=>e.en)
+  assert.deepEqual(find('Clear Mind','8'),['Psyche Salts (Greater)'])
+  assert.deepEqual(find('Невидимость','4'),['Potion of Undetectability'])
+  assert.deepEqual(find('Invisibility','2'),['Invisibility Potion'])
+  assert.deepEqual(find('Animal Form','4'),['Bloodhammer Reserve Black Label'])
+  assert.deepEqual(find('Shrink','4'),['Shrinking Potion (Greater)'])
+  assert.ok(find('Mind Swap','none').includes('Mind-Swap Potion'))
+})
+
+test('one dose is shown in the backpack without applying healing, multiplying it or treating checks as healing',()=>{
+  const doses=pfGuide.byType[10].filter(e=>e.fields.Лечение)
+  assert.equal(doses.length,30)
+  assert.equal(doses.filter(e=>e.group==='Боеприпасы').length,6)
+  const family=name=>doses.filter(e=>e.en.startsWith(name+' (')).map(e=>e.fields.Лечение.split(' ')[0])
+  const amounts=['1к8','2к8+5','3к8+10','6к8+20','8к8+30']
+  assert.deepEqual(family('Healing Potion'),amounts)
+  assert.deepEqual(family('Oil of Unlife'),amounts)
+  assert.deepEqual(family('Elixir of Life'),['1к6','3к6+6','5к6+12','7к6+18','8к6+21','10к6+27'])
+  const checks=pfGuide.byType[10].filter(e=>e.en.startsWith('Potion of Annulment ('))
+  assert.deepEqual(checks.map(e=>e.fields.Противодействие),['1к20+17','1к20+24','1к20+30'])
+  for(const e of checks)assert.ok(!e.fields.Лечение&&!e.fields.Кости)
+  const h=createPF()
+  for(const name of ['Healing Potion (Lesser)','Elixir of Life (Greater)','Oil of Unlife (Minor)','Numbing Tonic (True)','Potion of Annulment (Lesser)']){
+    const id=idOf(name,10)
+    assert.ok(packPF(h,id,1)&&packPF(h,id,1))
+  }
+  const original=structuredClone(h)
+  const restored=readPF(JSON.parse(JSON.stringify(h))),d=calculatePF(restored)
+  for(const html of [editor(restored,d,{step:6}),sheet(restored,d),sheet(restored,d,true)]){
+    assert.equal(html.match(/За дозу · /g)?.length,3)
+    assert.match(html,/За дозу · 2к8\+5 ПЗ · жизненность/)
+    assert.match(html,/За дозу · 7к6\+18 ПЗ · живым/)
+    assert.match(html,/За дозу · 1к8 ПЗ · пустота/)
+  }
+  assert.deepEqual(restored,original)
+})
+
+test('all mutagens separate the drawback from the benefits in offline cards',()=>{
+  const items=pfGuide.byType[10].filter(e=>e.group==='Мутагены')
+  assert.equal(items.length,72)
+  for(const e of items){
+    assert.ok(e.playerNote&&e.fields.Недостаток,e.en)
+    assert.equal(e.fields.Применение,'1 действие')
+    assert.ok(!e.fields.Лечение,e.en)
+    const html=article(e.key)
+    assert.equal(html.split('Недостаток').length,2,e.en)
+    assert.match(html,/class="brief pfDrawback"/)
+    assert.ok(html.indexOf('pfDrawback')<html.indexOf('<dl>'))
+  }
+  const item=en=>entry(idOf(en,10))
+  assert.match(item('Quicksilver Mutagen (Greater)').fields.Недостаток,/удвоенному уровню/)
+  assert.match(item('Juggernaut Mutagen (Major)').brief,/45 временных ПЗ/)
+  assert.match(item('Martial Mayhem Mutagen (Major)').fields['Ближний бой'],/неуклюжесть 1/)
+  assert.match(item('Metabolism Booster (Greater)').fields['Ответный урон'],/3к6/)
+  assert.ok(item('Deadweight Mutagen (Lesser)').related.includes('pf/encumbered'))
+})
+
+test('talisman and fulu filters match every eligible mount and link to the correct attachment rule',()=>{
+  const filter=(mount,group)=>findEntries(10,'',{mount,group},new Set(),pfGuide)
+  const choices=pfGuide.filters[10].find(([key])=>key==='mount')[2].filter(v=>v!=='Без отметки')
+  assert.equal(filter('Без отметки').length,5685)
+  assert.deepEqual(choices,['Броня','Головной убор','Земля','Инновация','Объект','Одежда','Оружие','Посох','Строение','Существо','Щит'])
+  const found=new Set(choices.flatMap(m=>filter(m)))
+  assert.equal(found.size,321)
+  for(const [group,count] of [['Талисманы',156],['Фулу',46]]){
+    const items=pfGuide.byType[10].filter(e=>e.group===group)
+    assert.equal(items.length,count)
+    for(const e of items){
+      const {Крепление,Удержание,Применение,Признаки}=e.fields
+      assert.ok(e.playerNote&&Применение&&!!Крепление!==!!Удержание,e.en)
+      assert.equal(found.has(e),!!Крепление)
+      const html=article(e.key,false,false,undefined,false)
+      assert.match(html,/data-action="pfPack"/)
+      assert.ok(referenceRows([e],new Set()).includes((Крепление||Удержание)+' · '+Применение),e.en)
+      if(!Крепление)continue
+      const rule=Признаки.includes('Талисман')?'Affix a Talisman':'Affix a Fulu'
+      assert.ok(e.related.some(k=>pfGuide.book.get(k).en===rule),e.en)
+    }
+  }
+  for(const mount of ['Щит','Броня','Оружие'])assert.ok(filter(mount,'Талисманы').some(e=>e.en==='Fortifying Pebble'))
+  assert.deepEqual(filter('Щит','Фулу').map(e=>e.en),['Rebound Fulu'])
+  assert.ok(filter('Существо','Фулу').some(e=>e.en==='Discord Fulu'))
+  assert.ok(filter('Оружие','Фулу').some(e=>e.en==='Ghostbane Fulu'))
+  assert.ok(!filter('Оружие','Фулу').some(e=>e.en.startsWith('Demolition Fulu')))
+  assert.equal(filter('Посох','Талисманы').length,3)
+})
+
+test('equipment references open exact spell ranks without treating a counteract rank as a spell rank',()=>{
+  const item=en=>entry(idOf(en,10))
+  const dragon=['Dragonclaw Scutcheon','Dragonscale Cameo','Dragontooth Trophy'].map(item)
+  for(const e of dragon){
+    for(const other of dragon)if(e!==other)assert.ok(e.related.includes(other.key))
+    assert.match(e.full,/Комплект дракона/)
+    assert.deepEqual(e.itemRanks,['8'])
+  }
+  const find=(text,rank,mount)=>findEntries(10,text,{mount,itemRanks:rank},new Set(),pfGuide).map(e=>e.en)
+  assert.deepEqual(find('Dragon Breath','8','Щит'),['Dragonclaw Scutcheon'])
+  assert.deepEqual(find('Spell Riposte','7','Щит'),[])
+  assert.deepEqual(find('Spell Riposte','none','Щит'),['Reflecting Shard','Reflecting Shard (Greater)'])
+  assert.match(item('Reflecting Shard').brief,/не выше 5-го ранга.*противодействия 7/)
+  assert.ok(item('Snapleaf').related.some(k=>pfGuide.book.get(k).en==='Gentle Landing'))
+  assert.equal(item("Voyager's Pack").itemSpells[0][1].length,2)
+  assert.ok(item('Horn of Plenty').related.some(k=>pfGuide.book.get(k).type===9))
+  assert.ok(item('Ghost Courier Fulu').related.includes(item('Ghost Delivery Fulu').key))
+  let ranked=0,refs=0
+  for(const e of pfGuide.byType[10].filter(e=>['Талисманы','Фулу','Контейнеры'].includes(e.group))){
+    const html=article(e.key)
+    for(const [rank,keys] of e.itemSpells||[])for(const key of keys){
+      const target=pfGuide.book.get(key)
+      assert.ok([11,13].includes(target.type)&&e.related.includes(key))
+      assert.equal(html.split('data-value="'+key+'"').length,2)
+      if(rank===null)refs++
+      else{
+        ranked++
+        assert.ok(target.type===11&&rank>=target.rank&&rank<=10,e.en)
+      }
+    }
+  }
+  assert.deepEqual([ranked,refs],[14,15])
+})
+
+test('container capacity is descriptive, separate from carried Bulk and never multiplied by stack size',()=>{
+  const item=en=>entry(idOf(en,10))
+  for(const [group,count] of [['Контейнеры',45],['Руны',214],['Наборы',1]]){
+    const items=pfGuide.byType[10].filter(e=>e.group===group)
+    assert.equal(items.length,count)
+    for(const e of items)assert.ok(e.playerNote&&article(e.key,false,false,undefined,false).includes('data-action="pfPack"'),e.en)
+  }
+  assert.deepEqual(['I','II','III','IV'].map(v=>item('Box of Unspoiling (Type '+v+')').fields.Вместимость),[25,50,100,150])
+  assert.equal(item("Smuggler's Sack (Type V)").fields.Вместимость,'5 + 50')
+  assert.equal(item('Chair Storage').fields.Вместимость,undefined)
+  assert.equal(item("Cartographer's Kit").related.length,5)
+  assert.match(item('Reinforcing Rune (Supreme)').brief,/на 7 .*на 108 .*на 54/)
+  const h=createPF(),d0=calculatePF(h)
+  const box=idOf('Box of Unspoiling (Type IV)',10)
+  for(let i=0;i<2;i++)assert.ok(packPF(h,box,1))
+  const restored=readPF(JSON.parse(JSON.stringify(h))),d=calculatePF(restored)
+  assert.equal(d.bulk,d0.bulk+2)
+  for(const html of [editor(restored,d,{step:6}),sheet(restored,d),sheet(restored,d,true)]){
+    assert.match(html,/Вместимость · 150/)
+    assert.doesNotMatch(html,/Вместимость · 300/)
+  }
+  assert.deepEqual(restored,h)
+})
+
+test('Броня, щиты и татуировки имеют памятки, характеристики и рабочие ссылки',()=>{
+  const item=en=>entry(idOf(en,10))
+  for(const [group,count] of [['Броня',216],['Щиты',123],['Татуировки',98]]){
+    const items=pfGuide.byType[10].filter(e=>e.group===group)
+    assert.equal(items.length,count)
+    for(const e of items){
+      assert.ok(e.playerNote&&e.brief&&inventory[e.key.slice(3)],e.en)
+      const f=e.fields
+      const html=referenceRows([e],new Set())
+      if(group==='Щиты'){
+        assert.ok(f.ПЗ>0&&f.Твёрдость>=0,e.en)
+        assert.equal(f['Порог поломки'],Math.floor(f.ПЗ/2),e.en)
+        for(const id of ['pf/raise','pf/block','pf/broken'])assert.ok(e.related.includes(id))
+        assert.ok(html.includes('Твёрдость '+f.Твёрдость+' · '+f.ПЗ+' ПЗ'),e.en)
+      }
+      if(group==='Броня'){
+        assert.ok(e.related.includes('pf/ac')&&f.Категория,e.en)
+        assert.ok(html.includes('КБ '+f['Бонус КБ']+' · Предел ЛОВ +'+f['Предел ЛОВ']),e.en)
+      }
+      for(const [rank,keys] of e.itemSpells||[])for(const key of keys){
+        const spell=pfGuide.book.get(key)
+        assert.ok(e.related.includes(key)&&spell.type===11,e.en)
+        assert.ok(rank===null||rank>=spell.rank&&rank<=10,e.en)
+      }
+    }
+  }
+  assert.equal(item('Sun Sight').fields.Применение,'1–3 действия')
+  assert.equal(item('Fungal Armor').fields.Применение,'Реакция или 1 действие')
+  assert.equal(item('Swarmsuit').fields['Штраф проверок'],-1)
+  assert.equal(item('Light Barding').fields.Категория,'Лёгкая для компаньона')
+  assert.deepEqual(item('Faith Tattoo (Greater)').itemSpells.map(([r,ks])=>[r,ks.length]),[[3,2]])
+  assert.ok(item('Faith Tattoo (Greater)').related.some(k=>pfGuide.book.get(k).type===13))
+  assert.deepEqual(item('Tales in Timber (Greater)').itemRanks,['3','4'])
+  assert.deepEqual(item('Tales in Timber (Greater)').itemSpells.map(([r,ks])=>[r,ks.length]),[[3,1],[4,1],[null,1]])
+  assert.deepEqual(item('Tradecraft Tattoo').itemRanks,['4','5'])
+  assert.ok(article(item('Life-Saver Mail (Greater)').key).includes('data-magic-rank="9"'))
+})
+
+test('Упрочнение щитов учитывает пределы руны и исключения из описаний',()=>{
+  for(const [name,hardness,hp] of [
+    ['Dragon Shield',8,84],['Tiger Shield',6,56],['Spellshock Shield',10,92],
+    ["Martyr's Shield (Hellbreakers)",8,64],
+    ['Worldscale Shield',9,60],['Forge Warden',8,72],['Imposing Shield',6,36],
+    ["Silkspinner's Shield",10,60],['Energized Shield (Moderate)',8,84],
+    ['Energized Shield (Greater)',10,100],['Energized Shield (Major)',10,104]
+  ]){
+    const f=entry(idOf(name,10)).fields
+    assert.deepEqual([f.Твёрдость,f.ПЗ,f['Порог поломки']],[hardness,hp,hp/2],name)
+  }
+  assert.equal(pfGuide.byType[10].filter(e=>e.group==='Щиты'&&e.fields.Уточнить).length,7)
+  const dragon=entry(idOf('Dragon Shield',10))
+  assert.ok(dragon.related.includes('pf/'+idOf('Reinforcing Rune (Moderate)',10)))
+})
+
+test('Параметры предмета в рюкзаке не умножаются на количество и не меняют надетую броню',()=>{
+  const h=createPF(),before=calculatePF(h)
+  const armor=idOf('Armor of the Holy Warrior',10),shield=idOf('Dragon Shield',10)
+  const f=entry(armor).fields
+  assert.equal(f['Бонус КБ'],'+7')
+  assert.equal(f['Расчёт КБ'],'Основа +5 · руна +2')
+  assert.equal(f.Спасброски,'+3 предмета')
+  assert.ok(entry(armor).related.some(k=>pfGuide.book.get(k).en==='Armor Potency (+2)'))
+  for(const id of [armor,shield,shield])assert.ok(packPF(h,id,1))
+  const restored=readPF(JSON.parse(JSON.stringify(h))),after=calculatePF(restored)
+  assert.deepEqual(restored,h)
+  assert.equal(after.ac,before.ac)
+  for(const html of [editor(restored,after,{step:6}),sheet(restored,after),sheet(restored,after,true)]){
+    assert.match(html,/КБ \+7 · Предел ЛОВ \+1 · СИЛ \+3 · Спасброски \+3 предмета/)
+    assert.match(html,/Твёрдость 8 · 84 ПЗ · Поломка при 42 ПЗ/)
+  }
+})
+
+test('Памятки расходников и гаджетов различают время активации, размещение и особые действия',()=>{
+  const item=en=>entry(idOf(en,10))
+  for(const [group,count] of [['Расходники',589],['Гаджеты',77]]){
+    const items=pfGuide.byType[10].filter(e=>e.group===group)
+    assert.equal(items.length,count)
+    for(const e of items){
+      assert.ok(e.playerNote&&e.brief&&inventory[e.key.slice(3)],e.en)
+      const {Применение,Размещение,Заряды}=e.fields
+      assert.ok(Заряды>=1&&Применение!=='Выпить',e.en)
+      const row=referenceRows([e],new Set())
+      for(const field of [Применение,Размещение].filter(Boolean))assert.ok(row.includes(field),e.en)
+      const html=article(e.key,false,false,undefined,false)
+      assert.ok(html.includes('data-action="pfPack"')&&!html.includes('Упоминаются в правиле'),e.en)
+    }
+  }
+  assert.equal(item('Rations').fields.Применение,undefined)
+  assert.equal(item('Instant Spy').fields.Применение,'1 действие')
+  assert.equal(item('Blood Pack Squib').fields.Применение,'1 действие или реакция')
+  assert.equal(item('Therapeutic Snap Peas').fields.Применение,'2 действия или 10 минут')
+  assert.equal(item('Curled Cure Gel').fields.Применение,'При Лечении ран')
+  assert.equal(item('Cantrip Deck (Full Pack)').fields.Применение,'По времени сотворения заговора')
+  assert.equal(item('Ablative Shield Plating (Lesser)').fields.Размещение,'На щите')
+  assert.equal(item('Clockwork Rejuvenator').fields.Применение,'После завода · 1 или 2 действия')
+  assert.match(item('Impact Foam Chassis (Lesser)').fields.Применение,/Автоматически/)
+  assert.ok(item('Alkenstar Ice Wine').related.includes(item('Alcohol').key))
+  assert.ok(item('Moritype (Greater)').related.includes(item('Krasovnatype').key))
+})
+
+test('Заклинания расходников открываются на заданном ранге, упоминания не попадают в фильтр рангов',()=>{
+  const item=en=>entry(idOf(en,10))
+  const supplies=pfGuide.byType[10].filter(e=>['Расходники','Гаджеты'].includes(e.group)&&e.itemSpells)
+  assert.equal(supplies.length,65)
+  for(const e of supplies)for(const [rank,keys] of e.itemSpells)for(const k of keys){
+    const spell=pfGuide.book.get(k)
+    assert.ok(e.related.includes(k)&&spell.type===11,e.en)
+    assert.ok(rank===null||rank>=spell.rank&&rank<=10,e.en)
+  }
+  for(const family of ['Spirit Bulb','Elemental Fragment']){
+    for(const [suffix,rank] of [['',5],[' (Greater)',6],[' (Major)',7]]){
+      const e=item(family+suffix)
+      assert.deepEqual(e.itemRanks,[String(rank)])
+      assert.equal(article(e.key).split('data-magic-rank="'+rank+'"').length,3,e.en)
+    }
+  }
+  assert.deepEqual(item('Celestial Peach (Rejuvenation)').itemSpells.map(([r,ks])=>[r,ks.length]),[[7,2]])
+  assert.equal(item('Rose of Loves Lost').itemRanks,'none')
+  assert.equal(item('Cantrip Deck (5-pack)').itemRanks,'none')
+  assert.ok(item('Elder Seed').related.some(k=>pfGuide.book.get(k).type===13))
+})
+
+test('Запас и мгновенное лечение приводятся на один предмет без списаний и автоматического лечения',()=>{
+  const item=en=>entry(idOf(en,10))
+  const multi=pfGuide.byType[10].filter(e=>['Расходники','Гаджеты'].includes(e.group)&&e.fields.Заряды>1)
+  assert.equal(multi.length,15)
+  assert.equal(item('Twig of Knowledge and Memory').fields.Заряды,3)
+  assert.ok(item('Twig of Knowledge and Memory').related.includes('pf/recall'))
+  assert.match(article(item('Twig of Knowledge and Memory').key),/Запас<\/dt><dd>3 применения</)
+  assert.equal(item('Cantrip Deck (Full Pack)').fields.Заряды,25)
+  assert.equal(item('Therapeutic Snap Peas').fields.Лечение,undefined)
+  assert.equal(item('Clockwork Rejuvenator').fields.Лечение,undefined)
+  const h=createPF()
+  h.damage=3
+  for(const name of ['Twig of Knowledge and Memory','Clinging Bubbles (Greater)','Instant Spy','Panacea Fruit','Invigorating Soap']){
+    const id=idOf(name,10)
+    assert.ok(packPF(h,id,1)&&packPF(h,id,1))
+  }
+  assert.equal(h.damage,3)
+  const restored=readPF(JSON.parse(JSON.stringify(h))),d=calculatePF(restored)
+  for(const html of [editor(restored,d,{step:6}),sheet(restored,d),sheet(restored,d,true)]){
+    assert.match(html,/3 применения на предмет/)
+    assert.match(html,/10 применений на предмет/)
+    assert.equal(html.match(/на предмет/g)?.length,2)
+    assert.match(html,/Лечение · 8к8\+30 ПЗ/)
+    assert.match(html,/Лечение · 10 ПЗ/)
+  }
+  assert.deepEqual(restored,h)
+})
+
+test('У всех артефактов и ценностей есть памятки, источники и рабочие переходы',()=>{
+  const item=en=>entry(idOf(en,10))
+  for(const [group,count] of [['Артефакты',181],['Ценности',153]]){
+    const items=pfGuide.byType[10].filter(e=>e.group===group)
+    assert.equal(items.length,count)
+    for(const e of items){
+      assert.ok(e.playerNote&&e.brief&&e.publication&&e.license&&inventory[e.key.slice(3)],e.en)
+      assert.ok(e.related.every(k=>pfGuide.book.has(k)),e.en)
+      if(group==='Ценности'){
+        const [price,,,kind]=inventory[e.key.slice(3)]
+        assert.ok(price>0&&e.related.includes('pf/money'),e.en)
+        assert.equal(e.fields.Категория,({gem:'Драгоценный камень','art-object':'Художественная ценность',coin:'Монета'})[kind],e.en)
+        assert.ok(referenceRows([e],new Set()).includes(e.fields.Цена),e.en)
+      }
+      for(const [rank,keys] of e.itemSpells||[])for(const k of keys){
+        const spell=pfGuide.book.get(k)
+        assert.ok(e.related.includes(k)&&spell.type===11,e.en)
+        assert.ok(rank===null||rank>=spell.rank&&rank<=10,e.en)
+      }
+    }
+  }
+  assert.ok(item('Dream Lens').related.includes(item('Midnight Milk (Pure)').key))
+  assert.ok(item('Gauntlight').related.some(k=>pfGuide.book.get(k).en==='Belcorra Haruvex'))
+  assert.ok(item("Alisendra's Fan").related.some(k=>pfGuide.book.get(k).en==='Alisendra Arudora'))
+  assert.deepEqual(item('Viridian Crown').itemSpells.map(([r,ks])=>[r,ks.length]),[[9,3],[10,4],[null,1]])
+  assert.deepEqual(item('Briar').itemRanks,['2','4','6','8'])
+  assert.equal(item('Shadowpiercer').itemRanks,'none')
+  assert.deepEqual(item('Starfaring Cloak').itemRanks,['4','10'])
+  assert.ok(item('Starfaring Cloak').related.some(k=>pfGuide.book.get(k).type===13))
+  for(const name of ['Scale of Igroon','Vambrace of Gorum']){
+    const shield=item(name)
+    assert.match(referenceRows([shield],new Set()),/Твёрдость 20 · 160 ПЗ · Поломка при 80 ПЗ/)
+    assert.ok(shield.related.includes('pf/block'))
+  }
+  assert.equal(item('Ancestral Embrace').fields['Бонус КБ'],'+5')
+  assert.equal(item("Slithermaw's Bane (Heroic)").fields.Спасброски,'+3 предмета')
+})
+
+test('Колода судьбы содержит шесть мастей по девять карт с обратными ссылками и стоимостью действия',()=>{
+  const item=en=>entry(idOf(en,10))
+  const deck=item('The Deck of Destiny'),html=article(deck.key)
+  const suits=Object.entries(deck.linkedFields)
+  assert.equal(suits.length,6)
+  const unique=new Set()
+  for(const [suit,cards] of suits){
+    assert.equal(cards.length,9)
+    for(const k of cards){
+      const card=pfGuide.book.get(k)
+      assert.equal(card.fields.Масть,suit)
+      assert.ok(card.fields.Применение&&card.related.includes(deck.key))
+      assert.match(card.name,/^Карта харро /)
+      assert.ok(referenceRows([card],new Set()).includes(suit+' · '+card.fields.Применение))
+      assert.equal(html.split('data-value="'+k+'"').length,2)
+      unique.add(k)
+    }
+  }
+  assert.equal(unique.size,54)
+  assert.equal(item('The Avalanche').fields.Частота,'Раз в день')
+  assert.equal(item('The Juggler').fields.Частота,undefined)
+  assert.equal(item('The Winged Serpent').itemRanks,'none')
+  assert.match(item('The Winged Serpent').fields['Ранг заклинания'],/минимум 9/)
+  assert.deepEqual(item('The Mountain Man').itemRanks,['2','4'])
+})
+
+test('Фильтры ценностей и артефактов учитывают номиналы, масти и ранги',()=>{
+  const choices=group=>referenceFilters(10,pfGuide,group)
+  const items=filter=>findEntries(10,'',filter,new Set(),pfGuide)
+  assert.match(choices('Артефакты'),/Все масти харро/)
+  assert.match(choices('Артефакты'),/Ранг в предмете/)
+  assert.doesNotMatch(choices('Артефакты'),/Куда крепится/)
+  assert.match(choices('Ценности'),/Вид ценности/)
+  assert.match(choices('Ценности'),/Любая цена/)
+  assert.doesNotMatch(choices('Ценности'),/Куда крепится|Все уровни|Ранг в предмете/)
+  assert.match(choices('Талисманы'),/Куда крепится/)
+  assert.equal(items({group:'Артефакты',suit:'Щиты · ТЕЛ'}).length,9)
+  assert.deepEqual(items({group:'Артефакты',suit:'Щиты · ТЕЛ',itemRanks:'4'}).map(e=>e.en),['The Mountain Man'])
+  assert.equal(items({group:'Ценности',treasureType:'Драгоценный камень'}).length,50)
+  assert.equal(items({group:'Ценности',treasureType:'Художественная ценность'}).length,99)
+  assert.equal(items({group:'Ценности',treasureType:'Монета'}).length,4)
+  assert.deepEqual(items({group:'Ценности',treasureType:'Монета',treasurePrice:'1000'}).map(e=>e.en),['Platinum Pieces'])
+})
+
+test('Монеты разных номиналов дают одну нагрузку за общую полную тысячу, стоимость считается отдельно',()=>{
+  const h=createPF(),base=calculatePF(h)
+  const [cp,sp,gp,pp,gem]=['Copper Pieces','Silver Pieces','Gold Pieces','Platinum Pieces','Agate'].map(name=>idOf(name,10))
+  for(const k of [cp,sp,gp,pp,gem])assert.ok(packPF(h,k,1))
+  editPF(h,'bag.'+cp,996)
+  const small=calculatePF(h)
+  assert.equal(small.coins,999)
+  assert.equal(small.bulk,base.bulk)
+  assert.ok(packPF(h,cp,1))
+  const full=calculatePF(h)
+  assert.equal(full.bulk,base.bulk+1)
+  assert.equal(full.coins,1000)
+  assert.equal(full.coinBulk,1)
+  assert.equal(full.treasure,21.57)
+  assert.equal(full.gold,Math.round((base.gold-21.57)*100)/100)
+  editPF(h,'bag.'+cp,2001)
+  for(const v of [0,-1,'2',3.5,NaN,Infinity,1000000])editPF(h,'bag.'+cp,v)
+  assert.equal(h.bag[cp],2001)
+  const restored=readPF(JSON.parse(JSON.stringify(h))),d=calculatePF(restored)
+  assert.deepEqual(restored,h)
+  assert.equal(d.bulk,base.bulk+2)
+  assert.equal(d.treasure,31.61)
+  for(const html of [editor(restored,d,{step:6}),sheet(restored,d),sheet(restored,d,true)]){
+    assert.match(html,/Нагрузка монет · 2/)
+    assert.match(html,/31,61 зм/)
+    assert.doesNotMatch(html,/Нагрузка 2001/)
+  }
+  assert.ok(sheet(restored,d).includes('data-key="bag.'+cp+'"'))
+  assert.ok(!sheet(restored,d,true).includes('data-key="bag.'))
+  assert.equal(readPF({...h,bag:{[gem]:5000,[gp]:1000000}}).bag[gem],999)
+  assert.equal(readPF({...h,bag:{[gp]:1000000}}).bag[gp],999999)
+})
+
+test('Жезлы учитывают выбор при создании, время сотворения и трость без собственного заклинания',()=>{
+  const item=en=>entry(idOf(en,10))
+  const slow=pfGuide.byType[10].filter(e=>e.group==='Жезлы'&&e.fields.Применение.startsWith('+1 действие'))
+  assert.equal(slow.length,43)
+  for(const e of slow){
+    assert.match(e.full,/Добавьте 1 действие/)
+    assert.match(article(e.key),/Заклинание на выбор при создании/)
+  }
+  const wand=item('Wand of Purification (2nd-Rank Spell)')
+  assert.deepEqual(wand.itemRanks,['2'])
+  assert.deepEqual(wand.itemSpells[0][1].map(k=>pfGuide.book.get(k).en),['Cleanse Affliction','Clear Mind','Sound Body'])
+  assert.equal(item('Wand Cane').group,'Предметы')
+  assert.equal(item('Wand Cane').itemRanks,'none')
+  assert.equal(item('Wand Cane').fields.Настройка,'1 минута')
+  assert.equal(item('Wand of Shattering Images').itemRanks[0],'2')
+})
+
+test('У сердец заклинаний разделены эффекты креплений, заговоры и заклинания по рангам',()=>{
+  const group='Сердца заклинаний'
+  const list=(heartMount='',itemRanks='',q='')=>findEntries(10,q,{group,heartMount,itemRanks},new Set(),pfGuide)
+  assert.equal(list().length,122)
+  assert.equal(list('Оружие').length,122)
+  assert.equal(list('Металлическая броня').length,119)
+  assert.equal(list('Неметаллическая броня').length,118)
+  assert.equal(list('Неметаллическая броня','','Five-Feather Wreath').length,2)
+  let cantrips=0,ranked=0
+  for(const e of list()){
+    assert.ok(e.playerNote&&inventory[e.key.slice(3)]&&e.mount.includes('Броня')&&e.mount.includes('Оружие'),e.en)
+    assert.ok(e.related.some(k=>pfGuide.book.get(k).en==='Affix a Talisman'),e.en)
+    const html=article(e.key)
+    assert.match(html,/<strong>(?:Броня|Металлическая броня|Неметаллическая броня)<\/strong>.*\n.*<strong>Оружие<\/strong>/)
+    assert.ok(e.heartEffects.length===2&&e.heartEffects.every(Boolean))
+    for(const [rank,keys] of e.itemSpells)for(const k of keys){
+      const spell=pfGuide.book.get(k)
+      assert.ok(e.related.includes(k)&&spell.type===11&&spell.rank<=rank&&rank<=10,e.en)
+      if(rank===0){assert.equal(spell.rank,0);cantrips++}
+      else {assert.ok(rank>0&&spell.rank>0);ranked++}
+    }
+  }
+  assert.deepEqual([cantrips,ranked],[122,154])
+  const star=list('Оружие','4','Fireball')
+  assert.deepEqual(star.map(e=>e.en),['Flaming Star (Major)'])
+  assert.equal(star[0].fields['СЛ заклинаний'],'29')
+  assert.equal(star[0].fields['Атака заклинанием'],'+19')
+  assert.match(referenceRows(star,new Set(),'Оружие'),/1к8 урона огнём/)
+  assert.match(referenceRows(star,new Set(),'Броня'),/сопротивление 10 огню/)
+  assert.deepEqual(list('','5','Lightning Lasso').map(e=>e.en),['Energizing Vial (Greater)'])
+  for(const r of ['2','4'])assert.ok(list('',r,'Blistering Invective').some(e=>e.en==="Jester's Bell (Major)"))
+  assert.equal(list('','1','Thicket of Knives').length,0)
+  assert.match(entry(idOf('Cheery Chime (Greater)',10)).fields.Частота,/не указана/)
+  assert.match(entry(idOf('Perfect Droplet (Major)',10)).fields.Частота,/или/)
+})
+
+test('Наивысшие предметы, фокус и приращения показывают ограничения и точные ранги',()=>{
+  const item=en=>entry(idOf(en,10))
+  const items=(group,filter={})=>findEntries(10,'',{group,...filter},new Set(),pfGuide)
+  for(const [group,count] of [['Наивысшие предметы',44],['Фокусирующие предметы',40],['Приращения',36]]){
+    assert.equal(items(group).length,count)
+    assert.doesNotMatch(referenceFilters(10,pfGuide,group),/Куда крепится/)
+    for(const e of items(group)){
+      assert.ok(e.playerNote&&e.fields.Размещение&&e.related.every(k=>pfGuide.book.has(k)),e.en)
+      if(group==='Наивысшие предметы')assert.ok(e.apex&&e.fields.Применение&&e.full.includes('24 часа'),e.en)
+      if(group==='Фокусирующие предметы')assert.match(e.full,/не более 1 дополнительного очка/)
+      if(group==='Приращения')assert.match(e.full,/место в дневном лимите/)
+      for(const [r,keys] of e.itemSpells||[])for(const k of keys){
+        const spell=pfGuide.book.get(k)
+        assert.ok(e.related.includes(k)&&spell.type===11&&(r===null||r>=spell.rank&&r<=10),e.en)
+      }
+    }
+  }
+  assert.equal(items('Наивысшие предметы',{apex:'ИНТ'}).length,6)
+  assert.equal(item('Gate Attenuator (Major)').itemSpells[0][1].length,6)
+  assert.deepEqual(item('Razmiri Mask (Porcelain)').itemRanks,['8','10'])
+  assert.equal(item('Corruption Cassock').fields['Получить фокус'],'1 действие')
+  assert.equal(item('Phantom Piano').itemSpells[0][1].length,6)
+  assert.match(referenceFilters(10,pfGuide,'Предметы'),/Размещение/)
+  assert.ok(items('Предметы',{placement:'В одной руке'}).includes(item('Wand Cane')))
+  assert.ok(items('Предметы').every(e=>e.placement))
+})
+
+test('Подсказки о магических вещах видны на листе без применения эффектов при покупке',()=>{
+  const h=createPF(),d=calculatePF(h)
+  for(const name of ['Crown of Intellect','Flaming Star (Major)','Gills','Accolade Robe','Wand of Widening (3rd-Rank Spell)'])
+    assert.ok(packPF(h,idOf(name,10),1))
+  const copy=readPF(JSON.parse(JSON.stringify(h))),next=calculatePF(copy)
+  assert.deepEqual(copy.bag,h.bag)
+  assert.deepEqual(next.mods,d.mods)
+  assert.equal(copy.invested,0)
+  for(const html of [sheet(copy,next),sheet(copy,next,true),editor(copy,next,{step:6})]){
+    assert.match(html,/Повышение ИНТ/)
+    assert.match(html,/Атака \+19 · СЛ 29/)
+    assert.match(html,/1 место инвестирования/)
+    assert.match(html,/Фокус · Свободное действие/)
+    assert.match(html,/3 ранг · \+1 действие/)
+  }
+})
+
+test('Руны различают назначение, степень, заклинание и предел ранга',()=>{
+  const item=en=>entry(idOf(en,10))
+  const runes=(filter={},q='')=>findEntries(10,q,{group:'Руны',...filter},new Set(),pfGuide)
+  const filters=referenceFilters(10,pfGuide,'Руны')
+  assert.match(filters,/Куда наносится/)
+  assert.match(filters,/Вид руны/)
+  assert.doesNotMatch(filters,/Куда крепится/)
+  assert.equal(item('Dragon Rune Bracelet').group,'Фокусирующие предметы')
+  assert.equal(item('Dragon Rune Bracelet').fields['Получить фокус'],'Свободное действие')
+  assert.equal(runes({runeKind:'Основная'}).length,22)
+  assert.equal(runes({runeTarget:'Броня'}).length,78)
+  assert.equal(runes({runeTarget:'Оружие'}).length,97)
+  assert.equal(runes({runeTarget:'Щит'}).length,21)
+  assert.equal(runes({runeTarget:'Транспорт'}).length,2)
+  for(const e of runes()){
+    assert.ok(e.runeKind&&e.runeTarget&&e.fields.Нанесение&&e.related.includes(item('Runestone').key),e.en)
+    assert.ok(e.related.every(k=>pfGuide.book.has(k)),e.en)
+    assert.ok(referenceRows([e],new Set()).includes(e.fields.Нанесение),e.en)
+    for(const k of e.linkedFields?.['Другие степени']||[]){
+      const peer=pfGuide.book.get(k)
+      assert.equal(peer.runeFamily,e.runeFamily)
+      assert.ok(peer.related.includes(e.key)&&k!==e.key)
+    }
+    for(const [r,keys] of e.itemSpells||[])for(const k of keys){
+      const spell=pfGuide.book.get(k)
+      assert.ok(e.related.includes(k)&&spell.type===11&&(r===null||r>=spell.rank&&r<=10),e.en)
+    }
+  }
+  assert.equal(item('Called').linkedFields,undefined)
+  assert.equal(item('Called (Lastwall)').runeTarget,'Оружие')
+  assert.equal(item('Bloodbane (Greater)').fields.Нанесение,'Клановый кинжал')
+  assert.equal(item('Fortification (Greater)').fields.Параметры,'Чистая проверка СЛ 14')
+  assert.deepEqual(item('Anchoring (Greater)').itemRanks,['4','8'])
+  const tether=item('Anchoring (Greater)').itemSpells[1][1][0]
+  assert.match(article(tether,false,false,1,false,false,null,8),/По ссылке · 8 ранг/)
+  assert.doesNotMatch(article(tether,false,false,1,false,false,null,11),/По ссылке/)
+  assert.deepEqual(item('Invisibility (Greater)').itemRanks,['2'])
+  assert.equal(item('Ethereal').itemRanks,'none')
+  assert.equal(item('Spell Bastion').fields['Предел ранга'],3)
+  const breath=item("Dragon's Breath (9th Level Spell)")
+  assert.equal(breath.fields['Предел ранга'],9)
+  assert.equal(breath.itemRanks,'none')
+  assert.equal(breath.linkedFields['Другие степени'].length,8)
+  assert.match(article(breath.key,false,false,1,false),/>8 ранг /)
+  assert.match(article(item('Striking').key,false,false,1,false),/>12 ур. · 1065 зм /)
+  assert.ok(breath.related.includes('pf/widen'))
+  for(const target of ['Щит','Одежда'])assert.ok(runes({runeTarget:target}).includes(breath))
+  const anti=item('Antimagic')
+  assert.deepEqual(runes({runeTarget:'Броня',runeKind:'Свойство',itemRanks:'7'},'Рассеивание магии'),[anti])
+  assert.deepEqual(anti.itemSpells,[[7,['pf/dispel']]])
+  assert.match(article(anti.key,false,false,undefined,false),/data-magic-rank="7"/)
+})
+
+test('Основные руны применяются только при выборе и сохраняют степень на листе и в печати',()=>{
+  const h=createPF(),base=calculatePF(h)
+  assert.ok(packPF(h,idOf('Antimagic',10),1))
+  assert.ok(packPF(h,idOf('Mythic Armor Potency',10),1))
+  const previous=calculatePF(h)
+  assert.equal(previous.ac,base.ac)
+  assert.deepEqual(previous.checks,base.checks)
+  const slots=['potency','striking','defense','resilient']
+  for(const grade of [1,2,3,4,0]){
+    for(const field of slots)editPF(h,field,grade)
+    const restored=readPF(JSON.parse(JSON.stringify(h))),d=calculatePF(restored)
+    assert.deepEqual(restored,h)
+    assert.equal(d.ac,base.ac+grade)
+    assert.equal(d.baseAttack,base.baseAttack+grade)
+    for(const i of [1,2,3])assert.equal(d.checks[i].bonus,base.checks[i].bonus+grade)
+    assert.deepEqual(restored.bag,h.bag)
+    for(const html of [editor(restored,d,{step:6}),sheet(restored,d),sheet(restored,d,true)]){
+      assert.ok(html.includes((grade+1)+'к'+d.w.die))
+      assert.ok(html.includes('Броня · Реакция'))
+      for(const field of slots){
+        const key=pfGuide.fundamentalRunes[field][grade||1]
+        assert.equal(html.includes('data-value="'+key+'"'),grade!==0,field)
+      }
+    }
+  }
+  const view=editor(h,calculatePF(h),{step:6})
+  assert.match(view,/5 костей · Мифическая/)
+  assert.match(view,/2 кости/)
+  assert.equal(pfGuide.book.get(pfGuide.fundamentalRunes.striking[4]).en,'Mythic Striking')
+})
+
+const gearItems=(filters={},q='')=>findEntries(10,q,{group:'Предметы',...filters},new Set(),pfGuide)
+const gearItem=en=>gearItems().find(e=>e.en===en)
+
+test('Предметы из шести книг Core имеют памятки, виды и связанные варианты',()=>{
+  const all=gearItems()
+  assert.equal(all.length,1591)
+  assert.ok(all.every(e=>e.playerNote&&e.brief.length>24))
+  const core=all.filter(e=>e.publication.includes('Core'))
+  assert.equal(new Set(core.map(e=>e.publication)).size,6)
+  assert.equal(core.length,333)
+  assert.ok(core.every(e=>e.playerNote))
+  assert.deepEqual(pfGuide.equipmentFilters('Предметы').map(f=>f[0]),['group','level','itemKind','placement','itemRanks','sourceBook'])
+  for(const [itemKind,n] of [['С памяткой',1591],['Знамёна',41],['Чудесные фигурки',10],['Драгоценные материалы',31],['Путеводные компасы',16]]){
+    assert.equal(gearItems({itemKind}).length,n)
+  }
+  for(const e of all){
+    for(const k of e.linkedFields?.['Другие варианты']||[]){
+      const peer=pfGuide.book.get(k)
+      assert.equal(peer.group,e.group)
+      assert.ok(k!==e.key&&peer.linkedFields['Другие варианты'].includes(e.key))
+      assert.ok(e.related.includes(k))
+    }
+    for(const [r,keys] of e.itemSpells||[])for(const k of keys){
+      const spell=pfGuide.book.get(k)
+      assert.ok(e.related.includes(k)&&spell.type===11&&(r===null||r>=spell.rank&&r<=10),e.en)
+    }
+  }
+  assert.equal(gearItem('Wondrous Figurine, Stuffed Fox').linkedFields['Другие варианты'].length,9)
+  assert.equal(gearItem('Necklace of Fireballs VII').linkedFields['Другие варианты'].length,6)
+  assert.equal(gearItem('Necklace of Fireballs VII').itemRanks,'none')
+  assert.equal(gearItem('Channel Protection Amulet').itemRanks,'none')
+  assert.deepEqual(gearItem('Anima Robe').itemRanks,['3','7'])
+  assert.deepEqual(gearItem('Collar of Inconspicuousness').itemRanks,['2','4'])
+  assert.deepEqual(gearItem('Holy Prayer Beads (Greater)').itemRanks,['4'])
+  assert.deepEqual(gearItem('Symbol of Conflict (Major)').itemSpells.map(([r,ks])=>[r,ks.length]),[[6,6]])
+  assert.equal(gearItem('Ring of the Ram').fields.Применение,'1–3 действия')
+  assert.equal(gearItem('Holy Prayer Beads').fields.Применение,'По времени сотворения')
+  assert.equal(gearItem('Holy Prayer Beads').fields.Частота,'Раз в день на каждое заклинание')
+})
+
+test('Камни эонов разделяют эффект и резонанс, из карточки доступен нужный ранг',()=>{
+  const compass=gearItem('Wayfinder'),stones={itemKind:'Камни эонов'}
+  assert.match(article(compass.key),/data-action="pfStones"/)
+  assert.deepEqual(compass.itemRanks,['1'])
+  assert.equal(gearItems(stones).length,35)
+  for(const stone of gearItems(stones)){
+    assert.equal(stone.wayfinder,compass.key)
+    assert.ok(stone.related.includes(compass.key))
+    const html=article(stone.key)
+    assert.match(html,/<strong>Эффект<\/strong>.*<\/p>\s*<p><strong>Резонанс<\/strong>/)
+    assert.equal(html.split('data-value="'+compass.key+'"').length,2)
+    assert.doesNotMatch(html,/undefined/)
+  }
+  for(const [rank,name] of [[6,'Pale Lavender Ellipsoid'],[8,'Lavender and Green Ellipsoid']]){
+    const stone=gearItem('Aeon Stone ('+name+')')
+    assert.deepEqual(gearItems({...stones,itemRanks:String(rank),placement:stone.placement},'Рассеивание магии'),[stone])
+    assert.ok(article(stone.key).includes('data-magic-rank="'+rank+'"'))
+    assert.equal(stone.fields.Применение,'Реакция')
+  }
+})
+
+test('Таблицы предметов сохраняют пороги исходника и покрывают все результаты броска',()=>{
+  const materials=gearItems({itemKind:'Драгоценные материалы'})
+  assert.equal(materials.filter(e=>e.full.includes('Тв.\tПЗ')).length,29)
+  assert.match(gearItem('Keep Stone Chunk').full,/Тонкое изделие · высокое\t10\t46\t24/)
+  assert.doesNotMatch(gearItem('Sisterstone Chunk').full,/Прочность изделий/)
+  assert.equal(article(gearItem('Silver Ingot').key).match(/<tr>/g).length,10)
+  for(const [name,n] of [['Madcap Top',20],['Rod of Wonder',100]]){
+    const item=gearItem(name)
+    let expected=1
+    for(const [,lo,hi] of item.full.matchAll(/^(\d+)(?:–(\d+))?\t/gm)){
+      assert.equal(+lo,expected)
+      expected=Number(hi||lo)+1
+    }
+    assert.equal(expected,n+1)
+    assert.ok(article(item.key).includes('1к'+n+'</th>'))
+  }
+})
+
+test('В рюкзаке видны параметры ауры и частота без автоматической активации',()=>{
+  const h=createPF(),base=calculatePF(h)
+  const banner=gearItem('Banner of Creeping Death (Major)')
+  assert.equal(gearItems({itemKind:'Знамёна'}).filter(e=>e.fields.Аура==='30 фт.').length,40)
+  const common=gearItem('Banner of Common Cause')
+  assert.equal(common.fields.Аура,undefined)
+  assert.equal(common.fields.Частота,undefined)
+  assert.equal(common.fields.Применение,'Реакция или свободное действие')
+  assert.match(referenceRows([banner],new Set()),/Раз в минуту/)
+  assert.ok(packPF(h,banner.key.slice(3),1))
+  assert.ok(packPF(h,gearItem('Wayfinder of Rescue').key.slice(3),1))
+  assert.deepEqual(readPF(JSON.parse(JSON.stringify(h))),h)
+  const d=calculatePF(h)
+  assert.equal(d.ac,base.ac)
+  assert.deepEqual(d.checks,base.checks)
+  for(const html of [editor(h,d,{step:6}),sheet(h,d),sheet(h,d,true)]){
+    assert.match(html,/1 действие · Раз в минуту · Аура 30 фт\./)
+    assert.match(html,/1 или 2 действия · Раз в день/)
+  }
+})
+
+test('Предметы с местом ношения находятся по каждому допустимому варианту',()=>{
+  const worn=gearItems({itemKind:'С местом ношения'})
+  assert.equal(worn.length,391)
+  const places=new Set(worn.flatMap(e=>e.placement))
+  assert.equal(places.size,21)
+  for(const placement of places){
+    const matches=gearItems({placement})
+    for(const e of worn)assert.equal(matches.includes(e),[e.placement].flat().includes(placement),e.en+' '+placement)
+  }
+  for(const e of worn){
+    assert.ok(e.playerNote,e.en)
+    const html=article(e.key)
+    assert.equal(html.match(/data-action="pfPlacement"/g)?.length,[e.placement].flat().length,e.en)
+  }
+  assert.deepEqual(gearItem('Bands of Imprisonment').placement,['На щиколотках','Наручи','Обруч'])
+  assert.deepEqual(gearItem('Pelt of the Beast').placement,['Плащ','Пояс'])
+  assert.deepEqual(gearItem("Victor's Wreath").placement,['Головной убор','Пояс'])
+  assert.match(gearItem('Splendid Pyschopomp Mask').brief,/\+1 к проверкам Запугивания/)
+  assert.match(gearItem("Assassin's Bracers (Type I)").fields['Другие варианты'],/Вид 2.*Вид 3/)
+  const cloak=gearItem('Cindergrass Cloak').fields
+  assert.equal(cloak.Применение,'Реакция')
+  assert.equal(cloak.Частота,'Раз в час')
+})
+
+test('Орудия и иконы ведут к собственным умениям, действиям и ступеням без повторов',()=>{
+  const tools=gearItems({itemKind:'Орудия тауматурга'}),ikons=gearItems({itemKind:'Иконы экземплара'})
+  assert.equal(tools.length,8)
+  assert.equal(ikons.length,6)
+  for(const e of [...tools,...ikons]){
+    const html=article(e.key)
+    for(const [label,keys] of Object.entries(e.gearLinks)){
+      const isAction=label==='Действие'||label==='Превосхождение'
+      for(const k of keys){
+        assert.ok(e.related.includes(k))
+        assert.equal(pfGuide.book.get(k).type,isAction?1:9)
+        assert.equal(html.split('data-value="'+k+'"').length,2)
+      }
+    }
+    if(ikons.includes(e)){
+      assert.equal(e.gearLinks.Икона.length,1)
+      assert.equal(e.gearLinks.Превосхождение.length,1)
+    }else{
+      const name=e.en.replace(/ Implement$/,'')
+      assert.deepEqual(e.gearLinks.Ступени.map(k=>pfGuide.book.get(k).en),
+        ['Initiate','Adept','Paragon'].map(t=>t+' Benefit ('+name+')'))
+      assert.match(html,/Посвящённый.*Адепт.*Парагон/)
+    }
+  }
+  assert.equal(gearItem('Amulet Implement').fields.Применение,'Реакция')
+  assert.equal(gearItem('Wand Implement').fields.Применение,'◆◆')
+  const chalice=gearItem('Chalice Implement')
+  assert.equal(chalice.fields.Частота,'Раз в раунд')
+  const h=createPF(),base=calculatePF(h)
+  for(const e of [chalice,gearItem('Pelt of the Beast')])assert.ok(packPF(h,e.key.slice(3),1))
+  const d=calculatePF(h)
+  assert.deepEqual(d.checks,base.checks)
+  for(const html of [editor(h,d,{step:6}),sheet(h,d),sheet(h,d,true)]){
+    assert.match(html,/Плащ \/ Пояс/)
+    assert.match(html,/◆ · Раз в раунд/)
+  }
+})
+
+test('У короны друида виден выбор материала, у носимых вещей различаются ранги и упоминания',()=>{
+  const crown=gearItem("Druid's Crown")
+  assert.match(crown.full,/Рога\tЗапугивание\tУвеличение\nЦветы\tДипломатия\tЖивотные союзники\nЛистья\tСкрытность\tЕдинство с растениями/)
+  assert.ok(crown.related.some(k=>pfGuide.book.get(k).en==='Living Mantle'))
+  assert.deepEqual(crown.itemSpells.map(([r,ks])=>[r,ks.length]),[[2,3]])
+  for(const [grade,rank] of [['Lesser',3],['Moderate',5],['Greater',8],['Major',10]]){
+    const e=gearItem('True Name Amulet ('+grade+')')
+    assert.deepEqual(e.itemRanks,[String(rank)])
+    assert.ok(article(e.key).includes('data-magic-rank="'+rank+'"'))
+  }
+  assert.deepEqual(gearItem('Cloak of the False Foe').itemRanks,['3','5'])
+  assert.deepEqual(gearItem('Locket of Sealed Nightmares').itemRanks,['9'])
+  assert.deepEqual(gearItem('Razmiri Mask (Gold)').itemSpells.map(([r])=>r),[8,null])
+  assert.equal(gearItem('Herd Mask').itemRanks,'none')
+})
+
+test('Для рук учитываются все разрешённые варианты, на каждом уровне есть памятки для всех предметов',()=>{
+  const held=gearItems({itemKind:'В руках'})
+  assert.equal(held.length,736)
+  const low=held.filter(e=>e.level<=5)
+  assert.equal(low.length,363)
+  assert.ok(held.every(e=>e.playerNote))
+  const one=gearItems({placement:'В одной руке'}),two=gearItems({placement:'В двух руках'})
+  assert.equal(one.length,544)
+  assert.equal(two.length,194)
+  assert.deepEqual(new Set([...one,...two]),new Set(held))
+  const both=gearItems({placement:'В одной или двух руках'})
+  assert.deepEqual(one.filter(e=>two.includes(e)),both)
+  for(const e of both){
+    const html=article(e.key)
+    assert.match(html,/В одной или двух руках/)
+    for(const label of ['В одной руке','В двух руках'])assert.ok(html.includes('data-value="'+label+'"'))
+  }
+  const quill=gearItem('Inquisitive Quill')
+  assert.deepEqual(gearItems({placement:'В руке или на опоре'}),[quill])
+  assert.ok(one.includes(quill)&&!two.includes(quill))
+  assert.ok(gearItems({itemKind:'Знамёна'}).every(e=>one.includes(e)&&!two.includes(e)))
+  assert.equal(gearItems({itemKind:'В руках',level:'0'}).length,135)
+})
+
+test('Из карточек доступны действия, черты и таблицы со всеми исходами',()=>{
+  const book=gearItem('Thresholds of Truth')
+  assert.deepEqual(book.itemSpells.map(([r,ks])=>[r,ks.length]),[[0,10],[1,7],[2,5],[3,5],[4,3]])
+  assert.equal(new Set(book.itemSpells.flatMap(([,ks])=>ks)).size,30)
+  assert.equal(pfGuide.book.get(book.gearLinks.Черты[0]).en,'Eldritch Researcher Dedication')
+  assert.ok(gearItems({itemRanks:'3'},'Ускорение').includes(book))
+  assert.ok(!gearItems({itemRanks:'2'},'Ускорение').includes(book))
+  assert.deepEqual(gearItem("Battle Medic's Baton").gearLinks.Черты,['pf/medicine'])
+  for(const e of gearItems()){
+    if(!e.gearLinks)continue
+    const html=article(e.key)
+    for(const k of Object.values(e.gearLinks).flat()){
+      assert.ok(e.related.includes(k)&&pfGuide.book.has(k))
+      assert.equal(html.split('data-value="'+k+'"').length,2,e.en)
+    }
+  }
+  const purifier=gearItem('Water Purifier')
+  for(const [r,m] of [[1,5],[5,9],[10,17]]){
+    const filter=gearItem('Replacement Filter (Level '+r+')')
+    assert.ok(purifier.related.includes(filter.key)&&filter.related.includes(purifier.key))
+    assert.ok(purifier.full.includes('Уровень '+r+'\t'+r+'\t+'+m))
+  }
+  const envelope=gearItem('Hongbao of Many Things')
+  assert.deepEqual([...envelope.full.matchAll(/^(\d+)\t/gm)].map(m=>+m[1]),Array.from({length:12},(_,i)=>i+1))
+  assert.equal(article(envelope.key).match(/<tr>/g).length,13)
+})
+
+test('Степени, частота применения и ранги сверяются отдельно для каждого предмета',()=>{
+  assert.equal(gearItem('Furnace of Endings (Lesser)').fields.Применение,'1 действие')
+  assert.equal(gearItem('Furnace of Endings (Lesser)').fields.Частота,undefined)
+  assert.equal(gearItem('Furnace of Endings').fields.Частота,'Раз в день')
+  assert.equal(gearItem("Lady's Chalice").fields.Частота,'Раз в день на оба эффекта вместе')
+  assert.equal(gearItem('Successor Doll').fields.Частота,'Каждая реакция раз в день')
+  assert.match(gearItem('Anglerfish Lantern (Submersible)').fields.Частота,/раз в час.*раз в день/)
+  for(const [en,n] of [['Lucky Gold',2],['Standard Astrolabe',2],['Highhelm Drill Mark I',2],
+    ["Warcaller's Chime of Dread",5],['Arcane Scroll Case of Simplicity',3]]){
+    assert.equal(gearItem(en).linkedFields['Другие варианты'].length,n,en)
+  }
+  const dawn=gearItem('Dawnlight (Major)')
+  assert.deepEqual(dawn.itemSpells.map(([r,keys])=>[r,keys.map(k=>pfGuide.book.get(k).en)]),
+    [[4,['Holy Light','Vital Beacon']],[5,['Vitality Lash','Light']]])
+  assert.ok(!gearItems({itemRanks:'5'},'Живительный маяк').includes(dawn))
+  assert.deepEqual(gearItem('Whispering Wire').itemRanks,['0'])
+  assert.deepEqual(gearItem('Whispering Wire (Greater)').itemRanks,['3'])
+  assert.deepEqual(gearItem('Bullhook (Greater)').itemRanks,['5'])
+  assert.equal(gearItem('Rhythm Bone').itemRanks,'none')
+  assert.equal(gearItem('Guiding Cajon Drum').itemRanks,'none')
+  assert.equal(gearItem('Floorbell').itemRanks,'none')
+})
+
+test('Окаменелости открывают нужное существо, а ограничения следуют конкретному варианту',()=>{
+  const fossils=gearItems({itemKind:'Фрагменты окаменелостей'})
+  assert.equal(fossils.length,7)
+  const forms={'Deinonychus Claw':'Deinonychus','Eurypterid Paddle':'Spiny Eurypterid',
+    'Amber Mosquito':'Giant Mosquito','Petrified Wood':'Awakened Tree','Triceratops Frill':'Triceratops',
+    'Tyrannosaur Tooth':'Tyrannosaurus','Brontosaurus Phalange':'Brontosaurus'}
+  for(const [part,form] of Object.entries(forms)){
+    const e=gearItem('Fossil Fragment ('+part+')')
+    assert.ok(fossils.includes(e))
+    assert.deepEqual(e.gearLinks.Существа.map(k=>pfGuide.book.get(k).en),[form])
+    assert.equal(e.fields.Частота,form==='Brontosaurus'?'Четыре раза в месяц':form==='Spiny Eurypterid'?'Раз в неделю':'Раз в день')
+    assert.equal(e.linkedFields['Другие варианты'].length,6)
+  }
+  const lenses=gearItems({itemKind:'Опорные линзы'}),holder=gearItem('Fulcrum Lattice')
+  assert.equal(lenses.length,4)
+  for(const e of lenses){
+    assert.equal(e.linkedFields['Другие варианты'].length,3)
+    assert.ok(e.related.includes(holder.key)&&holder.related.includes(e.key))
+  }
+  assert.equal(gearItem('Poisonous Cloak Type IV').linkedFields['Другие варианты'].length,3)
+  assert.equal(gearItem('Nosoi Charm (Greater)').fields.Частота,'Послание раз в день')
+  assert.match(gearItem('Nosoi Charm').fields.Частота,/чувство жизни/)
+  assert.equal(gearItem('Bag of Cats').fields.Частота,'Каждый эффект раз в день')
+  assert.match(gearItem('Horrid Figurine').fields.Частота,/на оба эффекта вместе/)
+})
+
+test('В таблицах сохранены порядковые номера, повторные карты, стоимость и режимы',()=>{
+  for(const [name,n] of [['Deck of illusions',34],['Hallajin Key',5],["Jabali's Dice",4],["Jann's Prism",7],
+    ['Cube of Force',6],['Paradigm Cube',6],['Splendid Floodlight',4],['Brain Cylinder',6]]){
+    assert.equal(article(gearItem(name).key).match(/<tr>/g)?.length,n+1,name)
+  }
+  const deck=gearItem('Deck of illusions').full
+  assert.deepEqual([...deck.matchAll(/^(\d+)\t/gm)].map(m=>+m[1]),Array.from({length:34},(_,i)=>i+1))
+  assert.deepEqual([...deck.matchAll(/^(\d+)\tТролль$/gm)].map(m=>+m[1]),[12,28])
+  const key=gearItem('Hallajin Key')
+  assert.equal(key.fields['Начальные заряды'],'10')
+  assert.match(key.full,/10 минут\t5\tСоюзники/)
+  assert.match(gearItem('Cube of Force').full,/6\tСразу\tСнять барьер/)
+  assert.equal(gearItem('Cube of Force').fields.Частота,'Раз в день')
+  assert.match(gearItem("Jabali's Dice").full,/12\tОкаменеть со СЛ 31/)
+})
+
+test('Фонари, веера и проклятые шары показывают именно доступные ранги',()=>{
+  assert.equal(gearItems({itemKind:'Фонари'}).length,20)
+  for(const [i,tier] of ['Lesser','Moderate','Greater','Major'].entries()){
+    const e=gearItem('Midday Lantern ('+tier+')')
+    assert.deepEqual(e.itemRanks,[String(2*i+2)])
+    assert.ok(gearItems({itemKind:'Фонари',itemRanks:e.itemRanks[0]},'Пылающая стрела').includes(e))
+  }
+  for(const [name,ranks] of [['Fan of Soothing Winds',[2,3,4]],['Fan of Soothing Winds (Greater)',[4,5,6]]]){
+    const fan=gearItem(name)
+    assert.deepEqual(fan.itemSpells,ranks.map(r=>[r,['pf/heal']]))
+    assert.equal(fan.fields.Частота,'Раз в день на каждую бусину')
+  }
+  for(const stone of ['Clear Quartz','Selenite','Moonstone','Peridot','Obsidian']){
+    const orb=gearItem('Tattletale Orb ('+stone+')'),base=gearItem('Crystal Ball ('+stone+')')
+    assert.ok(orb.related.includes(base.key))
+    assert.deepEqual(orb.itemSpells,base.itemSpells)
+    for(const field of ['Частота','Применение','Параметры'])assert.equal(orb.fields[field],base.fields[field])
+    assert.match(orb.brief,/Проклятый/)
+  }
+  assert.deepEqual(gearItem('Fiendish Teleportation').itemRanks,['4'])
+  assert.deepEqual(gearItem('Clockwork Songbird').itemRanks,['3','4'])
+  assert.deepEqual(gearItem('Elysian Clairglass').itemRanks,['3','4','8'])
+  for(const en of ['Cube of Force','Deck of illusions','Golem Stylus','Emerald Fulcrum Lens','Compass of Transpositional Awareness']){
+    assert.equal(gearItem(en).itemRanks,'none',en)
+  }
+})
+
+test('Носимые предметы, кресла и носовые фигуры доступны в подборках независимо от размещения',()=>{
+  assert.equal(gearItems({placement:'На теле'}).length,309)
+  for(const [itemKind,n] of [['Кресла',15],['Кольца и печатки',59],['Носовые фигуры',5],['Протезы',16],
+    ['Глаза карг',6],['Перевязи храбрости',8],['Магические медали',5]]){
+    assert.equal(gearItems({itemKind}).length,n,itemKind)
+  }
+  for(const e of gearItems({itemKind:'Глаза карг'}))assert.equal(e.linkedFields['Другие варианты'].length,5)
+  for(const en of ['Basic Companion Chair',"Traveling Companion's Chair"]){
+    const chair=gearItem(en)
+    assert.ok(gearItems({itemKind:'Кресла'}).includes(chair))
+    assert.equal(chair.fields.Признаки,'Доспех животного, Компаньон')
+    assert.ok(gearItems({itemKind:'Для спутников'}).includes(chair))
+  }
+  assert.equal(gearItem('Support').name,'Поддержка для сустава')
+  assert.equal(pfGuide.book.get(gearItem('Horned Hand Rests').gearLinks.Спутники[0]).en,'Legchair')
+  assert.deepEqual(gearItem('Lucky Keepsake').gearLinks.Черты,['pf/feat4505'])
+  assert.equal(pfGuide.book.get(gearItem("Winder's Ring").gearLinks.Существа[0]).en,'Clockwork Spy')
+})
+
+test('У аттенюатора и маски каждая стихия или ветвь открывает своё заклинание',()=>{
+  const elements=['Воздух','Земля','Огонь','Металл','Вода','Дерево']
+  for(const [en,rank,labels,names] of [
+    ['Gate Attenuator',1,elements,['Gust of Wind','Pummeling Rubble','Dehydrate','Thunderstrike','Snowball','Flourishing Flora']],
+    ['Gate Attenuator (Greater)',5,elements,['Pressure Zone','Sand Form','Flames of Ego','Impaling Spike','Freezing Rain','Entwined Roots']],
+    ["Branch Attendant's Mask",0,['Носители каскада','Изумрудные ветви','Писцы дождя','Маги бури и солнца','Узунджати'],
+      ['Read Aura','Root Reading','Deep Breath','Electric Arc','Prestidigitation']]]){
+    const e=gearItem(en),html=article(e.key)
+    assert.deepEqual(e.itemRanks,[String(rank)])
+    const keys=e.itemSpells[0][1]
+    assert.equal(keys.length,names.length)
+    for(const [i,label] of labels.entries()){
+      const target=keys[e.spellChoices.indexOf(label)]
+      assert.equal(pfGuide.book.get(target).en,names[i])
+      const row=html.split('<dt>'+label+'</dt>')[1].split('</dd>')[0]
+      assert.ok(row.includes('data-value="'+target+'"'))
+      if(rank)assert.ok(row.includes('data-magic-rank="'+rank+'"'))
+      else assert.ok(row.includes('Заговор')&&!row.includes('data-magic-rank'))
+    }
+  }
+})
+
+test('Условные ранги, запас перевязи и ссылки на чужие эффекты разделены',()=>{
+  assert.deepEqual(gearItem('Toshigami Blossom').itemRanks,['3','5','6'])
+  assert.deepEqual(gearItem('Ring of Observation (Greater)').itemRanks,['2','4'])
+  assert.deepEqual(gearItem('Vial of the Immortal Wellspring').itemSpells,[[9,['pf/heal']]])
+  assert.deepEqual(gearItem('Spider Chair').itemRanks,['4'])
+  assert.deepEqual(gearItem('Curious Teardrop').itemRanks,['3','7','8'])
+  for(const en of ['Lost Ember','Heartstone','Sihedron Medallion','Pocket Gala',"Dream Hunter's Lodge"]){
+    assert.equal(gearItem(en).itemRanks,'none',en)
+  }
+  for(const e of gearItems({itemKind:'Перевязи храбрости'})){
+    assert.equal(e.fields['Запас зарядов'],'До 2, при инвестировании 0')
+    assert.equal(e.fields.Частота,'Раз в час')
+    assert.equal(e.itemRanks.length,1)
+  }
+  assert.deepEqual(gearItem('Bravery Baldric (Greater Healthful)').itemRanks,['4'])
+  assert.deepEqual(gearItem('Bravery Baldric (Restoration)').itemRanks,['2'])
+})
+
+test('У всех трёх кузниц есть таблица исходов, брелок и действие создания',()=>{
+  const charm=gearItem('Essence Charm')
+  for(const [grade,dc] of [['Lesser',20],['Moderate',30],['Greater',40]]){
+    const forge=gearItem('Essence Forge ('+grade+')')
+    assert.ok(forge.related.includes(charm.key)&&charm.related.includes(forge.key))
+    assert.equal(pfGuide.book.get(forge.gearLinks.Действия[0]).en,'Craft')
+    assert.ok(forge.brief.includes('СЛ '+dc+'.'))
+    assert.equal(forge.fields.Применение,'1 минута, 2 часа или 1 действие')
+    assert.equal(article(forge.key).match(/<tr>/g).length,9)
+  }
+  for(const [name,n] of [['Golden Rod Memento',4],['Motivating Treat Bag',3],['Armored Skirt',2],['Shield Augmentation',2]]){
+    assert.equal(article(gearItem(name).key).match(/<tr>/g).length,n+1,name)
+  }
+})
+
+const effectItems=(group,filters={},q='')=>findEntries(10,q,{group,...filters},new Set(),pfGuide)
+const effectItem=en=>pfGuide.byType[10].find(e=>e.itemEffect&&e.en===en)
+
+test('Яды и западни показывают только применимые фильтры, русские памятки и быстрые ссылки',()=>{
+  for(const [group,count] of [['Яды',115],['Западни',82]]){
+    const all=effectItems(group)
+    assert.equal(all.length,count)
+    const selectors=pfGuide.equipmentFilters(group)
+    assert.deepEqual(selectors.map(f=>f[0]),['group','level','itemSave','itemConditions','itemEffect','sourceBook'])
+    for(const [field,,values] of selectors.slice(2,5)){
+      assert.deepEqual(new Set(values),new Set(all.flatMap(e=>e[field])))
+    }
+    for(const e of all){
+      assert.ok(e.playerNote&&e.brief.length>24&&inventory[e.key.slice(3)],e.en)
+      assert.ok(!e.fields.Параметры&&!e.fields.Кости,e.en)
+      const html=article(e.key)
+      for(const k of Object.values(e.gearLinks||{}).flat()){
+        assert.ok(e.related.includes(k)&&pfGuide.book.has(k))
+        assert.equal(html.split('data-value="'+k+'"').length,2,e.en)
+      }
+      if(e.fields.Спасбросок)assert.ok(html.includes(e.fields.Спасбросок),e.en)
+      if(e.itemEffect.includes('Базовый спасбросок'))assert.ok(e.gearLinks.Правила.includes('pf/basic-save'))
+    }
+  }
+  assert.equal(effectItems('Яды',{itemEffect:'С отсрочкой'}).length,55)
+  assert.equal(effectItems('Яды',{itemEffect:'Вирулентные'}).length,13)
+  assert.equal(effectItems('Западни',{itemEffect:'Базовый спасбросок'}).length,20)
+  assert.deepEqual(effectItems('Яды',{itemConditions:'Окаменение'}),[effectItem("Gorgon's Breath")])
+  assert.ok(effectItems('Западни',{itemConditions:'Слепота',itemSave:'Рефлекс'}).includes(effectItem('Dust Pods')))
+})
+
+test('Карточки всех стадий и степеней успеха совпадают с таблицей эффектов',()=>{
+  const contents=readFileSync(new URL('../tools/pf2_outcomes.tsv',import.meta.url),'utf8').trim().split(/\r?\n/)
+  const tables=new Map()
+  for(const line of contents){
+    const [en,label,interval,text]=line.split('\t')
+    if(!tables.has(en))tables.set(en,[])
+    tables.get(en).push({label,interval,text})
+  }
+  const all=pfGuide.byType[10].filter(e=>e.itemEffect)
+  const stages=all.filter(e=>e.itemEffect.includes('По стадиям'))
+  const degrees=all.filter(e=>e.itemEffect.includes('По степеням успеха'))
+  assert.equal(stages.length,106)
+  assert.equal(degrees.length,44)
+  assert.equal(tables.size,stages.length+degrees.length)
+  for(const e of [...stages,...degrees]){
+    const data=tables.get(e.en),html=article(e.key)
+    assert.equal(html.match(/<tr>/g).length,data.length+1,e.en)
+    assert.ok(html.indexOf('<table')<html.indexOf('id="pfLocal"'))
+    if(stages.includes(e)){
+      assert.ok(e.gearLinks.Правила.includes('pf/affliction'))
+      assert.ok(e.gearLinks.Действия.some(k=>pfGuide.book.get(k).en==='Treat Poison'))
+      assert.deepEqual(data.map(x=>+x.label),Array.from({length:data.length},(_,i)=>i+1))
+    }
+    for(const {label,interval,text} of data){
+      const title=interval&&!e.fields.Интервал?label+' · '+interval:label
+      assert.ok(e.full.includes(title+'\t'+text),e.en)
+      if(e.fields.Интервал)assert.equal(interval,e.fields.Интервал)
+    }
+  }
+})
+
+test('Основной спасбросок отделён от дополнительных проверок и пропусков в источнике',()=>{
+  const gruel=effectItem("Toiler's Gruel"),death=effectItem('Creeping Death')
+  assert.deepEqual(gruel.itemSave,['Стойкость'])
+  assert.match(gruel.full,/Воля СЛ 19/)
+  assert.equal(death.fields['Предел длительности'],'6 раундов')
+  assert.match(death.full,/3 · 2 дня\t2к6 ядом, Под контролем/)
+  assert.match(effectItem('False Hope').full,/3 · —\tБез эффекта/)
+  assert.equal(effectItem('Unending Itch').full.match(/1к6 ядом/g).length,5)
+  assert.equal(effectItem('Unending Itch').fields.Спасбросок,'Стойкость СЛ 34')
+  assert.deepEqual(effectItem('Spider Mold').itemEffect,['По стадиям','С отсрочкой'])
+  assert.equal(effectItem("King's Sleep").fields['Предел длительности'],undefined)
+  assert.equal(effectItem('Frenzy Oil').fields.Отсрочка,'1к6 мин.')
+  assert.match(effectItem('Nethershade').full,/1\t2к6 пустотой и 2к6 ядом\n2\t3к6 пустотой и 2к6 ядом, Ослабление 1\n3\t3к6 пустотой и 3к6 ядом, Ослабление 2/)
+  assert.deepEqual(effectItem('Setup Snare').itemSave,['Рефлекс','Воля'])
+  assert.ok(!effectItem('Ice Slick Snare').related.includes('pf/basic-save'))
+  assert.ok(effectItem('Envenomed Snare').related.includes(effectItem('Giant Wasp Venom').key))
+  assert.ok(effectItem('Grasping Snare').gearLinks.Действия.includes('pf/escape'))
+  assert.equal(effectItem('Toadskin Salve').linkedFields['Другие варианты'].length,2)
+  assert.match(article('pf/affliction'),/после двух успехов подряд/)
+})
+
+test('СЛ и интервалы видны в поиске, сохранённом рюкзаке и на печатном листе без изменения героя',()=>{
+  const e=effectItem('Frenzy Oil'),h=createPF(),id=e.key.slice(3)
+  const summary='Стойкость СЛ 37 · Отсрочка 1к6 мин. · Интервал 1 раунд · Предел 6 раундов'
+  assert.ok(referenceRows([e],new Set()).includes(summary))
+  assert.ok(packPF(h,id,1))
+  const copy=JSON.parse(JSON.stringify(h)),restored=readPF(copy),d=calculatePF(restored)
+  assert.ok(editor(restored,d,{step:6}).includes(summary))
+  assert.ok(sheet(restored,d,true).includes(summary))
+  assert.equal(restored.bag[id],1)
+  assert.deepEqual(restored,h)
+})
+
+const weapons=pfGuide.byType[10].filter(e=>e.group==='Оружие')
+const weaponCard=en=>weapons.find(e=>e.en===en)
+const weaponSearch=filters=>findEntries(10,'',{group:'Оружие',...filters},new Set(),pfGuide)
+
+test('Оружие основного и расширенного набора попадает в одни и те же фильтры',()=>{
+  assert.equal(weapons.length,654)
+  assert.equal(weapons.filter(e=>e.indexCard&&e.playerNote).length,651)
+  assert.equal(weaponSearch({level:'0'}).length,253)
+  const selectors=pfGuide.equipmentFilters('Оружие')
+  assert.deepEqual(selectors.map(f=>f[0]),['group','level','weaponCategory','weaponGroup','weaponTraits','weaponRunes','itemRanks','sourceBook'])
+  assert.deepEqual(new Set(selectors[6][2].map(([rank])=>rank)),new Set(weapons.flatMap(e=>e.itemRanks)))
+  for(const [field,,values] of selectors.slice(2,6)){
+    assert.deepEqual(new Set(values),new Set(weapons.flatMap(e=>e[field])))
+    assert.ok(values.every(x=>x&&!/[a-z]/i.test(x)),field)
+  }
+  for(const list of [weaponSearch({weaponCategory:'Простое',weaponGroup:'Ножи',weaponTraits:'Быстрое',level:'0'}),
+                     weaponSearch({weaponCategory:'Воинское',weaponGroup:'Мечи',weaponTraits:'Точное',level:'0'})]){
+    assert.ok(list.some(e=>!e.indexCard)&&list.some(e=>e.indexCard))
+  }
+  assert.ok(weaponSearch({weaponGroup:'Мечи',weaponCategory:'Воинское'}).includes(entry('gear/sword')))
+  for(const e of weapons){
+    assert.ok(e.fields.Урон&&e.weaponCategory&&e.weaponGroup,e.name)
+    assert.ok((!e.indexCard||e.playerNote)&&e.brief.length>24,e.en)
+    assert.ok(e.gearLinks.Действия.includes('pf/attack')&&e.gearLinks.Правила.includes('pf/map'),e.en)
+  }
+})
+
+test('Разящая руна задаёт итоговое число костей, бонус мощи остаётся отдельным',()=>{
+  const matches=weaponSearch({weaponRunes:'Разящая руна'})
+  assert.ok(matches.includes(weaponCard('Singing Sword')))
+  assert.ok(!matches.includes(weaponCard('Ankylostar')))
+  assert.equal(weaponCard('Ankylostar').fields.Урон,'3к6 дробящий')
+  assert.equal(weaponCard('Searing Blade (Greater)').fields.Урон,'3к8 рубящий')
+  assert.equal(weaponCard('Dazzling Shortbow').fields.Урон,'2к6 колющий')
+  assert.equal(weaponCard('Singing Shortbow (Greater)').fields['Бонус атаки'],'+3')
+  assert.equal(weaponCard('Gloom Blade').fields.Урон,'1к6 колющий')
+  assert.equal(weaponCard('Dart Umbrella').fields.Урон,'1 колющий')
+  assert.equal(weaponCard('Handwraps of Mighty Blows').fields.Урон,'1 кость безоружной атаки')
+  assert.equal(weaponCard('Dragon Handwraps').fields.Урон,'4 кости безоружной атаки')
+  assert.deepEqual(weaponCard('Rod of Razors').weaponRunes,[])
+  assert.equal(weapons.filter(e=>e.fields['Уточнение']).length,11)
+  assert.equal(weapons.filter(e=>e.fields['Второй профиль']).length,27)
+  for(const e of weapons){
+    const links=e.gearLinks.Руны||[]
+    const grade=links.map(k=>pfGuide.book.get(k)).find(r=>r.runeSlot==='striking')?.runeGrade
+    if(grade){
+      assert.equal(parseInt(e.fields.Урон),grade+1,e.en)
+      if(e.fields['Второй профиль'])assert.ok(e.fields['Второй профиль'].includes(' · '+(grade+1)+'к'),e.en)
+    }
+    for(const k of links){
+      assert.equal(pfGuide.book.get(k).group,'Руны')
+      assert.ok(e.related.includes(k))
+      assert.equal(article(e.key).split('data-value="'+k+'"').length,2,e.en)
+    }
+  }
+})
+
+test('Подсказки по признакам, действия, варианты и заклинания открываются из карточки',()=>{
+  assert.match(weaponCard('Greatpick').brief,/на к12.*1к12/)
+  assert.match(weaponCard('Rapier').brief,/после удвоения урона добавьте 1к8/)
+  assert.match(weaponCard('Bastard Sword').brief,/кость на к12/)
+  assert.ok(weaponCard('Tiger Fork').gearLinks.Действия.includes('pf/grapple'))
+  assert.equal(weaponCard("Dragon's Tongue").linkedFields['Другие варианты'].length,2)
+  assert.deepEqual(weaponCard('Searing Blade (Greater)').itemSpells,[[9,['pf/spell1565']]])
+  assert.deepEqual(weaponCard('Worldringer').itemSpells,[[1,['pf/spell2034','pf/spell1470']]])
+  assert.ok(article(weaponCard('Searing Blade (Greater)').key).includes('data-magic-rank="9"'))
+  assert.ok(weaponCard('Spectral Dagger').weaponRunes.includes('Руна призрачного касания'))
+  assert.ok(!weaponCard('Gloom Blade').itemSpells)
+})
+
+test('Обе стороны пары доступны по одной ссылке, сменные руны не считаются постоянными',()=>{
+  for(const [a,b] of [['Rime Foil','Shattered Plan'],['Grounding Spike','Polarizing Mace'],['Blood-Drinker','Fleshrender']]){
+    for(const [from,to] of [[a,b],[b,a]]){
+      const e=weaponCard(from),k=weaponCard(to).key
+      assert.deepEqual(e.gearLinks.Пара,[k])
+      assert.ok(e.related.includes(k))
+      assert.equal(article(e.key).split('data-value="'+k+'"').length,2)
+    }
+  }
+  for(const e of weapons.filter(e=>e.gearLinks['Сменные руны'])){
+    for(const k of e.gearLinks['Сменные руны']){
+      const rune=pfGuide.book.get(k)
+      assert.equal(rune.group,'Руны')
+      assert.ok(!weaponSearch({weaponRunes:rune.name}).includes(e))
+      assert.equal(article(e.key).split('data-value="'+k+'"').length,2)
+    }
+  }
+  assert.ok(weaponCard('Ouroboros Flail (Major)').gearLinks.Действия.includes('pf/escape'))
+  assert.ok(weaponCard('Tentacle Cannon (Major)').gearLinks.Действия.includes('pf/grapple'))
+})
+
+test('Поиск и переход в заклинание учитывают ранг конкретного варианта и условие активации',()=>{
+  const withSpells=weapons.filter(e=>e.itemSpells)
+  assert.equal(withSpells.length,59)
+  for(const e of withSpells){
+    const html=article(e.key)
+    for(const [rank,keys] of e.itemSpells){
+      assert.ok(weaponSearch({itemRanks:String(rank)}).includes(e),e.en)
+      for(const k of keys){
+        assert.equal(pfGuide.book.get(k).type,11,e.en)
+        assert.ok(e.related.includes(k))
+        assert.ok(html.includes('data-value="'+k+'" data-magic-rank="'+rank+'"'),e.en)
+        assert.equal(html.split('data-value="'+k+'"').length,2,e.en)
+      }
+    }
+  }
+  for(const [en,rank] of [['Blade of Four Energies',5],['Blade of Four Energies (Greater)',7]]){
+    const e=weaponCard(en)
+    assert.deepEqual(e.itemRanks,[String(rank)])
+    assert.deepEqual(e.spellChoices,['1 · Кислота','2 · Огонь','3 · Холод','4 · Электричество'])
+    assert.deepEqual(e.itemSpells[0][1].map(k=>pfGuide.book.get(k).en),['Acid Grip','Fireball','Howling Blizzard','Lightning Bolt'])
+    assert.equal(e.gearLinks['Сменные руны'].length,4)
+  }
+  assert.deepEqual(weaponCard("Jian of Life's Duality").itemSpells,[[5,['pf/harm','pf/heal']]])
+  assert.deepEqual(weaponCard("Jian of Life's Duality").spellChoices,['3 тёмных','3 светлых'])
+  assert.deepEqual(weaponCard('Spark Dancer').spellChoices,['Огонь','Электричество'])
+  assert.deepEqual(weaponCard('Animate Dreamer').itemRanks,['5','7'])
+  for(const en of ['Blessed Reformer','Skeletal Claw','Gearblade','Alghollthu Lash'])assert.equal(weaponCard(en).itemRanks,'none',en)
+})
+
+test('Таблицы эффектов покрывают каждый бросок ровно один раз и все три стадии недугов',()=>{
+  for(const [en,count] of [['Pistol of Wonder',100],['Erraticannon',8]]){
+    const e=weaponCard(en),html=article(e.key)
+    const ranges=e.full.split('\n').filter(s=>s.includes('\t')).slice(1)
+    const rolls=ranges.flatMap(row=>{
+      const [min,max=min]=row.split('\t')[0].split('–').map(Number)
+      return Array.from({length:max-min+1},(_,i)=>min+i)
+    })
+    assert.deepEqual(rolls,Array.from({length:count},(_,i)=>i+1))
+    assert.equal((html.match(/<table>/g)||[]).length,1)
+    assert.equal((html.match(/<tr><td>/g)||[]).length,ranges.length)
+    assert.ok(html.indexOf('pfItemTable')<html.indexOf('pfClassGear'))
+  }
+  const wonder=weaponCard('Pistol of Wonder')
+  assert.equal(wonder.itemSpells.flatMap(([,ks])=>ks).length,17)
+  assert.ok(wonder.itemSpells.find(([r])=>r===4)[1].includes('pf/spell1561'))
+  const table=article(wonder.key).split('</table>')[0]
+  assert.equal((table.match(/data-magic-rank=/g)||[]).length,17)
+  assert.match(table,/<td>38–47<\/td><td><button [^>]+data-value="pf\/spell1561" data-magic-rank="4"/)
+  for(const en of ['Alghollthu Lash','Dezullon Fountain','Lionfish Spear','Lionfish Spear (Greater)','Black Scorpion Stingmace']){
+    const e=weaponCard(en)
+    assert.ok(e.gearLinks.Правила.includes('pf/affliction'))
+    assert.deepEqual(e.full.match(/^\d(?=\t)/gm),['1','2','3'])
+  }
+  assert.match(weaponCard('Lionfish Spear').brief,/раз в день.*СЛ 28/)
+  assert.match(weaponCard('Lionfish Spear (Greater)').brief,/раз в час.*СЛ 31/)
+})
+
+test('Профиль из рюкзака виден при печати и не заменяет основную атаку или руны героя',()=>{
+  const e=weaponCard('Singing Sword'),h=createPF()
+  editPF(h,'potency',2)
+  editPF(h,'striking',3)
+  const before=calculatePF(h)
+  assert.ok(packPF(h,e.key.slice(3),1))
+  const restored=readPF(JSON.parse(JSON.stringify(h))),d=calculatePF(restored)
+  assert.deepEqual(restored,h)
+  assert.deepEqual(d.w,before.w)
+  assert.equal(d.baseAttack,before.baseAttack)
+  assert.equal(restored.striking,3)
+  assert.equal(restored.potency,2)
+  const summary='2к8 рубящий · Бонус к атаке +1 · Воинское · Мечи'
+  for(const html of [article(e.key),referenceRows([e],new Set()),editor(restored,d,{step:6}),sheet(restored,d,true)]){
+    assert.ok(html.includes(summary))
+  }
+})
+
+test('У всего снаряжения есть памятки, а новые фильтры соответствуют составу каждой группы',()=>{
+  const all=pfGuide.byType[10]
+  assert.equal(all.length,6006)
+  for(const e of all){
+    assert.ok(e.brief.length>24&&(!e.indexCard||e.playerNote),e.key)
+  }
+  for(const [group,count,extra] of [['Боеприпасы',218,'itemRanks'],['Бомбы',171,'itemDamage']]){
+    const items=effectItems(group)
+    assert.equal(items.length,count)
+    const filters=pfGuide.equipmentFilters(group)
+    assert.deepEqual(filters.map(f=>f[0]),['group','level','itemSave','itemConditions','itemEffect',extra,'sourceBook'])
+    for(const [k,,values] of filters.slice(2,-1)){
+      assert.deepEqual(new Set(values.map(v=>Array.isArray(v)?v[0]:v)),new Set(items.flatMap(e=>e[k])))
+    }
+    for(const e of items){
+      assert.ok(!e.fields.Параметры&&!e.fields.Кости&&inventory[e.key.slice(3)],e.en)
+      const html=article(e.key)
+      for(const k of Object.values(e.gearLinks||{}).flat()){
+        assert.ok(e.related.includes(k)&&pfGuide.book.has(k))
+        assert.equal(html.split('data-value="'+k+'"').length,2,e.en)
+      }
+      for(const k of e.linkedFields?.['Другие варианты']||[]){
+        const peer=pfGuide.book.get(k)
+        assert.equal(peer.group,group)
+        assert.ok(k!==e.key&&peer.linkedFields['Другие варианты'].includes(e.key))
+      }
+    }
+  }
+})
+
+test('Разновидности с лечением, заклинаниями и разными стихиями не смешиваются',()=>{
+  const list=effectItems('Боеприпасы',{itemEffect:'Лечение'}).sort((a,b)=>a.level-b.level)
+  assert.deepEqual(list.map(e=>e.fields.Лечение),['1к4 ПЗ','3к4+3 ПЗ','5к4+7 ПЗ','7к4+10 ПЗ','8к4+11 ПЗ','10к4+14 ПЗ'])
+  for(const e of list){
+    assert.ok(e.brief.includes(e.fields.Лечение))
+    assert.equal(e.linkedFields['Другие варианты'].length,5)
+  }
+  const fixed=effectItems('Боеприпасы',{itemEffect:'С заклинанием'})
+  assert.equal(fixed.length,5)
+  for(const e of fixed){
+    const [[rank,[k]]]=e.itemSpells
+    assert.equal(pfGuide.book.get(k).type,11)
+    assert.ok(article(e.key).includes('data-value="'+k+'" data-magic-rank="'+rank+'"'))
+  }
+  for(const [rank,en] of [['2','Silencing Ammunition'],['4','Silencing Shot']]){
+    assert.deepEqual(effectItems('Боеприпасы',{itemRanks:rank},'Тишина'),[effectItem(en)])
+  }
+  const variable=effectItems('Боеприпасы',{itemEffect:'Вмещает заклинание'})
+  assert.equal(variable.length,9)
+  assert.ok(variable.every(e=>e.itemRanks==='none'))
+  assert.match(effectItem('Spellstrike Ammunition (Type IX)').fields.Уточнение,/10-й ранг/)
+  const fire=effectItem('Elemental Ammunition (Moderate, Fire)')
+  assert.deepEqual(fire.linkedFields['Другие варианты'].map(k=>pfGuide.book.get(k).en),
+    ['Elemental Ammunition (Lesser, Fire)','Elemental Ammunition (Greater, Fire)'])
+  assert.equal(effectItem('Depth Charge IV').linkedFields['Другие варианты'].length,6)
+  assert.ok(!effectItem('Rounds (Spider Gun)').linkedFields)
+  assert.deepEqual(effectItem('Singularity Ammunition').itemSave,['Стойкость','Рефлекс'])
+})
+
+test('Профиль учитывает разные виды урона, плоские значения, недуги и эффекты без урона',()=>{
+  const sun=effectItem('Bottled Sunlight (Major)')
+  assert.equal(sun.fields.Урон,'4к4 жизненностью + 4к4 огнём')
+  assert.equal(sun.fields.Брызги,'4 жизненностью')
+  for(const itemDamage of ['Огонь','Жизненность'])assert.ok(effectItems('Бомбы',{itemDamage}).includes(sun))
+  const acid=effectItem('Acid Flask (Major)')
+  assert.equal(acid.fields.Урон,'1 кислотой')
+  assert.equal(acid.fields['Продолжительный урон'],'4к6 кислотой')
+  assert.equal(acid.fields.Брызги,'4 кислотой')
+  assert.equal(effectItem('Blood Bomb (Major)').fields['Продолжительный урон'],'6к6 кровотечением')
+  assert.deepEqual(effectItem('Pernicious Spore Bomb (Major)').itemDamage,['Яд','Колющий'])
+  assert.deepEqual(effectItem('Bioluminescence Bomb').itemSave,['Рефлекс','Стойкость'])
+  const noDamage=effectItems('Бомбы',{itemDamage:'Без урона'})
+  assert.equal(noDamage.length,5)
+  for(const e of noDamage)assert.ok(!e.fields.Урон&&!e.fields.Брызги&&!e.fields['Продолжительный урон'])
+  const disease=effectItem('Blightburn Bomb (Greater)')
+  assert.deepEqual(effectItems('Бомбы',{itemEffect:'Недуг',itemConditions:'Истощение',level:'20'}),[disease])
+  assert.equal(disease.fields.Спасбросок,'Стойкость СЛ 43')
+  assert.equal(disease.fields['Бонус атаки'],'+3')
+  assert.match(disease.fields.Уточнение,/\+2/)
+  assert.equal((article(disease.key).match(/<tr><td>/g)||[]).length,5)
+  assert.ok(disease.gearLinks.Правила.includes('pf/affliction'))
+})
+
+test('Рюкзак и печатный лист показывают лечение и раздельный урон без изменения ПЗ героя',()=>{
+  const h=createPF()
+  h.damage=3
+  for(const en of ['Life Shot (True)','Acid Flask (Major)','Bolts'])assert.ok(packPF(h,effectItem(en).key.slice(3),1))
+  const restored=readPF(JSON.parse(JSON.stringify(h))),d=calculatePF(restored)
+  assert.deepEqual(restored,h)
+  assert.equal(inventory[effectItem('Bolts').key.slice(3)][2],10)
+  for(const html of [editor(restored,d,{step:6}),sheet(restored,d,true)]){
+    assert.ok(html.includes('Лечение при попадании · 10к4+14 ПЗ'))
+    assert.ok(html.includes('Брызги 4 кислотой · Продолжительный урон 4к6 кислотой'))
+    assert.ok(html.includes('1 × 10'))
+  }
+  assert.equal(restored.damage,3)
+})
+
 test('all player titles are localized and authored summaries keep stable pack identifiers',()=>{
-  assert.equal(new Set(rows.map(([id])=>id)).size,11033)
+  assert.equal(new Set(rows.map(([id])=>id)).size,16080)
   for(const e of pfGuide.book.values()){
     if(e.scope==='Игрокам'&&/[a-z]/i.test(e.name))assert.match(e.name,/[а-яё]/i,e.key)
   }

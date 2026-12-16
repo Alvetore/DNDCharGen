@@ -55,6 +55,9 @@ export function rankPreview(e,rank){
     parts.push(`<strong>Основная${primary}</strong>${esc(f['Основная проверка'])}
       <strong>${helpers===0?'Без помощников':'Помощники'+(helpers?' × '+helpers:' · по условиям обряда')+checks}</strong>${esc(secondary)}
       <small>${primary||checks?'Ориентир для '+rank*2+'-го уровня задачи. ':''}Итоговую СЛ определяет ведущий.</small>`)
+  }else if(key==='dispel'){
+    parts.push(`<strong>Максимальный ранг эффекта</strong>
+      Критический успех · ${rank+3} · Успех · ${rank+1}<br>Провал · ${rank-1} · Критический провал · нет`)
   }else{
     const formula=baseFormula(key,rank)
     if(formula)parts.push('<strong>Без бонусов героя · '+esc(formula)+'</strong>')
@@ -94,10 +97,11 @@ export function magicPanel(e,level,d,selected){
     tags.push('На листе · '+ranks.join(', ')+' ранг',spells[key].attack&&'Атака '+sign(d.magic.attack),spells[key].save&&'СЛ '+d.magic.dc)
   }
   const preview=rankPreview(e,rank)
+  if(!preview&&rank===selected&&rank!==base)tags.push('По ссылке · '+rank+' ранг')
   const summary=tags.length?'<div class="skillSummary">'+esc(tags.filter(Boolean).join(' · '))+'</div>':''
   if(!preview)return summary
   return summary+`<div class="pfRankPanel">
-    <div class="between"><b>${ritual?'Проверки ритуала':'Усиление'}</b>
+    <div class="between"><b>${ritual?'Проверки ритуала':key==='dispel'?'Противодействие':'Усиление'}</b>
     ${base===10?'10 ранг':`<select aria-label="Просмотр ранга" id="pfRankPreview">${Array.from({length:11-base},(_,i)=>`<option value="${i+base}" ${rank===i+base?'selected':''}>${i+base} ранг</option>`).join('')}</select>`}</div>
     <div id="pfRankResult" aria-live="polite">${preview}</div>
     <small>Просмотр не меняет лист. Ниже указаны базовые параметры.</small></div>`

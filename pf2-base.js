@@ -317,9 +317,15 @@ for(const t of Object.values(talents)){
 const price=x=>(x.price/100).toLocaleString('ru')+' зм'
 const bulk=x=>x.bulk===1?'Л':String(x.bulk/10)
 for(const [id,w] of Object.entries(kit)){
-  add(10,'gear/'+id,w.name,({sword:'Longsword',short:'Shortsword',dagger:'Dagger'})[id],price(w),'1к'+w.die+' · '+(w.finesse?'Быстрое, фехтовальное':'Воинское · ближний бой'),
+  const dagger=id==='dagger'
+  const traits=w.finesse?'Быстрое, Точное, '+(dagger?'Метательное 10 фт, ':'')+'Универсальное Рубящий':'Универсальное Колющий'
+  add(10,'gear/'+id,w.name,({sword:'Longsword',short:'Shortsword',dagger:'Dagger'})[id],price(w),w.finesse?
+    'Для броска ближней атаки можно выбрать Ловкость. Штрафы за последовательные атаки −4 и −8.':
+    'Вместо рубящего урона можно выбрать колющий. Размер кости не меняется.',
     w.finesse?'Для проверки ближнего Удара можно использовать Ловкость вместо Силы. Быстрое оружие получает штрафы −4 и −8. У плута на пути вора Ловкость также может определять урон.':'Кузница добавляет к ближней атаке Силу и бонус умения. В уроне учитывается Сила, бонус умения туда не входит. Для последовательных атак применяются штрафы −5 и −10.',
-    w.finesse?'attack map thief':'attack map',{'Урон':'1к'+w.die,'Нагрузка':bulk(w),'Цена':price(w)},{group:'Оружие'})
+    w.finesse?'attack map thief':'attack map',{'Урон':'1к'+w.die+(w.finesse?' колющий':' рубящий'),
+      'Категория':dagger?'Простое':'Воинское','Группа':dagger?'Ножи':'Мечи','Признаки':traits,
+      'Нагрузка':bulk(w),'Цена':price(w)},{group:'Оружие'})
 }
 for(const [id,a] of Object.entries(armor)){
   const group=id==='none'?'Без доспеха':a.medium?'Средний':'Лёгкий'

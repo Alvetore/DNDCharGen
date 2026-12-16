@@ -17,6 +17,7 @@ import {normalizeOrigin,originInfo,originLoreFields,generalOptions,grantedLore,l
 
 export const isPF=h=>h?.system==='pf2e'
 const int=(n,lo,hi)=>Math.max(lo,Math.min(hi,Number.isSafeInteger(n)?n:lo))
+export const bagLimit=key=>inventory[key]?.[3]==='coin'?999999:999
 const choose=(value,options)=>options.includes(value)?value:options[0]
 const pick=(data,key)=>choose(key,Object.keys(data))
 const stats=[0,1,2,3,4,5]
@@ -308,7 +309,8 @@ export function normalizePF(h){
   if(!Object.hasOwn(armor,h.armor))h.armor='none'
   const protection=armorRanks(h,c)
   if(!protection[armor[h.armor].category])h.armor=protection.light?'leather':'none'
-  for(const key of ['potency','striking','defense','resilient'])h[key]=int(h[key],0,3)
+  // Grade 4 is mythic. Striking stores the number of extra dice.
+  for(const key of ['potency','striking','defense','resilient'])h[key]=int(h[key],0,4)
   if(!(kit[h.kit].finesse||kit[h.kit].agile||kit[h.kit].range)||h.profession!=='rogue'&&!Object.values(h.picks).includes(combatFeats.sneak))h.sneak=false
   const hp=maxHP(h)
   h.damage=Math.min(h.damage,hp)
@@ -348,7 +350,7 @@ export function readPF(input){
   for(const key of ['advances','paths','increases','picks','pendingFeats','itemChoices','study'])h[key]=input[key]||{}
   for(const key of ['potency','striking','defense','resilient'])h[key]=input[key]
   for(const [key,n] of Object.entries(input.bag||{}).slice(0,200)){
-    if(Object.hasOwn(inventory,key)&&Number.isSafeInteger(n)&&n>0)h.bag[key]=int(n,1,999)
+    if(Object.hasOwn(inventory,key)&&Number.isSafeInteger(n)&&n>0)h.bag[key]=int(n,1,bagLimit(key))
   }
   h.battle=battleState(h.profession,input.battle)
   h.partners=input.partners
@@ -411,7 +413,7 @@ export function packPF(h,key,delta){
   if(!Object.hasOwn(inventory,key)||![1,-1].includes(delta))return false
   if(!h.bag[key]&&(delta<0||Object.keys(h.bag).length>=200))return false
   const n=(h.bag[key]||0)+delta
-  if(n>999)return false
+  if(n>bagLimit(key))return false
   if(n)h.bag[key]=n
   else{
     delete h.bag[key]
@@ -447,6 +449,10 @@ export function moveArchetypes(h){
 
 export function editPF(h,key,value){
   const [field,slot,index]=key.split('.')
+  if(field==='bag'){
+    if(Object.hasOwn(h.bag,slot)&&Number.isSafeInteger(value)&&value>0&&value<=bagLimit(slot))h.bag[slot]=value
+    return
+  }
   if(['folk','origin','free','trained'].includes(field)&&/^\d{1,2}$/.test(slot)&&Number(slot)<h[field].length)h[field][Number(slot)]=value
   else if(['special','variant','heighten','signature','spiritHeight'].includes(field))editMagic(h,field,slot,value)
   else if(field==='itemChoices'&&h.bag[slot]&&benefits[slot]?.choice)h.itemChoices[slot]=value
@@ -643,12 +649,16 @@ export function calculatePF(h){
     ...c.grants.filter(([k])=>!classFeats.includes(k)).map(([k,name])=>[name,'От специализации',k]),
     ...classFeats.filter(k=>c.feats[k]&&!advanced.lines.some(t=>t[2]===k)).map(k=>[...c.feats[k].slice(0,2),k]),
     ...advanced.lines,...c.featureLines]
-  let cost=0,load=0
+  let cost=0,load=0,coins=0,treasure=0
   for(const [key,n] of Object.entries(h.bag)){
-    const [price,bulk]=inventory[key]
+    const [price,bulk,,category]=inventory[key]
     cost+=price*n
     load+=bulk*n
+    if(category)treasure+=price*n
+    if(category==='coin')coins+=n
   }
+  const coinBulk=Math.floor(coins/1000)
+  load+=10*coinBulk
   const gold=(100*learned.budget-cost-kit[h.kit].price-a.price-(h.shield?200:0))/100
   const bulkLimit=5+str+(equipment.bulk||0)+Number(h.heritage==='h407')+2*Number(feat.id===8046)+2*Number(has(5156)||hasGeneral(h,talents[5156].key))
   const canBlock=['fighter','druid','champion'].includes(h.profession)||c.primary==='Warpriest'||c.features.some(x=>x[1]==='block')||hasGeneral(h,talents[5212].key)
@@ -669,7 +679,7 @@ export function calculatePF(h){
   const dc=10+proficiency(c.magic?c.ranks.spellcasting:c.ranks[h.profession],h.level)+mods[h.key]-(h.key>=3?mental:h.fear)
   const spellDC=h.profession==='champion'?10+proficiency(c.ranks.spellcasting,h.level)+mods[5]-mental:dc
   return {r,b,c,mods,learned,general,equipment,passive,sneakDie,quickBlock,acCircumstance,fly:move.fly,burrow:move.burrow,combat,resources,initial:initialFeats(h,c,learned),bulkLimit,canBlock,magic:magicInfo(h,spellDC,attacks),acumenOptions:acumenOptions(c),protection,advanced,attackRank,sneakDice,lightTrained:!!protection.light,mediumTrained:!!protection.medium,heritage,feat,feats,blocked,natural,folk:folkStats(h),folkHP:folkHP(h),swim:move.swim,climb:move.climb,languages,trainingInfo,checks,hp,ac,raised,perception,saves,dc,baseAttack,map,dmg,attacks,left,lastCost:h.log.length?actionCost(h.log.at(-1)):0,features,classFeats,vision,
-    w,a,speed,gold,bulk,ward,penalty,attack:baseAttack-map,extraLanguages:learned.languages+passive.languages+Math.max(0,intel)+Number(h.ancestry==='human')+(heritage.languages||0)+(feat.languages||0)}
+    w,a,speed,gold,bulk,coins,coinBulk,treasure:treasure/100,ward,penalty,attack:baseAttack-map,extraLanguages:learned.languages+passive.languages+Math.max(0,intel)+Number(h.ancestry==='human')+(heritage.languages||0)+(feat.languages||0)}
 }
 
 function readHit(a){

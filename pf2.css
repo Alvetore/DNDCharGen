@@ -4,15 +4,37 @@
 .pfIntercessions button:nth-child(even){color:#f3b4ba;border-color:#835464;background:#392736}
 .pfIntercessions button:hover{border-color:currentColor}
 .readerBody .brief small{color:var(--gold);font-size:12px}
+.readerBody .pfSpellheart p{margin:0}
+.readerBody .pfSpellheart p+p{border-top:1px solid #355057;margin-top:6px;padding-top:6px}
+.pfSpellheart strong{color:#a6e4cc}
+.readerBody .brief .pfEffectFacts{display:block;color:#a6e4cc;font-size:13px;margin-bottom:5px}
+.pfSpellheart p+p strong{color:var(--gold)}
+.refRow .pfMountPreview{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.pfItemTable td:first-child:nth-last-child(2){max-width:12em;hyphens:manual;font-variant-numeric:tabular-nums}
+.pfItemTable .tableScroll{max-height:52dvh}
+.pfRollTable :is(th,td):first-child{white-space:nowrap;width:1%}
+.pfRollTable .readLink{min-height:32px;padding:3px 0}
+@media(max-width:480px){
+  .pfItemTable :is(th,td){padding-inline:6px;hyphens:auto}
+  .pfItemTable :is(th,td):last-child{overflow-wrap:anywhere}
+}
+.readerBody .brief.pfDrawback{border-color:#cf7985}
+.readerBody .pfDrawback strong{color:#f3b4ba}
 .readerBody dl>div.pfLinkedField{grid-column:1/-1;flex-basis:100%}
-.readerBody .pfLinkedField dd{display:flex;flex-wrap:wrap;gap:0 12px}
-.pfLinkedField .readLink{min-height:32px}
+.readerBody .pfLinkedField dd{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px}
+.pfLinkedField .readLink,.expanded li .readLink{min-height:32px;max-width:100%}
 .readerBody dl.pfItemSpells{display:block;padding:4px 12px;margin:0 0 10px;background:#142b31;border:1px solid #335054}
 .pfItemSpells>div{display:grid;grid-template-columns:5em minmax(0,1fr);align-items:baseline;gap:8px;font-size:13px;padding:3px 0}
+.pfSpellChoices>div{grid-template-columns:min(38%,11em) minmax(0,1fr)}
+.pfSpellChoices small{color:#bbcdc9}
 .pfItemSpells>div+div{border-top:1px solid #355057}
 .readerBody .pfItemSpells dt{color:#a6e4cc;font-weight:650}
 .readerBody .pfItemSpells dd{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 13px;margin:0;min-height:32px}
 .pfItemSpells .readLink{min-height:32px;max-width:100%;padding:5px 0}
+.pfClassGear>div{grid-template-columns:fit-content(48%) minmax(0,1fr)}
+@media(max-width:450px){.pfClassGear>div{grid-template-columns:1fr;gap:0}}
+.pfLinkedField button[data-action=pfPlacement]{display:inline-flex;gap:4px;align-items:center}
+.pfLinkedField button[data-action=pfPlacement] svg{width:14px;height:14px}
 /* Shared picker and portraits */
 .pfSystems,.pfOptions,.pfStats,.pfNumbers,.pfMoves,.pfHealth{display:grid;gap:8px}
 .pfSystems button{justify-content:space-between;text-align:left;padding:15px 12px;gap:12px;background:linear-gradient(125deg,#2c3445,#192130)}
@@ -93,7 +115,12 @@
 .pfClassPanel button[aria-pressed=true],.pfBagLine button[aria-pressed=true]{color:#a7e6cb;border-color:#487e72}
 .pfInvest{margin:12px 0;font-size:13px}
 .pfBagLine{padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.pfBagLine .readLink{text-wrap:balance}
+.pfBagLine input[type=number]{width:6em;min-height:36px;padding:4px 6px;text-align:center;font-size:16px}
+.pfBagLine .pfDose{color:#a6e4cc;font-weight:650}
 .pfBagLine>.between{flex-wrap:wrap;gap:6px}
+.pfBagLine>.between>div:first-child{flex:1 1 144px;min-width:0}
+.pfBagLine>.between>div:first-child>small{display:block}
 .pfActiveBonus{color:#8edfc1}
 .pfProgression{min-width:0}
 .pfIncomplete .pfSpellChoice{border-color:var(--gold)}

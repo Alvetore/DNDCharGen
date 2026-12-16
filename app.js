@@ -125,19 +125,28 @@ function refreshMagicItem(key,action){
   const next=action==='take'?'equip':action
   tools.querySelector('[data-action="'+next+'"]')?.focus({preventScroll:true})
 }
-function readArticle(key,previous,rank){
+const readerLinks=(key,rank)=>[...reader.querySelectorAll('[data-action=read]')].filter(el=>
+  el.dataset.value===key&&el.dataset.magicRank===rank)
+function readArticle(key,previous,rank,origin){
   const shelf=shelves.get(guideFor(key))
   shelf.recent=[key,...shelf.recent.filter(k=>k!==key)].slice(0,3)
   try{localStorage.setItem(prefix+shelf.scope+'recent',JSON.stringify(shelf.recent))}catch{}
   if(reader.open&&!previous){
     const scroll=readerPanes().map(el=>[el.scrollLeft,el.scrollTop])
+    const childRank=Number.isInteger(rank)?String(rank):undefined
+    // The same sense can have separate precise and imprecise ranges.
+    const occurrence=readerLinks(key,childRank).indexOf(origin)
     trail.push({key:reader.dataset.key,scroll,expanded:reader.querySelector('details')?.open,child:key,
-      childRank:Number.isInteger(rank)?String(rank):undefined,rank:Number($('pfRankPreview')?.value)})
+      childRank,occurrence,rank:Number($('pfRankPreview')?.value??reader.dataset.spellRank)})
   }
   reader.dataset.key=key
+  // Spells without a heightening table can still have an explicit item rank.
+  const spellRank=previous?.rank??rank
+  if(Number.isInteger(spellRank))reader.dataset.spellRank=String(spellRank)
+  else delete reader.dataset.spellRank
   const sameSystem=h&&isPF(h)===key.startsWith('pf/')
   const level=isPF(h)?(key==='pf/class/'+h.profession||[11,13].includes(entryFor(key)?.type)?h.level:undefined):d?.jobs?.find(j=>key==='class/'+j.id)?.levels
-  reader.innerHTML=view.article(key,trail.length>0,shelf.saved.has(key),level,sameSystem?h.refs.includes(key):undefined,h?.magicItems?.some(m=>m.key===key),sameSystem?d:undefined,previous?.rank??rank)
+  reader.innerHTML=view.article(key,trail.length>0,shelf.saved.has(key),level,sameSystem?h.refs.includes(key):undefined,h?.magicItems?.some(m=>m.key===key),sameSystem?d:undefined,spellRank)
   dictionary.localDescription(entryFor(key),$('pfLocal'))
   if(!reader.open)reader.showModal()
   if(previous?.expanded===false)reader.querySelector('details').open=false
@@ -158,8 +167,7 @@ function readArticle(key,previous,rank){
       jump.setAttribute('aria-label',title)
     }
   }
-  const child=previous&&[...reader.querySelectorAll('[data-action=read]')].find(el=>
-    el.dataset.value===previous.child&&el.dataset.magicRank===previous.childRank)
+  const child=previous&&readerLinks(previous.child,previous.childRank)[previous.occurrence]
   const focus=child||$('articleName')
   focus.focus({preventScroll:true})
   if(previous)readerPanes().forEach((el,i)=>el.scrollTo(...previous.scroll[i]))
@@ -213,7 +221,8 @@ let matches=[],shown=0
 function moreEntries(count=batch){
   const rows=matches.slice(shown,shown+count)
   shown+=rows.length
-  $('refResults').insertAdjacentHTML('beforeend',view.referenceRows(rows,ref.saved)+
+  const mount=$('refFilters').querySelector('[data-ref-filter="heartMount"],[data-ref-filter="mount"]')?.value
+  $('refResults').insertAdjacentHTML('beforeend',view.referenceRows(rows,ref.saved,mount)+
     (shown<matches.length?button('refMore','Показать ещё','chevron-down','wide'):''))
 }
 function updateGuide(count=batch){
@@ -717,6 +726,16 @@ document.addEventListener('click',e=>{
       guide.querySelector('[data-ref-filter=archetype]').value=entry.archetype
       return updateGuide()
     }
+    case 'pfPlacement':
+    case 'pfStones':{
+      reader.close()
+      openGuide(pfGuide,10)
+      $('refFilters').innerHTML=view.referenceFilters(10,pfGuide,'Предметы')
+      guide.querySelector('[data-ref-filter=group]').value='Предметы'
+      if(action==='pfPlacement')guide.querySelector('[data-ref-filter=placement]').value=v
+      else guide.querySelector('[data-ref-filter=itemKind]').value='Камни эонов'
+      return updateGuide()
+    }
     case 'pfClassList':{
       const entry=entryFor(reader.dataset.key)
       const job=entry?.name
@@ -727,7 +746,7 @@ document.addEventListener('click',e=>{
       if(select&&[...select.options].some(o=>o.value===job))select.value=job
       return updateGuide()
     }
-    case 'read':return readArticle(v,null,Number(target.dataset.magicRank))
+    case 'read':return readArticle(v,null,Number(target.dataset.magicRank),target)
     case 'readStart':
       reader.querySelector('.readerPages').scrollTop=0
       return $('articleName').focus({preventScroll:true})
@@ -1219,6 +1238,16 @@ document.addEventListener('change',e=>{
   if(el.id==='pfRarity'||el.id==='pfKeyStat')return pfView.filterProfiles($('editor'))
   if(el.id==='pfOriginSkill'||el.id==='pfOriginRarity')return pfView.filterOrigins($('editor'))
   if(el.id==='refSection')return section(Number(el.value))
+  if(el.dataset.refFilter==='group'&&ref.catalog===pfGuide&&refType===10){
+    const panel=$('refFilters')
+    const previous=new Map([...panel.querySelectorAll('select')].map(s=>[s.dataset.refFilter,s.value]))
+    panel.innerHTML=view.referenceFilters(refType,ref.catalog,el.value)
+    for(const select of panel.querySelectorAll('select')){
+      const previousValue=previous.get(select.dataset.refFilter)
+      if(previousValue&&[...select.options].some(o=>o.value===previousValue))select.value=previousValue
+    }
+    panel.querySelector('[data-ref-filter=group]').focus({preventScroll:true})
+  }
   if(el.dataset.refFilter)return updateGuide()
   if(!el.dataset.key||el.closest('#mapping'))return
   const key=el.dataset.key

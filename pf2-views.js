@@ -10,7 +10,7 @@ import {partnerSheets,partnerMenu,partnerEvent} from './pf2-companion-views.js'
 import {firstEvolutions} from './pf2-bonds.js'
 import {disciplineMoves} from './pf2-disciplines.js'
 import {disciplinePanel,disciplineEvent,disciplineFields,graveEvent} from './pf2-discipline-views.js'
-import {weaponGroups} from './pf2.js'
+import {bagLimit,weaponGroups} from './pf2.js'
 import {curseLimit,isTouch,isHealing,spiritShield,actionDamage} from './pf2-spellcasting.js'
 import {magicSheet,spellEditor} from './pf2-magic-views.js'
 import {orc,ogl} from './pf2-licenses.js'
@@ -18,7 +18,7 @@ import {attributes,short,skills} from './pf2-data.js'
 import {senseChoices,heritageOptions,moves,canAct,check,degrees,recoveryDC,limit} from './pf2.js'
 import {talentOf,originLoreFields} from './pf2-training.js'
 import {pfGuide} from './pf2-base.js'
-import {pinnedRules,esc,icon,button,ib,select,info,link,textField,editHero,nameOf,portrait,portraitChoices,standardPortrait,sprite,stepNav as nav} from './views.js'
+import {equipmentFacts,pinnedRules,esc,icon,button,ib,select,info,link,textField,editHero,nameOf,portrait,portraitChoices,standardPortrait,sprite,stepNav as nav} from './views.js'
 import {sign} from './rules.js'
 
 const labels=['Народ','Происхождение','Класс','Характеристики','Навыки','Черты','Снаряжение','Личность','Лист персонажа','Магия']
@@ -76,7 +76,10 @@ const lines=(items,hero,d)=>items.map(row=>{
   if(id===hero.heritage||id===hero.ancestryFeat)return feature(name,playerNote(id,text),id)
   return feature(name,text,id)
 }).join('')
-const equipmentLinks=(h,d)=>`<div class="row wrapRow pfLinks">${pfLink(d.w.ref)}${d.natural?pfLink(d.natural,d.a.name):pfLink(d.a.ref||'gear/none')}${h.shield?pfLink('gear/shield'):''}</div>`
+function equipmentLinks(h,d){
+  const runes=Object.entries(pfGuide.fundamentalRunes||{}).map(([field,grades])=>grades[h[field]]).filter(Boolean)
+  return `<div class="row wrapRow pfLinks">${pfLink(d.w.ref)}${d.natural?pfLink(d.natural,d.a.name):pfLink(d.a.ref||'gear/none')}${h.shield?pfLink('gear/shield'):''}${runes.map(k=>link(k)).join('')}</div>`
+}
 const tag=text=>`<span>${esc(text)}</span>`
 const tags=items=>`<div class="tags">${items.filter(Boolean).map(tag).join('')}</div>`
 const choice=(h,key,map,title)=>!map[h[key]]?'':select(key,title,h[key],list(map))+feature(map[h[key]][0],playerNote(h[key],map[h[key]][1]),h[key])
@@ -529,37 +532,48 @@ const trainingGear=(h,d)=>tags([d.gold.toLocaleString('ru')+' зм остало�
 const sneak=d=>d.sneakDice+'к'+d.sneakDie
 const weapon=(h,d)=>d.w.name+' · '+damageFormula(h,d)
 const damageFormula=(h,d)=>(1+h.striking)+'к'+d.w.die+(d.dmg?sign(d.dmg):'')+(h.battle.boost&&boostAllowed(h,d.c,d.w)?' + 1к6':'')+(h.sneak?' + '+sneak(d):'')+(d.combat.precision?' + '+d.combat.precision+'к'+d.combat.precisionDie:'')
-function backpack(h,paper=false){
+function backpack(h,d,paper=false){
+  const value=d.treasure?`<div class="pfInvest">${pfLink('money','Ценности')} · ${d.treasure.toLocaleString('ru')} зм${d.coins?`<small>Монет · ${d.coins.toLocaleString('ru')} · Нагрузка монет · ${d.coinBulk}</small>`:''}</div>`:''
   const rows=Object.entries(h.bag).map(([k,n])=>{
-    const [price,bulk,per]=inventory[k]
+    const [price,bulk,per,category]=inventory[k]
+    const coin=category==='coin'
     const load=bulk*n,units=Math.floor(load/10),light=load%10
     const weight=[units,light&&light+'Л'].filter(Boolean).join(' + ')||'—'
     const qty=per>1?n+' × '+per:n
-    const name=pfGuide.book.get('pf/'+k)?.name||k
+    const item=pfGuide.book.get('pf/'+k)
+    const name=item?.name||k,healing=item?.fields.Лечение,capacity=item?.fields.Вместимость
+    const facts=equipmentFacts(item)
     const worn=h.worn.includes(k)
     const choice=benefits[k]?.choice,energy=choice?.[0]==='energy'
     const picker=choice&&!paper?select('itemChoices.'+k,energy?'Сопротивление · тип энергии':'Бонус предмета · навык',h.itemChoices[k]||'',
       [['','Уточните вариант'],...choice[2].map(v=>[v,energy?damageNames[v]:v])]):''
     const equip=wearable(k)?(paper?worn?' · Надето':'':button('pfWear',worn?'Снять':'Надеть','','small',k,`aria-pressed="${worn}" ${unavailable(!worn&&h.invested>=limitInvested(h))}`)):''
-    return `<div class="pfBagLine"><div class="between"><div>${pfLink(k)} <small>× ${qty} · ${price?(price*n/100).toLocaleString('ru')+' зм':'без цены'} · Нагрузка ${weight}</small></div>
-      ${paper?equip:`<div class="row">${equip}${ib('pfUnpack','minus','Убрать · '+name,k)}${ib('pfPack','plus','Добавить · '+name,k)}</div>`}</div>
+    const amount=coin&&!paper?`<input type="number" inputmode="numeric" min="1" max="${bagLimit(k)}" data-number data-key="bag.${esc(k)}" value="${n}" aria-label="Количество · ${esc(name)}">`:''
+    return `<div class="pfBagLine"><div class="between"><div>${pfLink(k)} <small>× ${qty} · ${price?(price*n/100).toLocaleString('ru')+' зм':'без цены'}${coin?'':' · Нагрузка '+weight}</small>
+      ${healing?`<small class="pfDose">${item.group==='Боеприпасы'?'Лечение при попадании':item.group==='Расходники'?'Лечение':'За дозу'} · ${esc(healing)}</small>`:''}
+      ${facts?`<small>${esc(facts)}</small>`:''}
+      ${capacity?`<small>Вместимость · ${esc(capacity)}</small>`:''}</div>
+      ${paper?equip:`<div class="row">${equip}${ib('pfUnpack','minus','Убрать · '+name,k)}${amount}${ib('pfPack','plus','Добавить · '+name,k)}</div>`}</div>
       ${wearable(k)?`<small class="${worn?'pfActiveBonus':''}">${esc(itemBonuses(k,h.itemChoices[k])||'Особый эффект · по описанию')}</small>`:''}${picker}</div>`
   }).join('')
   const status=Object.keys(h.bag).some(wearable)||h.invested?`<div class="pfInvest">${pfLink('invest','Инвестирование')} · ${h.invested} / ${limitInvested(h)}
     ${paper?'':'<small>Снятие не возвращает дневной лимит. Одинаковые бонусы учитываются по наибольшему значению.</small>'}</div>`:''
-  return status+rows+(paper?'':button('pfShop','Добавить из справочника','backpack','small'))
+  return value+status+rows+(paper?'':button('pfShop','Добавить из справочника','backpack','small'))
 }
 function gear(h,d){
   const options=map=>Object.entries(map).filter(([k,x])=>map===kit||d.protection[x.category]).map(([k,x])=>[k,x.name+' · '+(x.price/100).toLocaleString('ru')+' зм'])
-  const rune=(key,label)=>select(key,label,h[key],[[0,'Нет'],[1,'+1'],[2,'+2'],[3,'+3']],true)
-  return `<h2>Снаряжение</h2><p>Стартовый бюджет ${d.learned.budget} зм. Авторасчёт учитывает оружие, доспех, щит и рюкзак. Цены рун учитывайте отдельно. Ситуативные эффекты и уменьшение нагрузки внутри контейнеров применяйте вручную.</p>
+  const rune=(key,label)=>select(key,label,h[key],[0,1,2,3,4].map(grade=>{
+    const value=key==='striking'?['Нет · 1 кость','2 кости','3 кости','4 кости','5 костей'][grade]:grade?'+'+grade:'Нет'
+    return [grade,value+(grade===4?' · Мифическая':'')]
+  }),true)
+  return `<h2>Снаряжение</h2><p>Стартовый бюджет ${d.learned.budget} зм. Авторасчёт учитывает оружие, доспех, щит и рюкзак. Руну в рюкзаке нужно выбрать вручную. Выбор меняет показатели без списания денег. Особые эффекты и уменьшение нагрузки внутри контейнеров применяйте вручную.</p>
     ${trainingGear(h,d)}
     ${grid(select('kit','Основная атака',h.kit,options(kit))+(d.natural?info('Врождённая защита',d.a.name+(!d.mediumTrained?' · нет обучения':'') ):select('armor','Доспех',h.armor,options(armor))))}
     ${tags([rankNames[d.attackRank]==='—'?'Нет владения':rankNames[d.attackRank],d.w.range&&'Дистанция '+d.w.range+' фт.',d.w.finesse&&'Фехтовальное',d.w.agile&&'Быстрое'])}
-    ${grid(rune('potency','Оружие · атака')+rune('striking','Оружие · кости урона')+rune('defense','Доспех · КБ')+rune('resilient','Доспех · спасброски'))}
+    ${grid(rune('potency','Мощь оружия · атака')+rune('striking','Разящая · урон')+rune('defense','Мощь доспеха · КБ')+rune('resilient','Стойкость · спасброски'))}
     ${select('shield','Щит',Number(h.shield),[[0,'Без щита'],[1,'Стальной щит · 2 зм']],true)}
     ${equipmentLinks(h,d)}${info('Удар '+sign(d.baseAttack),weapon(h,d))}${info(d.a.name,'Бонус +'+d.a.bonus+(d.a.cap<99?' · Предел ЛОВ +'+d.a.cap:'')+(d.penalty?' · Штраф проверок −'+d.penalty:''))}
-    <h3>Рюкзак</h3>${backpack(h)}
+    <h3>Рюкзак</h3>${backpack(h,d)}
     ${textField(h,'equipment','Остальные предметы и монеты','Ручная запись вне авторасчёта',true)}`
 }
 const personal=(h,d)=>`<h2>Личность героя</h2>${editHero(h)}${textField(h,'player','Игрок')}${textField(h,'appearance','Внешность','',true)}${textField(h,'past','История','',true)}<h3>Спутники</h3>${partnerMenu(h,d)}${textField(h,'notes','Заметки','',true)}`
@@ -875,7 +889,7 @@ export function sheet(hero,d,paper=false,assist=false){
     <div class="between"><span>Очки героя</span><b>${h.heroPoints}/3</b></div><div class="between"><span>Опыт</span><b>${h.xp}</b></div></div></div>`
   const inventory=`<section data-part="inventory">${edit('Снаряжение',6)}
     ${equipmentLinks(h,d)}${info('Удар '+sign(d.baseAttack),weapon(h,d))}${h.shield?info('ПЗ щита',h.shieldHP+'/20'):''}
-    ${trainingGear(h,d)}${backpack(h,paper)}${h.equipment?info('Прочее',h.equipment):''}</section>`
+    ${trainingGear(h,d)}${backpack(h,d,paper)}${h.equipment?info('Прочее',h.equipment):''}</section>`
   const notes=`<section data-part="notes">${edit('Личность',7)}
     ${lines([['Игрок',h.player],['Размер',h.size],['Движение',moveLabels(d).filter(Boolean).join(' · ')],['Чувства',[d.vision,...senseLabels(d.passive.senses)].join(' · ')],['Сопротивления и слабости',defenseNotes(d.passive)],['Языки',[d.languages,h.languages].filter(Boolean).join(', ')],['Внешность',h.appearance],['История',h.past]].filter(([,v])=>v))}
     ${paper?info('Заметки',h.notes):textField(h,'notes','Заметки','',true)}</section>`
