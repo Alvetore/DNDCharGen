@@ -1,10 +1,13 @@
 import * as dictionary from './pf2-dictionary.js'
 import {classes, backgrounds, equipment} from './catalog.js'
-import {readEncounter,nextCombatant,advanceBastion,pfEnemy} from './dnd-table.js'
+import {readEncounter,nextCombatant,advanceBastion,bastionOrders,pfEnemy} from './dnd-table.js'
 import {jobFor} from './dnd-career.js'
+import {readFaces,faceRoller} from './dnd-dice.js'
+import {heroSpell,spellRolls,hasSpellRolls} from './dnd-spells.js'
+import {setCustomSpell} from './rules.js'
 import {customBackground,campaignReward,featAvailable,castingOptions,castSpell,convertSorcery,useClassPower,resolveFocus,recoverSlots,changeLevel} from './rules.js'
 import {stopFocus,timedSpell,spellEffects,extraDamage,readBuff,buffKey,buffDuration,endInvisibility} from './dnd-session.js'
-import {summonSpells,summonPreset,summonStats,changeSummonHP,saveSummon} from './dnd-summons.js'
+import {activeSummon,summonSpells,summonPreset,spiritPreset,summonStats,changeSummonHP,saveSummon} from './dnd-summons.js'
 import {damageAfter,damageTypes,durations,tickEffects} from './dnd-effects.js'
 import {changeMagicItem,changeSpell,createHero, calculate, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, shopPrice, d20Test, damageRoll, coinLabels, coinValue, proficiencyOptions, skillLabel, setHitPoints, changeHitPoints} from './rules.js'
 import * as view from './views.js'
@@ -510,15 +513,82 @@ function showExport(){
     <p>В разделе <a href="https://longstoryshort.app/characters/list/" target="_blank" rel="noopener noreferrer">Мои персонажи ${icon('external-link',14)}</a> нажмите «.json» → «Загрузить .json» и выберите скачанный файл.</p>
     <p>Заклинания без карточек LSS попадут в лист текстом. Оба JSON содержат заметки${h.portrait?' и загруженное фото':''}.${h.portraitHidden?' Чтобы исключить фото из файла, нажмите «Удалить фото» в редакторе портрета.':''} Для резервной копии используйте JSON Кузницы.</p>`)
 }
-function roll(label,sides,modifier,count,test,extras=[]){
-  const check=test&&d20Test(d,test.kind,test.key)
+function askDice(label,groups,done){
+  if(!groups.length)return done(dice)
+  // Keep the initiating form or reference card intact on cancel.
+  const dialog=document.createElement('dialog')
+  dialog.id='diceChoice'
+  dialog.setAttribute('aria-labelledby','diceTitle')
+  dialog.innerHTML=view.diceChoice(label,groups)
+  document.body.append(dialog)
+  const close=()=>{dialog.close();dialog.remove()}
+  dialog.oncancel=e=>{e.preventDefault();close()}
+  dialog.querySelector('[data-cancel]').onclick=close
+  dialog.querySelector('[data-auto]').onclick=()=>{close();done(dice)}
+  const form=dialog.querySelector('form')
+  form.onsubmit=e=>{
+    e.preventDefault()
+    e.stopPropagation()
+    const faces=[]
+    for(const [i,g] of groups.entries()){
+      const input=form.elements.namedItem('die'+i),values=readFaces(input.value,g)
+      if(!values){
+        input.setCustomValidity('Нужно значений · '+g.count+'. Каждое от 1 до '+g.sides+', без модификатора.')
+        input.oninput=()=>input.setCustomValidity('')
+        input.reportValidity()
+        return
+      }
+      faces.push(values)
+    }
+    close()
+    done(faceRoller(groups,faces),faces)
+  }
+  dialog.showModal()
+}
+function askTest(label,test,done){
+  const groups=[]
+  // d20Test is pure. Get the dice required by current conditions and buffs without rolling.
+  const preview=d20Test(d,test.kind,test.key,(sides,name)=>{
+    if(!name&&groups.length===1)groups[0].count++
+    else groups.push({sides,count:1,label:name||'Бросок к20'})
+    return 2
+  })
+  if(preview.autoFail)return done(dice)
+  groups[0].bonus=preview.modifier
+  if(groups[0].count===2)groups[0].label=preview.notes.includes('Преимущество')?'Преимущество · лучший из двух':'Помеха · худший из двух'
+  return askDice(label,groups,(next,faces)=>{
+    if(faces&&['halfling','kithkin'].includes(d.r.id)&&faces[0].includes(1)){
+      return askDice('Удача · переброс единицы',[{count:1,sides:20}],reroll=>{
+        let i=0
+        done(sides=>i++===groups[0].count?reroll(sides):next(sides))
+      })
+    }
+    done(next)
+  })
+}
+function rollAbilities(){
+  askDice('Характеристики · введите все четыре кости, младшая отбросится автоматически',abilities.map(label=>({label,count:4,sides:6})),next=>{
+    h.scores=abilities.map(()=>rollStat(next))
+    h.mode='roll'
+    render()
+  })
+}
+function roll(label,sides,modifier,count,test,extras=[],follow){
+  const finish=next=>showRoll(label,sides,modifier,count,test,extras,follow,next)
+  if(test)return askTest(label,test,finish)
+  const groups=count?[{count,sides,bonus:modifier}]:[]
+  for(const [name,n,k,num=1] of extras)groups.push({label:(k<0?'Вычесть · ':'')+name,count:num,sides:n})
+  return askDice(label,groups,finish)
+}
+function showRoll(label,sides,modifier,count,test,extras,follow,next){
+  const check=test&&d20Test(d,test.kind,test.key,next)
   if(check?.autoFail)return show(label,'<p>Автоматический провал из-за состояния.</p>'+button('close','Закрыть','check','primary'))
-  const values=check?check.rolls:Array.from({length:count},()=>dice(sides))
+  const values=check?check.rolls:Array.from({length:count},()=>next(sides))
   const bonus=check?check.modifier:modifier
   let result=check?check.total:values.reduce((a,b)=>a+b,modifier)
   const notes=[...(check?.notes||[])]
   for(const [name,n,k,num=1] of extras){
-    const rolls=Array.from({length:num},()=>dice(n))
+    const rolls=Array.from({length:num},()=>next(n))
     const add=k*rolls.reduce((a,b)=>a+b,0)
     result+=add
     notes.push(name+' · '+num+'к'+n+' '+sign(add)+(num>1?' ('+rolls.join(' + ')+')':''))
@@ -526,8 +596,8 @@ function roll(label,sides,modifier,count,test,extras=[]){
   if(extras.length)result=Math.max(0,result)
   const attack=test?.kind==='attack'?d.attacks[test.key]:test?.kind==='cantrip'?d.cantrips[test.key]:null
   const damage=attack&&damageRoll(attack.damage)
-  const onHit=test?.kind==='spellAttack'&&extraDamage(d,{spell:true})
-  if((attack||test?.kind==='spellAttack')&&d.effects.invisible){
+  const onHit=!follow&&test?.kind==='spellAttack'&&extraDamage(d,{spell:true})
+  if((attack||test?.kind==='spellAttack'||test?.kind==='strike')&&d.effects.invisible){
     endInvisibility(h)
     render()
   }
@@ -538,7 +608,8 @@ function roll(label,sides,modifier,count,test,extras=[]){
     ${damage?button(test.kind==='attack'?'damageRoll':'spellDamage','Урон · '+attack.damage,'dice-5','',test.key):''}</div>
     <h4>Другие кости</h4>${test||!count?view.diceControls():view.diceControls(count,clamp(modifier,-99,99))}`)
   const reroll=modal.querySelector('[data-action=reroll]')
-  reroll.onclick=()=>roll(label,sides,modifier,count,test,extras)
+  reroll.onclick=()=>roll(label,sides,modifier,count,test,extras,follow)
+  if(follow)follow(values,result)
   reroll.focus({preventScroll:true})
 }
 function activeGroup(){
@@ -572,8 +643,9 @@ function update(key,value){
     }
     h.scores[index]=clamp(value,h.mode==='buy'?8:1,h.mode==='buy'?15:30)
   }else if(field==='mode'){
+    if(value==='roll'){render();return rollAbilities()}
     h.mode=value
-    h.scores=value==='roll'?abilities.map(rollStat):value==='buy'?abilities.map(()=>8):value==='manual'?[...d.base]:[...standard]
+    h.scores=value==='buy'?abilities.map(()=>8):value==='manual'?[...d.base]:[...standard]
   }else if(field==='hp') setHitPoints(h,d,value)
   else if(field==='temp') h.temp=clamp(value,0,9999)
   else if(field==='exhaustion') h.exhaustion=clamp(value,0,6)
@@ -600,10 +672,12 @@ function showResults(){
   if(el) el.innerHTML=ui.step===6?view.shopRows(d,ui):view.spellRows(activeGroup(),ui)
 }
 function showEdit(){show('Персонаж',view.editHero(h)+button('close','Готово','check','primary wide'))}
-function applyHealth(delta,critical=false,type=''){
+function applyHealth(delta,critical=false,type='',next){
   const initial=delta
   if(delta<0&&type){
-    delta=-damageAfter(d,-delta,type,dice)
+    if(!next&&type==='Холод'&&d.magicGear.warmth&&!d.wards.immune.includes(type))
+      return askDice('Кольцо тепла · снижение урона',[{count:2,sides:8}],roll=>applyHealth(delta,critical,type,roll))
+    delta=-damageAfter(d,-delta,type,next)
     if(!delta){$('hpResult').textContent=type+' · урон 0';return}
   }
   const {damage,temp,deathSuccesses,deathFails,massiveDamage}=h
@@ -688,6 +762,45 @@ function refreshGiftSpells(form){
   form.querySelector('[data-action=addGiftSpell]').disabled=!spellChoice.value
   if(!spellChoice.value)spellChoice.innerHTML='<option value="">Нет совпадений</option>'
 }
+function showSpellRolls(sourceKey,spell,level,cast=false,after,feedback='',weaponIndex=0){
+  const index=d.magic.sources.findIndex(s=>s.key===sourceKey)
+  if(index<0)return
+  const src=d.magic.sources[index],plan=spellRolls(d,src,spell,level,weaponIndex)
+  if(!hasSpellRolls(plan))return
+  const body=view.spellRollMenu(src,spell,plan,cast,!cast,feedback)
+  if(after)modal.querySelector('.rollActions').insertAdjacentHTML('afterend',body)
+  else show(spell.name,body)
+  const panel=modal.querySelector('.spellRollMenu')
+  const picker=panel.querySelector('[name=rollLevel]')
+  if(picker)picker.onchange=()=>showSpellRolls(sourceKey,spell,Number(picker.value))
+  const weapon=panel.querySelector('[name=rollWeapon]')
+  if(weapon)weapon.onchange=()=>showSpellRolls(sourceKey,spell,level,cast,false,'',Number(weapon.value))
+  const more=()=>showSpellRolls(sourceKey,spell,level,cast,true,'',weaponIndex)
+  if(plan.test)panel.querySelector('[data-action=castTest]').onclick=()=>roll(plan.test.label,20,0,1,plan.test,[],more)
+  const attack=panel.querySelector('[data-action=castAttack]')
+  if(attack)attack.onclick=()=>roll('Атака · '+spell.name,20,0,1,plan.strike?{kind:'strike',key:plan.strike}:{kind:'spellAttack',key:index},[],more)
+  for(const button of panel.querySelectorAll('[data-action=castDie],[data-action=castCrit]')){
+    button.onclick=()=>{
+      const r=plan.rolls[Number(button.dataset.value)],crit=button.dataset.action==='castCrit'
+      const extras=r.hit?extraDamage(d,{...plan.strike,spell}):[]
+      if(plan.strikeDice)extras.unshift([...plan.strikeDice])
+      if(crit)for(const e of extras)e[3]=(e[3]||1)*2
+      roll(r.label+' · '+spell.name,r.sides,r.bonus,r.count*(crit?2:1),null,extras,values=>{
+        const note=plan.orb&&new Set(values).size<values.length?'Совпали к8 · можно атаковать новую цель в пределах 30 фт.':''
+        showSpellRolls(sourceKey,spell,level,cast,true,note,weaponIndex)
+      })
+    }
+  }
+}
+function updateOwnSpellForm(form){
+  const leveled=Number(form.elements.level.value)>0
+  const book=leveled&&form.elements.inBook?.checked
+  if(form.elements.inBook)form.elements.inBook.disabled=!leveled
+  form.querySelector('[data-book-note]').hidden=!book
+  form.querySelector('[data-own-fields]').hidden=!!book
+  form.elements.mode.disabled=!leveled
+  form.elements.ritual.disabled=!leveled||!book&&form.elements.mode.value==='once'
+}
 function performCast(token,method,options){
   const cast=castingOptions(h,d,token)
   const choice=cast?.options.find(o=>o.method===method)
@@ -695,21 +808,28 @@ function performCast(token,method,options){
   const message=castSpell(h,token,method,options)
   modal.close()
   render()
+  if(message&&cast.spell.en==='Contact Other Plane'&&method.startsWith('free')&&d.magic.sources.some(s=>s.key===cast.sourceKey&&s.jobId==='warlock'))
+    return toast(message+' · Связь с покровителем, спасбросок успешен')
   toast(message||'Этот способ сотворения больше недоступен.')
   if(message&&summonSpells.includes(cast.spell)){
     const spell=cast.spell.id
-    const index=['Find Familiar','Find Steed'].includes(cast.spell.en)?h.summons.findIndex(s=>s.spell===spell):-1
+    const index=activeSummon(h,spell)
     show('Новое существо',view.summonEditor(h,d,index,{spell,level:pool?.level||cast.spell.level,slotted:!!pool?.level,
-      recast:index>=0,wildCompanion:cast.wildCompanion,phantom:choice.phantom}))
-  }
+      recast:index>=0,wildCompanion:cast.wildCompanion,phantom:choice.phantom,sourceKey:cast.sourceKey}))
+  }else if(message)showSpellRolls(cast.sourceKey,cast.spell,pool?.level||choice.level||cast.spell.level,true)
 }
 function chooseForm(form){
-  const fields=form.elements,preset=summonPreset(fields.key.value)
+  const fields=form.elements
+  if(fields.spiritForm&&!fields.spiritForm.value){fields.key.value='';return}
+  const preset=fields.spiritForm?
+    spiritPreset(d,fields.spell.value,fields.spiritForm.value,Number(fields.level.value),fields.sourceKey?.value):
+    summonPreset(fields.key.value)
   if(!preset)return
+  if(summonSpells.some(s=>s.id===fields.spell.value&&s.en==='Phantom Steed'))preset.speed='100 фт.'
   const familiar=summonSpells.some(s=>s.id===fields.spell.value&&s.en==='Find Familiar')
   if(fields.wildCompanion)preset.type='Фея'
   else if(familiar&&preset.type==='Зверь')preset.type='Небожитель'
-  for(const [key,value] of Object.entries(preset))fields.namedItem(key).value=value??''
+  for(const [key,value] of Object.entries(preset))if(fields.namedItem(key))fields.namedItem(key).value=value??''
 }
 document.addEventListener('click',e=>{
   const target=e.target.closest('button[data-action]')
@@ -1035,10 +1155,11 @@ document.addEventListener('click',e=>{
     case 'monsterRoll':{
       const expr=damageRoll(v)
       if(!expr)return
-      const values=Array.from({length:expr.count},()=>dice(expr.sides))
-      const total=values.reduce((sum,n)=>sum+n,expr.bonus)
-      target.closest('li').querySelector('output').textContent=v+' → '+total+' · броски '+values.join(', ')
-      return
+      return askDice('Бестиарий · '+v,[expr],next=>{
+        const values=Array.from({length:expr.count},()=>next(expr.sides))
+        const total=values.reduce((sum,n)=>sum+n,expr.bonus)
+        target.closest('li').querySelector('output').textContent=v+' → '+total+' · броски '+values.join(', ')
+      })
     }
     case 'pfEncounter':case 'encounter':selectScene(action==='pfEncounter');return showScene()
     case 'pickEnemy':
@@ -1052,12 +1173,16 @@ document.addEventListener('click',e=>{
       const hp=enemy.pf?Number(enemy.fields.ПЗ):enemy.hp
       if(encounter.rows.length>=60){target.textContent='Уже 60 участников';return}
       const count=encounter.rows.filter(r=>r.key===v).length
-      const init=dice(20)+(parseInt(enemy.pf?enemy.fields.Внимание:enemy.fields.Инициатива)||0)
-      encounter.rows.push({name:enemy.name+(count?' '+(count+1):''),key:v,hp,max:hp,init})
-      encounter.round=encounter.turn=0
-      return showScene()
+      const bonus=parseInt(enemy.pf?enemy.fields.Внимание:enemy.fields.Инициатива)||0
+      const enter=next=>{
+        encounter.rows.push({name:enemy.name+(count?' '+(count+1):''),key:v,hp,max:hp,init:next(20)+bonus})
+        encounter.round=encounter.turn=0
+        showScene()
+      }
+      return enemy.pf?enter(dice):askDice('Инициатива · '+enemy.name,[{count:1,sides:20,bonus}],enter)
     }
-    case 'guest':return show('Участник сцены',`<form id="guest" class="stack"><label class="field">Имя<input name="name" required maxlength="60" value="Герой"></label><label class="field">Максимум хитов<input name="hp" type="number" min="1" max="9999" required value="10"></label><label class="field">Инициатива<input name="init" type="number" min="-50" max="100" required value="${dice(20)}"></label><button class="primary">Добавить в бой</button></form>`)
+    case 'guest':return show('Участник сцены',`<form id="guest" class="stack"><label class="field">Имя<input name="name" required maxlength="60" value="Герой"></label><label class="field">Максимум хитов<input name="hp" type="number" min="1" max="9999" required value="10"></label><label class="field">Инициатива<input name="init" type="number" min="-50" max="100" required value="${sceneBook===pfGuide.book?dice(20):''}"></label>${sceneBook===pfGuide.book?'':button('guestInitiative','Бросить инициативу','dices','small')}<button class="primary">Добавить в бой</button></form>`)
+    case 'guestInitiative':return askDice('Инициатива',[{count:1,sides:20}],next=>{target.form.elements.init.value=next(20)})
     case 'nextActor':nextCombatant(encounter);return showScene()
     case 'hurtActor':case 'healActor':{
       const row=encounter.rows[i]
@@ -1076,14 +1201,23 @@ document.addEventListener('click',e=>{
     case 'resetEncounter':encounter=readEncounter({level:encounter.level,players:encounter.players},sceneBook);return showScene()
     case 'bastion':return showBastion()
     case 'order':h.bastion.orders[i]=!h.bastion.orders[i];save();return showBastion()
-    case 'week':advanceBastion(h,dice(100));save();return showBastion()
+    case 'week':{
+      const finish=value=>{advanceBastion(h,value);save();showBastion()}
+      if(bastionOrders(h).length)return finish()
+      return askDice('Бастион · событие недели',[{count:1,sides:100}],next=>finish(next(100)))
+    }
     case 'effects':return show('Эффекты и защита',view.effectEditor(h,d))
     case 'tick':tickEffects(h);break
     case 'powers':return show('Умения класса',view.classMenu(h,d))
     case 'usePower':{
-      const message=useClassPower(h,v)
-      render()
-      return show('Умения класса',view.classMenu(h,d,message||'Сейчас это умение недоступно.'))
+      const use=next=>{
+        const message=useClassPower(h,v,next)
+        render()
+        show('Умения класса',view.classMenu(h,d,message||'Сейчас это умение недоступно.'))
+      }
+      const resource=d.resources.find(r=>r.key===v)
+      return resource?.action==='wind'&&!d.effects.hope?
+        askDice(resource.name,[{count:1,sides:10,bonus:d.counts.fighter}],use):use(dice)
     }
     case 'sorcery':return show('Очки чародейства',view.sorceryMenu(h,d))
     case 'convert':{
@@ -1093,13 +1227,16 @@ document.addEventListener('click',e=>{
     }
     case 'endFocus':stopFocus(h);return render()
     case 'focusTarget':h.focus.self=!h.focus.self;return render()
-    case 'focusBonus':return show(book.get('spells/'+h.focus.id).name,view.focusBonusForm())
+    case 'focusBonus':return show(heroSpell(h,h.focus.id).name,view.focusBonusForm())
     case 'clearFocusBonus':delete h.focus.bonus;return render()
     case 'focusCheck':return show('Концентрация',view.focusCheck(h))
     case 'resolveFocus':{
-      const result=resolveFocus(h,v)
-      render()
-      return show('Концентрация',view.focusCheck(h,result))
+      const resolve=next=>{
+        const result=resolveFocus(h,v,next)
+        render()
+        show('Концентрация',view.focusCheck(h,result))
+      }
+      return v==='roll'?askTest('Концентрация · Телосложение',{kind:'concentration',key:2},resolve):resolve(dice)
     }
     case 'buffs':return show('Бафы от союзников',view.buffMenu(h))
     case 'dropBuff':
@@ -1109,9 +1246,16 @@ document.addEventListener('click',e=>{
     case 'summons':return show('Призванные существа',view.summonMenu(h,d))
     case 'editSummon':return show(i<0?'Новое существо':'Изменить существо',view.summonEditor(h,d,i))
     case 'dropSummon':
-      h.summons.splice(i,1)
+      if(h.summons[i].battle){
+        delete h.summons[i].battle
+        h.summons[i].temp=0
+      }else h.summons.splice(i,1)
       render()
       return show('Призванные существа',view.summonMenu(h,d))
+    case 'summonEffect':{
+      const s=summonStats(d,h.summons[i]),r=s.rolls[Number(target.dataset.roll)]
+      return roll(r.label+' · '+s.name,r.sides,r.bonus,r.count)
+    }
     case 'summonAttack':case 'summonDamage':{
       const s=summonStats(d,h.summons[i])
       if(!s.canAttack)return
@@ -1225,7 +1369,7 @@ document.addEventListener('click',e=>{
       for(const k of Object.keys(h.spent)) if(/^(r\d+|slot\d+|pact\d+|hitDice)/.test(k)) delete h.spent[k]
       h.createdSlots=[]
       break
-    case 'rollStats':h.scores=abilities.map(rollStat);break
+    case 'rollStats':return rollAbilities()
     case 'group':ui.group=v;clearSearch();break
     case 'autoSpells':changeSpell(h,d.magic,activeGroup());clearSearch();break
     case 'spell':changeSpell(h,d.magic,activeGroup(),v);break
@@ -1234,13 +1378,28 @@ document.addEventListener('click',e=>{
     case 'restSlots':return show('Восстановление ячеек',view.recoveryMenu(d))
     case 'rest':rest(h,d,v==='long',v==='recover');toast('Ресурсы восстановлены после отдыха');break
     case 'slotDetails':return show('Ячейки заклинаний',view.slotDetails(d))
+    case 'ownSpell':{
+      show(v?'Изменить заклинание':'Своё заклинание',view.ownSpellForm(d,h.customSpells.find(s=>s.id===v)))
+      return updateOwnSpellForm($('ownSpell'))
+    }
+    case 'deleteOwnSpell':return show('Удалить заклинание?',view.info('Своё заклинание',heroSpell(h,v).name)+
+      button('confirmDeleteSpell','Удалить','','primary wide',v))
+    case 'confirmDeleteSpell':
+      setCustomSpell(h,v,null)
+      modal.close()
+      return render()
+    case 'spellRolls':{
+      const [source,id]=v.split('|'),spell=heroSpell(h,id)
+      if(spell)return showSpellRolls(source,spell,h.focus?.id===id?h.focus.level:spell.level)
+      return
+    }
     case 'cast':{
       const cast=castingOptions(h,d,v)
       if(!cast)return
       const only=cast.options.length===1&&cast.options[0]
       const choose=timedSpell(cast.spell)||['armor','longstrider'].includes(spellEffects[cast.spell.en])||only?.pool?.level&&cast.undead?.length
       if(!choose&&only&&(!only.pool?.level||!cast.hasFreeUse&&only.pool.level===cast.spell.level))return performCast(v,only.method)
-      return show(cast.spell.name,view.castMenu(cast,h.focus,d.attacks))
+      return show(cast.spell.name,view.castMenu(cast,h.focus,d.attacks,h.focus&&heroSpell(h,h.focus.id)))
     }
     case 'castWith':return performCast(v,target.dataset.method,{
       self:modal.querySelector('[name=self]')?.value!=='off',choice:modal.querySelector('[name=choice]')?.value,
@@ -1393,8 +1552,9 @@ document.addEventListener('change',e=>{
     if(skill&&fields.skill)fields.skill.value=skill
     return
   }
+  if(el.form?.id==='ownSpell')return updateOwnSpellForm(el.form)
   if(el.form?.id==='summonForm'){
-    if(el.name==='key')return chooseForm(el.form)
+    if(el.name==='key'||el.form.elements.spiritForm&&['spiritForm','sourceKey','level'].includes(el.name))return chooseForm(el.form)
     if(el.name==='spell'){
       const index=Number(el.form.dataset.index)
       return show(index<0?'Новое существо':'Изменить существо',view.summonEditor(h,d,index,{spell:el.value}))
@@ -1493,6 +1653,18 @@ document.addEventListener('submit',e=>{
     error.textContent=msg
     error.scrollIntoView({block:'nearest'})
   }
+  if(e.target.id==='ownSpell'){
+    const row=Object.fromEntries(data)
+    for(const k of ['level','stat','count','sides','scale','bonus'])row[k]=Number(row[k])
+    for(const k of ['ritual','concentration','inBook','addMod'])row[k]=data.has(k)
+    const id=e.target.dataset.id||'own-'+crypto.randomUUID().slice(-12)
+    if(!setCustomSpell(h,id,row))return formError('Проверьте название и кости. Максимум 100 костей с усилением и 100 своих заклинаний.')
+    clearSearch()
+    modal.close()
+    render()
+    const tome=d.magic.groups.find(g=>g.book)
+    return toast(row.inBook&&!tome?.pool.some(s=>s.id===id)?'Сохранено. Для записи в книгу нужен более высокий уровень волшебника.':'Заклинание сохранено')
+  }
   if(e.target.id==='restSlots'){
     const chosen=[]
     for(const [key,value] of data)if(key.includes(':')&&Number(value)){
@@ -1506,7 +1678,7 @@ document.addEventListener('submit',e=>{
     return toast('Короткий отдых завершён. Выбранные ячейки восстановлены.')
   }
   if(e.target.id==='focusBuff'){
-    const bonus=readBuff({...Object.fromEntries(data),kind:'custom',name:book.get('spells/'+h.focus.id).name,left:0,value:Number(data.get('value'))})
+    const bonus=readBuff({...Object.fromEntries(data),kind:'custom',name:heroSpell(h,h.focus.id).name,left:0,value:Number(data.get('value'))})
     if(!bonus)return formError('Проверьте значение бонуса.')
     h.focus.bonus=bonus
     modal.close()
@@ -1747,7 +1919,8 @@ if(android){
   $('offline').innerHTML=icon('check',15)+'Работает без интернета'
   window.forgeBack=()=>{
     if($('pfLoading').open)return true
-    if(crop.open)crop.close()
+    if($('diceChoice'))$('diceChoice').querySelector('[data-cancel]').click()
+    else if(crop.open)crop.close()
     else if(modal.open&&$('dictStatus'))modal.close()
     else if(reader.open){
       const previous=trail.pop()

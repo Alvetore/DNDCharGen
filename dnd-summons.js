@@ -1,7 +1,8 @@
 import {book} from './book.js'
 import {spells} from './catalog.js'
+import {spirits,spiritStats} from './dnd-spirits.js'
 
-export const summonSpells=spells.filter(s=>s.info.includes('Вызов существ')&&!['Wish','Battle Familiar'].includes(s.en)||
+export const summonSpells=spells.filter(s=>s.info.includes('Вызов существ')&&s.en!=='Wish'||
   ['Animate Dead','Create Undead','Animate Objects','Danse Macabre','Phantom Steed','Tiny Servant'].includes(s.en))
 const creatures=[...book.values()].filter(e=>e.cr&&!e.pf).sort((a,b)=>a.name.localeCompare(b.name,'ru'))
 const chainForms=['Imp','Quasit','Pseudodragon','Skeleton','Slaad Tadpole','Sprite','Sphinx of Wonder','Venomous Snake']
@@ -9,6 +10,13 @@ const familiarTypes=['Небожитель','Исчадие','Фея']
 export const familiarEnergy=['Звук','Кислота','Огонь','Холод','Электричество']
 export const familiarPower=['Некротический','Психический','Звук','Излучение','Яд']
 const spellFor=id=>summonSpells.find(s=>s.id===id)
+const familiarSpell=spellForName('Find Familiar')
+const battleSpell=spellForName('Battle Familiar')
+function spellForName(name){return summonSpells.find(s=>s.en===name).id}
+export function activeSummon(h,spell){
+  if([familiarSpell,battleSpell].includes(spell))return h.summons.findIndex(r=>[familiarSpell,battleSpell].includes(r.spell))
+  return ['Find Steed','Homunculus Servant'].includes(spellFor(spell)?.en)?h.summons.findIndex(r=>r.spell===spell):-1
+}
 const clean=(s,n)=>typeof s==='string'?s.trim().slice(0,n):''
 const number=(n,min,max,fallback=0)=>Number.isInteger(n)&&n>=min&&n<=max?n:fallback
 export function summoner(d){
@@ -25,7 +33,16 @@ export function summonForms(d,spellId){
   if(spell?.en==='Find Familiar')return creatures.filter(e=>e.group==='Зверь'&&e.cr==='0'||
     chain&&chainForms.includes(e.en)||necro&&['Zombie','Skeleton'].includes(e.en))
   if(spell?.en==='Animate Dead')return creatures.filter(e=>['Zombie','Skeleton'].includes(e.en))
+  if(spell?.en==='Create Undead')return creatures.filter(e=>['Ghoul','Ghast','Wight','Mummy'].includes(e.en))
+  if(spell?.en==='Phantom Steed')return creatures.filter(e=>e.en==='Riding Horse')
   return creatures
+}
+export function spiritPreset(d,id,form,level,sourceKey){
+  const c=spirits.get(id)
+  if(!c)return
+  const src=d.magic.sources.find(s=>s.key===sourceKey)||d.magic.sources.find(s=>s.fixed.some(g=>g.spell.id===id)||s.groups.some(g=>g.selected.some(t=>t.id===id)))||d.magic.sources[0]
+  const stat=spiritStats(c,form,level,src?d.mods[src.stat]:0)
+  if(stat)return {...stat.preset,attack:src?.attack,dc:src?.dc,sourceKey:src?.key}
 }
 export function summonPreset(key){
   const monster=book.get(key)
@@ -37,8 +54,10 @@ export function summonPreset(key){
 export function summonRecord(data,focus){
   if(!data||!clean(data.name,60)||!number(data.hp,1,9999)||!number(data.ac,1,99))return
   const spell=spellFor(data.spell)
-  const key=book.get(data.key)?.cr&&!book.get(data.key).pf?data.key:''
-  return {name:clean(data.name,60),key,spell:spell?.id||'',level:spell?number(data.level,spell.level,9,spell.level):0,
+  const card=spirits.get(spell?.id)
+  const spiritForm=card&&card.key===data.key&&card.forms.some(f=>f.label===data.spiritForm)?data.spiritForm:''
+  const key=spiritForm||book.get(data.key)?.cr&&!book.get(data.key).pf?data.key:''
+  const row={name:clean(data.name,60),key,spell:spell?.id||'',level:spell?number(data.level,spell.level,9,spell.level):0,
     slotted:!!spell&&data.slotted===true,bound:!!spell&&spell.id===focus?.id&&data.bound===true,
     type:clean(data.type,40),hp:data.hp,ac:data.ac,speed:clean(data.speed,160),attack:number(data.attack,-30,99,null),
     damage:clean(data.damage,80),dc:number(data.dc,1,99,null),notes:clean(data.notes,1000),
@@ -49,6 +68,23 @@ export function summonRecord(data,focus){
     friendLevel:number(data.friendLevel,1,20),
     energy:familiarEnergy.includes(data.energy)?data.energy:'',
     power:familiarPower.includes(data.power)?data.power:''}
+  if(spiritForm)Object.assign(row,{spiritForm,sourceKey:clean(data.sourceKey,100)})
+  if(row.spell===battleSpell)row.left=number(data.left,1,600,600)
+  if(row.spell===familiarSpell&&row.temp&&data.battle?.spell===battleSpell){
+    const battle=summonRecord(data.battle)
+    if(battle)row.battle=battle
+  }
+  return row
+}
+export function tickSummons(h,count){
+  if(!h.summons)return
+  h.summons=h.summons.filter(row=>{
+    if(row.battle&&(row.battle.left-=count)<=0){
+      delete row.battle
+      row.temp=0
+    }
+    return row.spell!==battleSpell||(row.left-=count)>0
+  })
 }
 export function undeadTargets(h,d){
   if(!summoner(d).necro)return []
@@ -65,7 +101,11 @@ export function summonStats(d,row){
   const {chain,master,necro,conjurer}=summoner(d)
   const spell=spellFor(row.spell),familiar=spell?.en==='Find Familiar'
   const entry=book.get(row.key)
-  const traits=[],resistances=[]
+  const active=row.battle||row
+  const spirit=active.spiritForm&&spiritStats(spirits.get(active.spell),active.spiritForm,active.level)
+  const traits=[],resistances=[...spirit?.resist||[]]
+  if(spirit)traits.push(spirit.action+' · атак за действие '+spirit.attacks,...spirit.traits)
+  if(active.left)traits.push('Боевая форма · осталось раундов '+active.left+'.')
   let hp=row.hp,dc=row.dc,speed=row.speed,type=row.type,extra=0
   if(row.phantom){
     hp=Math.max(1,Math.floor(hp/2))
@@ -94,7 +134,12 @@ export function summonStats(d,row){
       if(d.traits.includes('Воинственный фамильяр'))traits.push('Перехват атаки · реакцией +'+d.pb+' к КЗ существа в 5 фт. против попавшей атаки.')
     }
     if(chain||necro)traits.push('Может атаковать реакцией вместо одной вашей атаки.')
-    else traits.push('Обычный фамильяр не может атаковать.')
+    else if(!row.battle)traits.push('Обычный фамильяр не может атаковать.')
+    if(row.battle){
+      speed=row.battle.speed
+      dc=row.battle.dc
+      traits.push('Исходный облик · '+row.name+'. Вернётся при потере временных хитов.')
+    }
     if(master){
       dc=d.magic.sources.find(s=>s.jobId==='warlock')?.dc
       speed=[speed,row.move==='swim'?'Плавание 40 фт.':'Полёт 40 фт.'].filter(Boolean).join(' · ')
@@ -116,21 +161,29 @@ export function summonStats(d,row){
   if(durable&&row.temp)traits.push('Надёжный вызов · сопротивление всему урону, кроме некротического, психического, силового и излучения.')
   const invalid=familiar&&(!entry||!summonForms(d,row.spell).includes(entry))
   if(invalid)traits.push('Для текущего класса выберите допустимый облик фамильяра.')
-  return {...row,hp,dc,speed,type,extra,traits,resistances,familiar,durable,reaction:familiar&&master,current:Math.max(0,hp-row.lost),
-    canAttack:!invalid&&(!familiar||!!chain||!!necro)&&row.lost<hp&&row.attack!=null}
+  return {...active,hp,dc,speed,type,temp:row.temp,lost:row.lost,extra,traits,resistances,familiar,durable,reaction:familiar&&master,current:Math.max(0,hp-row.lost),
+    immune:spirit?.immune||[],weak:spirit?.weak||[],rolls:spirit?.rolls||[],
+    canAttack:!invalid&&(!familiar||!!row.battle||!!chain||!!necro)&&row.lost<hp&&active.attack!=null}
 }
 export function saveSummon(h,d,data,index=-1){
   const previous=h.summons[index]
   if(index!==-1&&!previous||!previous&&h.summons.length>=20)return false
-  const recast=previous&&data.recast===true&&previous.spell===data.spell&&['Find Familiar','Find Steed'].includes(spellFor(data.spell)?.en)
-  const old=recast?undefined:previous
-  const row=summonRecord({...data,lost:old?.lost,temp:old?.temp,split:old?old.split:data.split},h.focus)
+  const existing=activeSummon(h,data.spell)
+  if(existing>=0&&existing!==index)return false
+  const recast=data.recast===true&&existing>=0
+  const overlay=data.spell===battleSpell&&previous?.spell===familiarSpell
+  const old=recast?undefined:overlay?previous.battle:previous
+  const row=summonRecord({...data,lost:old?.lost,temp:old?.temp,split:old?old.split:data.split,left:old?.left},h.focus)
   if(!row||data.spell&&!row.spell||data.key&&!row.key)return false
+  if(overlay){
+    previous.battle=row
+    previous.temp=old?Math.min(row.hp,previous.temp):row.hp
+    return true
+  }
   row.friendLevel=spellFor(row.spell)?.en==='Find Familiar'&&d.traits.includes('Друг-фамильяр')?
     old?.spell===row.spell&&old.friendLevel||d.level:0
   const stats=summonStats(d,row)
   if(stats.familiar&&!summonForms(d,row.spell).some(e=>e.key===row.key))return false
-  if((stats.familiar||spellFor(row.spell)?.en==='Find Steed')&&h.summons.some((s,i)=>s.spell===row.spell&&i!==index))return false
   if(!previous&&row.split){
     const pool=d.resources.find(r=>r.action==='split')
     if(!pool?.left||h.spent[pool.key]||!row.slotted||!splitSpell(row.spell)||h.summons.length>18)return false
@@ -149,12 +202,16 @@ export function changeSummonHP(h,d,index,delta,type,reaction=false){
   if(!row||!Number.isInteger(delta)||!delta||Math.abs(delta)>9999)return false
   const stats=summonStats(d,row)
   if(delta<0){
+    if(stats.immune.includes(type))return true
     const resist=stats.durable&&row.temp&&type&&!['Некротический','Психический','Силовой','Излучение'].includes(type)
     if(resist||stats.resistances.includes(type)||reaction&&stats.reaction&&!d.conditions.has('incapacitated')&&h.damage<d.hp)delta=Math.ceil(delta/2)
+    if(stats.weak.includes(type))delta*=2
     const absorbed=Math.min(row.temp,-delta)
     row.temp-=absorbed
+    if(!row.temp)delete row.battle
     delta+=absorbed
   }
   row.lost=stats.hp-Math.min(stats.hp,Math.max(0,stats.current+delta))
+  if(row.spell===battleSpell&&row.lost===stats.hp)h.summons.splice(index,1)
   return true
 }

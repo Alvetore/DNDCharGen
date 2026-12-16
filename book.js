@@ -81,9 +81,10 @@ expandBook(book)
 addSkills(book)
 export const sectionCounts=sections.map((_,i)=>[...book.values()].filter(e=>e.type===i).length)
 const classFilter=['job','Все классы',classes.map(c=>c.name)]
+const filterValue=(e,k)=>k==='cr'&&e.spirit?'По заклинанию':(e.spell||e)[k]
 function choicesFor(type,key,title){
-  const values=[...new Set([...book.values()].filter(e=>e.type===type).map(e=>e[key]))]
-  const rating=n=>n.includes('/')?1/Number(n.slice(2)):Number(n)
+  const values=[...new Set([...book.values()].filter(e=>e.type===type).map(e=>filterValue(e,key)))]
+  const rating=n=>n==='По заклинанию'?Infinity:n.includes('/')?1/Number(n.slice(2)):Number(n)
   values.sort(key==='cr'?(a,b)=>rating(a)-rating(b):(a,b)=>a.localeCompare(b,'ru'))
   return [key,title,values]
 }
@@ -138,7 +139,7 @@ export function findEntries(type,q,filter={},saved=new Set(),guide=dndGuide,incl
     if(type===ALL&&e.wow&&!includeWow)continue
     if(type===SAVED?!saved.has(e.key):type!==ALL&&e.type!==type)continue
     if(!filters.every(([key,v])=>{
-      const value=key==='job'&&e.spell?e.spell.classes:(e.spell||e)[key]
+      const value=key==='job'&&e.spell?e.spell.classes:filterValue(e,key)
       return Array.isArray(value)?value.includes(v):String(value)===String(v)
     }))continue
     if(!query&&!(filter.castingType&&filter.castingRank)){hits[0].push(e);continue}

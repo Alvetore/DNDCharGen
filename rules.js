@@ -3,6 +3,7 @@ import {species,originalPortraitStyle} from './species.js'
 import {readBastion} from './dnd-table.js'
 import {readSession,stopFocus,concentrationDC,applyCast,rollBonuses} from './dnd-session.js'
 import {summonRecord,undeadTargets,changeSummonHP} from './dnd-summons.js'
+import {customSpell,spellModes,heroSpell,isRitual} from './dnd-spells.js'
 import {readBattle,tickEffects,gearBonuses,battle,rollEffects,attunementReason,spellFocus,damageTypes} from './dnd-effects.js'
 import {wowFolk,wowFeats,wowSpells,jobFor,raceFor,normalizePath,progression,combineMagic,extraTraining,featRequirement,classRequirement,casterType,thirdCaster} from './dnd-career.js'
 import {book} from './book.js'
@@ -43,7 +44,7 @@ export const rewardTargets={
   ...Object.fromEntries(abilities.flatMap((name,i)=>[['scores.'+i,name],['saving.'+i,'Спасбросок · '+name]])),
   ...Object.fromEntries(skills.map((name,i)=>['skills.'+i,'Навык · '+skillLabel(name)]))
 }
-export const spellModes={slots:'За ячейки',daily:'Раз за долгий отдых и за ячейки',short:'Раз за короткий отдых и за ячейки',once:'Только раз за долгий отдых',will:'Без ячеек, без ограничений'}
+export {spellModes}
 const rewardSpells=new Map(spells.map(s=>[s.id,s]))
 export function rewardDetails(r){
   return [r.description,r.increase&&abilities[r.ability]+' +'+r.increase,
@@ -103,7 +104,7 @@ export const sign = n=>n<0?'−'+Math.abs(n):'+'+n
 export const dice = sides=>1+Math.floor(Math.random()*sides)
 export const pick = arr=>arr[dice(arr.length)-1]
 export const clamp = (n,lo,hi)=>Math.min(hi,Math.max(lo,Math.floor(Number(n)||0)))
-export const rollStat = ()=>Array.from({length:4},()=>dice(6)).sort((a,b)=>a-b).slice(1).reduce((a,b)=>a+b)
+export const rollStat = (roll=dice)=>Array.from({length:4},()=>roll(6)).sort((a,b)=>a-b).slice(1).reduce((a,b)=>a+b)
 export const randomName = ()=>pick('Лиора Кай Орин Нивея Исса Астер Марек Брин Эйрин Фарен Мира Ольгерд Тави Элвин Кира Торин Элин Лаэрт'.split(' '))+' '+pick('Рейн Дрейк Сильвер Вейл Ривен Нокс Эмбер Сторм Грей Роан Таль Эверин Винд Скай'.split(' '))
 export function createHero(random=false){
   return {
@@ -114,7 +115,7 @@ export function createHero(random=false){
     player:'', alignment:'', appearance:'', hook:'', reason:'', past:'', weakness:'', notes:'', portrait:'',
     portraitStyle:random?pick(['male','female']):'female',portraitHidden:false,
     damage:0, temp:0, massiveDamage:false, spent:{}, createdSlots:[], resources:[], adjustments:{}, noBgPack:false,
-    focus:null,buffs:[],conditionRounds:{},summons:[],
+    focus:null,buffs:[],conditionRounds:{},summons:[],customSpells:[],
     experience:0,inspiration:false,exhaustion:0,deathSuccesses:0,deathFails:0,conditions:[],
     wow:false,bastion:readBastion(),path:[],wards:{resist:[],immune:[],weak:[]},effects:{},attacks:[],attunements:[],refs:[],magicItems:[],coins:null,blocks:[],unmappedCards:[],...Object.fromEntries(Object.keys(physical).map(k=>[k,'']))
   }
@@ -154,6 +155,10 @@ export function readHero(input){
   }
   const clean=(v,n=250)=>typeof v==='string'?v.slice(0,n):''
   if(Array.isArray(input.conditions))h.conditions=[...new Set(input.conditions.map(v=>clean(v,80)).filter(Boolean))].slice(0,40)
+  for(const entry of rows('customSpells',100)){
+    const spell=customSpell(entry)
+    if(spell&&!h.customSpells.some(s=>s.id===spell.id))h.customSpells.push(spell)
+  }
   readSession(h,input)
   h.summons=rows('summons',20).map(row=>summonRecord(row,h.focus)).filter(Boolean)
   h.attunements=rows('attunements',30).map(a=>({name:clean(a.name),checked:a.checked===true}))
@@ -200,7 +205,7 @@ export function readHero(input){
       if(field==='choices' && (typeof v==='string'||Number.isSafeInteger(v))) h.choices[k]=typeof v==='string'?v.slice(0,150):v
       if(field==='spent' && Number.isSafeInteger(v)) h.spent[k]=clamp(v,0,999)
       if(field==='picks' && Array.isArray(v)) h.picks[k]=k==='book'||k==='wizard_book'
-        ?[...new Set(v.filter(id=>bookSpellIds.has(id)))]
+        ?[...new Set(v.filter(id=>bookSpellIds.has(id)||h.customSpells.some(s=>s.inBook&&s.id===id)))]
         :v.filter(id=>typeof id==='string' && id.length<=100).slice(0,100)
     }
   }
@@ -879,7 +884,11 @@ export function changeSpell(h,magic,g,id){
     else if(spell&&spell!==familiar)saved.add(id)
     if(g===tome&&!spell)for(const s of tome.book.suggestions)saved.add(s.id)
     h.picks[tome.key]=[...saved]
-    if(g===tome)return true
+    if(g===tome){
+      // Copying a spell must not change today's automatically chosen preparation.
+      for(const group of magic.groups)if(group.inBook&&!h.picks[group.key])h.picks[group.key]=group.selected.map(s=>s.id)
+      return true
+    }
   }
   if(!spell)delete h.picks[g.key]
   else h.picks[g.key]=(remove?g.selected.filter(s=>s!==spell):[...g.selected,spell]).map(s=>s.id)
@@ -949,7 +958,9 @@ function magic(h,c,r,sub,row,initiates,mods,pb,style,special,advances,jobs,trait
     const picks=h.picks[key]
     const byId=picks&&new Map(allowed.map(s=>[s.id,s]))
     const regular=key==='cantrip'||key==='prepared'
-    const selected=picks?picks.map(i=>byId.get(i)).filter(Boolean):[...priority,...preferred,...fresh,...allowed].filter(s=>!regular||!reserved.has(s.id))
+    const fromBook=id==='wizard'&&h.picks.book&&['prepared','mastery1','mastery2','signature'].includes(key)
+    const selected=picks?picks.map(i=>byId.get(i)).filter(Boolean):[...priority,...preferred,...fresh,...allowed].filter(s=>
+      (!regular||!reserved.has(s.id))&&(!fromBook||h.picks.book.includes(s.id)||sub?.name==='Некромант'&&s.en==='Find Familiar'))
     const list={key,label,pool:allowed,max,target,selected:[],free,bard}
     if(bard?.discoveries)list.otherPicks=new Set(knownSpells(src))
     for(const s of new Set(selected)){
@@ -1030,6 +1041,7 @@ function magic(h,c,r,sub,row,initiates,mods,pb,style,special,advances,jobs,trait
     const lists=classSpellLists(c,sub,l)
     src.lists=lists.map(name=>classes.find(c=>c.name===name).id)
     const pool=spells.filter(s=>s.classes.some(k=>lists.includes(k)))
+    if(id==='wizard')pool.push(...h.customSpells.filter(s=>s.inBook))
     if(h.wow)pool.push(...wowSpells.filter(s=>s.classes.includes(c.name)))
     const bard=id==='bard'
     const lore=bard&&sub?.name==='Коллегия знаний'&&l>=6
@@ -1090,7 +1102,10 @@ function magic(h,c,r,sub,row,initiates,mods,pb,style,special,advances,jobs,trait
       const known=new Set(tome.selected)
       const suggestions=[...new Set([...priority,...other])].filter(s=>!known.has(s)).slice(0,Math.max(0,target-known.size))
       tome.book={prepared:new Set(preparedSpells),familiar,suggestions}
-      for(const g of src.groups)if(g!==tome&&g.key!=='cantrip')g.inBook=known
+      for(const g of src.groups)if(g!==tome&&g.key!=='cantrip'){
+        g.inBook=known
+        g.pool=g.pool.filter(s=>known.has(s))
+      }
       if(school)src.school={name:school,count:extra,missing:Math.max(0,extra-tome.selected.filter(s=>s.school===school).length)}
     }
     if(id==='warlock') for(let tier=6;tier<=9;tier++) if(l>=tier*2-1) group(src,'arcanum'+tier,'Таинственный арканум · '+tier+' ур.',pool.filter(s=>s.level===tier),1,true)
@@ -1389,7 +1404,7 @@ export function useClassPower(h,key,roll=dice){
 }
 
 // Keep separate grants of the same spell independent (class, ancestry, feats).
-export const freeUseKey=(g,s)=>g.key==='signature'?'signature'+parseInt(s.id):g.freeKey||g.key
+export const freeUseKey=(g,s)=>g.key==='signature'?'signature'+(s.custom?s.id:parseInt(s.id)):g.freeKey||g.key
 export function spellResource(d,src,g,s){
   if(g.shared)return d.resources.find(r=>r.job===(g.wildCompanion?'druid':src.jobId)&&r.action===g.shared)
   if(g.free)return d.resources.find(r=>r.key===freeUseKey(g,s))
@@ -1403,7 +1418,7 @@ export function castingOptions(h,d,token){
   const spell=key?group?.selected.find(s=>s.id===id):group?.spell
   if(!spell||group.book?.prepared.has(spell))return null
   const options=[]
-  const cast={spell,source:src.label,options,token,hasFreeUse:!!(group.free||group.shared),wildCompanion:group.wildCompanion}
+  const cast={spell,source:src.label,sourceKey:src.key,options,token,hasFreeUse:!!(group.free||group.shared),wildCompanion:group.wildCompanion}
   if(spell.school==='Некромантия'&&spell.level)cast.undead=undeadTargets(h,d)
   const fail=reason=>({...cast,reason})
   if(d.untrained)return fail('Нужна тренированность с надетым доспехом.')
@@ -1420,7 +1435,7 @@ export function castingOptions(h,d,token){
     add('cantrip','Заговор · без ячейки')
     return cast
   }
-  const ritual=spell.info.includes('Ритуал')&&!group.wildCompanion
+  const ritual=isRitual(spell)&&!group.wildCompanion
   const limited=/^(warlock_)?arcanum[6-9]$/.test(key)||group.mode==='once'||group.invocation&&!group.prepared
   const onlyRitual=group.book||/^(barbarian_)?wild$/.test(source)
   const mastery=/^(wizard_)?mastery[12]$/.test(key)||key.endsWith('Formula')
@@ -1493,7 +1508,14 @@ function careerMagic(h,jobs,r,stats,mods,pb,style,extraStyle){
     const stat=a.changes[0]?.value??a.feat.stats[0]
     const fixed=adeptSpells[label].slice(0,tier).map(name=>({spell:byName(name)}))
     combined.sources.push({label,key:'featMagic'+a.level,stat,attack:pb+mods[stat],fixed,groups:[]})
-    if(label==='Адепт Призыва'&&h.focus&&!h.focus.phantom&&book.get('spells/'+h.focus.id)?.spell?.school==='Призыв')combined.conjurationSave=mods[stat]
+    if(label==='Адепт Призыва'&&h.focus&&!h.focus.phantom&&heroSpell(h,h.focus.id)?.school==='Призыв')combined.conjurationSave=mods[stat]
+  }
+  for(const spell of h.customSpells){
+    if(spell.inBook)continue
+    const {mode,stat,id}=spell
+    const free=['daily','short','once'].includes(mode)?1:0
+    const fixed=[{spell,mode,free,freeKey:'free_'+id}]
+    combined.sources.push({label:'Своё заклинание · '+spell.name,key:id,stat,attack:pb+mods[stat],fixed,groups:[]})
   }
   for(const reward of h.rewards){
     if(!reward.spells?.length)continue
@@ -1517,6 +1539,32 @@ function careerMagic(h,jobs,r,stats,mods,pb,style,extraStyle){
   }
   for(const g of combined.groups)if(g.rejected)stats.warnings.push(g.label+' · превышен лимит или есть повторы — '+g.rejected.join(', '))
   return combined
+}
+
+export function setCustomSpell(h,id,data){
+  const old=h.customSpells.find(s=>s.id===id)
+  const spell=data&&customSpell({...data,id})
+  if(data&&!spell||!old&&(!spell||h.customSpells.length>=100))return false
+  const key=h.picks
+  if(!spell||!spell.inBook){
+    for(const k of Object.keys(key))if(key[k].includes(id))key[k]=key[k].filter(value=>value!==id)
+  }
+  if(!spell||old?.level!==spell.level||old?.concentration!==spell.concentration){
+    if(h.focus?.id===id)stopFocus(h)
+  }
+  if(!spell){
+    h.customSpells=h.customSpells.filter(s=>s.id!==id)
+    delete h.spent['free_'+id]
+    return true
+  }
+  if(old)h.customSpells[h.customSpells.indexOf(old)]=spell
+  else h.customSpells.push(spell)
+  if(spell.inBook){
+    const {magic}=calculate(h)
+    const tome=magic.groups.find(g=>g.book)
+    if(tome&&!tome.selected.includes(spell)&&tome.pool.includes(spell))changeSpell(h,magic,tome,id)
+  }
+  return true
 }
 
 export function changeLevel(h,d,level,job){
@@ -1676,17 +1724,14 @@ export function calculate(h){
   return result
 }
 
-export function damageRoll(text){
-  const parts=text.match(/^\s*(\d{1,2})[кd](\d{1,3})(?:\s*([+−-])\s*(\d{1,3}))?(?:\s*\([^()]*\))?\s*$/i)
-  if(!parts||+parts[1]<1||+parts[1]>50||+parts[2]<2||+parts[2]>100)return
-  return {count:+parts[1],sides:+parts[2],bonus:parts[4]?(parts[3]==='+'?1:-1)*Number(parts[4]):0}
-}
+export {damageRoll} from './dnd-dice.js'
 
 // Only persistent effects known from the sheet apply. Keep the actual rolls visible.
 export function d20Test(d,kind,key,roll=dice){
   const champion=d.jobs.some(j=>j.sub?.name==='Чемпион')
   const skill=kind==='skill',save=['saveRoll','concentration','magicSave','conditionSave'].includes(kind),initiative=kind==='initiative'
-  const attack=kind==='attack'?d.attacks[key]:kind==='cantrip'?d.cantrips[key]:kind==='spellAttack'?d.magic.sources[key]:null
+  const attack=kind==='attack'?d.attacks[key]:kind==='cantrip'?d.cantrips[key]:kind==='spellAttack'?d.magic.sources[key]:
+    kind==='strike'?key:null
   const stat=attack?attack.stat:skill?skillStat[key]:initiative?1:key
   const modifier=(attack?attack.attack:skill?d.skillBonus[key]:save?d.saves[key]:initiative?d.initiative:d.checks[stat])-2*d.exhaustion
   const barbarian=d.counts.barbarian
@@ -1723,13 +1768,13 @@ export function d20Test(d,kind,key,roll=dice){
     notes.push('Адепт Призыва '+sign(d.magic.conjurationSave))
   }
   for(const b of bonuses){
-    const n=b.kind==='guidance'?roll(4):b.mode==='die'?roll(b.value):b.mode==='flat'?b.value:0
+    const n=b.kind==='guidance'?roll(4,'Наставление'):b.mode==='die'?roll(b.value,b.name):b.mode==='flat'?b.value:0
     total+=n
     notes.push((b.name|| (b.kind==='guidance'?'Наставление':'Улучшение характеристики'))+(n?' '+sign(n):''))
   }
   if(save||attack)for(const [effect,k,name] of [['bless',1,'Благословение'],['bane',-1,'Порча']]){
     if(!d.effects[effect])continue
-    const bonus=k*roll(4)
+    const bonus=k*roll(4,k<0?'Вычесть · '+name:name)
     total+=bonus
     notes.push(name+' '+sign(bonus))
   }

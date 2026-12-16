@@ -5,6 +5,7 @@ import {extraFeats,extraBackgrounds,pugilist} from './dnd-options.js'
 import {species} from './species.js'
 import {magicItems,creatures,warcraft} from './dnd-atlas.js'
 import {glossary} from './dnd-glossary.js'
+import {spirits,spiritArticle} from './dnd-spirits.js'
 
 // Short, locally authored reminders. Publication and original links stay with each entry.
 const ability=['Сила','Ловкость','Телосложение','Интеллект','Мудрость','Харизма']
@@ -390,6 +391,15 @@ export function expandBook(book){
     insert(isWow?13:11,key,name,kind+' · ПО '+cr+' · КЗ '+ac+' · '+hp+' хитов',en+' · '+size,stats+'\n'+moves,
       fields,[...refs,'monsters/bestiary-terms','gm/encounter',...links('challenge-rating stat-block')],
       {en,group:isWow?'Бестиарий':kind,cr,ac,hp,publication,srd:!!actions.length,srdText:actions.join('\n')})
+  }
+  for(const [id,c] of spirits){
+    const source='spells/'+id,spell=book.get(source)
+    const publication=c.id.startsWith('35')?'Arcana Unleashed':c.spell==='Homunculus Servant'?'Eberron: Forge of the Artificer':"Player's Handbook 2024"
+    const fields={'Чувства':(c.senses||'Тёмное зрение 60 фт.')+', пассивное Восприятие '+Math.floor(5+c.scores[4]/2),
+      'Языки':c.languages||[c.language,'Понимает языки призывателя'].filter(Boolean).join(' · '),'Книга':publication}
+    insert(11,c.key,c.name,c.type+' · '+spell.name,c.en+' · '+c.size+' · Параметры для '+c.base+'-го уровня заклинания',
+      spiritArticle(c),fields,[source],{en:c.en,group:c.type,publication,spirit:id})
+    spell.related.push(c.key)
   }
   for(const [key,name,group,detail,fields,text] of warcraft){
     const brief=group+' · '+detail

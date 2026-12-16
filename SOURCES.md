@@ -404,6 +404,10 @@
 
 ## Правила и названия D&D
 
+### Призыв в D&D 2024
+
+В [dnd-spirits.js](dnd-spirits.js) собраны формулы и краткие русские описания 16 блоков призванных существ. Ссылки на карточки DnD.su взяты из самих заклинаний, в том числе [дух нежити](https://next.dnd.su/bestiary/23144-undead-spirit/) и [дух конструкта](https://next.dnd.su/bestiary/23384-construct-spirit/). Параметры сверены с данными 5etools по [Player’s Handbook 2024](https://github.com/5etools-mirror-3/5etools-src/blob/main/data/bestiary/bestiary-xphb.json) и [Eberron](https://github.com/5etools-mirror-3/5etools-src/blob/main/data/bestiary/bestiary-efa.json). Для Arcana Unleashed использованы карточки [боевого фамильяра](https://next.dnd.su/bestiary/35656-battle-familiar/), [духа динозавра](https://next.dnd.su/bestiary/35665-dinosaur-spirit/) и [духа растения](https://next.dnd.su/bestiary/35669-plant-spirit/).
+
 ### Дополнение 2.16.0
 
 [18 памяток по навыкам](dnd-skills.js) содержат собственные пояснения и примеры Кузницы. Использованы правила проверок и действий D&D 2024 из SRD 5.2.1, существующие карточки глоссария и [общая статья о проверках и навыках](https://next.dnd.su/mechanics/ability-checks-and-skills). Заголовки совпадают с русскими названиями навыков на листе Long Story Short.

@@ -382,6 +382,11 @@ dialog h2{font-size:22px}
 #modal{--inset:18px;width:min(540px,96vw);max-width:100vw;padding:0;overflow:hidden;border-color:#404c60}
 #modal:has(.statusGrid,.importSummary,textarea,.libraryActions){width:min(720px,96vw)}
 #modal[open]{display:flex;flex-direction:column}
+#diceChoice{--inset:16px;width:min(480px,96vw);max-width:100vw;overflow:hidden;border-color:#404c60}
+#diceChoice[open]{display:flex;flex-direction:column}
+#diceChoice h2{overflow-wrap:anywhere}
+#diceChoice input{width:100%;min-width:0}
+#diceChoice .modalFoot{padding-bottom:12px}
 .modalBar{flex:none;padding:8px var(--inset);border-bottom:1px solid var(--edge);background:linear-gradient(115deg,#222e41,#171e2b)}
 .modalBar .square{width:42px;min-height:42px}
 .modalBody{padding:14px var(--inset);overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;scrollbar-color:#485165 transparent}
@@ -988,8 +993,14 @@ details.expanded{margin:0;border:0}
 .playing .sheet .source{margin:10px 0 0;padding-top:10px}
 .playing .spellLine{padding:5px 0;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .playing .spellLine>div{min-width:0}
-.playing .spellLine>[data-action=cast]{flex:none;font-size:12px;padding:6px 9px;color:var(--gold)}
-.playing .spellLine>small{max-width:92px;text-align:right}
+.playing .spellLine>div:first-child,.spellRollMenu,.spellRollMenu button{overflow-wrap:anywhere;white-space:normal}
+.playing .spellActions{flex:none;display:flex;align-items:center;gap:4px}
+.playing .spellActions button{font-size:12px;padding:6px 9px}
+.playing .spellActions [data-action=cast]{color:var(--gold)}
+.playing .spellActions>small{max-width:92px;text-align:right}
+@media(max-width:600px){
+  .playing .spellActions{flex-direction:column;align-items:stretch}
+}
 .combat [data-action=slotDetails] .icon{color:#c4abf5}
 .combat:has(>:nth-child(5)){padding-inline:0}
 #summary .combat:has(>:nth-child(5)) :is(b,small){font-size:clamp(10px,1vw,13px)}

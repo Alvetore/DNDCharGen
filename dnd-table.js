@@ -24,13 +24,18 @@ export function readBastion(raw){
   return {rooms,orders,day:int(raw?.day,999999),name:clean(raw?.name,90),notes:clean(raw?.notes,5000),
     log:Array.isArray(raw?.log)?raw.log.slice(0,30).map(s=>clean(s,900)):[]}
 }
-export function advanceBastion(h,roll){
+export function bastionOrders(h){
   const b=h.bastion
-  if(!capacity(h.level))return
-  const actions=b.rooms.slice(0,capacity(h.level)).map((id,i)=>{
+  return b.rooms.slice(0,capacity(h.level)).map((id,i)=>{
     const f=facilities[id]
     return f&&b.orders[i]&&f[1]<=h.level?f[0]+' · '+f[2]:''
   }).filter(Boolean)
+}
+export function advanceBastion(h,roll){
+  const b=h.bastion
+  if(!capacity(h.level))return
+  const actions=bastionOrders(h)
+  if(!actions.length&&(!Number.isInteger(roll)||roll<1||roll>100))return
   b.day+=7
   const entry=actions.length?actions.join(', '):'Содержание · к100 → '+roll+' · '+events.find(([n])=>roll<=n)[1]
   b.log=['День '+b.day+' · '+entry,...b.log].slice(0,30)

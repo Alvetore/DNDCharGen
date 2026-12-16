@@ -510,16 +510,18 @@ function readSpells(h,file,sheet,prior,notes,warnings){
   // Prefer the narrowest sources (lineage, origin feat) before the class list.
   const selectable=groups.filter(g=>!g.book).sort((a,b)=>a.pool.length-b.pool.length)
   for(const g of selectable){
-    const available=[...prepared].filter(s=>g.pool.includes(s))
+    // Imported preparation also supplies spellbook entries from the external editor.
+    const pool=g.inBook&&g.key.endsWith('prepared')?groups.find(t=>t.book).pool:g.pool
+    const available=[...prepared].filter(s=>pool.includes(s))
     // One LSS card can represent both a fixed spell and an independent free use.
-    const preferred=g.selected.filter(s=>available.includes(s)||fixed.has(s))
+    const preferred=g.selected.filter(s=>s.custom||available.includes(s)||fixed.has(s))
     const chosen=unique([...preferred,...available]).slice(0,g.max)
     h.picks[g.key]=chosen.map(s=>s.id)
     chosen.forEach(s=>prepared.delete(s))
   }
   const wizard=groups.find(g=>g.book)
   if(wizard){
-    const extra=[...book].filter(s=>wizard.pool.includes(s))
+    const extra=unique([...wizard.selected.filter(s=>s.custom),...[...book].filter(s=>wizard.pool.includes(s))])
     h.picks[wizard.key]=extra.filter(s=>s!==wizard.book.familiar).map(s=>s.id)
     extra.forEach(s=>book.delete(s))
   }

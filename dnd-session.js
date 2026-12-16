@@ -1,5 +1,6 @@
-import {book} from './book.js'
+import {tickSummons} from './dnd-summons.js'
 import {spells} from './catalog.js'
+import {heroSpell,spellFields} from './dnd-spells.js'
 import {skills,abilities,skillLabel} from './dnd-skills.js'
 
 // A character may maintain one spell and benefit from other casters independently.
@@ -53,7 +54,7 @@ export function buffKey(b){
   return b.kind
 }
 export function timedSpell(s){
-  return s.info.includes('Концентрация')
+  return s.custom?s.concentration:s.info.includes('Концентрация')
 }
 export function buffDuration(kind){
   if(kind==='custom')return 0
@@ -64,9 +65,9 @@ function rounds(s,level){
   if(s.en==='Hex'&&level===2)return 2400
   if((s.en==='Hex'||s.en==="Hunter's Mark")&&level>=3)return level>=5?14400:4800
   if(s.en==='Bestow Curse'&&level>=3)return level===3?10:100
-  const duration=book.get('spells/'+s.id)?.fields.Длительность||''
+  const duration=spellFields(s).Длительность||''
   const [,n,unit]=duration.match(/(\d+) (минут|час|дн|раунд)/)||[]
-  return n?Number(n)*({минут:10,час:600,дн:14400,раунд:1}[unit]):10
+  return n?Math.min(14400,Math.max(1,Number(n)*({минут:10,час:600,дн:14400,раунд:1}[unit]))):10
 }
 export function stopFocus(h){
   h.focus=null
@@ -89,7 +90,7 @@ export function applyCast(h,s,level,options={}){
   else if(['longstrider','armor'].includes(kind)&&options.self!==false)h.effects[kind]=rounds(s,level)
 }
 export function readSession(h,input){
-  const f=input.focus,s=f&&typeof f.id==='string'&&book.get('spells/'+f.id)?.spell
+  const f=input.focus,s=f&&typeof f.id==='string'&&heroSpell(h,f.id)
   if(s&&timedSpell(s)&&integer(f.level,s.level,9)&&integer(f.left,1,14400)){
     applyCast(h,s,f.level,f)
     if(h.focus){
@@ -106,6 +107,7 @@ export function readSession(h,input){
     h.conditionRounds[key]=input.conditionRounds[key]
 }
 export function tickSession(h,count){
+  tickSummons(h,count)
   if(h.focus&&(h.focus.left-=count)<=0)stopFocus(h)
   if(h.buffs)h.buffs=h.buffs.filter(b=>!b.left||(b.left-=count)>0)
   for(const key of Object.keys(h.conditionRounds||{}))if((h.conditionRounds[key]-=count)<=0){
@@ -138,7 +140,7 @@ export function rollBonuses(d,{attack,save,stat,key}){
 }
 export function concentrationDC(h,d,damage){
   if(!h.focus||damage<=0)return
-  const spell=book.get('spells/'+h.focus.id).spell
+  const spell=heroSpell(h,h.focus.id)
   if(spell.en==="Hunter's Mark"&&d.counts.ranger>=13)return
   if(!h.focus.phantom&&spell.school==='Призыв'&&d.jobs.some(j=>j.sub?.name==='Призыватель'&&j.levels>=10))return
   return Math.min(30,Math.max(10,Math.floor(damage/2)))
