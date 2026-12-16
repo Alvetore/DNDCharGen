@@ -197,7 +197,15 @@ for p,en,key,name,t,group,fields,jobs,audience,archetype,level in rows:
         if en=='Nirmathi Guerrilla':origin['cover']=['Подлесок']
         if en=='Song of the Deep':origin['aquaticChoice']=True
         if en=='The Hunted':origin['restrictedSecond']=True
-    if t in [8,12] and group not in ('Особая','Мифическая'):
+    if t==8 and group in ('Особая','Мифическая'):
+        rule={'level':level}
+        if en in player.awakenings:rule['deviant']=True
+        if en in ('Awakened Power','Greater Awakened Power'):rule['awakening']=True
+        for cond in s['prerequisites']['value']:
+            if target:=get(p,cond['value']):
+                rule['requires']=target[0]
+        results.setdefault('campaignFeats',{})[key]=rule
+    elif t in [8,12]:
         feat_sources[key]=s
         if t==12 and (binding:=archetype_rules(en,s,archetype,lambda label:get(p,label))):
             results['archetypeRules'][key]=binding
@@ -272,6 +280,8 @@ for p,en,key,name,t,group,fields,jobs,audience,archetype,level in rows:
             results['weapons'][key]=dict(**item,die=int(die[1:]),range=s.get('range'),traits=tr['value'],reload=s.get('reload',{}).get('value'))
         elif s['category'] in ['light','medium','heavy']:
             results['armor'][key]=dict(**item,bonus=s['acBonus'],cap=s['dexCap'],str=s.get('strength') or 0,penalty=-s['checkPenalty'],slow=-s['speedPenalty'])
+for rule in results['campaignFeats'].values():
+    if rule.get('requires') not in results['campaignFeats']:rule.pop('requires',None)
 results['featRules']=feat_rules(results,refs,feat_sources,skills)
 print({k:len(v) for k,v in results.items()},len(translated))
 for name,values in [('pf2-tables',results),('pf2-aliases',dict(translated=translated))]:

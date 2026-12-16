@@ -2,17 +2,18 @@ import * as dictionary from './pf2-dictionary.js'
 import {classes, backgrounds, equipment} from './catalog.js'
 import {readEncounter,nextCombatant,advanceBastion,pfEnemy} from './dnd-table.js'
 import {jobFor} from './dnd-career.js'
+import {customBackground,campaignReward,featAvailable,castingOptions,castSpell} from './rules.js'
 import {damageAfter,damageTypes,durations,tickEffects} from './dnd-effects.js'
-import {changeMagicItem,createHero, calculate, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, shopPrice, d20Test, damageRoll, coinLabels, coinValue, proficiencyOptions, skillLabel, setHitPoints, changeHitPoints} from './rules.js'
+import {changeMagicItem,changeSpell,createHero, calculate, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, shopPrice, d20Test, damageRoll, coinLabels, coinValue, proficiencyOptions, skillLabel, setHitPoints, changeHitPoints} from './rules.js'
 import * as view from './views.js'
 import {importFile, readNative, toLss} from './lss.js'
 import {kinds,configurePartner,changePartnerHealth,partnerInfo,partnerChecks} from './pf2-companions.js'
-import {runeForm,applyRunes} from './pf2-discipline-views.js'
+import {runeForm,applyRunes,editRuneForm} from './pf2-discipline-views.js'
 import {partnerForm,partnerInputs,filterFamiliar,refreshPartner,searchAnimals} from './pf2-companion-views.js'
 import {changePlan} from './pf2-combat.js'
 import {loreChoice} from './pf2-training.js'
 import {sheetHero,sheetRoll,adjustSheet} from './pf2-sheet.js'
-import {isPF,createPF,calculatePF,editPF,packPF,beginDay,endEncounter,takeBreak,heroRecovery,normalizePF,takePartnerAction,takeAction,castPF,undoAction,nextTurn,healthPF,recoverPF,recoveryDC,degrees,moveArchetypes} from './pf2.js'
+import {isPF,createPF,calculatePF,editPF,packPF,recordCampaignFeat,beginDay,endEncounter,takeBreak,heroRecovery,normalizePF,takePartnerAction,takeAction,castPF,undoAction,nextTurn,healthPF,recoverPF,recoveryDC,degrees,moveArchetypes} from './pf2.js'
 import {invest} from './pf2-wear.js'
 import {selectSpell,refocus} from './pf2-magic.js'
 import {spellPicker,filterSpells,rankPreview} from './pf2-magic-views.js'
@@ -123,7 +124,7 @@ function refreshMagicItem(key,action){
   if(!reader.open||reader.dataset.key!==key||!tools)return
   tools.innerHTML=view.magicReaderTools(entryFor(key),h.refs.includes(key),d)
   const next=action==='take'?'equip':action
-  tools.querySelector('[data-action="'+next+'"]')?.focus({preventScroll:true})
+  tools.querySelector('[data-action="'+next+'"]'+(action==='wandBonus'?'[aria-pressed=true]':''))?.focus({preventScroll:true})
 }
 const readerLinks=(key,rank)=>[...reader.querySelectorAll('[data-action=read]')].filter(el=>
   el.dataset.value===key&&el.dataset.magicRank===rank)
@@ -136,7 +137,8 @@ function readArticle(key,previous,rank,origin){
     const childRank=Number.isInteger(rank)?String(rank):undefined
     // The same sense can have separate precise and imprecise ranges.
     const occurrence=readerLinks(key,childRank).indexOf(origin)
-    trail.push({key:reader.dataset.key,scroll,expanded:reader.querySelector('details')?.open,child:key,
+    const variants=Array.from(reader.querySelectorAll('.pfCastVariant'),el=>el.open)
+    trail.push({key:reader.dataset.key,scroll,expanded:reader.querySelector('details')?.open,variants,child:key,
       childRank,occurrence,rank:Number($('pfRankPreview')?.value??reader.dataset.spellRank)})
   }
   reader.dataset.key=key
@@ -146,10 +148,11 @@ function readArticle(key,previous,rank,origin){
   else delete reader.dataset.spellRank
   const sameSystem=h&&isPF(h)===key.startsWith('pf/')
   const level=isPF(h)?(key==='pf/class/'+h.profession||[11,13].includes(entryFor(key)?.type)?h.level:undefined):d?.jobs?.find(j=>key==='class/'+j.id)?.levels
-  reader.innerHTML=view.article(key,trail.length>0,shelf.saved.has(key),level,sameSystem?h.refs.includes(key):undefined,h?.magicItems?.some(m=>m.key===key),sameSystem?d:undefined,spellRank)
+  reader.innerHTML=view.article(key,trail.at(-1),shelf.saved.has(key),level,sameSystem?h.refs.includes(key):undefined,h?.magicItems?.some(m=>m.key===key),sameSystem?d:undefined,spellRank)
   dictionary.localDescription(entryFor(key),$('pfLocal'))
   if(!reader.open)reader.showModal()
   if(previous?.expanded===false)reader.querySelector('details').open=false
+  if(previous?.variants.length)reader.querySelectorAll('.pfCastVariant').forEach((el,i)=>el.open=previous.variants[i])
   const jump=reader.querySelector('[data-action=readRelated]')
   if(jump){
     const pages=reader.querySelector('.readerPages')
@@ -390,6 +393,7 @@ function use(id,hero,step=0){
   ui.pfAssist=false
   if(isPF(h))try{ui.pfAssist=localStorage.getItem(prefix+'pfAssist.'+current)==='1'}catch{}
   ui.builderStep=0
+  ui.world=''
   ui.filter=h.race>=10?1:0
   go(step)
 }
@@ -538,7 +542,7 @@ function update(key,value){
     if(panel)panel.open=true
     return
   }
-  if(field==='world') return changeBg(backgrounds.findIndex(x=>x.source===value))
+  if(field==='world'){ui.world=value;return render()}
   if(field==='queryFilter'){ui.queryFilter=value;return showResults()}
   if(field==='choices') h.choices[index]=value
   else if(Object.hasOwn(proficiencyOptions,field)){
@@ -570,7 +574,8 @@ function update(key,value){
   render()
 }
 function changeBg(i){
-  if(h.bg===i)return
+  if(i===-1?!h.customBg:!backgrounds[i])return
+  if(h.bg===i)return render()
   h.bg=i
   delete h.choices.darkGift
   h.plus1=h.plus2=-1
@@ -660,6 +665,19 @@ function changeResource(key,delta){
   h.spent[key]=clamp(res.max-res.left+delta,0,res.max)
   render()
 }
+function refreshGiftSpells(form){
+  const {spellSearch,spellChoice}=form.elements
+  const ids=new FormData(form).getAll('spell')
+  spellChoice.innerHTML=view.rewardSpellOptions(spellSearch.value,ids)
+  form.querySelector('[data-action=addGiftSpell]').disabled=!spellChoice.value
+  if(!spellChoice.value)spellChoice.innerHTML='<option value="">Нет совпадений</option>'
+}
+function performCast(token,method){
+  const message=castSpell(h,token,method)
+  modal.close()
+  render()
+  toast(message||'Этот способ сотворения больше недоступен.')
+}
 document.addEventListener('click',e=>{
   const target=e.target.closest('button[data-action]')
   if(!target||target.disabled) return
@@ -683,9 +701,10 @@ document.addEventListener('click',e=>{
     case 'take':
     case 'removeMagic':
     case 'equip':
+    case 'wandBonus':
     case 'attune':{
       if(!h||isPF(h))return
-      if(!changeMagicItem(h,v,action==='removeMagic'?'remove':action)){
+      if(!changeMagicItem(h,v,action==='removeMagic'?'remove':action,Number(target.dataset.bonus))){
         target.textContent=action==='take'?'Уже 100 предметов':d.magicGear.items.find(m=>m.entry.key===v)?.reason||'Проверьте лимит настройки'
         return
       }
@@ -699,6 +718,14 @@ document.addEventListener('click',e=>{
       return render()
     }
     case 'pfShop':return openGuide(pfGuide,10)
+    case 'pfRecordAward':case 'pfRemoveAward':{
+      const panel=target.closest('.pfAwards')
+      if(!panel||!recordCampaignFeat(h,v,action==='pfRemoveAward'))return
+      panel.innerHTML=pfView.campaignEditor(h,$('pfAward').value)
+      save()
+      $('pfAward').focus({preventScroll:true})
+      return
+    }
     case 'pfPack':case 'pfUnpack':{
       if(!isPF(h))return
       if(!packPF(h,v,action==='pfPack'?1:-1)){toast('Достигнут предел рюкзака');return}
@@ -800,6 +827,7 @@ document.addEventListener('click',e=>{
       else toast('Расход записан в сохранённом ходу. Отмените действие или перейдите к следующему ходу в помощнике.')
       return
     case 'pfRunes':return show('Рунный репертуар',runeForm(h))
+    case 'pfRuneAdd':return editRuneForm(h,target.form,v)
     case 'pfInvoke':return update('discipline.invoke',v)
     case 'pfGraveFocus':if(refocus(h,true))render();return
     case 'pfPartnerEdit':
@@ -952,6 +980,12 @@ document.addEventListener('click',e=>{
       if(v===current){current=null;switchSystem(system)}
       return show('Мои герои',view.library([...heroes].reverse(),current,!!android))
     case 'edit':return showEdit()
+    case 'toCasting':{
+      const title=$('pfCastingTitle')
+      title.focus({preventScroll:true})
+      title.scrollIntoView({block:'start'})
+      return
+    }
     case 'toActions':{
       const block=reader.querySelector('details')
       if(block){block.open=true;block.querySelector('summary').focus();block.scrollIntoView({block:'start'})}
@@ -1060,7 +1094,38 @@ document.addEventListener('click',e=>{
     case 'resetPortrait':h.portrait='';h.portraitHidden=false;break
     case 'rename':h.name=randomName();break
     case 'level':h.level=clamp(h.level+i,1,20);break
-    case 'bg':return changeBg(i)
+    case 'bg':{
+      const scroll=target.parentElement.scrollTop
+      changeBg(i)
+      $('editor').querySelector('.bgList').scrollTop=scroll
+      return
+    }
+    case 'addGiftSpell':{
+      const form=target.form
+      const id=form.elements.spellChoice.value
+      if(!id||new FormData(form).getAll('spell').includes(id))return
+      $('giftSpells').insertAdjacentHTML('beforeend',view.rewardSpellRow(id))
+      form.elements.spellSearch.value=''
+      refreshGiftSpells(form)
+      $('giftSpells').lastElementChild.scrollIntoView({block:'nearest'})
+      return
+    }
+    case 'dropGiftSpell':{
+      const form=target.form
+      target.closest('.giftSpell').remove()
+      return refreshGiftSpells(form)
+    }
+    case 'customBg':return show('Своя предыстория',view.backgroundForm(h,d))
+    case 'reward':return show(v?'Изменить награду':'Добавить черту или бонус',view.rewardForm(h.rewards.find(r=>r.id===v)))
+    case 'removeReward':{
+      const reward=h.rewards.find(r=>r.id===v)
+      if(!reward)return
+      return show('Убрать награду?',view.info('Награда мастера',reward.name)+button('confirmReward','Убрать','','primary wide',v))
+    }
+    case 'confirmReward':
+      h.rewards=h.rewards.filter(r=>r.id!==v)
+      modal.close()
+      return render()
     case 'race':if(h.race!==i){h.race=i;h.line=0}break
     case 'job':
       if(h.job===i)return
@@ -1075,16 +1140,20 @@ document.addEventListener('click',e=>{
       break
     case 'rollStats':h.scores=abilities.map(rollStat);break
     case 'group':ui.group=v;clearSearch();break
-    case 'autoSpells':delete h.picks[v];clearSearch();break
-    case 'spell':{
-      const g=activeGroup(), ids=g.selected.map(s=>s.id)
-      if(ids.includes(v)) h.picks[g.key]=ids.filter(x=>x!==v)
-      else if(ids.length<g.max) h.picks[g.key]=[...ids,v]
-      break
-    }
+    case 'autoSpells':changeSpell(h,d.magic,activeGroup());clearSearch();break
+    case 'spell':changeSpell(h,d.magic,activeGroup(),v);break
     case 'buy':if(equipment[i].price!=null&&shopPrice(equipment[i],d.discount)<=d.gold&&h.cart.length<500)h.cart.push(i);break
     case 'removeItem':h.cart.splice(h.cart.indexOf(i),1);break
     case 'rest':rest(h,d,v==='long',v==='recover');toast('Ресурсы восстановлены после отдыха');break
+    case 'slotDetails':return show('Ячейки заклинаний',view.slotDetails(d))
+    case 'cast':{
+      const cast=castingOptions(h,d,v)
+      if(!cast)return
+      const only=cast.options.length===1&&cast.options[0]
+      if(only&&(!only.pool?.level||!cast.hasFreeUse&&only.pool.level===cast.spell.level))return performCast(v,only.method)
+      return show(cast.spell.name,view.castMenu(cast))
+    }
+    case 'castWith':return performCast(v,target.dataset.method)
     case 'applyHp':{
       const input=$('hpAmount'),amount=Number(input.value)
       const valid=/^\d+$/.test(input.value)&&Number.isSafeInteger(amount)&&amount>0
@@ -1158,6 +1227,7 @@ document.addEventListener('click',e=>{
   }
 })
 document.addEventListener('input',e=>{
+  if(e.target.name==='spellSearch')return refreshGiftSpells(e.target.form)
   const {text,search,pfNumber,fort}=e.target.dataset
   if(fort==='name'||fort==='notes'){
     h.bastion[fort]=e.target.value
@@ -1201,6 +1271,7 @@ document.addEventListener('input',e=>{
 })
 document.addEventListener('change',e=>{
   const el=e.target
+  if(el.id==='pfRunePicker')return editRuneForm(h,el.form)
   if(el.id==='pfRankPreview'){
     $('pfRankResult').innerHTML=rankPreview(entryFor(reader.dataset.key),Number(el.value))
     return
@@ -1237,6 +1308,17 @@ document.addEventListener('change',e=>{
   if(el.dataset.pfNumber){el.value=h[el.dataset.pfNumber]||'';return}
   if(el.id==='pfRarity'||el.id==='pfKeyStat')return pfView.filterProfiles($('editor'))
   if(el.id==='pfOriginSkill'||el.id==='pfOriginRarity')return pfView.filterOrigins($('editor'))
+  if(el.id==='pfAward'&&isPF(h)){
+    $('pfAwardChoice').innerHTML=pfView.campaignPreview(h,el.value)
+    return
+  }
+  if(el.form?.id==='campaignReward'){
+    const form=el.form
+    for(const field of form.querySelectorAll('.customOnly'))field.hidden=!!form.elements.feat.value
+    form.elements.increase.disabled=form.elements.ability.value==='-1'
+    form.elements.value.closest('label').hidden=!form.elements.target.value
+    return
+  }
   if(el.id==='refSection')return section(Number(el.value))
   if(el.dataset.refFilter==='group'&&ref.catalog===pfGuide&&refType===10){
     const panel=$('refFilters')
@@ -1275,6 +1357,36 @@ document.addEventListener('change',e=>{
 document.addEventListener('submit',e=>{
   e.preventDefault()
   const data=new FormData(e.target)
+  const formError=msg=>{
+    const error=e.target.querySelector('[role=alert]')
+    error.textContent=msg
+    error.scrollIntoView({block:'nearest'})
+  }
+  if(e.target.id==='customBackground'){
+    const b=customBackground({...Object.fromEntries(data),stats:data.getAll('stat').map(Number),skills:data.getAll('skill')})
+    if(!b)return formError('Укажите название, три характеристики и два разных навыка.')
+    h.customBg=b
+    h.goldBg=h.noBgPack=false
+    ui.world=''
+    modal.close()
+    return changeBg(-1)
+  }
+  if(e.target.id==='campaignReward'){
+    const old=h.rewards.find(r=>r.id===e.target.dataset.id)
+    if(!old&&h.rewards.length>=100)return formError('У героя уже 100 наград.')
+    const id=old&&old.feat===data.get('feat')?old.id:crypto.randomUUID().slice(-12)
+    const modes=data.getAll('mode')
+    const reward=campaignReward({...Object.fromEntries(data),id,value:Number(data.get('value')),
+      ability:Number(data.get('ability')),increase:Number(data.get('increase')),stat:Number(data.get('stat')),
+      trained:data.getAll('trained'),saves:data.getAll('saves').map(Number),
+      spells:data.getAll('spell').map((id,i)=>({id,mode:modes[i]}))})
+    if(!reward)return formError('Выберите черту или укажите своё название. Для бонуса нужна ненулевая величина.')
+    if(reward.feat&&reward.feat!==old?.feat&&!featAvailable(reward.feat,d.traits))return formError('Эта черта уже получена и больше не повторяется.')
+    if(old)h.rewards[h.rewards.indexOf(old)]=reward
+    else h.rewards.push(reward)
+    modal.close()
+    return render()
+  }
   if(e.target.id==='pfLore'){
     const i=Number(e.target.dataset.slot),value=loreChoice(data.get('lore'))
     const error=e.target.querySelector('[role=alert]')

@@ -16,7 +16,7 @@ export function disciplineState(job,b){
       used:ids(b.used,options,options.length).filter(k=>orders[k][3]),banner:b.banner!==false}
     case 'exemplar':return {others:ids(b.others,ikons,3),spark:ikons.includes(b.spark)?b.spark:'',to:ikons.includes(b.to)?b.to:''}
     case 'animist':return {others:ids(b.others,spirits,3)}
-    case 'runesmith':return {runes:list(b.runes,12),etched:list(b.etched,6),traces:list(b.traces,6),
+    case 'runesmith':return {runes:list(b.runes,16),etched:list(b.etched,6),traces:list(b.traces,6),
       older:cap(b.older,6),selected:name(b.selected),invoke:ids(b.invoke,Array.from({length:12},(_,i)=>String(i)),2)}
     case 'necromancer':return {method:b.method==='reaper'?'reaper':'puppeteer',thralls:cap(b.thralls,99),consumed:b.consumed===true,
       immediate:b.immediate===true,sacrifice:b.sacrifice===true}
@@ -29,6 +29,13 @@ export function commandSlots(h,feats){
   return {levels:[...Array(5).fill(1),...stages.slice(0,tier).flatMap(n=>[n,n]),...Array(bonus).fill(h.level)],count:3+tier}
 }
 export const runeLimit=h=>2+Math.floor((h.level-1)/4)
+export function runeCapacity(h,feats){
+  const etched=runeLimit(h)
+  const any=2*etched+Number(feats.includes('db/C3Tt3ciAZiAFTyOe')) // Living Lexicon
+  const known=any+(feats.includes('db/whpgUz2YV7hWeIRY')?2:0) // Expanded Glossary
+  const total=known+Number(feats.includes('db/Y5yPsY9qhLiHE87e')) // Forge New Word
+  return {etched,any,known,total}
+}
 export const activeRunes=b=>[...b.etched,...b.traces]
 const complete=(selected,pool,n)=>[...new Set([...selected.filter(k=>pool.includes(k)),...pool])].slice(0,n)
 export function normalizeDiscipline(h,c,feats){
@@ -44,9 +51,9 @@ export function normalizeDiscipline(h,c,feats){
     b.ready=complete(b.ready,result,count)
   }
   if(h.profession==='runesmith'){
-    const max=runeLimit(h)
-    b.runes=[...new Set(b.runes.filter(Boolean))].slice(0,2*max)
-    b.etched=b.etched.filter(k=>b.runes.includes(k)).slice(0,max)
+    const capacity=runeCapacity(h,feats)
+    b.runes=[...new Set(b.runes.filter(Boolean))].slice(0,capacity.total)
+    b.etched=b.etched.filter(k=>b.runes.includes(k)).slice(0,capacity.etched)
     b.traces=b.traces.filter(k=>b.runes.includes(k))
     b.older=Math.min(b.traces.length,b.older)
     if(!b.runes.includes(b.selected))b.selected=b.runes[0]||''

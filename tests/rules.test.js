@@ -25,8 +25,9 @@ test('all classes, levels and subclasses have consistent progression and spell c
         assert.ok(d.features.every(([l])=>l<=level))
         assert.ok(d.scores.every(n=>n>=8&&n<=25))
         for(const group of d.magic.groups){
-          assert.equal(group.selected.length,group.max,c.name+' '+level+' '+group.label)
-          assert.equal(new Set(group.selected).size,group.max)
+          assert.equal(group.selected.length,group.target,c.name+' '+level+' '+group.label)
+          assert.equal(new Set(group.selected).size,group.target)
+          assert.ok(group.book?group.max===group.pool.length:group.max===group.target)
           assert.ok(group.selected.every(s=>group.pool.includes(s)))
         }
       }

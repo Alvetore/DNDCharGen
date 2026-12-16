@@ -235,8 +235,21 @@ details[open] summary svg{transform:rotate(180deg)}
 ul{padding-left:18px}
 li{margin:8px 0}
 li::marker{color:var(--gold)}
-.bgList{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:7px;margin-top:12px}
-.bgList button{font-size:13px}
+.bgList{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:7px;margin-top:12px;max-height:340px;overflow:auto;align-content:start;padding:2px;scrollbar-color:#485165 transparent}
+.bgList button{font-size:13px;overflow-wrap:anywhere}
+.statChoices{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px}
+.statChoices label{display:flex;align-items:center;gap:6px;min-height:36px;font-size:13px}
+.statChoices input{width:18px;min-height:18px;accent-color:var(--gold)}
+.formError{color:#ffaaa4;font-size:14px}
+.campaignGift{padding:9px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.campaignGift .info{white-space:pre-line}
+.modalBody [hidden]{display:none}
+#campaignReward h3{margin:18px 0 8px}
+.giftSpell{padding:9px 0;border-bottom:1px solid var(--line)}
+.giftPick{margin-top:8px}
+.giftPick select{flex:1}
+.giftPick button{flex:none}
+@media(max-width:520px){.giftPick{display:grid;gap:6px}.giftPick select{width:100%}}
 .features{columns:2;column-gap:18px;margin:14px 0}
 .features>div{display:flex;align-items:baseline;gap:8px;padding:5px 0;break-inside:avoid}
 .features small{min-width:34px}
@@ -262,6 +275,8 @@ li::marker{color:var(--gold)}
 .double{outline:1px solid var(--gold);outline-offset:2px}
 .source{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
 .source .tabs{margin-bottom:0}
+.bookTags{max-height:210px;overflow:auto;scrollbar-color:#485165 transparent;padding:2px 0}
+.bookTags>span{order:1}
 .scrollList{max-height:430px;overflow:auto;padding-right:8px;scrollbar-color:#485165 transparent;overscroll-behavior:contain}
 .pickRow{border-bottom:1px solid var(--line);padding:7px 0}
 .pickRow button.plain:not(.readLink){flex:1;text-align:left;justify-content:flex-start}
@@ -959,7 +974,13 @@ details.expanded{margin:0;border:0}
 .playing .attackNotes{font-size:12px;line-height:1.55}
 .playing button.rollValue{padding:6px 8px;min-height:35px}
 .playing .sheet .source{margin:10px 0 0;padding-top:10px}
-.playing .spellLine{padding:5px 0}
+.playing .spellLine{padding:5px 0;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.playing .spellLine>div{min-width:0}
+.playing .spellLine>[data-action=cast]{flex:none;font-size:12px;padding:6px 9px;color:var(--gold)}
+.playing .spellLine>small{max-width:92px;text-align:right}
+.combat [data-action=slotDetails] .icon{color:#c4abf5}
+.combat:has(>:nth-child(5)){padding-inline:0}
+#summary .combat:has(>:nth-child(5)) :is(b,small){font-size:clamp(10px,1vw,13px)}
 .playing .spellLine small{margin-top:0}
 .playing .sheet h4{margin-top:8px}
 .playing .source .between h4{margin:0}

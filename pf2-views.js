@@ -1,7 +1,7 @@
 import {sheetCounters,sheetHero} from './pf2-sheet.js'
 import {spells,peoples,versatileHeritages,backgrounds,classes,kit,armor,inventory,abilities,flexible,traditions,saves,archetypeTags} from './pf2-play.js'
 import {advancement,modifiers,rankNames,movableArchetypes} from './pf2-advance.js'
-import {benefits,archetypeRules,featRules} from './pf2-tables.js'
+import {benefits,archetypeRules,featRules,campaignFeats} from './pf2-tables.js'
 import {damageNames,damageAdjustment,defenseNotes,senseLabels,talents as combatFeats} from './pf2-effects.js'
 import {wearable,itemBonuses,limitInvested} from './pf2-wear.js'
 import {canChooseInstinct,animalAttacks} from './pf2-combat.js'
@@ -9,8 +9,8 @@ import {blastInfo,boostAllowed,driveBonus,exposed,gates,guardReaction,levelDC,re
 import {partnerSheets,partnerMenu,partnerEvent} from './pf2-companion-views.js'
 import {firstEvolutions} from './pf2-bonds.js'
 import {disciplineMoves} from './pf2-disciplines.js'
-import {disciplinePanel,disciplineEvent,disciplineFields,graveEvent} from './pf2-discipline-views.js'
-import {bagLimit,weaponGroups} from './pf2.js'
+import {disciplinePanel,disciplineEvent,disciplineFields,graveEvent,runeSheet} from './pf2-discipline-views.js'
+import {bagLimit,weaponGroups,campaignIssue,hasCampaignPick} from './pf2.js'
 import {curseLimit,isTouch,isHealing,spiritShield,actionDamage} from './pf2-spellcasting.js'
 import {magicSheet,spellEditor} from './pf2-magic-views.js'
 import {orc,ogl} from './pf2-licenses.js'
@@ -30,7 +30,7 @@ const pfLink=(id,label)=>link('pf/'+id,label)
 const isTalent=e=>e?.type===8&&(e.group==='Общая'||e.group==='Навык')
 function featNote(e){
   if(!e||e.indexCard&&!e.playerNote)return ''
-  if(e.type!==9&&e.type!==12&&!(e.type===8&&e.group==='Класс')&&!isTalent(e))return ''
+  if(e.type!==9&&e.type!==12&&!(e.type===8&&(e.group==='Класс'||e.fields.Развитие))&&!isTalent(e))return ''
   const cost=e.fields['Применение'],frequency=e.fields['Частота']
   const limit=frequency&&!/раз в (?:ход|раунд|минуту|10 минут|час|день|неделю|месяц|год)/i.test(e.brief)&&frequency
   const action=cost!=='Пассивное'&&cost!=='Без отдельного действия'&&cost
@@ -505,6 +505,54 @@ function lateLabel(d,key){
   const added=d.learned.late.find(([,skill])=>skill===key)
   return added?' · с '+added[0]+' ур.':''
 }
+const campaignCard=id=>pfGuide.book.get('pf/'+id)
+const awakeningLabel=n=>'Пробуждение '+(n==='1'?'I':'II')
+function recordedFeats(h,edit=false){
+  if(!h.campaignFeats.length)return ''
+  return '<h3>Особые и мифические черты</h3>'+h.campaignFeats.map(value=>{
+    const [id,target,n]=value.split(':')
+    const card=campaignCard(id)
+    const issue=campaignIssue(h,value)
+    const title=target?pfLink(id)+' · '+pfLink(target)+' · '+awakeningLabel(n):pfLink(id)
+    const effect=target?campaignCard(target).fields[awakeningLabel(n)]:featNote(card)
+    return `<div class="info pfAward"><div class="between"><span>${title}</span>${edit?ib('pfRemoveAward','x','Убрать · '+card.name,value):''}</div>
+      <small>${esc(card.progression)} · ${card.level} ур.${issue?' · '+esc(issue):''}</small>${esc(effect)}</div>`
+  }).join('')
+}
+export function campaignPreview(h,id){
+  const card=campaignCard(id),rule=campaignFeats[id]
+  if(!card||!rule)return ''
+  const req=card.fields.Требования
+  let body=`<div class="info">${pfLink(id)} · ${esc(featNote(card))}
+    ${req?'<small>Требования · '+esc(req)+'</small>':''}<small>${esc(card.fields.Получение)}</small></div>`
+  const add=(value,label)=>button('pfRecordAward',label,'plus','small',value)
+  if(hasCampaignPick(h,id))return body+'<small>Уже записано</small>'
+  if(h.level<rule.level)return body+'<small>Нужен уровень '+rule.level+'</small>'
+  if(rule.requires&&!h.campaignFeats.includes(rule.requires))return body+'<small>Сначала добавьте '+pfLink(rule.requires)+'</small>'
+  if(!rule.awakening)return body+add(id,'Записать черту')
+  const targets=h.campaignFeats.filter(k=>campaignFeats[k]?.deviant&&campaignFeats[k].level<=rule.level&&!hasCampaignPick(h,id+':'+k))
+  body+='<small>'+esc(card.fields['Повторный выбор'])+'</small>'
+  if(!targets.length)return body+'<small>Добавьте подходящую девиантную способность без этого пробуждения.</small>'
+  return body+targets.map(k=>'<div class="info">'+pfLink(k)+['1','2'].map(n=>{
+    const label=awakeningLabel(n)
+    return '<div>'+add(id+':'+k+':'+n,label)+' '+esc(campaignCard(k).fields[label])+'</div>'
+  }).join('')+'</div>').join('')
+}
+export function campaignEditor(h,id=''){
+  const groups=new Map()
+  for(const [key,rule] of Object.entries(campaignFeats)){
+    const card=campaignCard(key)
+    if(!groups.has(card.progression))groups.set(card.progression,[])
+    groups.get(card.progression).push(`<option value="${key}" ${key===id?'selected':''}>${rule.level} ур. · ${esc(card.name)}${hasCampaignPick(h,key)?' ✓':''}</option>`)
+  }
+  return `<summary>Особые и мифические черты · ${h.campaignFeats.length} <span>Добавить</span></summary>
+    <p>Запишите выбор, согласованный с ведущим. Обычные ячейки черт и расчёты листа останутся прежними. Эффекты учитывайте вручную.</p>
+    <label class="field"><span class="select"><select id="pfAward" aria-label="Особая или мифическая черта">
+      <option value="">Выберите черту по пути развития</option>
+      ${[...groups].map(([group,options])=>`<optgroup label="${esc(group)}">${options.join('')}</optgroup>`).join('')}
+    </select>${icon('chevron-down',15)}</span></label>
+    <div id="pfAwardChoice" aria-live="polite">${campaignPreview(h,id)}</div>${recordedFeats(h,true)}`
+}
 function feats(h,d){
   const all=d.c.feats
   const skill=(key,title)=>{
@@ -526,7 +574,7 @@ function feats(h,d){
       (!h.picks.classFeat2&&d.initial.blocked.length?`<details class="pfBlocked"><summary>Недоступные черты класса · ${d.initial.blocked.length}</summary>${d.initial.blocked.map(([k,reason])=>feature(abilities[k][0],reason,k)).join('')}</details>`:'')+
       skill('secondSkill','2-й уровень · Черта навыка')+
       (rogue(h)?button('step','Выбрать навык эксперта','award','small',4):''):'<p>На 2-м уровне откроются ещё одна черта класса и черта навыка.</p>'}
-    ${laterFeats(h,d)}`
+    <details class="pfAwards">${campaignEditor(h)}</details>${laterFeats(h,d)}`
 }
 const trainingGear=(h,d)=>tags([d.gold.toLocaleString('ru')+' зм осталось','Нагрузка '+d.bulk+' / '+d.bulkLimit,d.speed+' фт.','КБ '+d.ac])
 const sneak=d=>d.sneakDice+'к'+d.sneakDie
@@ -893,7 +941,7 @@ export function sheet(hero,d,paper=false,assist=false){
   const notes=`<section data-part="notes">${edit('Личность',7)}
     ${lines([['Игрок',h.player],['Размер',h.size],['Движение',moveLabels(d).filter(Boolean).join(' · ')],['Чувства',[d.vision,...senseLabels(d.passive.senses)].join(' · ')],['Сопротивления и слабости',defenseNotes(d.passive)],['Языки',[d.languages,h.languages].filter(Boolean).join(', ')],['Внешность',h.appearance],['История',h.past]].filter(([,v])=>v))}
     ${paper?info('Заметки',h.notes):textField(h,'notes','Заметки','',true)}</section>`
-  const features=pinnedRules(h,pfGuide,paper)+`<section data-part="features">${edit('Черты и умения',5)}${profileNote(d.r.ref)}${innateFeatures(d.r)}${profileNote(d.c.ref)}${lines(d.features,h,d)}</section>`
+  const features=pinnedRules(h,pfGuide,paper)+`<section data-part="features">${edit('Черты и умения',5)}${profileNote(d.r.ref)}${innateFeatures(d.r)}${profileNote(d.c.ref)}${runeSheet(hero,paper)}${lines(d.features,h,d)}${recordedFeats(h)}</section>`
   const magic=magicSheet(h,d,paper,{
     assist,last:assist&&h.log.at(-1)?.id==='cast'?event(h.log.at(-1)):'',
     counters:d.magic&&!assist&&!paper?counterControls(h,d):''

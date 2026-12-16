@@ -20,7 +20,10 @@
 }
 .readerBody .brief.pfDrawback{border-color:#cf7985}
 .readerBody .pfDrawback strong{color:#f3b4ba}
-.readerBody dl>div.pfLinkedField{grid-column:1/-1;flex-basis:100%}
+.readerBody dl>div.pfLinkedField,.readerBody dl>div.pfProseField{grid-column:1/-1;flex-basis:100%}
+.pfProseField{border-top:1px solid var(--line);padding-top:6px}
+.readerBody .pfProseField dt{color:var(--gold)}
+.readerBody .pfProseField dd{font-weight:500;line-height:1.45}
 .readerBody .pfLinkedField dd{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px}
 .pfLinkedField .readLink,.expanded li .readLink{min-height:32px;max-width:100%}
 .readerBody dl.pfItemSpells{display:block;padding:4px 12px;margin:0 0 10px;background:#142b31;border:1px solid #335054}
@@ -31,6 +34,38 @@
 .readerBody .pfItemSpells dt{color:#a6e4cc;font-weight:650}
 .readerBody .pfItemSpells dd{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 13px;margin:0;min-height:32px}
 .pfItemSpells .readLink{min-height:32px;max-width:100%;padding:5px 0}
+.pfCreatureCasting h3{margin:12px 0 7px;font-size:18px;color:var(--gold)}
+.pfCastBlock h4{margin:0;padding:8px 12px;color:#c5f7e7;background:#1a393e;border:1px solid #335054;border-radius:10px 10px 0 0;font-size:13px;line-height:1.45}
+.pfCastBlock dl.pfItemSpells{border-radius:0 0 10px 10px;border-top:0;padding-block:0}
+.pfCastBlock .pfItemSpells>div{grid-template-columns:5.7em minmax(0,1fr)}
+.pfCastBlock dt small{display:block;color:#b9c9d0;font-size:11px}
+.pfCastBlock dd>span{padding:5px 0;color:#d4dfeb}
+.pfCastBlock dd .readLink{font-size:13px}
+.pfCastVariant{margin:0;border:0;min-width:0;max-width:100%}
+.pfCastVariant summary{gap:5px;min-height:32px;padding:5px 0;color:var(--gold);font:inherit;overflow-wrap:anywhere}
+.pfCastVariant summary:hover{color:#ffdc9c}
+.pfCastVariant summary svg{flex:none}
+.pfCastVariant[open]{flex-basis:100%}
+.pfCastVariant>div{border-left:2px solid #65bfa6;padding:2px 0 2px 10px;margin:0 0 7px;line-height:1.55}
+.pfCastVariant strong{color:#a6e4cc}
+.pfCastVariant p{margin:5px 0 0;font-weight:500;color:#dce1ea}
+@media(max-width:520px){
+  .pfCastBlock .pfItemSpells>div:has(.pfCastVariant[open]){display:block}
+}
+.readerBody dl.pfHazard{display:block;padding:0 12px;background:#142b31;border-color:#335054}
+.pfHazard>div{display:grid;grid-template-columns:6.4em minmax(0,1fr);gap:8px;padding:8px 0;font-size:13px}
+.pfHazard>div+div{border-top:1px solid #355057}
+.readerBody .pfHazard dt{color:#a6e4cc;font-size:13px;font-weight:700}
+.pfHazardCost{display:block;color:#cadad8;font-weight:500;font-size:12px}
+.readerBody .pfHazard dd{margin:0;font-weight:500;line-height:1.55}
+.pfHazard dd p{margin:0}
+.pfHazard dd p+p{margin-top:5px}
+@media(max-width:480px){
+  .readerBody dl.pfHazard{padding:0 10px}
+  .pfHazard>div{display:block;padding:6px 0}
+  .readerBody .pfHazard dt{margin-bottom:2px}
+  .pfHazardCost{display:inline;margin-left:8px}
+}
 .pfClassGear>div{grid-template-columns:fit-content(48%) minmax(0,1fr)}
 @media(max-width:450px){.pfClassGear>div{grid-template-columns:1fr;gap:0}}
 .pfLinkedField button[data-action=pfPlacement]{display:inline-flex;gap:4px;align-items:center}
@@ -283,6 +318,21 @@
 .pfFeatResults [data-feat] small{grid-column:1/-1}
 .pfBlocked{margin-block:8px;font-size:14px}
 .pfBlocked summary{cursor:pointer;padding:7px 0}
+.pfAwards{margin:12px 0;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px}
+.pfAwards summary{color:var(--gold);cursor:pointer}
+.pfAwards summary span{font-size:12px;margin-left:6px;color:#a6e4cc}
+.pfAwards[open] summary span{display:none}
+.pfAward,.pfAwards .info{overflow-wrap:anywhere;line-height:1.45}
+.pfAward small,.pfAwards small{display:block;margin:4px 0}
+.pfAwards .info>div{margin-top:7px}
+.pfAwards .select,.pfAwards select{min-width:0;max-width:100%}
+#pfRunes .field,#pfRunes small{display:block;margin:8px 0}
+#pfRunes select,#pfRunes textarea{width:100%;min-width:0;max-width:100%}
+#pfRunes small{line-height:1.4;color:var(--sub)}
+#pfRunePreview .info{white-space:normal}
+#pfRunes [role=status]{color:#a6e4cc}
+#pfRunes [role=alert]{color:#ffb197}
+#pfRunes .modalFoot p:empty,#pfRunes [role=status]:empty{display:none}
 @media(max-width:530px){.pfFeatSelect>div{padding-top:0}}
 .pfSpellGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));gap:7px;margin:6px 0 15px}
 .pfSpellChoice{display:flex;align-items:center;background:#1a2130;border:1px solid var(--edge);border-radius:10px}

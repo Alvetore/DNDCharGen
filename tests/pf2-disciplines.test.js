@@ -10,7 +10,8 @@ import {sheet,editor} from '../pf2-views.js'
 import {refocus} from '../pf2-magic.js'
 import {orders,transcend,apparitions} from '../pf2-discipline-data.js'
 import {grave,activeRunes} from '../pf2-disciplines.js'
-import {applyRunes} from '../pf2-discipline-views.js'
+import {applyRunes,runeForm} from '../pf2-discipline-views.js'
+import {runes} from '../pf2-runes.js'
 
 function hero(job,n=1){
   const h=createPF()
@@ -274,6 +275,45 @@ test('21 ikons have named transcendence actions, spark transfer and passive bonu
     assert.ok(pfGuide.book.has('pf/'+k)&&pfGuide.book.has('pf/'+id))
     assert.ok(cost>=1&&cost<=3)
   }
+})
+
+test('rune catalogue respects level and keeps repeated engravings and custom entries on save and print',()=>{
+  const h=hero('runesmith'),data=new FormData()
+  const rune=runes.find(r=>r.id==='runesmith/11')
+  data.set('runes',runes.find(r=>r.level===5).name)
+  assert.match(applyRunes(h,data),/5-го уровня/)
+  assert.deepEqual(h.battle.runes,[])
+  data.set('runes',[rune.name,rune.name,'Мой <знак>'].join('\n'))
+  data.set('etched',[rune.name,rune.name].join('\n'))
+  assert.equal(applyRunes(h,data),'')
+  normalizePF(h)
+  assert.ok(takeAction(h,'trace'))
+  nextTurn(h)
+  assert.equal(applyRunes(h,data),'')
+  const copy=readPF(JSON.parse(JSON.stringify(h)))
+  assert.deepEqual(copy.battle.runes,[rune.name,'Мой <знак>'])
+  assert.deepEqual(copy.battle.etched,[rune.name,rune.name])
+  assert.deepEqual(copy.battle.traces,[rune.name])
+  const live=sheet(copy,stat(copy),false),paper=sheet(copy,stat(copy),true)
+  assert.match(live,/data-value="pf\/runesmith\/11"/)
+  assert.ok(paper.includes(rune.effect)&&paper.includes(rune.invoke))
+  assert.ok(live.includes('Мой &lt;знак&gt;')&&paper.includes('Мой &lt;знак&gt;'))
+})
+
+test('runesmith feats grant two limited choices, one flexible and one custom rune across reloads',()=>{
+  const h=hero('runesmith',20),data=new FormData()
+  for(const [n,id] of [[12,'whpgUz2YV7hWeIRY'],[18,'C3Tt3ciAZiAFTyOe'],[20,'Y5yPsY9qhLiHE87e']])
+    editPF(h,'picks.classFeat'+n,'db/'+id)
+  const names=runes.slice(0,16).map(r=>r.name)
+  data.set('runes',names.join('\n'))
+  assert.match(applyRunes(h,data),/собственной/)
+  names[15]='Авторская руна'
+  data.set('runes',names.join('\n'))
+  assert.equal(applyRunes(h,data),'')
+  const copy=readPF(JSON.parse(JSON.stringify(h)))
+  assert.deepEqual(copy.battle.runes,names)
+  assert.match(runeForm(copy),/Репертуар · до 16/)
+  assert.match(runeForm(copy),/Гравировки · до 6/)
 })
 
 test('rune inscriptions expire after the following turn and invocation consumes the chosen copies only',()=>{

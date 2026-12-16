@@ -438,8 +438,8 @@ test('general and skill slots show effect, source level, cost and optional rules
 })
 
 test('all abilities have offline notes and can be filtered by kind or searched by effect',()=>{
-  assert.equal(pfGuide.byType[9].length,940)
-  const counts={'Класс':866,'Народ':56,'Мифическое призвание':18}
+  assert.equal(pfGuide.byType[9].length,984)
+  const counts={'Класс':866,'Народ':56,'Мифическое призвание':18,'Руны рунотворца':44}
   assert.deepEqual(pfGuide.filters[9].find(([k])=>k==='group')[2].toSorted(),Object.keys(counts).sort())
   for(const [group,total] of Object.entries(counts)){
     const cards=findEntries(9,'',{group},new Set(),pfGuide)

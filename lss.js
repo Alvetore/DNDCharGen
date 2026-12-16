@@ -3,6 +3,7 @@ import {species,originalPortraitStyle} from './species.js'
 import {jobFor,raceFor,progression,wowFolk,wowJobs} from './dnd-career.js'
 import {abilities, calculate, clamp, createHero, readHero, skillStat, skillLabel, skills, origins, codes, coinRates, physical, passiveSkills, packContents, trainingKeys, isDead, ancientLessons, repeatableInvocations} from './rules.js'
 import {cards} from './lss-cards.js'
+import {backgroundFor,rewardDetails} from './rules.js'
 import {isPF,readPF} from './pf2.js'
 
 const skillKeys={
@@ -48,10 +49,7 @@ function makeMagic(h,d,text){
   }
   for(const src of d.magic.sources){
     for(const g of src.fixed)add(g.spell)
-    for(const g of src.groups)for(const s of g.selected){
-      if(g.key!=='book'&&g.key!=='wizard_book')add(s)
-      if((d.c.id==='wizard'&&src.key==='job'||src.key==='wizard_job')&&s.level)add(s,true)
-    }
+    for(const g of src.groups)for(const s of g.selected)add(s,!!g.book)
   }
   for(const [key,names] of fallback) text[key]=makeText(key,[...names])
   const standard={},pact={}
@@ -129,7 +127,8 @@ export function toLss(input){
     equipment:[h.gear===-1?d.pack:packContents(d.pack),packContents(d.bgPack),...h.cart.map(i=>equipment[i].name),h.extra].filter(Boolean),
     traits:[...d.jobs.flatMap(j=>j.features.map(([level,name])=>(d.jobs.length>1?j.c.name+' ':'')+level+' ур. · '+name)),...d.activeStyles,
       ...d.jobs.flatMap(j=>j.special.choices.map(g=>[g.value,g.origin?.value||g.cantrip?.value].filter(Boolean).join(' — ')))].filter(Boolean),
-    allies:[r.options?.[h.line],r.details?.[h.line],...r.traits].filter(Boolean),feats:d.traitLabels,
+    allies:[r.options?.[h.line],r.details?.[h.line],...r.traits,b.description].filter(Boolean),feats:[...d.traitLabels,
+      ...h.rewards.map(r=>[r.name,...rewardDetails(r),...(r.spells||[]).map(s=>spells.find(x=>x.id===s.id).name)].join(' · '))],
     attacks:[],items:[],ideals:[],bonds:[],'notes-1':[],'notes-2':[],
     'notes-3':d.magic.sources.map(s=>s.label+' · '+abilities[s.stat]+' · Сл '+s.dc+' · атака '+(s.attack>=0?'+':'')+s.attack)
   }
@@ -338,7 +337,7 @@ function inferScores(h,totals,warnings){
   // LSS stores final scores. Work backwards through the background, ASIs and capstone.
   h.mode='manual'
   delete h.adjustments.scores
-  const b=backgrounds[h.bg]
+  const b=backgroundFor(h)
   const order=[...b.stats].sort((a,b)=>totals[b]-totals[a])
   if(!order.includes(h.plus2))h.plus2=order[0]
   if(!order.includes(h.plus1)||h.plus1===h.plus2)h.plus1=order.find(i=>i!==h.plus2)
@@ -508,9 +507,8 @@ function readSpells(h,file,sheet,prior,notes,warnings){
   const {sources,groups}=calculate(h).magic
   const fixed=new Set(sources.flatMap(src=>src.fixed.map(g=>g.spell)))
   for(const spell of fixed)prepared.delete(spell)
-  for(const s of prepared)book.delete(s)
   // Prefer the narrowest sources (lineage, origin feat) before the class list.
-  const selectable=groups.filter(g=>g.key!=='book').sort((a,b)=>a.pool.length-b.pool.length)
+  const selectable=groups.filter(g=>!g.book).sort((a,b)=>a.pool.length-b.pool.length)
   for(const g of selectable){
     const available=[...prepared].filter(s=>g.pool.includes(s))
     // One LSS card can represent both a fixed spell and an independent free use.
@@ -519,10 +517,10 @@ function readSpells(h,file,sheet,prior,notes,warnings){
     h.picks[g.key]=chosen.map(s=>s.id)
     chosen.forEach(s=>prepared.delete(s))
   }
-  const wizard=calculate(h).magic.groups.find(g=>g.key==='book')
+  const wizard=groups.find(g=>g.book)
   if(wizard){
-    const extra=[...book].filter(s=>wizard.pool.includes(s)).slice(0,wizard.max)
-    h.picks.book=extra.map(s=>s.id)
+    const extra=[...book].filter(s=>wizard.pool.includes(s))
+    h.picks[wizard.key]=extra.filter(s=>s!==wizard.book.familiar).map(s=>s.id)
     extra.forEach(s=>book.delete(s))
   }
   const other=[...prepared,...book].map(s=>s.name).concat(unknown)
@@ -767,6 +765,7 @@ export function fromLss(file,resolved={}){
   for(const [key,label,field,normal] of matches){
     const items=h.wow&&key==='job'?wowJobs:h.wow&&key==='race'?wowFolk:normal
     const raw=string(info[field])||string(info[field]?.id)||string(fields[field])||string(old?.info[field])
+    if(key==='bg'&&h.bg===-1&&raw===h.customBg.name&&resolved.bg===undefined)continue
     const kept=key==='job'&&old&&h.path.length&&raw===string(old.info.charClass)
     const selected=resolved[key]??(kept?h.job:levels&&key==='job'?classes.findIndex(c=>c.id===levels[0]):matchIndex(key,items,raw,string(info[field]?.id)))
     if(!Number.isInteger(selected)||selected<0||selected>=items.length){
@@ -779,8 +778,8 @@ export function fromLss(file,resolved={}){
   if(missing.length)return {missing}
   if(!prior)h.portraitStyle=originalPortraitStyle(h.race)
   if(old&&(h.job!==file.forge24.job||h.bg!==file.forge24.bg||h.race!==file.forge24.race)){
-    const {job,race,bg,portrait,portraitStyle,portraitHidden,wow}=h
-    h={...createHero(),job,race,bg,portrait,portraitStyle,portraitHidden,wow}
+    const {job,race,bg,customBg,rewards,portrait,portraitStyle,portraitHidden,wow}=h
+    h={...createHero(),job,race,bg,customBg,rewards,portrait,portraitStyle,portraitHidden,wow}
     old=prior=null
   }
   h.name=string(sheet.name)||string(info.charName)||string(info.name)||string(file.name)||string(fields.characterName)||string(old?.name)
@@ -847,7 +846,7 @@ export function fromLss(file,resolved={}){
     // The human origin precedes any extra feats from invocations in exported sheets.
     if(r.id==='human'){
       const lines=getText(sheet,'feats').split('\n').map(s=>s.trim())
-      const background=lines.indexOf(backgrounds[h.bg].feat)
+      const background=lines.indexOf(backgroundFor(h).feat)
       if(background>=0)lines.splice(background,1)
       for(const line of lines){
         const origin=origins.find(o=>line.startsWith(o))

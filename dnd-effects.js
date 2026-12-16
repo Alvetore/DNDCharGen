@@ -46,9 +46,11 @@ export function attunementReason(entry,jobs){
 }
 const resistant=['Boots of the Winterlands','Brooch of Shielding','Cloak of Arachnida','Frost Brand','Staff of Fire','Staff of Frost','Belt of Dwarvenkind','Sword of Kas','Staff of the Spirit Aegis','Armor of Invulnerability']
 const attributes=['Сил','Лов','Тел','Инт','Мдр','Хар']
+export const variableWand='Wand of the War Mage, +1, +2, or +3'
 export function gearBonuses(items,scores){
   const boosts=[0,0,0,0,0,0],minimum=[...boosts]
   const mod={pb:0,ac:0,checks:0,saves:0,spell:0,dc:0,dark:0,initiative:false,perception:false,resist:[],immune:[]}
+  let wand
   for(const m of items){
     if(!m.active)continue
     const {en,fields}=m.entry
@@ -67,6 +69,15 @@ export function gearBonuses(items,scores){
       effects.push('Сопротивление · '+types.join(', '))
     }
     switch(en){
+      case variableWand:case 'Wand of the War Mage, +1':case 'Wand of the War Mage, +2':case 'Wand of the War Mage, +3':{
+        const bonus=m.wandBonus||Number(en.at(-1))
+        if(!wand||bonus>wand.bonus){
+          if(wand)wand.item.effect='Бонусы палочек не складываются'
+          wand={item:m,bonus}
+          effects.push('+'+bonus+' к атакам заклинаниями · игнорируете укрытие наполовину')
+        }else effects.push('Бонусы палочек не складываются')
+        break
+      }
       case 'Ring of Protection':case 'Cloak of Protection':mod.ac++;mod.saves++;effects.push('+1 КЗ и спасброски');break
       case 'Bracers of Defense':mod.bracers=m;break
       case 'Stone of Good Luck (Luckstone)':mod.checks++;mod.saves++;effects.push('+1 проверки и спасброски');break
@@ -94,6 +105,8 @@ export function gearBonuses(items,scores){
     }
     if(effects.length)m.effect=effects.join(' · ')
   }
+  mod.wand=wand?.bonus||0
+  mod.spell+=mod.wand
   scores.forEach((v,i)=>scores[i]=Math.max(v,Math.min(20,v+boosts[i]),minimum[i]))
   return mod
 }

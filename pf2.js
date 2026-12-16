@@ -4,7 +4,7 @@ import {firstEvolutions,familiarHas} from './pf2-bonds.js'
 import {disciplines,normalizeDiscipline,selectDiscipline,disciplineMoves,useDiscipline,readDiscipline,undoDiscipline,tickDiscipline,restDiscipline,activeIkon,classLore} from './pf2-disciplines.js'
 import {battleState,classMoves,classCombat,classRank,classActionAllowed,classSpeed,classResources,activePath,preyDice,unarmed,animalAttacks,
   startClassAction,finishClassAction,undoClassAction,readClassFields,endRage,endPsyche,tickBattle} from './pf2-combat.js'
-import {benefits} from './pf2-tables.js'
+import {benefits,campaignFeats} from './pf2-tables.js'
 import {talents as combatFeats,equipmentRanks,hpBonus,passives,visionNames,finishMovement,damageAdjustment} from './pf2-effects.js'
 import {normalizeWorn,wornBonuses} from './pf2-wear.js'
 import {spells,folkFeats,peoples,heritageOf,heritageRequirement,versatileHeritages,backgrounds,classes,kit,armor,classInfo,saves as saveKeys,traditions,inventory,abilities} from './pf2-play.js'
@@ -16,6 +16,40 @@ import {senses,skills,talents} from './pf2-data.js'
 import {normalizeOrigin,originInfo,originLoreFields,generalOptions,grantedLore,loreChoice,skillProgress,talentLine} from './pf2-training.js'
 
 export const isPF=h=>h?.system==='pf2e'
+// Campaign awards are recorded independently of ordinary advancement. A repeated
+// awakening is identified by its granting feat, target feat and chosen benefit.
+function campaignRule(value){
+  if(typeof value!=='string'||value.length>60)return
+  const [id,target,choice,...rest]=value.split(':')
+  if(!Object.hasOwn(campaignFeats,id))return
+  const rule=campaignFeats[id]
+  if(!rule.awakening)return target===undefined?rule:undefined
+  const base=campaignFeats[target]
+  if(!rest.length&&base?.deviant&&base.level<=rule.level&&['1','2'].includes(choice))return rule
+}
+const campaignKey=value=>value.replace(/:[12]$/,'')
+export const hasCampaignPick=(h,value)=>h.campaignFeats.some(p=>campaignKey(p)===campaignKey(value))
+export function campaignIssue(h,value){
+  const rule=campaignRule(value)
+  if(!rule)return 'Выберите черту и вариант'
+  if(rule.level>h.level)return 'Нужен уровень '+rule.level
+  const needs=rule.requires||value.split(':')[1]
+  if(needs&&!h.campaignFeats.includes(needs))return 'Сначала добавьте требуемую черту'
+  return ''
+}
+export function recordCampaignFeat(h,value,remove=false){
+  if(!isPF(h))return false
+  const picks=h.campaignFeats
+  if(remove){
+    const index=picks.indexOf(value)
+    if(index<0)return false
+    picks.splice(index,1)
+  }else{
+    if(campaignIssue(h,value)||hasCampaignPick(h,value))return false
+    picks.push(value)
+  }
+  return true
+}
 const int=(n,lo,hi)=>Math.max(lo,Math.min(hi,Number.isSafeInteger(n)?n:lo))
 export const bagLimit=key=>inventory[key]?.[3]==='coin'?999999:999
 const choose=(value,options)=>options.includes(value)?value:options[0]
@@ -29,7 +63,7 @@ export function createPF(random=false){
   const sample=map=>Object.keys(map)[Math.floor(Math.random()*Object.keys(map).length)]
   const h={
     system:'pf2e',version:1,level:1,name:'Руна Вейл',portrait:'',portraitStyle:'female',portraitHidden:false,
-    player:'',notes:'',refs:[],equipment:'',languages:'',lore:'',appearance:'',past:'',
+    player:'',notes:'',refs:[],campaignFeats:[],equipment:'',languages:'',lore:'',appearance:'',past:'',
     ancestry:'human',heritage:'skilled',ancestryFeat:'aid',general:'fleet',bonusGeneral:'',bonusClass:'',elfHeritage:'',featChoice:'',background:'warrior',profession:'fighter',
     size:'Средний',adaptation:'',mighty:false,heritageResist:'',heritageSkill:'',folkSkill:'',folkLore:'',loreOne:'',loreTwo:'',
     originSkill:'',originFeat:'',originTerrain:'',waterOnly:false,originLore:'',originLore2:'',originLore3:'',originLore4:'',craft:'',skillFocus:'',secondFocus:'',
@@ -346,6 +380,10 @@ export function readPF(input){
     if(Number.isSafeInteger(input[key]))h[key]=int(input[key],['target','turn','dc'].includes(key)?1:0,max)
   }
   for(const key of ['folk','origin','free','trained'])if(Array.isArray(input[key]))h[key]=input[key].slice(0,20)
+  // Keep awards after a level change or a removed prerequisite, with a warning on the sheet.
+  if(Array.isArray(input.campaignFeats))for(const value of input.campaignFeats.slice(0,200)){
+    if(campaignRule(value)&&!hasCampaignPick(h,value))h.campaignFeats.push(value)
+  }
   if(Array.isArray(input.refs))h.refs=[...new Set(input.refs.slice(0,100).filter(k=>typeof k==='string'&&k.length<140&&/^pf\/[\p{L}\d /_-]+$/u.test(k)))]
   for(const key of ['advances','paths','increases','picks','pendingFeats','itemChoices','study'])h[key]=input[key]||{}
   for(const key of ['potency','striking','defense','resilient'])h[key]=input[key]

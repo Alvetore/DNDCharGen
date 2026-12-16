@@ -12,6 +12,9 @@ import subprocess
 import tarfile
 import zipfile
 import pf2_player as player
+import pf2_hazards as hazards
+import pf2_kingmaker as kingmaker
+from pf2_casting import creature_spells
 
 root = Path('.work/pfsource')
 def checked(name, digest):
@@ -173,29 +176,41 @@ for group in [classes,ancestries]:
     terms.update({norm(en):labels_by_id[k] for en,k in group.items()})
 print('Base matches',len(seen&stable),'of',len(stable),'classes',len(classes),'archetypes',len(archetypes))
 common_pack='bestiary-ability-glossary-srd'
+family_pack='bestiary-family-ability-glossary'
 common={a['name']:a for _,_,a in data[common_pack]}
+family_rules={ids[path]:a for path,_,a in data[family_pack]}
 ability_notes={}
-for line in Path(__file__).with_name('pf2_creature_abilities.tsv').read_text(encoding='utf-8-sig').splitlines():
-    key,en,brief,details,refs=line.split('\t')
-    if (key in ability_notes or lookup.get((common_pack,en))!=key or en not in common
-        or not refs or key in refs.split() or not all(re.search('[а-яё]',s,re.I) for s in (brief,details))
-        or re.search(r'[<>@]|\[\[',brief+details)):
-        raise ValueError(f'Invalid common creature ability: {key} {en}')
-    ability_notes[key]=(brief,details.split('|'),refs.split())
-if len(ability_notes)!=len(common):raise ValueError('Missing common creature ability notes')
+ability_targets=seen.union(stable,chapters)
+hazard_notes=hazards.read_notes({ids[path]:(pack_name.get(p,p),a) for p in data
+                                 for path,t,a in data[p] if t==21},ability_targets)
+for pack,filename in [(common_pack,'pf2_creature_abilities.tsv'),(family_pack,'pf2_family_abilities.tsv')]:
+    pending={ids[path]:a['name'] for path,_,a in data[pack]}
+    for line in Path(__file__).with_name(filename).read_text(encoding='utf-8-sig').splitlines():
+        key,en,brief,details,refs=line.split('\t')
+        body=details.split('|') if details else []
+        ref_ids=refs.split()
+        if (pending.pop(key,None)!=en or key in ability_notes or (not body and pack==common_pack)
+            or not ref_ids or key in ref_ids or not set(ref_ids).issubset(ability_targets)
+            or not all(re.search('[а-яё]',part,re.I) for part in [brief,*body])
+            or re.search(r'[<>@]|\[\[',brief+details)):
+            raise ValueError(f'Invalid creature ability in {filename}: {key} {en}')
+        ability_notes[key]=(brief,body,ref_ids)
+    if pending:raise ValueError(f'Missing creature ability notes in {filename}: {pending}')
 
 # Group by the source family even when different cards spell its translation differently.
 family_labels={'Ghast':'Гаст','Vampire, Basic':'Вампир','Ravener':'Пожиратель',
                'Blackfrost Dead':'Мертвец чёрного инея','Vampire, Vetalarana, Manipulator':'Вампир, Веталарана, Манипулятор'}
-for path,_,a in data['bestiary-family-ability-glossary']:
+for key,a in family_rules.items():
     family=re.match(r'^\((.+?)\) ',a['name'])[1]
-    key=ids[path]
     prefix,rest=re.split(r'\) | · ',labels_by_id[key],maxsplit=1)
     if family in family_labels:labels_by_id[key]='('+family_labels[family]+') '+rest
 
 equipment_names={norm(a['name']):ids[path] for path,t,a in data['equipment']}
 feature_text={a['_id']:val(a['system'],'description') for _,_,a in data['class-features']}
 action_costs={ids[path]:costs(a['system']) for path,t,a in data['actions'] if t==1}
+caster_spells={'Compendium.pf2e.spells-srd.Item.'+a['_id']:
+               (ids[path],t,a['name'],labels_by_id[ids[path]],val(a['system'],'level'))
+               for path,t,a in data['spells']}
 
 def gear_class_links(en,description):
     match=re.search(r'@Embed\[Compendium\.pf2e\.classfeatures\.Item\.(\w+) inline\]',description)
@@ -223,32 +238,84 @@ def targets(s):
         if x.get('key')=='GrantItem':yield uuid(x.get('uuid',''))
     for m in re.finditer(r'@UUID\[([^\]]+)\]',val(s,'description') or ''):yield uuid(m[1])
 
+action_names={}
+for row in Path(__file__).with_name('pf2_action_names.tsv').read_text(encoding='utf-8-sig').splitlines():
+    en,ru=row.split('\t')
+    if not en or en in action_names or not re.search('[а-яё]',ru,re.I) or re.search('[a-z<>@]| · ',ru,re.I):
+        raise ValueError(f'Invalid action label: {row}')
+    action_names[en]=ru
+pending_actions=set(action_names)
+
 def actor_items(a,x):
     names={v.get('id'):v.get('name') for v in x.get('items',[]) if isinstance(v,dict)}
     for item in a.get('items',[]):
         yield item,clean(names.get(item['_id'])) or item['name']
 
+# Terms not covered by the trait glossary in older creature profiles.
+actor_terms={
+    **hazards.defenses,
+    'evil':'Зло','good':'Добро','chaotic':'Хаотичный','lawful':'Законный',
+    'fear-effects':'эффекты страха','controlled':'под контролем','confused':'замешательство',
+    'drained':'истощение','petrified':'окаменение','doomed':'обречённость','blinded':'слепота',
+    'dazzled':'ослеплён светом','fascinated':'заворожён','fatigued':'утомление','deafened':'глухота',
+    'sickened':'тошнота','stupefied':'одурманенность','clumsy':'неуклюжесть','prone':'ничком',
+    'immobilized':'обездвижен','enfeebled':'ослабление','slowed':'замедление','grabbed':'схвачен',
+    'off-guard':'застигнут врасплох','stunned':'ошеломление','aging':'старение','restrained':'связан',
+    'fortune-effects':'эффекты удачи','non-magical':'немагическое','swarm-attacks':'атаки роя',
+    'frightened':'испуг','nonlethal-attacks':'несмертельные атаки','silver':'серебро',
+    'vampire-weaknesses':'слабости вампира','vulnerable-to-sunlight':'солнечный свет',
+    'salt':'соль','peachwood':'древесина персика','salt-water':'солёная вода',
+    'vorpal':'стрижающее оружие','glass':'стекло','arrow-vulnerability':'стрелы',
+    'ghost-touch':'призрачное касание','protean-anatomy':'анатомия протея','spells':'заклинания',
+    'abysium':'абисиум','truesight':'Истинное зрение','motion-sense':'Чувство движения',
+    'echolocation':'Эхолокация','see-invisibility':'Видеть невидимое','magicsense':'Чутьё магии',
+    'bloodsense':'Чутьё крови','spiritsense':'Чутьё духов','infrared-vision':'Инфракрасное зрение',
+    'air-walk':'Хождение по воздуху','freedom-of-movement':'Свобода передвижения',
+    'paddler':'Гребец','spider-climb':'Паучье лазание','craft':skills['crafting'],
+}
 regen_types={'cold iron':'холодное железо','holy':'святость','unholy':'нечестивость','silver':'серебро',
              'orichalcum':'орихалк','vorpal weapons':'стрижающее оружие','glass':'стекло','chaotic':'хаос',
-             'lawful':'порядок','good':'добро','bright light':'яркий свет','earthbane':'Earthbane',
-             'sloughstone weapons':'оружие из Sloughstone'}
+             'lawful':'порядок','good':'добро','bright light':'яркий свет','earthbane':'«Проклятие земли»',
+             'sloughstone weapons':'оружие из слаустоуна'}
+def family_action_label(key,en):
+    # Only explicit compendium references get here. Keep individual parameters
+    # in the action line, and the complete family name in the filter and article.
+    title=family_rules[key]['name']
+    short=title.split(') ',1)[1]
+    label=re.split(r'\) | · ',labels_by_id[key],maxsplit=1)[1]
+    if en in (short,title):return label
+    if short in ('Protean Anatomy','Ice Climb','Soulsense'):
+        suffix=r' (\d+)' if short=='Protean Anatomy' else r' (\d+) feet'
+        if m:=re.fullmatch(short+suffix,en):
+            return label+' '+m[1]+('' if short=='Protean Anatomy' else ' фт.')
+    if short=='Mythic Resilience':
+        if m:=re.fullmatch(r'Mythic Resilience \((Fortitude|Reflex|Will)(?: and (Reflex|Will))?\)',en):
+            return label+' ('+' и '.join(saves[x.lower()] for x in m.groups() if x)+')'
+    if short in ('Breathsense 60 feet','Thoughtsense 100 feet') and en==short.replace(' ',' (Precise) ',1):
+        return label+' (точное)'
+
 def creature_action(item):
     # A template ID alone is insufficient. Some variants reuse the +1 vs magic
     # template for a different bonus, or replace the effect with a family rule.
     en=item['name']
+    source=(item.get('_stats') or {}).get('compendiumSource')
+    source_key=uuid(source) if source else None
+    system=item['system']
+    if source_key in family_rules:
+        template=family_rules[source_key]['system']
+        label=family_action_label(source_key,en)
+        if label and costs(system)==costs(template) and matches_glossary(system,template):
+            return source_key,label
+        return None
     match=re.fullmatch(r'(.+?)(?: \((Imprecise|Precise)\))? \(?(\d+)( [fF]eet)?\)?',en)
     regen=re.fullmatch(r'Regeneration( \d+)? \(Deactivated by (.+?)\)?',en,re.I)
     base='Regeneration' if regen else match[1] if match else en
     if base not in common:return None
     key=lookup[common_pack,base]
-    system=item['system']
     template=common[base]['system']
     if costs(system)!=costs(template):return None
-    source=(item.get('_stats') or {}).get('compendiumSource')
-    if source and uuid(source)!=key:return None
-    glossary=r'@Localize\[PF2E\.NPC\.Abilities\.Glossary\.[A-Za-z]+\]'
-    rule=re.search(glossary,val(template,'description') or '')
-    if rule and rule[0] not in (val(system,'description') or ''):return None
+    if source and source_key!=key:return None
+    if not matches_glossary(system,template):return None
     if regen:
         types=re.split(r',? or |, ',regen[2].lower())
         blocked=' или '.join(regen_types.get(k,term(k)) for k in types)
@@ -259,15 +326,28 @@ def creature_action(item):
         if match[2]:label+=' ('+acuity[match[2].lower()]+')'
     return key,label
 
+def matches_glossary(system,template):
+    glossary=r'@Localize\[PF2E\.NPC\.Abilities\.Glossary\.[A-Za-z]+\]'
+    return all(rule in (val(system,'description') or '') for rule in re.findall(glossary,val(template,'description') or ''))
+
 sense_rules={norm(name):lookup[common_pack,name] for name in common}
 acuity={'precise':'точное','imprecise':'неточное'}
 actor_sizes={**size,'small':size['sm'],'medium':size['med'],'large':size['lg'],'gargantuan':size['grg']}
 
-def creature_effects(original,s,strikes):
+def creature_effects(original,s,strikes,family=False):
     text=val(s,'description') or ''
     # Parenthesized rolls include the flat modifier inside the damage term.
     numeric=re.sub(r'\((\d+d\d+[+-]\d+)\)(?=\[)',r'\1',text)
-    facts=[impact({'description':numeric},limit=None)]
+    facts=[impact({'description':numeric},limit=None,normalize_checks=family)]
+    if original=='Golem Antimagic':
+        # The same dice can mean harm or healing, depending on the incoming magic.
+        effects={'Harmed by':'Урон','healed by':'Лечение','slowed by':'Замедление'}
+        elements={'plant':'растения','water':'вода','earth':'земля','transmutation':'трансмутация','emotion':'эмоция'}
+        for effect,types in re.findall(r'(Harmed by|healed by|slowed by) ([a-z ]+)',text):
+            facts.append(effects[effect]+' — '+' и '.join(elements.get(t,term(t)) for t in types.strip().split(' and ')))
+    if original=='Wind-Up':
+        dc=re.search(r'/act disable-device dc=([1-9]\d*)',text)
+        if dc:facts.append('Воровство СЛ '+dc[1])
     if original=='Sneak Attack':
         dice=re.search(r'\b(\d+d\d+(?:[+-]\d+)?) (?:extra |additional )?(precision )?damage',text)
         if dice:facts.append(die(dice[1])+(' точного урона' if dice[2] else ' доп. урона'))
@@ -290,13 +370,22 @@ def creature_effects(original,s,strikes):
         if strike in strikes:facts.insert(0,'Удар — '+strikes[strike])
     return join(facts,' · ')
 
-def impact(s,limit=8):
-    # Extract numeric checks and effects, never free-form adventure or setting text.
-    text=val(s,'description') or ''
-    result=[]
+def effect_checks(text,normalize_checks=False):
+    if normalize_checks:text=text.replace('@Check[type:','@Check[')
     for typ,dc in re.findall(r'@Check\[([\w-]+)([^\]]*)\]',text):
         m=re.search(r'\bdc:(\d+)',dc)
-        result.append((saves.get(typ) or term(typ))+(' СЛ '+m[1] if m else ''))
+        name=saves.get(typ) or term(typ)
+        if normalize_checks:
+            name={'flat':'Чистая проверка','warfare-lore':'Знание военного дела',
+                  'Reflex':'Рефлекс','hell-lore':'Знание Ада','mephistopheles-lore':'Знание Мефистофеля',
+                  'underworld-lore':'Знание преступного мира','pharasma-lore':'Знание Фаразмы'}.get(typ,name)
+            if m and m[1]=='0':m=None
+        yield name+(' СЛ '+m[1] if m else '')
+
+def impact(s,limit=8,normalize_checks=False):
+    # Extract numeric checks and effects, never free-form adventure or setting text.
+    text=val(s,'description') or ''
+    result=list(effect_checks(text,normalize_checks))
     for n,typ in re.findall(r'(\d+d\d+(?:[+-]\d+)?)\[(\w+)\]',text):
         result.append(die(n)+' · '+term(typ))
     for n,unit in re.findall(r'\b(\d+)[ -](foot|feet|rounds?|minutes?|hours?|days?)\b',text):
@@ -420,6 +509,10 @@ def prepare(p,path,t,a,x):
             if t==12 and (localized or text)=='Golden Legionnaire Dedication':localized=label
             req.append(localized or text)
         field('Требования',join(req,' · '))
+        if t==8 and group in ('Особая','Мифическая'):
+            fields.update(player.campaign_fields(en,s))
+            if 'Требования' in fields:
+                fields['Требования']=fields['Требования'].replace('ОЗ','ПЗ').replace(chr(96),'').replace('слотов','ячеек')
         if jobs:field('Класс',join(jobs))
         if t==12:field('Архетип',extra['archetype'])
         if t==8 and extra.get('audience'):field('Народ',join(extra['audience']))
@@ -429,9 +522,13 @@ def prepare(p,path,t,a,x):
         elif t==14:field('Частота',player.familiar_frequency.get(en))
         if t==1:field('Частота',player.action_frequency(en))
         grant('Даёт',[uuid(i.get('uuid','')) for i in s.get('rules',[]) if i.get('key')=='GrantItem'])
-        field('Параметры',impact(s))
+        # Family templates have placeholder radii and dice that scale by level.
+        # Their notes explain the formulas. Fixed creature values stay on the actor.
+        if p==family_pack:field('Проверки',join(effect_checks(val(s,'description') or '',normalize_checks=True),' · '))
+        else:field('Параметры',impact(s))
         detail=join([group if not jobs else join(jobs,' / '),str(lvl)+' ур.' if lvl!=None else cost],' · ')
         if t==23 and a['type']=='army':
+            field('Род войск',kingmaker.terms[tag['type']])
             field('КБ',val(s,'ac'));field('ПЗ',att['hp']['max']);field('Порог бегства',att['hp'].get('routThreshold'))
             field('СЛ найма',s.get('recruitmentDC'));field('Потребление',s.get('consumption'))
             field('Разведка',bonus(s.get('scouting')));field('Манёвр',bonus(s['saves']['maneuver']));field('Боевой дух',bonus(s['saves']['morale']))
@@ -885,6 +982,12 @@ def prepare(p,path,t,a,x):
             field('Параметры',impact(s).replace('flat СЛ','Чистая проверка СЛ'))
             for target in targets(s):connect(target)
     elif t in [16,19,20,21]:
+        aliases_here=[]
+        def actor_term(slug):
+            label=term(slug)
+            if not re.search('[a-z]',label,re.I):return label
+            aliases_here.append(label)
+            return actor_terms[label.lower().replace(' ','-')]
         if t==16:
             group=size.get(val(tag,'size'),'Транспорт')
             if d.get('price'):field('Цена',str(d['price'])+' зм')
@@ -905,8 +1008,33 @@ def prepare(p,path,t,a,x):
             field('Урон столкновения',die(val(att,'collisionDamage')) if val(att,'collisionDamage') else '')
         elif t==21:
             group='Комплексная' if d.get('isComplex') else 'Простая'
-            field('Скрытность',bonus(val(att,'stealth')))
-            field('Отключение',impact({'description':d.get('disable') or ''}))
+            stealth,detect,initiative=hazards.detection(att['stealth'],d['isComplex'])
+            field('Скрытность',bonus(stealth))
+            field('Обнаружение',detect)
+            field('Инициатива',bonus(initiative))
+            methods,checks,risks=hazards.disable_checks(d.get('disable') or '',skills,saves)
+            connect('seek')
+            if detect and 'обнаружение магии' in detect:connect('detect')
+            if 'Рассеивание магии' in methods:
+                connect('dispel')
+                connect('counteract')
+            if 'Воровство' in methods:connect(lookup['actionspf2e','Disable a Device'])
+            add_skills(k for k,label in skills.items() if label in methods)
+            extra['hazardSkills']=methods or ['Без явной проверки']
+            brief,disable,effect,cycle,reset,refs=hazard_notes[key]
+            extra['hazardNote']=True
+            field('Отключение',disable or checks)
+            field('Эффект',effect)
+            field('Цикл',cycle)
+            field('Повтор',reset)
+            for ref in refs:connect(ref)
+            if p!='hazards':
+                field('Сопутствующий спасбросок',risks)
+                field('Действий за ход',hazards.routine(d.get('routine') or ''))
+                # Only link creatures explicitly identified by source pack and name.
+                for text in [d.get('routine'),*(val(i['system'],'description') for i in a['items'] if i['type']=='action')]:
+                    for target in re.findall(r'@UUID\[([^\]]+\.Actor\.[^\]]+)\]',text or ''):
+                        connect(uuid(target))
         else:
             group=next((term(k) for k in tr if k in ['aberration','animal','astral','beast','celestial','construct','dragon','elemental','ethereal','fey','fiend','fungus','giant','humanoid','monitor','ooze','plant','spirit','undead','swarm','troop']), 'Другие')
             field('Внимание',bonus(s.get('perception',{}).get('mod')))
@@ -914,29 +1042,39 @@ def prepare(p,path,t,a,x):
             for v in s.get('perception',{}).get('senses',[]):
                 rule=sense_rules.get(norm(v['type']))
                 if rule:extra.setdefault('senseLinks',{})[len(senses)]=rule
-                label=labels_by_id[rule] if rule else term(v['type'])
+                label=labels_by_id[rule] if rule else actor_term(v['type'])
                 if v.get('range'):label+=' '+str(v['range'])+' фт.'
                 if v.get('acuity'):label+=' ('+acuity[v['acuity']]+')'
                 senses.append(label)
             field('Чувства',' · '.join(senses))
             field('Размер',size.get(val(tag,'size')))
             speed=att.get('speed',{})
-            if speed:field('Скорость',join([str(val(att,'speed'))+' фт.' if val(att,'speed') else '',*[term(v['type'])+' '+str(v['value'])+' фт.' for v in speed.get('otherSpeeds',[])]]))
+            if speed:field('Скорость',join([str(val(att,'speed'))+' фт.' if val(att,'speed') else '',*[actor_term(v['type'])+' '+str(v['value'])+' фт.' for v in speed.get('otherSpeeds',[])]]))
             field('Характеристики',join([stats[k]+' '+bonus(s['abilities'][k]['mod']) for k in stats if k in s.get('abilities',{})],' · '))
-            field('Навыки',join([term(k)+' '+bonus(v.get('base')) for k,v in s.get('skills',{}).items()]))
-        field('КБ',val(att,'ac'))
+            field('Навыки',join([actor_term(k)+' '+bonus(v.get('base')) for k,v in s.get('skills',{}).items()]))
+        ac=val(att,'ac')
+        # Older non-physical hazards use AC 10 and zero saves as editor defaults.
+        if t!=21 or ac and (ac!=10 or att['hp'].get('max')):field('КБ',ac)
         if att.get('hp',{}).get('max'):field('ПЗ',att['hp']['max'])
         if val(att,'hardness'):field('Твёрдость',val(att,'hardness'))
-        field('Спасброски',join((saves.get(k,k)+' '+bonus(val(s['saves'],k)) for k in s.get('saves',{})),' · '))
+        field('Спасброски',join((saves.get(k,k)+' '+bonus(val(s['saves'],k)) for k in s.get('saves',{})
+                                if t!=21 or val(s['saves'],k)),' · '))
+        defense_term=actor_term if t in (19,20) else term
         for k,label in [('resistances','Сопротивление'),('weaknesses','Слабости'),('immunities','Иммунитет')]:
-            field(label,join([term(v['type'])+(' '+str(v['value']) if v.get('value') else '') for v in att.get(k,[])]))
-        if t!=16:
+            names=hazards.defenses if t==21 else {}
+            field(label,join([names.get(v['type'],defense_term(v['type']))+(' '+str(v['value']) if v.get('value') else '') for v in att.get(k,[])]))
+        if t in (19,20):
             brief=join([label+' '+str(fields[label]) for label in ['КБ','ПЗ','Внимание','Скрытность','Спасброски'] if label in fields],' · ')
         detail=join([group,str(lvl)+' ур.'],' · ')
         items=list(actor_items(a,x))
+        used_entries=set()
+        if t in (19,20):
+            casting,used_entries=creature_spells(items,lvl,caster_spells,traditions)
+            if casting:extra['casting']=casting
         strikes={record['name'].lower():name for record,name in items if record['type']=='melee'}
         for record,item in items:
             typ,r,original=record['type'],record['system'],record['name']
+            if record['_id'] in used_entries:continue
             if t==16:
                 # The explicit Space entry overrides token dimensions in some packs.
                 if original=='Space':
@@ -950,15 +1088,30 @@ def prepare(p,path,t,a,x):
                 lines.append('• '+join([item,bonus(val(r,'bonus')),dmg],' · '))
             elif typ in ['action','spellcastingEntry','spell']:
                 if typ=='spell':
+                    # Preserve the original cross-references, including base rules
+                    # for exceptional ranks. Only exact source matches are castable links.
                     connect(lookup.get(('spells-srd',original)))
+                    if t in (19,20):continue
                 rule=creature_action(record) if t in (19,20) and typ=='action' else None
                 if rule:
                     target,item=rule
                     extra.setdefault('actionLinks',{})[len(lines)]=target
-                    effects=creature_effects(original,r,strikes)
-                else:effects=impact(r) if typ=='action' else ''
+                    if original.startswith('Regeneration ') and '(' in original:
+                        aliases_here.append(original)
+                    effects=creature_effects(original,r,strikes,family=target in family_rules)
+                else:effects=impact(r,normalize_checks=t==21) if typ=='action' else ''
                 if t==16:effects=effects.replace('flat СЛ','Чистая проверка СЛ')
                 lines.append('• '+join([item,costs(r),effects],' · '))
+        # Translate labels only. The original effect, action order and exact
+        # association with any linked rule belong to this particular profile.
+        if t in (19,20,21):
+            for i,line in enumerate(lines):
+                label,sep,rest=line.removeprefix('• ').partition(' · ')
+                if label in action_names and i not in extra.get('actionLinks',{}):
+                    pending_actions.discard(label)
+                    aliases_here.append(label)
+                    line='• '+action_names[label]+sep+rest
+                lines[i]=line.replace('flat СЛ','Чистая проверка СЛ')
         if lines:lines.insert(0,'Действия и способности')
     else:raise ValueError(t)
 
@@ -968,13 +1121,16 @@ def prepare(p,path,t,a,x):
     for k in candidates[:20]:connect(k)
     if t!=7 and tr:
         legacy={'evil':'Зло','good':'Добро','chaotic':'Хаотичный'} if t in (11,13) or group in (*player.protection_groups,'Артефакты') else {}
+        if p==family_pack:legacy['skirmish']='Стычка'
         if group=='Предметы':legacy.update({'good':'Добро','chaotic':'Хаотичный','lawful':'Законный','barding':'Доспех животного'})
         if group in player.protection_groups:
             legacy.update({'launching-dart':'Запуск дротика','barding':'Доспех животного'})
-        field('Признаки',join(player.weapon_trait(k,term(k)) if group=='Оружие' else legacy.get(k,term(k)) for k in tr))
+        if t in (19,20):field('Признаки',join(actor_term(k) for k in tr))
+        else:field('Признаки',join(player.weapon_trait(k,term(k)) if group=='Оружие' else legacy.get(k,term(k)) for k in tr))
+    if t in (19,20,21) and aliases_here:extra['alias']=join(aliases_here,' ')
     if group=='Оружие' and not brief:
         brief=fields.get('Признаки') or 'Особые эффекты смотрите в описании источника.'
-    if t not in [19,20,21,23]:field('Модификаторы при выполнении условий',join(mechanics(s),' · '))
+    if t not in [19,20,21,23] and p!=family_pack:field('Модификаторы при выполнении условий',join(mechanics(s),' · '))
     if group in ('Оружие',*player.ammo_groups) and (key in player.notes or extra.get('playerNote')):
         fields.pop('Модификаторы при выполнении условий',None)
     if group=='Предметы' and 'Модификаторы при выполнении условий' in fields:
@@ -998,7 +1154,7 @@ def prepare(p,path,t,a,x):
     if not brief:brief=join([group,book,name if key in gm_titles else en],' · ')
     if tag.get('rarity'):field('Редкость',rarity.get(tag['rarity']))
     if lvl is not None and t not in [11,13]:field('Уровень',lvl)
-    if not lines and candidates and group not in (*player.consumables,'Контейнеры','Артефакты','Руны','Предметы','Оружие',*player.protection_groups,*player.supply_groups,*player.wear_groups,*player.effect_groups,*player.ammo_groups):
+    if not lines and candidates and p!=family_pack and group not in (*player.consumables,'Контейнеры','Артефакты','Руны','Предметы','Оружие',*player.protection_groups,*player.supply_groups,*player.wear_groups,*player.effect_groups,*player.ammo_groups):
         lines.append('Упоминаются в правиле')
         lines.extend('• '+labels_by_id[k] for k in candidates[:8])
     if not detail:detail=group
@@ -1124,9 +1280,12 @@ with tarfile.open(kingdom) as tar:
         if cat=='events':
             for i,stage in enumerate(v.get('stages',[])):f['Стадия '+str(i+1)]=join(map(term,stage.get('skills',[])))
         if cat=='camping-activities':f['Навыки']=join(term(x.get('name')) for x in v['skills'])
+        kingmaker.parameters(cat,v,f)
         supplemental(23,'km/'+cat+'/'+v['id'],name,en,'kingmaker-tools',['Pathfinder Kingmaker','OGL'],categories[cat],v.get('level'),f,
                      ['gm-camp'] if cat in ['camping-activities','recipes'] else ['gm-kingdom'])
 
+kingmaker.apply_notes(rows,terms)
+if pending_actions:raise ValueError(f'Unknown action names: {pending_actions}')
 known=seen|stable|set(chapters)
 effect_names={row[3] for row in rows if row[6] in player.effect_groups}
 if player.outcomes.keys()-effect_names:raise ValueError(f'Unknown item outcomes: {player.outcomes.keys()-effect_names}')

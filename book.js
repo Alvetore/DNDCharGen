@@ -118,7 +118,13 @@ function index(e){
       const spell=entryFor(k)
       return [spell.name,spell.en]
     }).join(' '))])
-    indexes.set(e,{names,text,spellNames})
+    const casting=e.casting?.flatMap(block=>block.rows.map(row=>({
+      block,row,names:row.spells.map(s=>{
+        const spell=s.key&&entryFor(s.key)
+        return normalize([spell?.name,spell?.en,s.name,s.alias,s.note,block.title].join(' '))
+      })
+    })))
+    indexes.set(e,{names,text,spellNames,casting})
   }
   return indexes.get(e)
 }
@@ -135,10 +141,19 @@ export function findEntries(type,q,filter={},saved=new Set(),guide=dndGuide,incl
       const value=key==='job'&&e.spell?e.spell.classes:(e.spell||e)[key]
       return Array.isArray(value)?value.includes(v):String(value)===String(v)
     }))continue
-    if(!query){hits[0].push(e);continue}
-    const {names,text,spellNames}=index(e)
-    if(!terms.every(t=>text.includes(t)||spellNames?.some(([rank,s])=>
+    if(!query&&!(filter.castingType&&filter.castingRank)){hits[0].push(e);continue}
+    const {names,text,spellNames,casting}=index(e)
+    if(casting){
+      // Require rank, list and spell name to refer to the same entry. A
+      // creature can have multiple traditions with separate spells and DCs.
+      const missing=terms.filter(t=>!text.includes(t))
+      if(!casting.some(({block,row,names})=>
+        (!filter.castingType||block.kind===filter.castingType||block.tradition===filter.castingType)&&
+        (!filter.castingRank||(filter.castingRank==='cantrip'?row.cantrip:String(row.rank)===filter.castingRank))&&
+        names.some(name=>missing.every(t=>name.includes(t)))))continue
+    }else if(!terms.every(t=>text.includes(t)||spellNames?.some(([rank,s])=>
       (!filter.itemRanks||rank===filter.itemRanks)&&s.includes(t))))continue
+    if(!query){hits[0].push(e);continue}
     const rank=names.includes(query)?0:names.some(n=>n.startsWith(query))?1:names.some(n=>n.includes(query))?2:3
     hits[rank].push(e)
   }

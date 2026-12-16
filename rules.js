@@ -1,7 +1,7 @@
 import {classes, backgrounds, spells, equipment, feats, specialOptions} from './catalog.js'
 import {species,originalPortraitStyle} from './species.js'
 import {readBastion} from './dnd-table.js'
-import {readBattle,tickEffects,gearBonuses,battle,rollEffects,attunementReason} from './dnd-effects.js'
+import {readBattle,tickEffects,gearBonuses,battle,rollEffects,attunementReason,variableWand} from './dnd-effects.js'
 import {wowFolk,wowFeats,wowSpells,jobFor,raceFor,normalizePath,progression,combineMagic,extraTraining,featRequirement,classRequirement,casterType,thirdCaster} from './dnd-career.js'
 import {book} from './book.js'
 import {articles} from './book-data.js'
@@ -25,6 +25,69 @@ const allTools = equipment.filter(i=>['artisan_tool','toolkit'].includes(i.group
 export const proficiencyOptions={known:['Общий',...languages,'Воровской жаргон','Друидический'],toolList:allTools}
 export const armors = equipment.filter(i=>i.group.endsWith('_armor'))
 export const origins = feats.filter(f=>f.kind==='origin').map(f=>f.name)
+export const backgroundTools=[...new Set([...allTools,...backgrounds.map(b=>b.tool).filter(t=>!t.startsWith('Выберите'))])].sort((a,b)=>a.localeCompare(b,'ru'))
+export const backgroundFor=h=>h.bg===-1?h.customBg:backgrounds[h.bg]
+const cleanText=(s,max)=>typeof s==='string'?s.trim().slice(0,max):''
+export function customBackground(data){
+  if(!data||!cleanText(data.name,80)||!origins.includes(data.feat)||!backgroundTools.includes(data.tool))return null
+  const distinct=(values,options,n)=>Array.isArray(values)&&values.length===n&&new Set(values).size===n&&values.every(v=>options.includes(v))
+  if(!distinct(data.stats,[0,1,2,3,4,5],3)||!distinct(data.skills,skills,2))return null
+  return {name:cleanText(data.name,80),stats:[...data.stats],skills:[...data.skills],tool:data.tool,feat:data.feat,
+    gear:cleanText(data.gear,600)||'50 ЗМ',description:cleanText(data.description,3000)}
+}
+export const rewardTargets={
+  hp:'Максимум хитов',ac:'Класс Защиты',speed:'Скорость, фт.',initiative:'Инициатива',dark:'Тёмное зрение, фт.',
+  spellAttack:'Атаки заклинаниями',spellDC:'Сл заклинаний',pb:'Бонус владения',
+  ...Object.fromEntries(abilities.flatMap((name,i)=>[['scores.'+i,name],['saving.'+i,'Спасбросок · '+name]])),
+  ...Object.fromEntries(skills.map((name,i)=>['skills.'+i,'Навык · '+skillLabel(name)]))
+}
+export const spellModes={slots:'За ячейки',daily:'Раз за долгий отдых и за ячейки',short:'Раз за короткий отдых и за ячейки',once:'Только раз за долгий отдых',will:'Без ячеек, без ограничений'}
+const rewardSpells=new Map(spells.map(s=>[s.id,s]))
+export function rewardDetails(r){
+  return [r.description,r.increase&&abilities[r.ability]+' +'+r.increase,
+    r.trained?.length&&'Навыки · '+r.trained.map(skillLabel).join(', '),
+    r.saves?.length&&'Спасброски · '+r.saves.map(i=>short[i]).join(', '),
+    r.target&&rewardTargets[r.target]+' '+sign(r.value)].filter(Boolean)
+}
+export function campaignReward(data){
+  if(!data||typeof data.id!=='string'||!/^[a-z0-9]{1,12}$/.test(data.id))return null
+  const feat=feats.find(f=>f.name===data.feat)
+  const name=feat?.name||cleanText(data.name,100)
+  if(!name||data.feat&&!feat)return null
+  const target=data.target||'',value=target?data.value:0
+  if(target&&(typeof target!=='string'||!Object.hasOwn(rewardTargets,target)||!Number.isInteger(value)||!value||Math.abs(value)>999))return null
+  const reward={id:data.id,name,feat:feat?.name||'',description:cleanText(data.description,3000),target,value}
+  if(feat)return reward
+  const selected=(options,values)=>options.filter(x=>Array.isArray(values)&&values.includes(x))
+  const ability=Number.isInteger(data.ability)&&abilities[data.ability]?data.ability:-1
+  const increase=ability<0?0:clamp(data.increase??1,1,30)
+  const known=new Map()
+  for(const entry of Array.isArray(data.spells)?data.spells:[]){
+    const spell=rewardSpells.get(entry?.id)
+    if(!spell||known.has(spell.id))continue
+    const mode=typeof entry.mode==='string'&&Object.hasOwn(spellModes,entry.mode)?entry.mode:'slots'
+    known.set(spell.id,{id:spell.id,mode:spell.level?mode:'will'})
+  }
+  return {...reward,ability,increase,trained:selected(skills,data.trained),saves:selected([0,1,2,3,4,5],data.saves),
+    stat:Number.isInteger(data.stat)&&abilities[data.stat]?data.stat:3,spells:[...known.values()]}
+}
+function campaignBonuses(h){
+  const adj={...h.adjustments}
+  function add(target,value){
+    if(!target)return
+    const [key,i]=target.split('.')
+    if(i===undefined)adj[key]=(adj[key]||0)+value
+    else{
+      adj[key]=[...(adj[key]||Array(key==='skills'?skills.length:6).fill(0))]
+      adj[key][i]+=value
+    }
+  }
+  for(const r of h.rewards){
+    add(r.target,r.value)
+    if(r.increase)add('scores.'+r.ability,r.increase)
+  }
+  return adj
+}
 export const styles = feats.filter(f=>f.kind==='fighting_style').map(f=>f.name)
 export const standard = [15,14,13,12,10,8]
 const priorities = {
@@ -43,7 +106,7 @@ export const randomName = ()=>pick('Лиора Кай Орин Нивея Исс
 export function createHero(random=false){
   return {
     version:1, name:random?randomName():'Элира Вейл', level:1, race:random?dice(10)-1:1, job:random?dice(classes.length)-1:10,
-    bg:random?dice(16)-1:9, line:0, size:'Средний', origin:'Везучий', subclass:0, style:'Стрельба', order:0,
+    bg:random?dice(16)-1:9, customBg:null, rewards:[], line:0, size:'Средний', origin:'Везучий', subclass:0, style:'Стрельба', order:0,
     mode:'auto', scores:[...standard], scheme:'pair', plus2:-1, plus1:-1, choices:{}, picks:{},
     gear:0, goldBg:false, armor:'auto', shield:'auto', extra:'', custom:'', cart:[], extraGold:0,
     player:'', alignment:'', appearance:'', hook:'', reason:'', past:'', weakness:'', notes:'', portrait:'',
@@ -54,9 +117,10 @@ export function createHero(random=false){
   }
 }
 
+const bookSpellIds=new Set([...spells,...wowSpells].filter(s=>s.level).map(s=>s.id))
 export function readHero(input){
   if(!input || input.version!==1 || typeof input.name!=='string' || ![input.job,input.race,input.bg,input.level].every(Number.isInteger)
-      || input.wow!=null&&typeof input.wow!=='boolean' || !jobFor(input) || !(input.wow?wowFolk:species)[input.race] || !backgrounds[input.bg] || input.level<1 || input.level>20) throw Error('Нужен JSON персонажа из Кузницы героев.')
+      || input.wow!=null&&typeof input.wow!=='boolean' || !jobFor(input) || !(input.wow?wowFolk:species)[input.race] || !backgrounds[input.bg]&&input.bg!==-1 || input.level<1 || input.level>20) throw Error('Нужен JSON персонажа из Кузницы героев.')
   const h=createHero()
   for(const key of Object.keys(h)){
     const val=input[key]
@@ -78,12 +142,18 @@ export function readHero(input){
   h.exhaustion=clamp(h.exhaustion,0,6)
   for(const key of ['deathSuccesses','deathFails'])h[key]=clamp(h[key],0,3)
   const rows=(key,max)=>Array.isArray(input[key])?input[key].slice(0,max).filter(v=>v&&typeof v==='object'):[]
+  h.customBg=customBackground(input.customBg)
+  if(h.bg===-1&&!h.customBg)throw Error('Проверьте свою предысторию в файле персонажа.')
+  for(const row of rows('rewards',100)){
+    const reward=campaignReward(row)
+    if(reward&&!h.rewards.some(r=>r.id===reward.id))h.rewards.push(reward)
+  }
   const clean=(v,n=250)=>typeof v==='string'?v.slice(0,n):''
   if(Array.isArray(input.conditions))h.conditions=[...new Set(input.conditions.map(v=>clean(v,80)).filter(Boolean))].slice(0,40)
   h.attunements=rows('attunements',30).map(a=>({name:clean(a.name),checked:a.checked===true}))
   if(Array.isArray(input.refs))h.refs=[...new Set(input.refs.filter(k=>book.has(k)))].slice(0,100)
   for(const row of rows('magicItems',100)){
-    if(changeMagicItem(h,row.key,'take'))h.magicItems.at(-1).equipped=row.equipped===true
+    if(changeMagicItem(h,row.key,'take',row.bonus))h.magicItems.at(-1).equipped=row.equipped===true
   }
   h.blocks=rows('blocks',80).map(b=>({key:clean(b.key,80),title:clean(b.title),text:clean(b.text,30000)})).filter(b=>b.text)
   h.unmappedCards=rows('unmappedCards',500).filter(c=>['prepared','book'].includes(c.list)&&typeof c.id==='string'&&/^[a-f0-9]{24}$/i.test(c.id))
@@ -123,7 +193,9 @@ export function readHero(input){
       if(!/^[a-zA-Z0-9_-]{1,60}$/.test(k)||Object.hasOwn(Object.prototype,k)) continue
       if(field==='choices' && (typeof v==='string'||Number.isSafeInteger(v))) h.choices[k]=typeof v==='string'?v.slice(0,150):v
       if(field==='spent' && Number.isSafeInteger(v)) h.spent[k]=clamp(v,0,999)
-      if(field==='picks' && Array.isArray(v)) h.picks[k]=v.filter(id=>typeof id==='string' && id.length<=100).slice(0,100)
+      if(field==='picks' && Array.isArray(v)) h.picks[k]=k==='book'||k==='wizard_book'
+        ?[...new Set(v.filter(id=>bookSpellIds.has(id)))]
+        :v.filter(id=>typeof id==='string' && id.length<=100).slice(0,100)
     }
   }
   calculate(h)
@@ -142,20 +214,28 @@ export function attunementLimit(h){
   return 3+[10,14,18].filter(n=>level>=n).length
 }
 const sameName=(a,b)=>a.trim().toLowerCase().replaceAll('ё','е')===b.trim().toLowerCase().replaceAll('ё','е')
-export function changeMagicItem(h,key,action){
+export function changeMagicItem(h,key,action,bonus){
   const entry=book.get(key)
   if(!entry?.magicItem)return false
   let item=h.magicItems.find(m=>m.key===key)
+  const variable=entry.en===variableWand
+  const valid=[1,2,3].includes(bonus)
+  if(action==='wandBonus'){
+    if(!variable||!valid||!item)return false
+    item.bonus=bonus
+    return true
+  }
+  const newItem=()=>({key,equipped:false,...(variable?{bonus:valid?bonus:1}:{})})
   if(action==='take'){
     if(item||h.magicItems.length>=100)return false
-    h.magicItems.push({key,equipped:false})
+    h.magicItems.push(newItem())
     return true
   }
   // A pinned reference can be equipped directly. Only take it if the action succeeds.
   const fromPin=!item
   if(fromPin){
     if(!['equip','attune'].includes(action)||!h.refs.includes(key)||h.magicItems.length>=100)return false
-    item={key,equipped:false}
+    item=newItem()
   }
   const slot=h.attunements.find(a=>sameName(a.name,entry.name)&&a.checked)
   if(action==='remove'){
@@ -187,7 +267,11 @@ export function magicItemState(entry,equipped,{checked,limit},jobs){
 function itemEffects(h,scores,jobs){
   const checked=h.attunements.filter(a=>a.checked).map(a=>a.name)
   const gear={checked,limit:attunementLimit(h),count:checked.length,full:h.magicItems.length>=100}
-  const items=h.magicItems.map(({key,equipped})=>magicItemState(book.get(key),equipped,gear,jobs))
+  const items=h.magicItems.map(({key,equipped,bonus})=>{
+    const state=magicItemState(book.get(key),equipped,gear,jobs)
+    if(state.entry.en===variableWand)state.wandBonus=[1,2,3].includes(bonus)?bonus:1
+    return state
+  })
   return {...gear,items,...gearBonuses(items,scores)}
 }
 
@@ -266,7 +350,13 @@ function proficiencies(h,c,b,r,sub,traits,row,training,jobs){
     if(prof.includes(selected[0]))expert.push(selected[0])
     else prof.push(selected[0])
   }
+  // Grants can qualify for expertise without changing earlier class skill choices.
+  const awarded=h.rewards.flatMap(r=>r.trained||[])
   const trained=prof.filter(s=>skills.includes(s))
+  for(const skill of awarded){
+    if(!trained.includes(skill))trained.push(skill)
+    if(!fixed.includes(skill))fixed.push(skill)
+  }
   add('Экспертность','expert',trained,expertise[id]||0,expert)
   for(const side of jobs.slice(1)){
     const n=side.levels
@@ -317,7 +407,8 @@ function proficiencies(h,c,b,r,sub,traits,row,training,jobs){
   const types=equipment.filter(i=>i.group.endsWith('_weapon')&&hasWeaponTraining(training,i))
   const count=jobs.reduce((sum,j)=>sum+(Number(j.row['Оружейное мастерство'])||(['rogue','paladin','ranger'].includes(j.id)?2:0)),0)
   add('Оружейное мастерство','mastery',types.map(t=>t.name),count+Number(traits.includes('Мастер оружия')),mastery)
-  return {groups,trained,expert,known,toolList,mastery,fixed}
+  return {groups,trained:h.adjustments.trained?[...new Set([...h.adjustments.trained,...awarded])]:trained,
+    expert,known,toolList,mastery,fixed}
 }
 
 export const ancientLessons='Уроки древних'
@@ -327,7 +418,7 @@ const featVariants={
   [schoolMastery]:{label:'Школа магии',options:[...new Set(spells.map(s=>s.school))].sort((a,b)=>a.localeCompare(b,'ru'))}
 }
 const initiateClasses=['Друид','Жрец','Волшебник']
-function featAvailable(name,traits){
+export function featAvailable(name,traits){
   if(name==='Посвящённый в магию')return traits.filter(t=>t.startsWith(name)).length<initiateClasses.length
   if(featVariants[name])return traits.filter(t=>t===name).length<featVariants[name].options.length
   return !traits.includes(name)||['Одарённый','Увеличение характеристик'].includes(name)
@@ -339,7 +430,7 @@ function distinctChoice(h,key,label,pool,previous){
   if(value)for(const p of previous)p.options=p.options.filter(v=>v!==value)
   return {key,label,options,value}
 }
-function growth(h,c,b,r,priority,career){
+function growth(h,c,b,r,priority,career,adj){
   const auto=standard.map((_,i)=>standard[priority.indexOf(i)])
   const base=h.mode==='auto'?auto:h.scores.slice()
   const order=priority.filter(x=>b.stats.includes(x))
@@ -352,14 +443,14 @@ function growth(h,c,b,r,priority,career){
   const traits=[], traitLabels=[], advances=[], initiates=[]
   // Keep both the spell keys and list priority of pre-existing feat sources.
   let featIndex=0,lessonMagic
-  function grantFeat(name,lessonKey,variant){
+  function grantFeat(name,lessonKey,variant,rewardKey){
     traits.push(name)
-    traitLabels.push(variant?name+' ('+variant+')':name)
+    if(!rewardKey)traitLabels.push(variant?name+' ('+variant+')':name)
     if(lessonKey){
       if(name==='Посвящённый в магию')lessonMagic={name,key:lessonKey,label:ancientLessons}
       return
     }
-    if(name.startsWith('Посвящённый в магию'))initiates.push({name,key:featIndex,label:featIndex?'Черта':'Предыстория'})
+    if(name.startsWith('Посвящённый в магию'))initiates.push({name,key:rewardKey||featIndex,label:rewardKey?'Награда мастера':featIndex?'Черта':'Предыстория'})
     featIndex++
   }
   grantFeat(origin)
@@ -423,6 +514,20 @@ function growth(h,c,b,r,priority,career){
       if(reason)blocked.set(f.name,reason)
     }
     const feat=options.find(f=>f.name===h.choices['feat'+level])||options.find(f=>f.name==='Увеличение характеристик')
+    applyAdvance({level,feat,options,blocked,job:step.c.name,classLevel:step.level})
+  }
+  // Campaign grants have their own stable choice and spell keys, independent of level slots.
+  for(const reward of h.rewards){
+    if(!reward.feat)continue
+    const feat=feats.find(f=>f.name===reward.feat)
+    if(!feat||!featAvailable(feat.name,traits)){
+      warnings.push('Награда мастера · «'+reward.name+'» уже получена. Повторная черта не применяется.')
+      continue
+    }
+    applyAdvance({level:'gift'+reward.id,feat,reward,blocked:new Map()})
+  }
+  function applyAdvance(advance){
+    const {level,feat,blocked,reward}=advance
     const asi=feat.name==='Увеличение характеристик'
     const max=feat.kind==='epic_boon'?30:20
     const changes=[]
@@ -437,15 +542,15 @@ function growth(h,c,b,r,priority,career){
       changes.push({key,value,available})
     }
     if(blocked.has(feat.name))warnings.push(level+' ур. · '+feat.name+' требует '+blocked.get(feat.name))
-    const advance={level,feat,changes,options,blocked,job:step.c.name,classLevel:step.level}
+    advance.changes=changes
     const variant=featVariants[feat.name]
     if(variant){
       const previous=advances.filter(a=>a.feat===feat).map(a=>a.variant)
       advance.variant=distinctChoice(h,'variant'+level,variant.label,variant.options,previous)
-      if(!advance.variant.value)warnings.push(level+' ур. · '+feat.name+' — выберите '+variant.label.toLowerCase()+' в разделе «Характеристики».')
+      if(!advance.variant.value)warnings.push((reward?'Награда мастера':level+' ур.')+' · '+feat.name+' — выберите '+variant.label.toLowerCase()+' в разделе «Характеристики».')
     }
     advances.push(advance)
-    grantFeat(feat.name,undefined,advance.variant?.value)
+    grantFeat(feat.name,undefined,advance.variant?.value,reward&&level)
   }
   // Don't offer a choice that would silently displace a later feat or lesson.
   for(const {origin} of invocations){
@@ -456,7 +561,7 @@ function growth(h,c,b,r,priority,career){
     for(const i of c.id==='monk'?[1,4]:[0,2]) scores[i]+=clamp(25-scores[i],0,4)
   }
   if(career.jobs[0].levels===20&&c.id==='pugilist')for(const i of [0,2])scores[i]+=clamp(23-scores[i],0,2)
-  if(h.adjustments.scores)scores.forEach((v,i)=>scores[i]=clamp(v+h.adjustments.scores[i],1,30))
+  if(adj.scores)scores.forEach((v,i)=>scores[i]=clamp(v+adj.scores[i],1,30))
   return {base,bonus,scores,advances,traits,traitLabels,humanOrigins,initiates,warnings,saveProfs:[...new Set(saveProfs)],ironMind}
 }
 
@@ -596,7 +701,13 @@ function combatCantrips(d){
         const name=itemName(a.name.replace(/[\[(].*$/,''))
         return name===itemName(spell.name)||(attackAliases.get(name)||name)===itemName(spell.en)
       })
-      if(attack)attack.linkedSpell=spell
+      if(attack&&!attack.linkedSpell){
+        attack.linkedSpell=spell
+        if(spell.en!=='True Strike'&&d.magicGear.wand){
+          attack.attack+=d.magicGear.wand
+          attack.bonus+=d.magicGear.wand
+        }
+      }
       return !attack
     }).map(spell=>{
       const {en,info,name}=spell
@@ -612,7 +723,8 @@ function combatCantrips(d){
         d.advances.some(a=>a.feat.name==='Стихийный адепт'&&a.variant.value===type)?'Стихийный адепт · игнорируйте сопротивление, единицы на костях урона можно считать двойками.':'',
         en==='Toll the Dead'?'Если цель потеряла хиты · '+count+'к12'+bonus:'',
         en==='Sorcerous Burst'?'Дополнительные к8 — см. описание':''].filter(Boolean).join(' · ')
-      return {name,spell,stat:src.stat,attack:src.attack,dc:src.dc,save,damage,type,notes,source:src.label}
+      const attack=src.attack-(strike||save?d.magicGear.spell:0)
+      return {name,spell,stat:src.stat,attack,dc:src.dc,save,damage,type,notes,source:src.label}
     })
   })
 }
@@ -671,6 +783,27 @@ function classChoices(h,{c,sub,row,levels:l},prefix){
 }
 const spellNames=new Map(spells.map(s=>[s.en.toLowerCase(),s]))
 const byName = name=>spellNames.get(name.toLowerCase())
+// A change of preparation must not erase the old spell or replace copied spells.
+export function changeSpell(h,magic,g,id){
+  const spell=g.pool.find(s=>s.id===id)
+  const remove=g.selected.includes(spell)
+  if(id!==undefined&&(!spell||!remove&&g.selected.length>=g.max))return false
+  if(g.book||g.inBook){
+    const tome=magic.groups.find(t=>t.book)
+    const {prepared,familiar}=tome.book
+    if(g===tome&&spell&&(prepared.has(spell)||spell===familiar))return false
+    const saved=new Set(h.picks[tome.key]||[])
+    for(const s of tome.selected)if(s!==familiar)saved.add(s.id)
+    if(g===tome&&remove)saved.delete(id)
+    else if(spell&&spell!==familiar)saved.add(id)
+    if(g===tome&&!spell)for(const s of tome.book.suggestions)saved.add(s.id)
+    h.picks[tome.key]=[...saved]
+    if(g===tome)return true
+  }
+  if(!spell)delete h.picks[g.key]
+  else h.picks[g.key]=(remove?g.selected.filter(s=>s!==spell):[...g.selected,spell]).map(s=>s.id)
+  return true
+}
 function classSpellLists(c,sub,level){
   if(thirdCaster(sub))return [c.id==='monk'?'Чародей':'Волшебник']
   if(c.id==='bard'&&level>=10)return [c.name,'Волшебник','Друид','Жрец']
@@ -690,22 +823,27 @@ function magic(h,c,r,sub,row,initiates,mods,pb,style,special,advances,jobs){
     sources.push(src)
     return src
   }
-  function gift(src,spell,free=0){
+  function gift(src,spell,free=0,invocation=''){
     if(!spell)return
     const known=src.fixed.find(g=>g.spell===spell)
-    if(known)known.free=Math.max(known.free,free)
-    else src.fixed.push({spell,free})
+    if(known){
+      known.free=Math.max(known.free,free)
+      if(known.invocation&&!invocation)known.prepared=true
+    }else src.fixed.push({spell,free,invocation})
   }
-  function group(src,key,label,pool,max,free=false,priority=[]){
+  function group(src,key,label,pool,max,free=false,priority=[],target=max){
     if(!max) return
-    const allowed=pool.filter(s=>!src.fixed.some(g=>g.spell===s))
+    const allowed=pool.filter(s=>!src.fixed.some(g=>g.spell===s&&(!g.invocation||g.prepared)))
     const defaults=['Guidance','Starry Wisp','Fire Bolt','Ray of Frost','Eldritch Blast','Sacred Flame','Cure Wounds','Entangle','Goodberry','Healing Word','Bless','Magic Missile','Shield','Hex','Mage Armor','Sleep','Thunderwave']
-    const fresh=allowed.filter(s=>!groups.some(g=>g.selected.includes(s)))
+    const fresh=allowed.filter(s=>!src.fixed.some(g=>g.spell===s)&&!groups.some(g=>g.selected.includes(s)))
     const preferred=defaults.map(byName).filter(s=>fresh.includes(s))
-    const selected=h.picks[key]?h.picks[key].map(i=>allowed.find(s=>s.id===i)).filter(Boolean):[...priority,...preferred,...fresh,...allowed]
-    const list={key,label,pool:allowed,max,selected:[...new Set(selected)].slice(0,max),free}
+    const picks=h.picks[key]
+    const byId=picks&&new Map(allowed.map(s=>[s.id,s]))
+    const selected=picks?picks.map(i=>byId.get(i)).filter(Boolean):[...priority,...preferred,...fresh,...allowed]
+    const list={key,label,pool:allowed,max,target,selected:[...new Set(selected)].slice(0,picks?max:target),free}
     src.groups.push(list)
     groups.push(list)
+    return list
   }
   let slots=[], cantrips=+row['Заговоры']||0, prepared=+row['Подготовленные заклинания']||0
   if(ability!==undefined){
@@ -727,8 +865,14 @@ function magic(h,c,r,sub,row,initiates,mods,pb,style,special,advances,jobs){
     if(id==='paladin'&&!c.deathKnight&&l>=2) gift(src,byName('Divine Smite'),1)
     if(id==='paladin'&&!c.deathKnight&&l>=5) gift(src,byName('Find Steed'),1)
     if(id==='warlock'&&l>=9) gift(src,byName('Contact Other Plane'),1)
-    if(special.choices.some(x=>x.value==='Договор цепи'))gift(src,byName('Find Familiar'))
-    if(special.choices.some(x=>x.value==='Маска многих лиц'))gift(src,byName('Disguise Self'))
+    if(id==='warlock'){
+      const invocations={'Договор цепи':'Find Familiar','Маска многих лиц':'Disguise Self','Доспех теней':'Mage Armor',
+        'Потусторонний прыжок':'Jump','Мощь Исчадия':'False Life','Восходящий шаг':'Levitate',
+        'Мастер бесчисленных обликов':'Alter Self','Туманные видения':'Silent Image','Один среди теней':'Invisibility',
+        'Видения дальних земель':'Arcane Eye','Могильный шёпот':'Speak with Dead','Дар глубин':'Water Breathing'}
+      for(const [name,en] of Object.entries(invocations))if(special.choices.some(x=>x.value===name))
+        gift(src,byName(en),name==='Дар глубин'?1:0,name)
+    }
     if(id==='bard'&&l>=20) ['Power Word Heal','Power Word Kill'].forEach(s=>gift(src,byName(s)))
     if(sub){
       const start=sub.name==='Круг земли'?terrains.indexOf(special.choices[0].value)*6:0
@@ -758,10 +902,13 @@ function magic(h,c,r,sub,row,initiates,mods,pb,style,special,advances,jobs){
     const pool=spells.filter(s=>s.classes.some(k=>lists.includes(k)))
     if(h.wow)pool.push(...wowSpells.filter(s=>s.classes.includes(c.name)))
     group(src,'cantrip','Заговоры',pool.filter(s=>!s.level),cantrips)
-    group(src,'prepared','Подготовленные заклинания',pool.filter(s=>s.level && s.level<=slots.length),prepared)
+    const preparation=group(src,'prepared','Подготовленные заклинания',pool.filter(s=>s.level && s.level<=slots.length),prepared)
     if(id==='wizard'){
       const ready=()=>src.groups.flatMap(g=>g.selected).filter(s=>s.level)
-      const available=()=>pool.filter(s=>s.level&&s.level<=slots.length&&!ready().includes(s)&&!src.fixed.some(g=>g.spell===s))
+      const available=()=>{
+        const taken=new Set(ready())
+        return preparation.pool.filter(s=>!taken.has(s))
+      }
       if(l>=18)for(const tier of [1,2]){
         group(src,'mastery'+tier,'Мастерство заклинателя · '+tier+' ур.',available().filter(s=>s.level===tier&&s.info.startsWith('Действие')),1)
       }
@@ -773,8 +920,18 @@ function magic(h,c,r,sub,row,initiates,mods,pb,style,special,advances,jobs){
       const other=available(),preparedSpells=ready()
       const needed=Math.max(0,extra-preparedSpells.filter(s=>s.school===school).length)
       const priority=other.filter(s=>s.school===school).sort((a,b)=>a.level-b.level).slice(0,needed)
-      group(src,'book','В книге сверх подготовленных',other,6+(l-1)*2+extra-preparedSpells.length,false,priority)
-      if(school)src.school={name:school,count:extra,missing:Math.max(0,extra-ready().filter(s=>s.school===school).length)}
+      // Old saves only contain the unprepared part of the book. Prepared spells
+      // and the Necromancer's ritual always belong to it, independently of picks.
+      const familiar=sub?.name==='Некромант'?byName('Find Familiar'):null
+      const required=familiar?[...preparedSpells,familiar]:preparedSpells
+      const target=6+(l-1)*2+extra+Number(!!familiar)
+      const tome=group(src,'book','Книга заклинаний',preparation.pool,preparation.pool.length,false,[...required,...priority],target)
+      tome.selected=[...new Set([...required,...tome.selected])]
+      const known=new Set(tome.selected)
+      const suggestions=[...new Set([...priority,...other])].filter(s=>!known.has(s)).slice(0,Math.max(0,target-known.size))
+      tome.book={prepared:new Set(preparedSpells),familiar,suggestions}
+      for(const g of src.groups)if(g!==tome&&g.key!=='cantrip')g.inBook=known
+      if(school)src.school={name:school,count:extra,missing:Math.max(0,extra-tome.selected.filter(s=>s.school===school).length)}
     }
     if(id==='warlock') for(let tier=6;tier<=9;tier++) if(l>=tier*2-1) group(src,'arcanum'+tier,'Таинственный арканум · '+tier+' ур.',pool.filter(s=>s.level===tier),1,true)
     if(special.choices.some(x=>x.value==='Договор гримуара')){
@@ -932,22 +1089,87 @@ function counters(h,d){
   if(r.id==='goliath'&&l>=5)add('Большая форма',1,'long','large')
   if(r.id==='dragonborn'&&l>=5)add('Драконий полёт',1,'long','fly')
   if(r.id==='orc'||r.name==='Полуорк') add('Непоколебимая стойкость',1,'long','endure')
-  magic.slots.forEach((n,i)=>add('Ячейки · '+(i+1)+' ур.',n,c.id==='warlock'&&d.jobs.length===1?'short':'long','slot'+i))
+  const pactOnly=c.id==='warlock'&&d.jobs.length===1
+  magic.slots.forEach((n,i)=>add('Ячейки · '+(i+1)+' ур.',n,pactOnly?'short':'long','slot'+i))
   magic.pact?.forEach((n,i)=>add('Магия договора · '+(i+1)+' ур.',n,'short','pact'+i))
+  magic.slotPools=list.filter(r=>/^(slot|pact)\d$/.test(r.key)).map(r=>({
+    ...r,level:Number(r.key.at(-1))+1,pact:pactOnly||r.key.startsWith('pact')
+  }))
   const freeKeys=new Set()
   for(const src of magic.sources){
     for(const g of src.fixed) if(g.free){
-      const key='free'+parseInt(g.spell.id)
-      add(g.spell.name,g.free,'long',freeKeys.has(key)?key+'_'+src.key:key)
+      const key=g.freeKey||'free'+parseInt(g.spell.id)
+      g.freeKey=freeKeys.has(key)?key+'_'+src.key:key
+      add(g.mode?g.spell.name+' · '+src.label:g.spell.name,g.free,g.mode==='short'?'short':'long',g.freeKey)
       freeKeys.add(key)
     }
     for(const g of src.groups) if(g.free) for(const spell of g.selected){
-      if(g.key==='signature')add(spell.name,1,'short','signature'+parseInt(spell.id))
-      else add(spell.name,1,'long',g.key)
+      add(spell.name,1,g.key==='signature'?'short':'long',freeUseKey(g,spell))
     }
   }
   h.resources.forEach((res,i)=>add(res.name,res.max,res.manual?'manual':res.short?'short':'long','custom'+i))
   return list
+}
+
+// Keep separate grants of the same spell independent (class, ancestry, feats).
+export const freeUseKey=(g,s)=>g.key==='signature'?'signature'+parseInt(s.id):g.freeKey||g.key
+export function castingOptions(h,d,token){
+  if(typeof token!=='string')return null
+  const [source,key,id,extra]=token.split('|')
+  if(!id||extra!==undefined)return null
+  const src=d.magic.sources.find(s=>s.key===source)
+  const group=key?src?.groups.find(g=>g.key===key):src?.fixed.find(g=>g.spell.id===id)
+  const spell=key?group?.selected.find(s=>s.id===id):group?.spell
+  if(!spell||group.book?.prepared.has(spell))return null
+  const options=[]
+  const cast={spell,source:src.label,options,token,hasFreeUse:!!group.free}
+  const fail=reason=>({...cast,reason})
+  if(d.untrained)return fail('Нужна тренированность с надетым доспехом.')
+  if(d.effects.rage)return fail('Во время ярости нельзя творить заклинания.')
+  if(d.conditions.has('incapacitated')||h.damage>=d.hp||isDead(h,d))return fail('Герой недееспособен.')
+  const add=(method,label,pool)=>{
+    if(!pool||pool.left)options.push({method,label,pool})
+  }
+  const use=(key,label)=>{
+    const pool=d.resources.find(r=>r.key===key)
+    if(pool)add(key,label,pool)
+  }
+  if(!spell.level){
+    add('cantrip','Заговор · без ячейки')
+    return cast
+  }
+  const ritual=spell.info.includes('Ритуал')
+  const limited=/^(warlock_)?arcanum[6-9]$/.test(key)||group.mode==='once'||group.invocation&&!group.prepared
+  const onlyRitual=group.book||/^(barbarian_)?wild$/.test(source)
+  const mastery=/^(wizard_)?mastery[12]$/.test(key)||key.endsWith('Formula')
+  if(group.free){
+    use(freeUseKey(group,spell),'Без ячейки · '+(group.invocation||group.label||src.label))
+  }
+  if(group.invocation&&!group.free)add('invocation',group.invocation+' · без ячейки')
+  if(group.mode==='will')add('will','Без ячейки · '+src.label)
+  if(mastery)add('mastery','Без ячейки · '+spell.level+' ур.')
+  if(ritual&&!limited){
+    add('ritual','Ритуал · +10 минут, без ячейки')
+    if(!onlyRitual)use('quickRitual','Быстрый ритуал · без ячейки')
+  }
+  if(!onlyRitual&&!limited&&group.mode!=='will'){
+    for(const pool of d.magic.slotPools){
+      if(pool.level<spell.level||mastery&&pool.level===spell.level)continue
+      add(pool.key,(pool.pact?'Магия договора':'Ячейка')+' · '+pool.level+' ур.',pool)
+    }
+  }
+  if(!options.length)return fail(onlyRitual?'Сначала подготовьте заклинание.':'Нет доступных ячеек или применений.')
+  return cast
+}
+
+export function castSpell(h,token,method){
+  const d=calculate(h)
+  const cast=castingOptions(h,d,token)
+  const option=cast?.options.find(o=>o.method===method)
+  if(!option)return null
+  const {pool,label}=option
+  if(pool)h.spent[pool.key]=pool.max-pool.left+1
+  return cast.spell.name+' · '+label+(pool?' · осталось '+(pool.left-1)+'/'+pool.max:'')
 }
 
 function careerMagic(h,jobs,r,stats,mods,pb,style,extraStyle){
@@ -959,7 +1181,7 @@ function careerMagic(h,jobs,r,stats,mods,pb,style,extraStyle){
       for(const [k,v] of Object.entries(h.choices))if(k.startsWith(prefix))choices[k.slice(prefix.length)]=v
     }
     const local={...h,level:j.levels,totalLevel:h.level,order:i?h.choices['order_'+j.id]||0:h.order,
-      choices:i?choices:h.choices,picks:i?picks:h.picks,arcaneStyle:!i&&extraStyle==='Воин-маг'}
+      choices:i?choices:h.choices,picks:i?picks:h.picks,arcaneStyle:!i&&(extraStyle==='Воин-маг'||stats.traits.includes('Воин-маг'))}
     const result=magic(local,j.c,i?{}:r,j.sub,j.row,i?[]:stats.initiates,mods,pb,i?j.style:style,j.special,i?[]:stats.advances,jobs)
     if(j.id==='warlock'&&j.levels>=2)invocationCantrips(h,j,result.sources[0],stats.warnings)
     if(i){
@@ -970,12 +1192,20 @@ function careerMagic(h,jobs,r,stats,mods,pb,style,extraStyle){
     j.type=casterType(j.c,j.sub)
     return result
   })
-  return combineMagic(jobs,parts)
+  const combined=combineMagic(jobs,parts)
+  for(const reward of h.rewards){
+    if(!reward.spells?.length)continue
+    const {stat}=reward,key='gift'+reward.id
+    const fixed=reward.spells.map(({id,mode})=>({spell:rewardSpells.get(id),mode,
+      free:['daily','short','once'].includes(mode)?1:0,freeKey:key+'_'+parseInt(id)}))
+    combined.sources.push({label:reward.name,key,stat,attack:pb+mods[stat],fixed,groups:[]})
+  }
+  return combined
 }
 
 export function calculate(h){
   normalizePath(h)
-  const c=jobFor(h), b=backgrounds[h.bg], r=raceFor(h), id=c.id
+  const c=jobFor(h), b=backgroundFor(h), r=raceFor(h), id=c.id
   h.line=clamp(h.line,0,(r.options?.length||1)-1)
   h.subclass=clamp(h.subclass,0,c.sub.length-1)
   h.gear=clamp(h.gear,-1,c.gear.length-1)
@@ -985,13 +1215,13 @@ export function calculate(h){
   for(const [i,j] of jobs.entries())j.special=classChoices(h,j,i?j.id+'_':'')
   const {sub,levels:l,row,features}=jobs[0]
   const priority=[...priorities[id]].map(Number)
-  const stats=growth(h,c,b,r,priority,career)
+  const adj=campaignBonuses(h)
+  const stats=growth(h,c,b,r,priority,career,adj)
   const {traits,scores}=stats
   const magicGear=itemEffects(h,scores,jobs)
-  const pb=2+Math.floor((h.level-1)/4)+(h.adjustments.pb||0)+magicGear.pb
+  const pb=2+Math.floor((h.level-1)/4)+(adj.pb||0)+magicGear.pb
   const mods=scores.map(n=>Math.floor((n-10)/2))
   const size=r.small||r.sizes&&h.size==='Маленький'?'Маленький':'Средний'
-  const adj=h.adjustments
   const hasSchool=name=>jobs.some(j=>j.sub?.name===name)
   const shadow=hasSchool('Сумрачный охотник')||hasSchool('Воин тени')
   const dark=Math.max(magicGear.darkMin||0,(hasSchool('Теневое чародейство')||r.id==='elf'&&h.line===2||r.id==='kithkin'&&h.line===1?120:r.dark||0)+(shadow?60:0)+magicGear.dark+(adj.dark||0))
@@ -1009,6 +1239,7 @@ export function calculate(h){
       if(j.style)activeStyles.push(j.style)
     }
   }
+  for(const a of stats.advances)if(a.reward&&a.feat.kind==='fighting_style'&&!activeStyles.includes(a.feat.name))activeStyles.push(a.feat.name)
   const inv=inventory(h,c,b,r,mods,scores,activeStyles,sub,traits,jobs)
   const state=battle(h,r,inv,magicGear,mods,traits)
   inv.ac+=(adj.ac||0)+magicGear.ac
@@ -1032,7 +1263,7 @@ export function calculate(h){
   if(h.effects.slow)speed=Math.floor(speed/2)
   if(state.locked)speed=0
   const prof=proficiencies(h,c,b,r,sub,traits,row,inv.training,jobs)
-  for(const key of ['trained','expert','mastery']) if(adj[key])prof[key]=adj[key]
+  for(const key of ['expert','mastery']) if(adj[key])prof[key]=adj[key]
   const checks=mods.map(mod=>mod+magicGear.checks)
   if(hasSchool('Странник фей'))checks[5]+=Math.max(1,mods[4])
   const skillBonus=Object.fromEntries(skills.map(s=>[s,checks[skillStat[s]]+(prof.expert.includes(s)?2*pb:prof.trained.includes(s)?pb:counts.bard>=2?Math.floor(pb/2):0)]))
@@ -1043,7 +1274,7 @@ export function calculate(h){
     if(!['cleric','druid'].includes(j.id)||(j.id===id?h.order:h.choices['order_'+j.id])!==1)continue
     for(const s of ['Тайная магия',j.id==='cleric'?'Религия':'Природа']) skillBonus[s]+=Math.max(1,mods[4])
   }
-  const saveProfs=adj.saves??stats.saveProfs
+  const saveProfs=[...new Set([...(adj.saves??stats.saveProfs),...h.rewards.flatMap(r=>r.saves||[])])]
   skills.forEach((k,i)=>skillBonus[k]+=adj.skills?.[i]||0)
   const passive=passiveSkills.map((k,i)=>10+skillBonus[k]+(adj.passive?.[i]||0)+(i===0&&magicGear.perception?5:0)-(state.conditions.has('poisoned')?5:0))
   const aura=counts.paladin>=6?Math.max(1,mods[5]):0
@@ -1059,9 +1290,9 @@ export function calculate(h){
       src.stat=codes.indexOf(adj.spellStat)
       src.attack=pb+mods[src.stat]
     }
-    src.dc=8+src.attack+magicGear.dc+(src.key==='job'?adj.spellDC||0:0)
-    src.attack+=magicGear.spell
-    if(src.key==='job')src.attack+=adj.spellAttack||0
+    const spellBonus=key=>(adj[key]||0)-(src.key==='job'?0:h.adjustments[key]||0)
+    src.dc=8+src.attack+magicGear.dc+spellBonus('spellDC')
+    src.attack+=magicGear.spell+spellBonus('spellAttack')
   }
   const result={c,r,b,sub,magicGear,...state,jobs,counts,classLevel:l,level:h.level,row,pb,...stats,...inv,prof,special,skillBonus,checks,saveProfs,saves,aura,auraBonus,
     initiative,features,magic:magicData,combatStyles,style,extraStyles,extraStyle,activeStyles,hp,speed,size,dark,mods,passive,

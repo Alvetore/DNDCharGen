@@ -11,6 +11,7 @@ import {abilities,archetypeTags,inventory,peoples,classes as playableClasses} fr
 import {damageTypes,giftForPatron,speeds} from './pf2-bonds.js'
 import {animals} from './pf2-companion-data.js'
 import {archetypeRules} from './pf2-tables.js'
+import {runes} from './pf2-runes.js'
 const {book,sections}=pfGuide
 for(const id of translated)if(book.has(key(id)))book.get(key(id)).hasText=true
 // Preserve author-written articles and their bookmark IDs when a pack also lists them.
@@ -41,6 +42,22 @@ for(const [type,id,name,en,pack,source,group,level,detail,brief,fields,links,ext
       {group,level,...extra,indexCard:true,original:'https://2e.aonprd.com/Search.aspx?q='+encodeURIComponent(en)})
   }
   attach(book.get(key(id)),pack,en,source)
+}
+book.get(key('km/events/the-trial')).alias='Испытание'
+const runeRules=['db/nTI9tKJ2yriFFL3h','db/tWglojKfzQjwm4af','db/WcpJPssJB98lsdI5','db/gP5oTU1Mh6GkuseX']
+for(const r of runes){
+  const group='Руны рунотворца'
+  const fields={Класс:'Рунотворец',Носитель:r.usage,Признаки:r.traits,Активация:r.invoke}
+  if(r.upgrade)fields[r.diacritic?'Особенности':'Усиление']=r.upgrade
+  const note=r.diacritic?'На основной руне может быть только один знак. Его нельзя применить отдельно. При призвании пара считается одной руной и исчезает вместе.':
+    'Для спасбросков используйте СЛ рунотворца. Уровень нанесённой руны равен вашему. Усиление отсчитывается от минимального уровня руны.'
+  const links=[...runeRules]
+  if(r.id==='runesmith/29')links.push('db/jwK43yKsHTkJQvQ9')
+  if(r.id==='runesmith/41')links.push('spell1673')
+  add(9,r.id,r.name,r.en,group+' · '+r.level+' ур. · '+r.usage,r.effect,
+    note+'\nИсточник\nPathfinder Impossible Magic · ORC',links,fields,
+    {group,level:r.level,indexCard:true,playerNote:true,original:r.original,publication:'Pathfinder Impossible Magic',license:'ORC'})
+  for(const id of runeRules.slice(0,2))book.get(key(id)).related.push(key(r.id))
 }
 linkSkillActions(book)
 const choices=[...book.values()]
@@ -223,7 +240,10 @@ for(const e of choices){
   e.scope=e.type>=18?'Ведущему':'Игрокам'
   if(e.type===7)e.availability=e.fields['В Кузнице']='Создание 1–20 ур.'
   if([8,9,10,12,16,19,20,21].includes(e.type)&&e.level==null)e.level=e.indexCard?'Особые':e.type===9?1:0
-  if(e.type===8)e.audience??=['Без привязки к народу']
+  if(e.type===8){
+    e.audience??=['Без привязки к народу']
+    e.progression=e.fields.Развитие||'Стандартные черты'
+  }
   if(e.type===15){
     const links=e.related.map(k=>book.get(k))
     const patrons=links.filter(x=>x.pack==='deities')
@@ -256,9 +276,32 @@ for(const e of choices){
   if(e.type===11&&e.fields['Область'])backLinks(e,book.get('pf/area'))
   if(e.type===11&&e.group==='Фокусировка')backLinks(e,book.get('pf/focus-guide'))
   if(e.type===14)backLinks(e,book.get('pf/familiar-guide'))
-  if(e.type===21)backLinks(e,book.get('pf/gm-hazard'))
+  if(e.type===21){
+    backLinks(e,book.get('pf/gm-hazard'))
+    e.hazardTraits=e.fields.Признаки?.split(', ')||['Без признаков']
+    e.hazardSet=e.pack==='hazards'?'Основной набор':'Приключения и другие книги'
+  }
   if(e.type===19||e.type===20){
     backLinks(e,book.get('pf/gm-template'))
+    if(e.casting){
+      e.castingType=[...new Set(e.casting.flatMap(b=>[b.kind,b.tradition]).filter(Boolean))]
+      const ranks=new Set()
+      e.casting=e.casting.map(block=>({...block,rows:block.rows.map(row=>{
+        ranks.add(String(row.rank))
+        if(row.cantrip)ranks.add('cantrip')
+        const spells=row.spells.map(spell=>{
+          if(!spell.key)return spell
+          const id=key(spell.key)
+          backLinks(e,book.get(id))
+          return {...spell,key:id}
+        })
+        return {...row,spells}
+      })}))
+      e.castingRank=[...ranks]
+    }else{
+      e.castingType=['Без списка магии']
+      e.castingRank=['none']
+    }
     const rules=new Set()
     for(const field of ['senseLinks','actionLinks']){
       if(!e[field])continue
@@ -270,8 +313,8 @@ for(const e of choices){
         backLinks(e,rule)
       }
     }
-    e.creatureAbilities=rules.size?[...rules].map(rule=>rule.name):['Без ссылок на общие умения']
-    if(rules.size)e.alias=[...rules].map(rule=>rule.en).join(' ')
+    e.creatureAbilities=rules.size?[...rules].map(rule=>rule.name):['Без ссылок на умения']
+    if(rules.size)e.alias=[e.alias,...[...rules].map(rule=>rule.en)].filter(Boolean).join(' ')
   }
   if(e.type===22){
     e.actionCost=actionCost(e.fields.Применение)
@@ -346,6 +389,10 @@ const job=t=>options(t,'job','Все классы')
 const level=t=>options(t,'level','Все уровни',n=>typeof n==='number'?n+' ур.':n)
 const access=t=>options(t,'access','Все наборы')
 const spellRank=t=>options(t,'rank','Все ранги',n=>n?n+' ранг':'Заговоры')
+const creatureFilters=t=>[
+  group(t),level(t),options(t,'creatureAbilities','Любое умение'),options(t,'castingType','Вид магии'),
+  ['castingRank','Ранг магии',[['cantrip','Заговоры'],...Array.from({length:10},(_,i)=>[String(i+1),i+1+' ранг']),['none','Без списка магии']]]
+]
 const filters={
   0:[group(0)],1:[group(1),['actionCost','Любая стоимость',[...costChoices,'Другое время']],
     options(1,'skillNames','Любой навык'),options(1,'training','Любое обучение'),job(1)],2:[group(2)],3:[options(3,'stat','Все характеристики')],
@@ -353,7 +400,7 @@ const filters={
   5:[options(5,'folk','Все народы'),access(5)],
   6:[options(6,'stats','Характеристика'),options(6,'training','Любой навык'),options(6,'group','Любая редкость'),access(6)],
   7:[group(7),options(7,'availability','Доступность')],
-  8:[group(8),level(8),options(8,'audience','Народ или родословная'),job(8)],
+  8:[group(8),level(8),options(8,'progression','Все пути развития'),options(8,'audience','Народ или родословная'),job(8)],
   9:[group(9),job(9),level(9)],10:[group(10),level(10),options(10,'mount','Куда крепится'),
     ['itemRanks','Ранг в предмете',[...Array.from({length:11},(_,n)=>[String(n),n?n+' ранг':'Заговоры']),['none','Без фиксированного ранга']]]],
   11:[options(11,'tradition','Все традиции'),spellRank(11),group(11),
@@ -366,8 +413,9 @@ const filters={
     ['seats','Пассажиры',[...passengerLimits.map(n=>[n,'От '+n+(n==='1'?' места':' мест')]),['0','Без пассажиров'],['unknown','Не указано']]],
     options(16,'group','Любой размер'),level(16)],
   17:[group(17)],18:[group(18)],
-  19:[group(19),level(19),options(19,'creatureAbilities','Любое общее умение')],
-  20:[group(20),level(20),options(20,'creatureAbilities','Любое общее умение')],21:[group(21),level(21)],
+  19:creatureFilters(19),20:creatureFilters(20),
+  21:[group(21),level(21),options(21,'hazardTraits','Все признаки'),options(21,'hazardSkills','Отключение'),
+    options(21,'hazardSet','Все наборы')],
   22:[group(22),options(22,'family','Все семейства'),['actionCost','Любая стоимость',costChoices]],23:[group(23)],24:[group(24)]
 }
 const player=[7,4,5,6,8,9,12,11,13,10,1,3,2,0,14,17,15,16]

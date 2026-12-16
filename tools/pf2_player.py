@@ -4,6 +4,37 @@ from collections import Counter
 import re
 
 
+campaign_traits = {
+    'reincarnated': ('Реинкарнация', 'Для героев с опытом прошлой жизни. Согласуйте с ведущим выбор вместо черты народа.'),
+    'aftermath': ('Последствия', 'Сначала переживите указанное событие. Обсудите с ведущим получение черты или переобучение.'),
+    'deviant': ('Девиантные способности', 'Ведущий определяет доступ к отклонению и его классификацию. При применении учитывайте риск отдачи.'),
+    'pervasive-magic': ('Повсеместная магия', 'Нужны правила повсеместной магии. Используйте традицию своего магического признака.'),
+    'mythic': ('Мифическое развитие', 'Для мифического героя. Выбирайте при мифическом развитии с учётом призвания и предназначения.'),
+}
+awakenings = {}
+for line in Path(__file__).with_name('pf2_awakenings.tsv').read_text(encoding='utf8').splitlines():
+    name, first, second = line.split('\t')
+    if name in awakenings or any(not re.search('[а-яё]', v, re.I) or re.search(r'[<>@]|\[\[', v) for v in (first, second)):
+        raise ValueError(f'Invalid awakening: {name}')
+    awakenings[name] = first, second
+
+
+def campaign_fields(en, s):
+    trait, = campaign_traits.keys() & set(s['traits']['value'])
+    label, access = campaign_traits[trait]
+    fields = {'Развитие': label, 'Получение': access}
+    if en == 'Glass Skin':
+        if 'death of the medusa Alethsia' not in s['description']['value']:
+            raise ValueError('Check Glass Skin prerequisite')
+        fields['Требования'] = 'Вы присутствовали при гибели медузы Алетсии и унаследовали её магию стекла.'
+    if trait == 'deviant':
+        if en in ('Awakened Power', 'Greater Awakened Power'):
+            fields['Повторный выбор'] = 'Каждый раз выберите другую девиантную способность не выше ' + str(s['level']['value']) + '-го уровня и одно из её пробуждений.'
+        else:
+            fields['Пробуждение I'], fields['Пробуждение II'] = awakenings[en]
+    return fields
+
+
 def load_notes():
     result = {}
     for line in Path(__file__).with_suffix('.tsv').read_text(encoding='utf-8-sig').splitlines():
