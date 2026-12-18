@@ -235,15 +235,32 @@ try{wow=localStorage.getItem(prefix+'wow')==='1'}catch{}
 let pfScope='player'
 let refType=ALL
 const batch=48
-let matches=[],shown=0
-function moreEntries(count=batch){
-  const rows=matches.slice(shown,shown+count)
-  shown+=rows.length
+let refObserver
+function showEntries(results,matches,count,query){
   const mount=$('refFilters').querySelector('[data-ref-filter="heartMount"],[data-ref-filter="mount"]')?.value
-  $('refResults').insertAdjacentHTML('beforeend',view.referenceRows(rows,ref.saved,mount,$('refQuery').value.trim())+
-    (shown<matches.length?button('refMore','Показать ещё','chevron-down','wide'):''))
+  function append(size){
+    const start=results.childElementCount
+    const rows=matches.slice(start,start+size)
+    results.insertAdjacentHTML('beforeend',view.referenceRows(rows,ref.saved,mount,query))
+    if(start+rows.length<matches.length)refObserver.observe(results.lastElementChild)
+  }
+  if(matches.length>count){
+    // Watch the last actual row so the two-column grid needs no extra cell.
+    refObserver=new IntersectionObserver((entries,observer)=>{
+      if(observer!==refObserver||!guide.open)return
+      if(!entries.some(e=>e.isIntersecting&&e.target===results.lastElementChild))return
+      observer.disconnect()
+      append(batch)
+    },{root:results,rootMargin:'0px 0px 400px'})
+  }
+  append(count)
+}
+function stopEntries(){
+  refObserver?.disconnect()
+  refObserver=null
 }
 function updateGuide(count=batch){
+  stopEntries()
   const query=$('refQuery').value.trim()
   const home=refType===ALL&&!query
   const results=$('refResults')
@@ -256,7 +273,7 @@ function updateGuide(count=batch){
     filter[select.dataset.refFilter]=select.value
     select.classList.toggle('filtered',!!select.value)
   }
-  matches=home?[]:findEntries(refType,query,filter,ref.saved,ref.catalog,wow)
+  const matches=home?[]:findEntries(refType,query,filter,ref.saved,ref.catalog,wow)
   $('refCount').textContent=view.articleCount(home?ref.catalog.book.size:matches.length)
   if(ref.catalog===pfGuide&&refType===ALL){
     const count=pfGuide[pfScope].reduce((n,i)=>n+pfGuide.sectionCounts[i],0)
@@ -267,9 +284,8 @@ function updateGuide(count=batch){
   }
   results.scrollTop=0
   results.innerHTML=''
-  shown=0
   if(home)results.innerHTML=view.referenceHome(ref.recent,ref.saved,ref.catalog,pfScope,wow)
-  else if(matches.length)moreEntries(count)
+  else if(matches.length)showEntries(results,matches,count,query)
   else results.innerHTML=view.noResults(refType,query,refType===SAVED&&!ref.saved.size)
 }
 function section(type,clear=false){
@@ -309,9 +325,10 @@ function toggleBookmark(key){
     btn.setAttribute('aria-label',btn.title)
   }
   if(guide.open&&refType===SAVED){
-    const scroll=$('refResults').scrollTop
-    updateGuide(Math.max(batch,shown))
-    $('refResults').scrollTop=scroll
+    const results=$('refResults')
+    const scroll=results.scrollTop
+    updateGuide(Math.max(batch,results.childElementCount))
+    results.scrollTop=scroll
     if(!reader.open)$('refSection').focus({preventScroll:true})
   }
 }
@@ -325,7 +342,11 @@ guide.addEventListener('keydown',e=>{
     if(e.key==='Enter')first.click()
   }
 })
-guide.addEventListener('close',()=>{if(!guide.open)guide.replaceChildren()})
+guide.addEventListener('close',()=>{
+  if(guide.open)return
+  stopEntries()
+  guide.replaceChildren()
+})
 const heroes=new Map()
 let current, h, system, screenView, d, timer, memoryOnly=false
 const ui={step:0,builderStep:0,filter:0,query:'',queryFilter:'',group:''}
@@ -1715,13 +1736,6 @@ document.addEventListener('click',e=>{
       $('refQuery').focus()
       return updateGuide()
     case 'bookmark':return toggleBookmark(v)
-    case 'refMore':{
-      const last=target.previousElementSibling
-      target.remove()
-      moreEntries()
-      last.nextElementSibling.querySelector('button').focus({preventScroll:true})
-      return
-    }
     case 'about':
       return show('О проекте',`<p>Независимый конструктор персонажей для D&D 5e24 и Pathfinder 2e Remaster. Персонажи и портреты хранятся локально.</p><p>Памятки Pathfinder подготовлены по книгам Paizo. В расширенном справочнике использованы игровые данные PF2e для Foundry VTT и терминология <a href="https://gitlab.com/gnuraco/pf2r" target="_blank" rel="noopener">PF2R</a> от Doctor и сообщества. Часть карточек содержит только параметры. Русские названия народов и универсальных родословных сверены с <a href="https://pf2.ru/ancestries" target="_blank" rel="noopener">PF2.ru</a>. В D&D добавлены памятки Кузницы, параметры и фрагменты SRD на английском. Часть карточек содержит только параметры. Русский перевод полных описаний основной подборки D&D — команда <a href="https://next.dnd.su/" target="_blank" rel="noopener">DnD.su</a>. Названия навыков соответствуют листу Long Story Short (SRD). У каждой переведённой статьи есть ссылка на источник. Дополнительные материалы и варианты 5e14 согласуйте с мастером.</p><p>${localApp?'Справочник входит в приложение. Перед удалением приложения сохраните героев в JSON.':'Когда внизу страницы появится «Доступно офлайн», можно открыть этот же адрес без интернета в том же браузере.'} Внешним ссылкам нужна сеть.</p><p>Расчёты охватывают базовые правила одного класса. Особые условия черт и ситуативные эффекты проверяйте по описанию.</p><p>Includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd">dndbeyond.com/srd</a>. Licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><a href="https://github.com/Alvetore/DNDCharGen/blob/main/SOURCES.md">Все источники и лицензии</a>${pfView.notice}`)
     default:return
