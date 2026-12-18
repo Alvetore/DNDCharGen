@@ -1,6 +1,6 @@
 import {facts} from './dnd-facts.js'
 import {budget} from './dnd-table.js'
-import {wowJobs,wowFeats} from './dnd-career.js'
+import {wowJobs,wowFeats,wowSpells} from './dnd-career.js'
 import {extraFeats,extraBackgrounds,pugilist} from './dnd-options.js'
 import {species} from './species.js'
 import {magicItems,creatures,warcraft} from './dnd-atlas.js'
@@ -405,6 +405,7 @@ export function expandBook(book){
     const brief=group+' · '+detail
     const job=wowJobs.find(c=>c.path===key)
     const feat=wowFeats.find(f=>'feats/'+f.id===key)
+    const spell=wowSpells.find(s=>'spells/'+s.id===key)
     const branches=job?job.sub.map(s=>'\n'+s.name+'\n'+s.features.map(([n,t])=>n+' ур. · '+t).join('\n')).join('\n'):''
     const [params,terms,refs]=facts[key]||[{},'',[]]
     const tip={
@@ -413,7 +414,7 @@ export function expandBook(book){
       'spells/15566-emerald-blossom':'В конце хода распределите лечение между выбранными союзниками в пределах 10 футов от бутона. Каждый восстанавливает по 5 хитов, общий запас равен 20.'
     }[key]
     const body=[facts[key]?text.split(' · ')[0]:text.trim()+branches,tip,terms].filter(Boolean).join('\n')
-    insert(13,key,name,detail,brief,body,{...fields,...params},job?['class/'+job.id]:refs,{group,kind:feat?.kind,publication:wow})
+    insert(13,key,name,detail,brief,body,{...fields,...params},job?['class/'+job.id]:refs,{group,kind:feat?.kind,publication:wow,spell})
   }
   for(const key of Object.keys(facts)){
     const entry=book.get(key)

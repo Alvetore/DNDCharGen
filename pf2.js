@@ -1,4 +1,5 @@
 import {readThresholds,thresholds,gatesAt,restoreGateStudy,junctionBonus} from './pf2-gates.js'
+import {conditions as conditionRows} from './pf2-reference.js'
 import {tactics,editTactic,craftRank,driveBonus,boostAllowed,exposed,guardReaction,expireWood,resetTactics,tickTactics,performTactic,undoTactic,readTactic} from './pf2-tactics.js'
 import {normalizePartners,partnerAction,readPartnerAction,undoPartner,additionalCompanion,beastmaster,family,reborn,lord,migrateUndead} from './pf2-companions.js'
 import {firstEvolutions,familiarHas,physical} from './pf2-bonds.js'
@@ -107,7 +108,7 @@ export function createPF(random=false){
     sanctification:'',font:'',domains:[],alternateDomain:'',advancedDomains:[],classArchetype:'',legendWeakness:'',magicEvidence:{},qualifications:{},
     familyPatron:'',magiphage:'',starSign:'',dragon:'',dragonResist:'',energyScar:'',otherBlessing:false,blessingNote:'',
     kit:'sword',armor:'breastplate',shield:true,shieldHP:20,
-    damage:0,temp:0,wounded:0,dying:0,dead:false,heroPoints:1,fear:0,xp:0,
+    damage:0,temp:0,wounded:0,dying:0,dead:false,heroPoints:1,fear:0,xp:0,trackedConditions:{},
     magic:null,acumen:'',turn:1,log:[],reaction:true,target:18,manual:0,dc:15,sneak:false
   }
   if(random){
@@ -280,6 +281,28 @@ export function skillOptions(h,level=h.level){
 }
 export function limit(h){
   return activeIkon(h)==='db/9mYcuun58wYNL1Ci'||h.profession==='guardian'&&h.level>=3||h.classArchetype===optionalArchetype.fighter||heritageOf(h).diehard||h.ancestryFeat==='feat4543'||h.background==='returned'||hasGeneral(h,talents[5140].key)?5:4
+}
+// Only the existing health and fear counters change mechanics. Other marks are player reminders.
+const counted=new Set(['sickened','doomed','drained','enfeebled','clumsy','stupefied','stunned','slowed'])
+export const pfConditions=conditionRows.map(([key,name,,group])=>({
+  key,name,group,tracked:!['fear','wounded','dying'].includes(key),
+  max:key==='fear'||key==='wounded'?9:counted.has(key)?99:1
+}))
+function setDying(h,value){
+  if(!value&&h.dying)h.wounded++
+  h.dying=int(value,0,limit(h))
+  toughToKill(h)
+  normalizePF(h)
+}
+export function setPFCondition(h,key,value){
+  const row=pfConditions.find(c=>c.key===key)
+  if(!row||!Number.isSafeInteger(value)||value<0)return
+  if(key==='dying'){
+    if(h.dead||h.damage!==maxHP(h))return
+    setDying(h,value)
+  }else if(!row.tracked)h[key]=int(value,0,row.max)
+  else if(value)h.trackedConditions[key]=int(value,0,row.max)
+  else delete h.trackedConditions[key]
 }
 export const weaponGroups=[...new Set(Object.values(kit).map(w=>w.group).filter(Boolean))]
 const armorRanks=(h,c)=>equipmentRanks(h,c,hasGeneral(h,talents[5120].key))
@@ -505,6 +528,10 @@ export function readPF(input){
   h.portraitStyle=choose(h.portraitStyle,['female','male'])
   if(!h.portrait)h.portraitHidden=false
   h.level=input.level
+  for(const {key,tracked,max} of pfConditions){
+    const n=input.trackedConditions?.[key]
+    if(tracked&&Number.isSafeInteger(n)&&n>0)h.trackedConditions[key]=Math.min(max,n)
+  }
   h.memberships=readMemberships(input.memberships)
   h.events=readEvents(input.events)
   h.thresholds=h.profession==='kineticist'?readThresholds(input.thresholds):{}
@@ -930,7 +957,14 @@ export function calculatePF(h){
   const statusSpeed=Math.max(monk,classSpeed(h),passive.speed,swiftBlessing(advanced.study)?5:0,ikon==='db/6dtTNqL4SdPFKOrh'?10:0)
   const speed=move.speed?Math.max(5,move.speed+speedBonus+statusSpeed+(equipment['land-speed']||0)-slow-penaltySpeed):0
   finishMovement(passive,move,speed)
-  const penalty=str<a.str?(a.penalty??(a.medium?2:1)):0
+  const armorRank=armorRankFor(protection,a)
+  const basePenalty=a.category==='unarmored'?0:a.penalty??(a.medium?2:1)
+  const penalty=str<a.str?basePenalty:0
+  const armoredStealth=has(6461)||hasGeneral(h,talents[6461].key)||advanced.lines.some(([,,key])=>key===talents[6461].key)
+  // On noisy armor the feat only restores the usual Strength exemption.
+  const reduction=armoredStealth&&armorRank?Math.max(0,(advanced.ranks['Скрытность']||0)-1):0
+  const stealthPenalty=a.noisy?(armoredStealth?penalty:basePenalty):Math.max(0,penalty-reduction)
+  const armorPenalties={}
   const entries=[...Object.entries(skills),...Object.keys(advanced.ranks).filter(k=>!Object.hasOwn(skills,k)).map(k=>[k,3])]
   for(const [key,rank] of classLore(h)){
     if(!entries.some(t=>t[0]===key))entries.push([key,3])
@@ -940,7 +974,9 @@ export function calculatePF(h){
   const skillList=entries.map(([key,attr])=>{
     const rank=advanced.ranks[key]||0
     const prof=rank?proficiency(rank,h.level):improvise
-    const armorPenalty=attr>1?0:key==='Скрытность'&&has(6461)?Math.max(0,penalty-1):penalty
+    const flexible=a.flexible&&(key==='Акробатика'||key==='Атлетика')
+    const armorPenalty=attr>1||flexible?0:key==='Скрытность'?stealthPenalty:penalty
+    if(armorPenalty)armorPenalties[key]=armorPenalty
     const aura=h.battle.aura&&advanced.auraSkills.includes(key)?junctionBonus(h.level):0
     const bonus=mods[attr]+aura+Number(!rank&&h.ancestry==='samsaran')+prof-(attr===1?dexPenalty:attr>=3?mental:h.fear)-armorPenalty+(equipment[key]||0)
     return {key,rank,attr,bonus,assurance:advanced.assured.includes(key)?10+prof:null}
@@ -950,7 +986,6 @@ export function calculatePF(h){
   const left=3-actionsUsed(h)
   const raised=h.shield&&h.shieldHP>10&&h.damage<hp&&h.log.some(m=>m.id==='raise'||m.id==='reactiveShield'||m.key===spiritShield)
   const ward=!!h.magic&&!h.magic.shieldCooldown&&h.log.some(m=>m.id==='cast'&&m.key==='shield'&&!m.disrupted)
-  const armorRank=armorRankFor(protection,a)
   const outwit=h.battle.prey&&!h.battle.other&&c.primary==='Outwit'?1+Number(h.level>=17&&armorRank>=3):0
   const earth=Number(h.log.some(m=>m.junction&&m.gate==='Earth Gate'))
   const offGuard=Number(h.log.some(m=>(m.id==='exploit'||m.id==='swiftExploit')&&!check(m.die,m.bonus,m.target).grade))*2
@@ -1056,7 +1091,7 @@ export function calculatePF(h){
   const spellDC=baseDC+mods[c.spellAttribute]
   const dc=c.magic?spellDC:classDC
   return {awards,r,b,c,mods,learned,general,equipment,passive,sneakDie,quickBlock,acCircumstance,fly:move.fly,burrow:move.burrow,combat,resources,initial:initialFeats(h,c,learned),bulkLimit,canBlock,magic:magicInfo(h,spellDC,attacks,baseDC,mods,innateDC,classDC),acumenOptions:acumenOptions(c),protection,advanced,attackRank,sneakDice,lightTrained:!!protection.light,mediumTrained:!!protection.medium,heritage,feat,feats,blocked,natural,folk:folkStats(h),folkHP:folkHP(h),swim:move.swim,climb:move.climb,languages,trainingInfo,checks,hp,ac,raised,perception,saves,classDC,dc,baseAttack,map,dmg,attacks,left,lastCost:h.log.length?actionCost(h.log.at(-1)):0,features,classFeats,vision,
-    w,a,speed,gold,bulk,coins,coinBulk,treasure:treasure/100,ward,penalty,attack:baseAttack-map,extraLanguages:learned.languages+passive.languages+Math.max(0,intel)+Number(h.ancestry==='human')+(heritage.languages||0)+(feat.languages||0)}
+    w,a,speed,gold,bulk,coins,coinBulk,treasure:treasure/100,ward,penalty,armorPenalties,attack:baseAttack-map,extraLanguages:learned.languages+passive.languages+Math.max(0,intel)+Number(h.ancestry==='human')+(heritage.languages||0)+(feat.languages||0)}
 }
 
 function readHit(a){
@@ -1376,9 +1411,11 @@ export function recoveryDC(h){
 export function recoverPF(h,die){
   if(!h.dying||h.dead)return
   const result=check(die,0,recoveryDC(h))
-  h.dying=Math.max(0,h.dying+[2,1,-1,-2][result.grade])
-  if(!h.dying)h.wounded++
-  toughToKill(h)
-  normalizePF(h)
+  applyRecovery(h,result.grade)
   return result
+}
+export function applyRecovery(h,grade){
+  if(!h.dying||h.dead||!Number.isInteger(grade)||grade<0||grade>3)return false
+  setDying(h,Math.max(0,h.dying+[2,1,-1,-2][grade]))
+  return true
 }

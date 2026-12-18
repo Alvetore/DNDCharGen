@@ -1,6 +1,6 @@
 // Bump the revision when publishing changed app files.
 const prefix='forge24:'+self.registration.scope+':'
-const version=prefix+'2026-12-18.6'
+const version=prefix+'3.0.0-1'
 const root=new URL(self.registration.scope)
 const files=[
   'dnd-spells.js','dnd-dice.js','dnd-spirits.js',

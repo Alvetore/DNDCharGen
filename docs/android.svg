@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="148" height="48" viewBox="0 0 148 48">
+  <title>Android</title>
+  <rect x=".5" y=".5" width="147" height="47" rx="11" fill="#143b35" stroke="#a0efdb" stroke-opacity=".46"/>
+  <g transform="translate(16 12)" fill="none" color="#a0efdb" stroke="#a0efdb" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M6 4l3 5m9-5-3 5M2 18a10 10 0 0 1 20 0Z"/><circle cx="8" cy="14" r=".7"/><circle cx="16" cy="14" r=".7"/></g>
+  <text x="91.5" y="30" text-anchor="middle" fill="#a0efdb" font-family="Segoe UI, DejaVu Sans, sans-serif" font-size="16" font-weight="bold">Android</text>
+</svg>

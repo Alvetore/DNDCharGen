@@ -81,7 +81,7 @@ expandBook(book)
 addSkills(book)
 export const sectionCounts=sections.map((_,i)=>[...book.values()].filter(e=>e.type===i).length)
 const classFilter=['job','Все классы',classes.map(c=>c.name)]
-const filterValue=(e,k)=>k==='cr'&&e.spirit?'По заклинанию':(e.spell||e)[k]
+const filterValue=(e,k)=>k==='cr'&&e.spirit?'По заклинанию':e.spell?.[k]??e[k]
 function choicesFor(type,key,title){
   const values=[...new Set([...book.values()].filter(e=>e.type===type).map(e=>filterValue(e,key)))]
   const rating=n=>n==='По заклинанию'?Infinity:n.includes('/')?1/Number(n.slice(2)):Number(n)

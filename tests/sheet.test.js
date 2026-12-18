@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {classes,equipment} from '../catalog.js'
-import {calculate,codes,createHero,d20Test,damageRoll,readHero,rest,changeHitPoints,setHitPoints,isDead} from '../rules.js'
+import {calculate,codes,createHero,d20Test,damageRoll,readHero,rest,changeHitPoints,setHitPoints,isDead,deathSave,needsDeathSave,setCondition} from '../rules.js'
 import {fromLss,importFile,toLss} from '../lss.js'
 import {importSummary,sheet} from '../views.js'
 
@@ -10,6 +10,113 @@ const job=id=>classes.findIndex(c=>c.id===id)
 const item=name=>equipment.findIndex(e=>e.name===name)
 const stats=scores=>Object.fromEntries(codes.map((k,i)=>[k,{name:k,score:scores[i]}]))
 const load=hero=>readHero(JSON.parse(JSON.stringify(hero)))
+
+test('a session journal is editable even with biography and LSS blocks and round trips separately',()=>{
+  const h={...createHero(),race:0,bg:0,job:job('fighter'),past:'Моя история',notes:'Обучение',
+    blocks:[{key:'notes-4',title:'Другое',text:'Исходный блок'}]}
+  const d=calculate(h)
+  assert.match(sheet(h,d),/data-part="notes"><h3>Заметки<\/h3><textarea data-text="journal"/)
+  assert.doesNotMatch(sheet(h,d,true),/data-part="notes"/)
+  h.journal='День 1\n\n</textarea><b>Ключ</b>'
+  assert.equal(load(h).journal,h.journal)
+  assert.match(sheet(h,d,true),/День 1\n\n&lt;\/textarea&gt;&lt;b&gt;Ключ/)
+  assert.doesNotMatch(sheet(h,d),/<b>Ключ<\/b>/)
+  const file=toLss(h),data=JSON.parse(file.data)
+  assert.equal(data.text['notes-5'].customLabel,'Заметки Кузницы')
+  assert.equal(fromLss(file).hero.notes,h.notes)
+  delete file.forge24
+  const copy=fromLss(file).hero
+  assert.equal(copy.journal,h.journal)
+  assert.equal(copy.blocks.find(b=>b.key==='notes-4').text,'Исходный блок')
+  assert.equal(copy.past,h.past)
+})
+
+test('quick conditions share timed effects and remove timers when dismissed',()=>{
+  const h=createHero()
+  setCondition(h,'prone',1)
+  setCondition(h,'prone',1)
+  setCondition(h,'unknown',1)
+  h.conditionRounds.prone=3
+  setCondition(h,'exhaustion',7)
+  assert.deepEqual(h.conditions,['prone'])
+  assert.equal(h.exhaustion,6)
+  const html=sheet(h,calculate(h))
+  assert.match(html,/Лежащий ничком · 3 р\./)
+  assert.match(html,/data-action="stateMore"[^>]+data-value="exhaustion"[^>]+disabled/)
+  assert.doesNotMatch(html,/data-action="stateMore"[^>]+data-value="prone"/)
+  setCondition(h,'prone',0)
+  setCondition(h,'exhaustion',0)
+  assert.deepEqual(h.conditions,[])
+  assert.deepEqual(h.conditionRounds,{})
+  assert.equal(h.exhaustion,0)
+})
+
+test('death saves are available only while dying, stabilize on three successes and reopen on damage',()=>{
+  const h=createHero(),d=calculate(h)
+  const visible=()=>sheet(h,d).includes('data-action="deathSave"')
+  assert.equal(visible(),false)
+  assert.equal(deathSave(h,d,'failure'),undefined)
+  setHitPoints(h,d,0)
+  assert.ok(visible())
+  deathSave(h,d,'failure')
+  for(let n=0;n<3;n++)deathSave(h,d,'success')
+  assert.deepEqual([h.deathSuccesses,h.deathFails],[3,0])
+  assert.equal(visible(),false)
+  assert.equal(deathSave(h,d,'roll',()=>20),undefined)
+  changeHitPoints(h,d,-1)
+  assert.ok(visible())
+  assert.deepEqual([h.deathSuccesses,h.deathFails],[0,1])
+  deathSave(h,d,'failure')
+  deathSave(h,d,'failure')
+  assert.ok(isDead(h,d))
+  assert.equal(visible(),false)
+  setHitPoints(h,d,d.hp)
+  changeHitPoints(h,d,-2*d.hp)
+  assert.equal(needsDeathSave(h,d),false)
+})
+
+test('rolled death saves use the modified total except on a natural one or twenty',()=>{
+  const h={...createHero(),race:0,exhaustion:1,conditions:['unconscious']},d=calculate(h)
+  setHitPoints(h,d,0)
+  assert.equal(deathSave(h,d,'roll',()=>12).test.total,10)
+  assert.equal(h.deathSuccesses,1)
+  deathSave(h,d,'roll',()=>1)
+  assert.equal(h.deathFails,2)
+  assert.ok(deathSave(h,d,'roll',()=>20).test.critical)
+  assert.deepEqual([h.damage,h.deathSuccesses,h.deathFails],[d.hp-1,0,0])
+  setHitPoints(h,d,0)
+  deathSave(h,d,'roll',()=>11)
+  assert.equal(h.deathFails,1)
+  const hero=load(h)
+  assert.ok(needsDeathSave(hero,calculate(hero)))
+})
+
+test('criticals use the kept die and respect Champion thresholds for weapons and death saves',()=>{
+  const f=job('fighter'),subclass=classes[f].sub.findIndex(s=>s.name==='Чемпион')
+  const fighter=level=>({...createHero(),job:f,subclass,level,race:0,bg:0})
+  const attack=(d,...faces)=>d20Test(d,'attack',0,()=>faces.shift())
+  const d=calculate(fighter(1)),total20=attack(d,20-d.attacks[0].attack)
+  assert.equal(total20.total,20)
+  assert.ok(!total20.critical)
+  assert.ok(attack(d,1).miss)
+  assert.ok(attack(d,20).critical)
+  assert.ok(!d20Test(d,'saveRoll',1,()=>20).critical)
+  assert.ok(!d20Test(d,'skill','Акробатика',()=>20).critical)
+  const low=attack(calculate({...fighter(1),conditions:['poisoned']}),20,6)
+  assert.deepEqual([low.face,low.critical],[6,false])
+  assert.ok(attack(calculate({...fighter(1),conditions:['invisible']}),5,20).critical)
+  assert.ok(attack(calculate(fighter(3)),19).critical)
+  assert.ok(!attack(calculate(fighter(14)),18).critical)
+  const superior=calculate(fighter(15))
+  assert.ok(attack(superior,18).critical)
+  superior.magic.sources.push({stat:3,attack:9})
+  assert.ok(!d20Test(superior,'spellAttack',0,()=>19).critical)
+  assert.ok(d20Test(superior,'spellAttack',0,()=>20).critical)
+  const h=fighter(18),champion=calculate(h),dice=[1,18]
+  setHitPoints(h,champion,0)
+  assert.ok(deathSave(h,champion,'roll',()=>dice.shift()).test.critical)
+  assert.equal(h.damage,champion.hp-1)
+})
 
 test('damage spends temporary HP first, healing never restores them or exceeds maximum',()=>{
   const h={...createHero(),temp:5,damage:2},d=calculate(h)

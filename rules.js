@@ -5,7 +5,7 @@ import {readSession,stopFocus,concentrationDC,applyCast,rollBonuses} from './dnd
 import {summonRecord,undeadTargets,changeSummonHP} from './dnd-summons.js'
 import {customSpell,spellModes,heroSpell,isRitual} from './dnd-spells.js'
 import {readBattle,tickEffects,gearBonuses,battle,rollEffects,attunementReason,spellFocus,damageTypes} from './dnd-effects.js'
-import {wowFolk,wowFeats,wowSpells,jobFor,raceFor,normalizePath,progression,combineMagic,extraTraining,featRequirement,classRequirement,casterType,thirdCaster} from './dnd-career.js'
+import {raceCatalog,wowFeats,wowSpells,jobFor,raceFor,normalizePath,progression,combineMagic,extraTraining,featRequirement,classRequirement,casterType,thirdCaster} from './dnd-career.js'
 import {book} from './book.js'
 import {articles} from './book-data.js'
 
@@ -45,7 +45,8 @@ export const rewardTargets={
   ...Object.fromEntries(skills.map((name,i)=>['skills.'+i,'Навык · '+skillLabel(name)]))
 }
 export {spellModes}
-const rewardSpells=new Map(spells.map(s=>[s.id,s]))
+const rewardSpells=new Map([...spells,...wowSpells].map(s=>[s.id,s]))
+const rewardFeats=new Map([...feats,...wowFeats].map(f=>[f.name,f]))
 export function rewardDetails(r){
   return [r.description,r.increase&&abilities[r.ability]+' +'+r.increase,
     r.trained?.length&&'Навыки · '+r.trained.map(skillLabel).join(', '),
@@ -54,7 +55,7 @@ export function rewardDetails(r){
 }
 export function campaignReward(data){
   if(!data||typeof data.id!=='string'||!/^[a-z0-9]{1,12}$/.test(data.id))return null
-  const feat=feats.find(f=>f.name===data.feat)
+  const feat=rewardFeats.get(data.feat)
   const name=feat?.name||cleanText(data.name,100)
   if(!name||data.feat&&!feat)return null
   const target=data.target||'',value=target?data.value:0
@@ -112,7 +113,7 @@ export function createHero(random=false){
     bg:random?dice(16)-1:9, customBg:null, rewards:[], line:0, size:'Средний', origin:'Везучий', subclass:0, style:'Стрельба', order:0,
     mode:'auto', scores:[...standard], scheme:'pair', plus2:-1, plus1:-1, choices:{}, picks:{},
     gear:0, goldBg:false, armor:'auto', shield:'auto', extra:'', custom:'', cart:[], extraGold:0,
-    player:'', alignment:'', appearance:'', hook:'', reason:'', past:'', weakness:'', notes:'', portrait:'',
+    player:'', alignment:'', appearance:'', hook:'', reason:'', past:'', weakness:'', notes:'', journal:'', portrait:'',
     portraitStyle:random?pick(['male','female']):'female',portraitHidden:false,
     damage:0, temp:0, massiveDamage:false, spent:{}, createdSlots:[], resources:[], adjustments:{}, noBgPack:false,
     focus:null,buffs:[],conditionRounds:{},summons:[],customSpells:[],
@@ -121,11 +122,13 @@ export function createHero(random=false){
   }
 }
 
-const bookSpellIds=new Set([...spells,...wowSpells].filter(s=>s.level).map(s=>s.id))
+const bookSpellIds=new Set([...rewardSpells.values()].filter(s=>s.level).map(s=>s.id))
 export function readHero(input){
   if(!input || input.version!==1 || typeof input.name!=='string' || ![input.job,input.race,input.bg,input.level].every(Number.isInteger)
-      || input.wow!=null&&typeof input.wow!=='boolean' || !jobFor(input) || !(input.wow?wowFolk:species)[input.race] || !backgrounds[input.bg]&&input.bg!==-1 || input.level<1 || input.level>20) throw Error('Нужен JSON персонажа из Кузницы героев.')
+      || ['wow','wowJob','wowRace'].some(key=>input[key]!=null&&typeof input[key]!=='boolean')
+      || !jobFor(input) || !raceCatalog(input)[input.race] || !backgrounds[input.bg]&&input.bg!==-1 || input.level<1 || input.level>20) throw Error('Нужен JSON персонажа из Кузницы героев.')
   const h=createHero()
+  for(const key of ['wowJob','wowRace'])if(typeof input[key]==='boolean')h[key]=input[key]
   for(const key of Object.keys(h)){
     const val=input[key]
     if(typeof val!==typeof h[key]) continue
@@ -137,7 +140,7 @@ export function readHero(input){
   h.path=input.path
   normalizePath(h)
   if(h.portrait && !/^data:image\/(?:jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(h.portrait)) throw Error('Некорректный формат портрета.')
-  if(!['male','female'].includes(input.portraitStyle))h.portraitStyle=originalPortraitStyle(h.race)
+  if(!['male','female'].includes(input.portraitStyle))h.portraitStyle=originalPortraitStyle(raceFor(h).art??h.race)
   if(!h.portrait)h.portraitHidden=false
   if(!Array.isArray(input.scores) || input.scores.length!==6 || !input.scores.every(Number.isInteger)) throw Error('Проверьте характеристики в файле.')
   h.scores=input.scores.map(n=>clamp(n,1,30))
@@ -486,7 +489,7 @@ function growth(h,c,b,r,priority,career,adj){
   if(!order.includes(h.plus1)||h.plus1===h.plus2) h.plus1=order.find(i=>i!==h.plus2)
   const bonus=abilities.map((_,i)=>Math.min(Math.max(0,20-base[i]),h.scheme==='triple'?Number(b.stats.includes(i)):i===h.plus2?2:i===h.plus1?1:0))
   const scores=base.map((v,i)=>v+bonus[i])
-  const origin=h.wow&&r.id==='wow/human'&&wowFeats.some(f=>f.kind==='origin'&&f.name===h.choices.wowOrigin)?h.choices.wowOrigin:
+  const origin=r.id==='wow/human'&&wowFeats.some(f=>f.kind==='origin'&&f.name===h.choices.wowOrigin)?h.choices.wowOrigin:
     backgroundFeats(b).includes(h.choices.darkGift)?h.choices.darkGift:b.feat
   const traits=[], traitLabels=[], advances=[], initiates=[]
   // Keep both the spell keys and list priority of pre-existing feat sources.
@@ -551,7 +554,8 @@ function growth(h,c,b,r,priority,career,adj){
     const training=equipmentTraining(h,c,taken.get(c.id).sub,traits,[...taken.values()])
     const casters=[...taken.values()].map(t=>casterType(t.c,t.sub))
     const casting=casters.some(t=>t>0)?true:casters.includes('pact')?'pact':false
-    const options=(h.wow?[...feats,...wowFeats.filter(f=>f.kind!=='origin'||r.id==='wow/human')]:feats).filter(f=>f.level<=level && ['general','origin','epic_boon'].includes(f.kind) && featAvailable(f.name,traits))
+    const extra=wowFeats.filter(f=>(h.wow||f.name===h.choices['feat'+level])&&(f.kind!=='origin'||r.id==='wow/human'))
+    const options=[...feats,...extra].filter(f=>f.level<=level && ['general','origin','epic_boon'].includes(f.kind) && featAvailable(f.name,traits))
     const blocked=new Map()
     for(const f of options){
       let reason=featRequirement(f,scores,traits,training,casting)
@@ -567,7 +571,7 @@ function growth(h,c,b,r,priority,career,adj){
   // Campaign grants have their own stable choice and spell keys, independent of level slots.
   for(const reward of h.rewards){
     if(!reward.feat)continue
-    const feat=feats.find(f=>f.name===reward.feat)
+    const feat=rewardFeats.get(reward.feat)
     if(!feat||!featAvailable(feat.name,traits)){
       warnings.push('Награда мастера · «'+reward.name+'» уже получена. Повторная черта не применяется.')
       continue
@@ -899,6 +903,8 @@ function classSpellLists(c,sub,level){
   if(c.id==='bard'&&level>=10)return [c.baseName||c.name,...discoveryLists]
   return [c.baseName||c.name]
 }
+// Azeroth classes share base tables, but a Death Knight has a separate spell list from a Paladin.
+const azerothList=c=>c.path?c.name:({wizard:'Маг',warlock:'Чернокнижник'})[c.id]||c.name
 // A bonus list can be filled automatically, but an invalid saved choice must stay visible for correction.
 function excludePrepared(group,other,picks){
   group.otherPicks=new Set(other)
@@ -929,6 +935,8 @@ const adeptSpells={
 }
 function magic(h,c,r,sub,row,initiates,mods,pb,style,special,advances,jobs,traits){
   const l=h.level, id=c.id
+  const saved=!h.wow&&new Set(Object.values(h.picks).flat())
+  const extraSpells=h.wow?wowSpells:wowSpells.filter(s=>saved.has(s.id))
   const caster={wizard:3,artificer:3,cleric:4,druid:4,ranger:4,sorcerer:5,bard:5,paladin:5,warlock:5}
   const third=thirdCaster(sub)
   const ability=third?(id==='monk'?4:3):caster[id]
@@ -1042,7 +1050,7 @@ function magic(h,c,r,sub,row,initiates,mods,pb,style,special,advances,jobs,trait
     src.lists=lists.map(name=>classes.find(c=>c.name===name).id)
     const pool=spells.filter(s=>s.classes.some(k=>lists.includes(k)))
     if(id==='wizard')pool.push(...h.customSpells.filter(s=>s.inBook))
-    if(h.wow)pool.push(...wowSpells.filter(s=>s.classes.includes(c.name)))
+    pool.push(...extraSpells.filter(s=>s.classes.includes(azerothList(c))))
     const bard=id==='bard'
     const lore=bard&&sub?.name==='Коллегия знаний'&&l>=6
     const bonusLists=[]
@@ -1091,7 +1099,8 @@ function magic(h,c,r,sub,row,initiates,mods,pb,style,special,advances,jobs,trait
       const extra=school?slots.length:0
       const other=available(),preparedSpells=ready()
       const needed=Math.max(0,extra-preparedSpells.filter(s=>s.school===school).length)
-      const priority=other.filter(s=>s.school===school).sort((a,b)=>a.level-b.level).slice(0,needed)
+      // Enabling an optional catalogue must not replace the wizard's automatic school entries.
+      const priority=other.filter(s=>s.school===school).sort((a,b)=>Number(!!a.wow)-Number(!!b.wow)||a.level-b.level).slice(0,needed)
       // Old saves only contain the unprepared part of the book. Prepared spells
       // and the Necromancer's ritual always belong to it, independently of picks.
       const familiar=sub?.name==='Некромант'?byName('Find Familiar'):null
@@ -1192,8 +1201,8 @@ function magic(h,c,r,sub,row,initiates,mods,pb,style,special,advances,jobs,trait
       const school=a.variant.value
       const src=source(name+' · '+school,key,stat)
       const lists=jobs.flatMap(j=>classSpellLists(j.c,j.sub,j.levels))
-      const pool=(h.wow?[...spells,...wowSpells]:spells).filter(s=>s.school===school&&s.level>=1&&s.level<=7)
-      const formulas=pool.filter(s=>s.level===1&&s.classes.some(k=>lists.includes(k)))
+      const pool=[...spells,...extraSpells].filter(s=>s.school===school&&s.level>=1&&s.level<=7)
+      const formulas=pool.filter(s=>s.level===1&&s.classes.some(k=>s.wow?jobs.some(j=>azerothList(j.c)===k):lists.includes(k)))
       if(formulas.length)group(src,key+'Formula','Заученная формула · без ячейки и компонентов',formulas,1)
       else src.notice='В справочнике нет заклинаний 1-го уровня этой школы для ваших классов. Укажите формулу в заметках.'
       group(src,key+'Arcanum','Фирменный арканум · раз за долгий отдых без ячейки',pool,1,true)
@@ -1728,18 +1737,20 @@ export {damageRoll} from './dnd-dice.js'
 
 // Only persistent effects known from the sheet apply. Keep the actual rolls visible.
 export function d20Test(d,kind,key,roll=dice){
-  const champion=d.jobs.some(j=>j.sub?.name==='Чемпион')
-  const skill=kind==='skill',save=['saveRoll','concentration','magicSave','conditionSave'].includes(kind),initiative=kind==='initiative'
+  const champion=d.jobs.find(j=>j.sub?.name==='Чемпион')?.levels||0
+  const death=kind==='deathSave',skill=kind==='skill',save=death||['saveRoll','concentration','magicSave','conditionSave'].includes(kind),initiative=kind==='initiative'
   const attack=kind==='attack'?d.attacks[key]:kind==='cantrip'?d.cantrips[key]:kind==='spellAttack'?d.magic.sources[key]:
     kind==='strike'?key:null
-  const stat=attack?attack.stat:skill?skillStat[key]:initiative?1:key
-  const modifier=(attack?attack.attack:skill?d.skillBonus[key]:save?d.saves[key]:initiative?d.initiative:d.checks[stat])-2*d.exhaustion
+  const stat=death?undefined:attack?attack.stat:skill?skillStat[key]:initiative?1:key
+  // Death saves have no associated ability. The unconscious paladin's own aura is inactive.
+  const deathBonus=d.magicGear.saves+(d.counts.monk>=14?d.pb:0)
+  const modifier=(death?deathBonus:attack?attack.attack:skill?d.skillBonus[key]:save?d.saves[key]:initiative?d.initiative:d.checks[stat])-2*d.exhaustion
   const barbarian=d.counts.barbarian
   const context={attack,save,initiative,stat,key}
   const effects=rollEffects(d,context)
   const bonuses=rollBonuses(d,context)
   if(effects.autoFail)return {rolls:[],modifier:0,total:0,autoFail:true,notes:['Автоматический провал из-за состояния']}
-  const advantage=!!effects.advantage||bonuses.some(b=>b.mode==='adv'||b.kind==='enhance')||kind==='concentration'&&d.traits.includes('Боевой заклинатель')||
+  const advantage=!!effects.advantage||death&&(champion>=18||d.effects.hope)||bonuses.some(b=>b.mode==='adv'||b.kind==='enhance')||kind==='concentration'&&d.traits.includes('Боевой заклинатель')||
     kind==='magicSave'&&d.effects.circle||kind==='conditionSave'&&d.effects.purity||
     initiative&&(barbarian>=7||champion||d.jobs.some(j=>j.sub?.name==='Убийца'))||
     skill&&key==='Атлетика'&&champion||
@@ -1757,7 +1768,8 @@ export function d20Test(d,kind,key,roll=dice){
     rolls[rolls.indexOf(1)]=reroll
     notes.push((d.r.id==='kithkin'?'Удача свояка':'Удача полурослика')+' · 1 → '+reroll)
   }
-  let value=mode<0?Math.min(...rolls):Math.max(...rolls)
+  const face=mode<0?Math.min(...rolls):Math.max(...rolls)
+  let value=face
   if(skill&&d.counts.rogue>=7&&d.prof.trained.includes(key)&&value<10){
     value=10
     notes.push('Надежный талант · к20 считается за 10')
@@ -1782,10 +1794,41 @@ export function d20Test(d,kind,key,roll=dice){
     total=d.scores[0]
     notes.push('Неукротимая мощь · минимум равен Силе')
   }
-  return {rolls,modifier,total,notes}
+  const weapon=kind==='strike'||kind==='attack'&&!attack?.linkedSpell||attack?.spell?.en==='True Strike'||attack?.linkedSpell?.en==='True Strike'
+  const threshold=weapon&&champion?(champion>=15?18:19):20
+  const critical=death?face>=deathCritical(d):!!attack&&face>=threshold
+  return {rolls,face,modifier,total,notes,critical,miss:!!attack&&face===1}
 }
 
 export const isDead=(h,d)=>h.exhaustion>=6||h.damage===d.hp&&(h.massiveDamage||h.deathFails>=3)
+export const deathCritical=d=>d.jobs.some(j=>j.sub?.name==='Чемпион'&&j.levels>=18)?18:20
+export const needsDeathSave=(h,d)=>h.damage===d.hp&&!isDead(h,d)&&h.deathSuccesses<3
+export function deathSave(h,d,mark,roll=dice){
+  if(!needsDeathSave(h,d)||!['roll','success','failure'].includes(mark))return
+  const test=mark==='roll'?d20Test(d,'deathSave',undefined,roll):null
+  if(test?.critical){
+    setHitPoints(h,d,1)
+    return {test,label:'Критический успех · восстановлен 1 хит'}
+  }
+  const double=test?.face===1
+  if(mark==='success'||!double&&test?.total>=10){
+    if(++h.deathSuccesses===3)h.deathFails=0
+    return {test,label:h.deathSuccesses===3?'Три успеха · стабилизация':'Успех'}
+  }
+  h.deathFails=Math.min(3,h.deathFails+(double?2:1))
+  return {test,label:double?'Натуральная 1 · два провала':'Провал'}
+}
+
+export function setCondition(h,key,value){
+  if(key==='exhaustion'){
+    h.exhaustion=clamp(value,0,6)
+    return
+  }
+  if(!value){
+    h.conditions=h.conditions.filter(k=>k!==key)
+    delete h.conditionRounds[key]
+  }else if(Object.hasOwn(conditions,key)&&!h.conditions.includes(key)&&h.conditions.length<40)h.conditions.push(key)
+}
 
 // An absolute correction can also record a return to life. It never spends temporary HP.
 export function setHitPoints(h,d,value){

@@ -26,7 +26,10 @@ export function sheetRoll(h,d,value,roll=dice){
     rolled.push('к'+n+' → '+v)
     return v
   }
-  const check=(title,bonus)=>({title,formula:'к20 '+sign(bonus),total:die(20)+bonus,rolled})
+  const check=(title,bonus)=>{
+    const face=die(20)
+    return {title,formula:'к20 '+sign(bonus),total:face+bonus,face,rolled}
+  }
   const amount=(title,total)=>({title,total,rolled})
   if(type==='check'){
     const t=d.checks[Number(key)]

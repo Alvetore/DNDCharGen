@@ -96,13 +96,20 @@ header{height:60px;background:#0e121cf7;border-bottom:1px solid #ffffff1a}
 #steps button .icon+svg{margin-left:auto}
 #steps hr{margin:8px 10px}
 #editor{padding:var(--pad);background:linear-gradient(145deg,#191f2c,#141a25 65%);min-height:490px}
-#editor>.between:first-child>.field{width:auto;flex:none}
-#editor>.between:first-child select{width:auto;min-height:36px;font-size:13px;padding:7px 34px 7px 13px;background:#1218259c}
+#editor>:is(.between:first-child,.wowBar+.between)>.field{width:auto;flex:none}
+#editor>:is(.between:first-child,.wowBar+.between) select{width:auto;min-height:36px;font-size:13px;padding:7px 34px 7px 13px;background:#1218259c}
 .gallery{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:14px 0 0}
 .card{position:relative;display:block;aspect-ratio:1.18;overflow:hidden;padding:0;isolation:isolate;background:#252e41;border:1px solid #485263;border-radius:10px;box-shadow:0 3px 8px #0003}
-.art{position:absolute;inset:-1.6%;background:url(assets/portraits.webp) var(--x) var(--y)/500% 400% no-repeat;z-index:-2;transition:scale .3s ease}
-.art.alternate{background-image:url(assets/portraits-alt.webp)}
-.art.expansion{background-image:url(assets/portraits-expansion.webp);background-size:600% 400%}
+.art{position:absolute;inset:-1.6%;background-position:var(--x) var(--y);background-repeat:no-repeat;z-index:-2;transition:scale .3s ease}
+/* Crop a single tile to its frame. The first two sheets have 4:5 tiles, the expansion has squares. */
+.speciesArt{container-type:size;overflow:hidden}
+.speciesArt:before{
+  content:"";position:absolute;left:50%;top:20%;transform:translate(-50%,-20%) scale(1.02);
+  width:100%;min-width:80cqh;aspect-ratio:4/5;
+  background:url(assets/portraits.webp) var(--x) var(--y)/500% 400% no-repeat
+}
+.speciesArt.alternate:before{background-image:url(assets/portraits-alt.webp)}
+.speciesArt.expansion:before{min-width:100cqh;aspect-ratio:1;background-image:url(assets/portraits-expansion.webp);background-size:600% 400%}
 .magicItem{border-top:1px solid #ffffff20;padding:8px 0;overflow-wrap:anywhere}
 .magicItem small{display:block;margin:3px 0 6px}
 .magicItem .row{gap:5px}
@@ -114,6 +121,15 @@ header{height:60px;background:#0e121cf7;border-bottom:1px solid #ffffff1a}
 .rodRecovery small{margin:0;color:var(--sub)}
 .magicItem [aria-pressed=true],[data-action=wowPack][aria-pressed=true]{color:var(--gold);border-color:#d6af75}
 [data-action=wowPack]{margin:8px 0}
+.wowBar{flex-wrap:wrap;gap:4px 10px;margin:-7px 0 10px;padding-bottom:5px;border-bottom:1px solid var(--line)}
+.wowBar button.plain{font-size:13px;min-height:36px;color:var(--sub)}
+.wowBar [role=switch] span{width:32px;padding:3px;border-radius:20px;background:#404b60;box-shadow:inset 0 1px 3px #0005}
+.wowBar [role=switch] span:before{content:"";display:block;width:14px;height:14px;border-radius:50%;background:#c9d2e0}
+.wowBar [aria-checked=true] span{background:var(--gold)}
+.wowBar [aria-checked=true] span:before{transform:translateX(12px);background:#332312}
+.wowBar button[aria-checked=true],.wowBar button[data-action=wowGuide]{color:var(--gold)}
+.wowChoices h3{margin:14px 0 6px;font:750 13px Manrope,sans-serif;color:var(--gold)}
+.wowChoices .gallery{margin-top:0}
 .pfPinned p{margin:2px 0 6px;line-height:1.4}
 .career,.battleSummary{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
 .career details{margin-top:8px}
@@ -139,7 +155,6 @@ header{height:60px;background:#0e121cf7;border-bottom:1px solid #ffffff1a}
 @media(max-width:440px){.actorStats{grid-template-columns:1fr 1.2fr 1fr 32px 32px}.actorStats .square{width:32px}}
 .effectChoices [aria-pressed=true],.wardLine [aria-pressed=true]{border-color:var(--gold);color:var(--gold);background:#392f25}
 .art.classes{background-image:url(assets/classes.webp);background-size:400% 400%}
-.card .art:not(.classes){background-size:510% 585%;background-position:var(--x) calc(var(--y)*.89 + 3%)}
 .card .classes{background-size:405% 480%;background-position:var(--x) calc(var(--y)*.94 + 1%)}
 .card:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#060914f7,#0a0e17af 15%,#0b111c16 42%,transparent 60%);box-shadow:inset 0 0 0 1px #ffffff08;border-radius:inherit}
 .card strong{position:absolute;bottom:10px;left:0;width:100%;font-size:clamp(12.5px,1vw,15px);font-weight:750;color:white;letter-spacing:-.25px;text-shadow:0 1px 5px #000}
@@ -208,8 +223,38 @@ header{height:60px;background:#0e121cf7;border-bottom:1px solid #ffffff1a}
 .attributes b{font-size:18px}
 .attributes span,.prof b{color:var(--gold);font-size:14px;font-weight:700}
 .prof{margin-top:10px;color:var(--sub);font-size:13px}
-footer{display:flex;justify-content:space-between;padding:27px 0 34px;color:var(--muted);font-size:12px}
+@media screen{
+  body{display:flex;flex-direction:column;min-height:100svh}
+  footer.wrap{margin-top:auto}
+}
+footer{
+  display:grid;grid-template-columns:1fr auto auto auto;align-items:center;gap:6px clamp(16px,2.4vw,36px);
+  padding:22px 0 max(24px,env(safe-area-inset-bottom));color:var(--muted);font-size:12px
+}
 footer button{font-size:12px}
+.feedback{
+  justify-self:end;gap:9px;min-height:40px;padding:7px 14px 7px 9px;border-radius:22px;
+  background:linear-gradient(110deg,#16364d,#142234);border:1px solid #335c78;
+  box-shadow:inset 0 1px #ffffff0d,0 3px 10px #0002;color:#dbf2ff;
+  font-size:12px;font-weight:700;line-height:1.4;transition:border-color .18s,box-shadow .18s
+}
+.feedback svg{flex:none}
+.feedback .slash{margin:0 .4em;color:#78bbdf}
+.feedback:hover,.feedback:focus-visible{
+  text-decoration:none;border-color:#66c9ff;box-shadow:0 0 16px #2ca6f02b,inset 0 0 14px #4fc4ff14
+}
+.feedback:active{background:#1b405b}
+@media(max-width:960px){
+  footer{grid-template-columns:1fr auto auto}
+  #offline{grid-area:2/1}
+  footer button,.feedback{grid-row:span 2}
+}
+@media(max-width:730px){
+  footer{grid-template-columns:1fr auto;gap:10px 12px}
+  footer>span:first-child,.feedback{grid-column:1/-1}
+  footer button,.feedback{grid-row:auto}
+  .feedback{min-height:44px}
+}
 
 /* Controls and sheet */
 .fields{gap:11px;align-items:end;margin:12px 0}
@@ -418,7 +463,12 @@ dialog h2{font-size:22px}
 .modalBody .libraryActions+p{font-size:12px;margin:0 0 10px}
 .diceTypes{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
 .diceTypes button{padding:6px 0}
-.rollActions{margin:10px 0 12px}
+.rollActions{margin:10px 0 12px;flex-wrap:wrap}
+.rollBadge{display:flex;justify-content:center;align-items:center;gap:7px;margin:10px 0}
+.rollCrit,.rollMiss{padding:6px 9px;border-radius:8px;font-size:14px;font-weight:800}
+.rollCrit{color:var(--gold);background:linear-gradient(100deg,#ebb56823,#ffcf8212);box-shadow:inset 0 0 0 1px #eaba6c59}
+.rollMiss{color:#ffaaa6;background:#ef73731a}
+.rollCrit~.spellRollMenu [data-action=castCrit]{color:var(--gold);border-color:#ac8b5a}
 .rollActions+h4{padding-top:10px;border-top:1px solid var(--line);font-size:14px}
 .rollActions+h4+.fields{margin-top:6px}
 @media(max-width:670px){
@@ -551,7 +601,6 @@ button[data-action=bookmark][aria-pressed=true]:not(.plain,.card){color:var(--go
 :is(#recent,#favorites) button:hover,.refRow button.plain:hover{background:#ffffff06}
 .thumb{position:relative;isolation:isolate;overflow:hidden;flex:none;width:42px;aspect-ratio:1;border-radius:9px;background:#0d121c}
 .glyph{display:grid;place-items:center}
-.thumb .art:not(.classes){background-size:500% 490%;background-position:var(--x) calc(var(--y)*.95 + 1%)}
 :is(#recent,#favorites) .thumb{width:36px}
 :is(#recent,#favorites) small{display:block;margin-top:2px;line-height:1.35}
 .refRow{border-bottom:1px solid var(--line);gap:2px;min-width:0;container-type:inline-size}
@@ -712,8 +761,6 @@ details.expanded{margin:0;border:0}
   .readerFoot:has(button) a[href^="https://next.dnd.su/"]:before{content:"На next.dnd.su"}
 }
 @media(max-width:620px){
-  footer{flex-wrap:wrap;gap:10px}
-  #offline{order:1;width:100%;justify-content:center;font-size:12px}
   #reader,#reader:has(.withLinks){--inset:13px;width:100%;max-height:100dvh;border-inline:0;border-radius:10px}
   .readerBar{padding-block:7px;gap:4px}
   .readerBar .thumb{display:none}
@@ -826,7 +873,7 @@ details.expanded{margin:0;border:0}
   .card:after{display:none}
   .card .art{position:static;width:46px;align-self:stretch;flex:none}
   .card .classes{background-size:410% 415%;background-position:var(--x) var(--y)}
-  .card .art:not(.classes){background-size:510% 488%;background-position:var(--x) calc(var(--y)*.95 + 1%)}
+  .card .speciesArt{position:relative;inset:auto}
   .card strong{position:static;width:auto;font-size:13px;overflow-wrap:anywhere}
   .card.long strong{font-size:clamp(10px,2.9vw,13px)}
   .card i{top:3px;left:2px;width:16px;height:16px}
@@ -843,7 +890,7 @@ details.expanded{margin:0;border:0}
   #status{font-size:11px;gap:6px}
   #tools button{min-height:36px;padding:8px}
   #steps button{font-size:13px}
-  #editor>.between:first-child select{font-size:12px;padding:7px 25px 7px 9px}
+  #editor>:is(.between:first-child,.wowBar+.between) select{font-size:12px;padding:7px 25px 7px 9px}
   .facts{gap:7px 12px}
   .fact{font-size:12px}
   .divider{margin:16px 0 12px}
@@ -862,7 +909,7 @@ details.expanded{margin:0;border:0}
   .profile .portrait{width:60px;height:60px}
   .bottom button{font-size:12px;padding:8px;gap:6px}
   #toast{width:90%}
-  footer,footer button{font-size:10px}
+  footer,footer button{font-size:11px}
   .libraryItem{gap:7px}
 }
 @media(max-width:380px){
@@ -933,6 +980,38 @@ details.expanded{margin:0;border:0}
 .playing .sheet{--grid-gap:12px;--inner:15px;margin-top:var(--grid-gap)}
 .playing [data-part]{scroll-margin-top:62px}
 .playing [data-part]:focus-visible{outline-offset:1px}
+.playing #steps button[aria-current=location]{background:#e8bc7921;color:var(--gold);box-shadow:inset 0 -2px #e8bc79}
+.playing .sheet [data-part].jumpTarget{outline:2px solid #e8bc79;outline-offset:2px}
+.stateTracker{
+  display:flex;flex-wrap:wrap;align-items:center;gap:7px;min-width:0;width:100%;
+  grid-column:1/-1;border-radius:9px;overflow-wrap:anywhere
+}
+.playTools .stateTracker{margin-top:8px}
+.statePicker{margin:0;min-width:0;border:0}
+.statePicker summary{
+  width:fit-content;padding:6px 10px;gap:7px;min-height:36px;border:1px solid #ac8b5a80;
+  border-radius:9px;font:700 13px/1.35 Manrope,Arial,sans-serif;color:var(--gold);background:#edbd7010
+}
+.statePicker[open]{flex-basis:100%}
+.statePicker[open] summary,.statePicker summary:hover{background:#edbd7022}
+.statePicker[open] summary svg:first-child{transform:rotate(45deg)}
+.statePanel{
+  margin-top:7px;background:#101622;border-radius:10px;padding:9px;
+  max-height:min(44vh,360px);overflow:auto;scrollbar-width:thin
+}
+.statePanel>div{display:flex;flex-wrap:wrap;gap:5px}
+.statePanel>div+div{margin-top:9px}
+.statePanel b{align-self:center;font-size:12px;padding-inline:5px;color:var(--sub)}
+.statePanel button.small{gap:4px;padding:5px 8px;max-width:100%}
+.statePanel button svg{width:15px;height:15px;flex:none}
+.statePanel small{display:block;color:var(--sub);margin-top:7px;line-height:1.45}
+.stateTracker>button.plain{color:var(--sub);padding-inline:3px;gap:5px;font-size:12px}
+.stateChip{display:flex;align-items:center;max-width:100%;padding-left:9px;gap:3px;border-radius:10px;background:#222d40;border:1px solid #405069;font-size:13px;font-weight:650}
+.stateChip b{min-width:16px;text-align:center;color:var(--text);font-size:15px}
+.stateChip button.square{width:34px;min-height:34px;border:0;background:#ffffff06}
+.stateChip button.square:hover:not(:disabled){background:#ffffff14}
+.stateChip button.square svg{width:16px}
+.stateChip [data-action=stateOff]{color:#ffaaa6}
 .playing .sheetTop,.playing .sheet section,.playing .sheetColumn>details{
   background:linear-gradient(145deg,#191f2c,#141b28);border:1px solid var(--line);border-radius:13px;
   padding:var(--inner);margin:0;min-width:0;box-shadow:inset 0 1px 0 #ffffff05
@@ -1028,7 +1107,21 @@ details.expanded{margin:0;border:0}
 .hpCritical,#hpResult:not(:empty){display:flex;align-items:center;gap:7px;min-height:34px;color:var(--sub)}
 .hpCritical{cursor:pointer}
 .hpCritical input{width:19px;min-height:19px;margin:0;accent-color:var(--gold)}
-#hpResult button.plain{color:var(--gold);font-size:13px;min-height:34px;margin-left:auto}
+#hpResult button.plain{color:var(--gold);font-size:13px;min-height:34px;margin-left:auto;flex:none}
+#hpResult{overflow-wrap:anywhere}
+#hpResult .rollCrit,#hpResult .rollMiss{font-size:12px}
+.deathTrack{padding:9px;background:#101622;border:1px solid #704552;border-radius:10px;margin:9px 0}
+.deathTrack small{font-size:12px;color:var(--sub)}
+.deathTrack .between small{white-space:nowrap}
+.deathActions{display:grid;grid-template-columns:1fr 1fr auto;gap:5px;margin:7px 0}
+.deathActions button{padding:5px 3px;font-size:13px;flex-direction:column;gap:3px;min-height:46px}
+.deathActions [data-value=success]{color:#91dec0;background:#62c49c14;border-color:#397666}
+.deathActions [data-value=failure]{color:#ffaaa6;background:#ef737314;border-color:#884c53}
+.deathActions [data-value=roll]{color:var(--gold);min-width:44px}
+.deathActions span{display:flex;align-items:center;gap:3px}
+.deathActions .saveDots{gap:6px}
+.saveDots i{width:10px;height:10px;border:1px solid currentColor;border-radius:50%}
+.saveDots .filled{background:currentColor}
 .playing .resource+.row{margin-top:10px;gap:6px}
 .playing .resource+.row button,.playing .playState button{flex:1 0 auto;padding:7px 8px;gap:5px;font-size:12px}
 .playing .resource+.row button svg,.playing .playState button svg{width:15px}
@@ -1036,8 +1129,8 @@ details.expanded{margin:0;border:0}
 .playing .playState>div{width:100%}
 .playing .sheetColumn>details summary{padding:0;font-size:16px}
 .playing .sheet .features{columns:auto 180px}
-.playing [data-part=notes] section+section{margin-top:var(--grid-gap)}
-.playing [data-part=notes]>button{width:100%;margin-top:8px}
+.playing [data-text=journal]{margin:8px 0 0;line-height:1.55;min-height:120px}
+#paper [data-part=notes] p{white-space:pre-wrap;overflow-wrap:anywhere}
 .playing [data-part=inventory] [data-action=purse]{color:var(--gold)}
 @container (max-width:355px){
   .playing .attackHead,.playing .attackRow{grid-template-columns:minmax(0,1fr) 56px minmax(78px,.75fr);gap:4px 6px}
@@ -1104,6 +1197,7 @@ details.expanded{margin:0;border:0}
   .playing [data-part=resources]{order:-6}
   .playing .conditions{order:-5}
   .playing [data-part=skills]{order:-4}
+  .playing [data-part=magic]{order:-3}
   .playing [data-part=inventory]{order:-2}
   .playing [data-part=features]{order:-1}
   .playing .sheet .attributes{margin:7px 0 9px}

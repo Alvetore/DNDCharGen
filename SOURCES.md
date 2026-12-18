@@ -35,9 +35,27 @@
 | `kingmaker.tar.gz` | [PF2e Kingmaker Tools, c4730d4](https://codeload.github.com/BernhardPosselt/pf2e-kingmaker-tools/tar.gz/c4730d48c61f7471bf1bc0570388db752e0da84b) | Параметры королевства и лагеря. Записи V&K и помеченные авторские дополнения исключены |
 | `pf2r-2.2.3.zip` | [PF2R 2.2.3, Doctor и сообщество](https://gitlab.com/gnuraco/pf2r/-/releases/2.2.3/downloads/pf2e-ru.zip) | Русские названия, термины, отдельные параметры и требования, индекс поддерживаемых записей словаря |
 
-[PF2R](https://gitlab.com/gnuraco/pf2r) содержит собственное уведомление Community Use Policy и OGL. Полные тексты из архива не входят в репозиторий или APK. По выбору игрока [локальный модуль](pf2-dictionary.js) читает записи из проверенной копии этого ZIP на устройстве пользователя. Скрипты и разметка архива не исполняются. Инструкция по подключению есть в [README](README.md#справочник-pathfinder).
+[PF2R](https://gitlab.com/gnuraco/pf2r) содержит собственное уведомление Community Use Policy и OGL. Полные тексты из архива не входят в репозиторий или APK. По выбору игрока [локальный модуль](pf2-dictionary.js) читает записи из проверенной копии этого ZIP на устройстве пользователя. Скрипты и разметка архива не исполняются. Инструкция по подключению есть в [руководстве](https://github.com/Alvetore/DNDCharGen/blob/main/GUIDE.md#справочник-pathfinder).
 
 Условия использования правил Paizo и авторы указаны в [ORC.md](ORC.md) и [OGL.md](OGL.md). Сводная библиография основана на [уведомлениях Archives of Nethys](https://2e.aonprd.com/Licenses.aspx). Для каждой опубликованной в атласе записи сохраняется исходная отметка ORC или OGL. Уведомления также доступны в приложении без сети. Обозначения продуктов и собственные имена принадлежат правообладателям.
+
+### Pathfinder 2e в версии 2.102.0
+
+18 декабря 2026 года для семи записей с противоречивой отметкой редакции сопоставлены профили пакетов Foundry и страницы Archives of Nethys. В таблице приведены ссылки на актуальные статьи и номера отдельных профилей Legacy, на которые ведут ссылки с этих страниц. Русские сводки составлены для Кузницы. Лицензия каждой записи сохранена из исходного пакета.
+
+| Карточка | Книга и страница по Archives of Nethys | ID Legacy |
+|---|---|---|
+| [Дремлющее извержение](https://2e.aonprd.com/Feats.aspx?ID=8412) | Dark Archive (Remastered), 57 | 3757 |
+| [Разрыв пространства](https://2e.aonprd.com/Feats.aspx?ID=8342) | Dark Archive (Remastered), 28 | 3687 |
+| [Хождение по ветру](https://2e.aonprd.com/Feats.aspx?ID=8415) | Dark Archive (Remastered), 57 | 3760 |
+| [Ощущение времени](https://2e.aonprd.com/Feats.aspx?ID=8481) | Dark Archive (Remastered), 184 | 3840 |
+| [Доспех с пряжками](https://2e.aonprd.com/Armor.aspx?ID=18) | Treasure Vault (Remastered), 10 | 58 |
+| [Похищающий плащ](https://2e.aonprd.com/Equipment.aspx?ID=2401) | Treasure Vault (Remastered), 196 | 4930 |
+| [Дромеозавр](https://2e.aonprd.com/AnimalCompanions.aspx?ID=75) | Player Core, 209 | 5 |
+
+Штрафы проверены по [Noisy](https://2e.aonprd.com/Traits.aspx?ID=660) и [Flexible](https://2e.aonprd.com/Traits.aspx?ID=605) из Player Core, стр. 272, а также по [Armored Stealth](https://2e.aonprd.com/Feats.aspx?ID=6461) из Player Core 2, стр. 227. Предел Нагрузки инструментов взят из [Storage](https://2e.aonprd.com/Equipment.aspx?ID=1825). Встроенное приспособление учтено в профиле доспеха с пряжками один раз.
+
+Действие «Тепловое извержение» сверено по статье родительской черты. У плаща условия ответного Удара относятся к унаследованной способности [Подвижной мантии](https://2e.aonprd.com/Equipment.aspx?ID=1067). Цена Похищающего плаща сохранена по профилю Foundry. На странице самого плаща в Archives of Nethys отдельная цена не приведена.
 
 ### Pathfinder 2e в версии 2.100.0
 
@@ -797,3 +815,8 @@ Fourth row: 1) jovial gnome inventor with bronze mechanical gauntlet and steampu
 ### [assets/valley.webp](assets/valley.webp)
 
 Ultra wide panoramic 3:1 landscape fantasy matte painting for the background of an elegant dark tabletop RPG website. A sublime layered alpine mountain valley at blue hour, receding saw-tooth peaks in luminous blue fog, a lone sprawling tall delicate dark medieval castle silhouette on a rocky outcrop at 69% across, its spires rise into a thin bank of glowing muted pale gold sunset and dramatic stormy clouds at the upper third, a small but clearly recognizable flying dragon silhouette in profile with spread wings against that softly luminous sky at 52% across. Tiny distant birds. Steep soaring mountains, pine trees and ancient stone ruins in shadow frame both far edges. Left third quiet and very dark. Dramatic cold deep midnight indigo and muted navy blue tones with subtle warm peach highlights on the cloud edges, painterly atmospheric perspective and delicate intricate high-end fantasy book-cover detail. Bottom half fades into shadowy almost black navy dark pine forest. Richly textured, moody, mysterious, adventurous. No people, no words, no logo, no typography, no borders. Make the panorama as wide as possible.
+
+
+## Приложение Windows
+
+Для отображения локального сайта используется [Microsoft WebView2](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4402.50). В архив Windows входят компоненты SDK и сопровождающие их файлы `WebView2-LICENSE.txt` и `WebView2-NOTICE.txt`. [Среда WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) устанавливается отдельно, если её ещё нет в системе.

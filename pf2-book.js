@@ -44,9 +44,11 @@ for(const [type,id,name,en,pack,source,group,level,detail,brief,fields,links,ext
     existing.related=[...new Set([...existing.related,...links.map(key)])]
   }else{
     const tip=type===7&&classTips[en]
-    const full=[tip&&'Как играть',tip,text,'Источник',sources[source].slice(0,2).join(' · ')].filter(Boolean).join('\n')
+    const [title,license]=sources[source]
+    const citation=extra.sourcePage?title+' · стр. '+extra.sourcePage:title
+    const full=[tip&&'Как играть',tip,text,'Источник',citation+' · '+license].filter(Boolean).join('\n')
     add(type,id,name,en,detail,brief,full,links,fields,
-      {group,level,...extra,indexCard:true,...(type===7?{}:{original:'https://2e.aonprd.com/Search.aspx?q='+encodeURIComponent(en)})})
+      {group,level,indexCard:true,...(type===7?{}:{original:'https://2e.aonprd.com/Search.aspx?q='+encodeURIComponent(en)}),...extra})
   }
   attach(book.get(key(id)),pack,en,source)
 }
@@ -119,6 +121,7 @@ connectRules('bond',['db/v82XtjAVN4ffgVVR'])
 connectRules('block',['talent5212'])
 connectRules('overture',['maestro'])
 connectRules('stormBorn',['stormOrder'])
+connectRules('db/emh9kvqSJtxTX8He',['db/AiYlhL35OEtkqsHo'])
 connectRules('db/iVBCLXJt3bxf2ERM',['db/X1xuYSTJ7ojsoLxY','db/5cpC7dZjEDuSAZef'])
 assignJobs(book.get(key('db/iVBCLXJt3bxf2ERM')),[playableClasses.thaumaturge.name])
 Object.assign(book.get(key('db/iVBCLXJt3bxf2ERM')).fields,{Применение:'Свободное',Частота:'1 / ход'})

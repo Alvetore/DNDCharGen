@@ -378,6 +378,8 @@ for p,en,key,name,t,group,fields,jobs,audience,archetype,level in rows:
             if tr['rarity']=='uncommon':item['uncommon']=True
             results['weapons'][key]=dict(**item,die=int(die[1:]),range=s.get('range'),traits=tr['value'],reload=s.get('reload',{}).get('value'))
         elif s['category'] in ['light','medium','heavy']:
+            for trait in ('noisy','flexible'):
+                if trait in tr['value']:item[trait]=True
             results['armor'][key]=dict(**item,bonus=s['acBonus'],cap=s['dexCap'],str=s.get('strength') or 0,penalty=-s['checkPenalty'],slow=-s['speedPenalty'])
 # Bind the spellcasting progression to feat IDs, independent of translated names.
 def casting_tiers(title):

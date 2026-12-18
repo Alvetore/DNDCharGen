@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="264" height="48" viewBox="0 0 264 48">
+  <title>Поддержать на Boosty</title>
+  <rect x=".5" y=".5" width="263" height="47" rx="11" fill="#402422" stroke="#ffc49b" stroke-opacity=".46"/>
+  <g transform="translate(16 12)" fill="none" color="#ffc49b" stroke="#ffc49b" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path fill="currentColor" d="M12 21 3 12C-2 5 7 0 12 7c5-7 14-2 9 5Z"/></g>
+  <text x="149.5" y="30" text-anchor="middle" fill="#ffc49b" font-family="Segoe UI, DejaVu Sans, sans-serif" font-size="16" font-weight="bold">Поддержать на Boosty</text>
+</svg>

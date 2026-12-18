@@ -1,10 +1,10 @@
 import * as dictionary from './pf2-dictionary.js'
 import {classes, backgrounds, equipment} from './catalog.js'
 import {readEncounter,nextCombatant,advanceBastion,bastionOrders,pfEnemy} from './dnd-table.js'
-import {jobFor} from './dnd-career.js'
+import {jobFor,jobCatalog,raceCatalog,wowJobs,wowFolk,toggleWarcraft} from './dnd-career.js'
 import {readFaces,faceRoller} from './dnd-dice.js'
 import {heroSpell,spellRolls,hasSpellRolls} from './dnd-spells.js'
-import {setCustomSpell} from './rules.js'
+import {setCustomSpell,deathSave,needsDeathSave,setCondition} from './rules.js'
 import {customBackground,campaignReward,featAvailable,castingOptions,castSpell,convertSorcery,useClassPower,resolveFocus,recoverSlots,changeLevel} from './rules.js'
 import {stopFocus,timedSpell,spellEffects,extraDamage,readBuff,buffKey,buffDuration,endInvisibility} from './dnd-session.js'
 import {activeSummon,summonSpells,summonPreset,spiritPreset,summonStats,changeSummonHP,saveSummon} from './dnd-summons.js'
@@ -19,7 +19,7 @@ import {changePlan} from './pf2-combat.js'
 import {loreChoice} from './pf2-training.js'
 import {membershipConflict,eventConflict} from './pf2-membership.js'
 import {sheetHero,sheetRoll,adjustSheet} from './pf2-sheet.js'
-import {isPF,createPF,calculatePF,editPF,packPF,recordCampaignFeat,beginDay,endEncounter,takeBreak,heroRecovery,normalizePF,takePartnerAction,takeAction,castPF,undoAction,nextTurn,healthPF,recoverPF,recoveryDC,degrees,moveArchetypes} from './pf2.js'
+import {isPF,createPF,calculatePF,editPF,packPF,recordCampaignFeat,beginDay,endEncounter,takeBreak,heroRecovery,normalizePF,takePartnerAction,takeAction,castPF,undoAction,nextTurn,healthPF,recoverPF,applyRecovery,recoveryDC,degrees,moveArchetypes,setPFCondition} from './pf2.js'
 import {invest} from './pf2-wear.js'
 import {selectSpell,refocus} from './pf2-magic.js'
 import {rollDailyGifts} from './pf2-innate.js'
@@ -32,6 +32,8 @@ import {book,dndGuide,entryFor,guideFor, ALL, SAVED, findEntries} from './book.j
 const $=id=>document.getElementById(id)
 const {icon, button, ib, esc, nameOf}=view
 const android=location.origin==='https://appassets.androidplatform.net'&&window.ForgeAndroid
+const desktop=location.origin==='https://forge.example'&&!!window.chrome?.webview
+const localApp=!!android||desktop
 const modal=$('modal')
 const crop=$('crop')
 const guide=$('guide')
@@ -156,7 +158,7 @@ function readArticle(key,previous,rank,origin){
   else delete reader.dataset.spellRank
   const sameSystem=h&&isPF(h)===key.startsWith('pf/')
   const level=isPF(h)?(key==='pf/class/'+h.profession||[11,13].includes(entryFor(key)?.type)?h.level:undefined):d?.jobs?.find(j=>key==='class/'+j.id)?.levels
-  reader.innerHTML=view.article(key,trail.at(-1),shelf.saved.has(key),level,sameSystem?h.refs.includes(key):undefined,h?.magicItems?.some(m=>m.key===key),sameSystem?d:undefined,spellRank)
+  reader.innerHTML=view.article(key,trail.at(-1),shelf.saved.has(key),level,sameSystem?h.refs.includes(key):undefined,h?.magicItems?.some(m=>m.key===key),sameSystem?d:undefined,spellRank,sameSystem&&h.wow&&!modal.open)
   dictionary.localDescription(entryFor(key),$('pfLocal'))
   const dragonSearch=reader.querySelector('[data-search=pfDragons]')
   if(dragonSearch){
@@ -343,7 +345,7 @@ function save(){
     localStorage.setItem(prefix+'system',system)
     memoryOnly=false
   } catch {memoryOnly=true}
-  $('status').innerHTML=memoryOnly?icon('cloud-off',16)+'Не сохранено · скачайте JSON':icon('cloud-check',17)+(android?'Сохранено на устройстве':'Сохранено в браузере')
+  $('status').innerHTML=memoryOnly?icon('cloud-off',16)+'Не сохранено · скачайте JSON':icon('cloud-check',17)+(localApp?'Сохранено на устройстве':'Сохранено в браузере')
 }
 const lastHeroes=new Map(),positions=new Map()
 const systemOf=hero=>isPF(hero)?'pf2e':'dnd5e24'
@@ -407,20 +409,60 @@ function use(id,hero,step=0){
   if(isPF(h))try{ui.pfAssist=localStorage.getItem(prefix+'pfAssist.'+current)==='1'}catch{}
   ui.builderStep=0
   clearBackgroundFilters()
-  ui.filter=h.race>=10?1:0
+  ui.filter=!isPF(h)&&raceCatalog(h)!==wowFolk&&h.race>=10?1:0
   go(step)
 }
-function render(){
+function renderSheetNav(keepView){
+  const nav=screenView.sheetNav(h,d,ui)
+  const links=keepView&&$('jumpLinks')
+  if(!links){
+    $('steps').innerHTML=nav
+    return
+  }
+  // Committing HP on blur happens between pointerdown and click. Keep the
+  // actual buttons mounted so the first press reaches its destination.
+  const next=document.createElement('template')
+  next.innerHTML=nav
+  const jumps=next.content.querySelector('#jumpLinks')
+  if(links.textContent!==jumps.textContent)links.replaceChildren(...jumps.childNodes)
+  const buttons=$('steps').querySelectorAll('.quickHp button')
+  next.content.querySelectorAll('.quickHp button').forEach((btn,i)=>{
+    buttons[i].disabled=btn.disabled
+    if(btn.querySelector('span')){
+      buttons[i].querySelector('span').textContent=btn.textContent
+      buttons[i].setAttribute('aria-label',btn.getAttribute('aria-label'))
+    }
+  })
+}
+function render(keepView=true){
   hidePreview()
+  const search=keepView&&$('editor').querySelector('[data-search=folk]')
+  const jump=keepView&&$('editor').querySelector('.jumpTarget')?.dataset.part
+  const picker=keepView&&$('editor').querySelector('.statePicker[open] .statePanel')
+  const panelScroll=picker?.scrollTop
+  const folk=search&&{query:search.value,rarity:$('pfRarity').value,scroll:$('editor').querySelector('.pfGallery').scrollTop}
   const scroll=$('results')?.scrollTop||0
-  const side=($('jumpLinks')||$('steps')).scrollLeft
+  const side=keepView?($('jumpLinks')||$('steps')).scrollLeft:0
   d=isPF(h)?calculatePF(ui.pfAssist?h:sheetHero(h)):calculate(h)
   if(h.coins&&d.coins!==h.coins)h.coins=null
   const playing=ui.step===8
-  $('steps').innerHTML=playing?screenView.sheetNav(h,d,ui):isPF(h)?pfView.stepNav(ui.step,d):view.stepNav(ui.step)
+  if(playing)renderSheetNav(keepView)
+  else $('steps').innerHTML=isPF(h)?pfView.stepNav(ui.step,d):view.stepNav(ui.step)
   const strip=$('jumpLinks')||$('steps')
   strip.scrollLeft=side
   $('editor').innerHTML=screenView.editor(h,d,ui)
+  if(jump)markPart(jump)
+  if(picker){
+    const details=$('editor').querySelector('.statePicker')
+    details.open=true
+    details.querySelector('.statePanel').scrollTop=panelScroll
+  }
+  if(folk&&$('pfRarity')){
+    $('editor').querySelector('[data-search=folk]').value=folk.query
+    $('pfRarity').value=folk.rarity
+    if(folk.query||folk.rarity)pfView.filterProfiles($('editor'))
+    $('editor').querySelector('.pfGallery').scrollTop=folk.scroll
+  }
   $('summary').innerHTML=playing?'':screenView.summary(h,d)
   if($('results')) $('results').scrollTop=scroll
   save()
@@ -449,20 +491,53 @@ function go(step,group=''){
   }
   ui.group=group
   clearSearch()
-  render()
+  render(false)
   window.scrollTo(0,0)
   const active=$('steps').querySelector('[aria-current]')
   if(active)$('steps').scrollLeft=active.offsetLeft-16
   else $('jumpLinks').scrollLeft=0
 }
-function jumpToPart(key){
+function markPart(key){
   const part=[...$('editor').querySelectorAll('[data-part]')].find(el=>el.dataset.part===key)
+  $('editor').querySelector('.jumpTarget')?.classList.remove('jumpTarget')
+  part?.classList.add('jumpTarget')
+  for(const btn of $('steps').querySelectorAll('[data-action=jump]')){
+    if(part&&btn.dataset.value===key)btn.setAttribute('aria-current','location')
+    else btn.removeAttribute('aria-current')
+  }
+  return part
+}
+function jumpToPart(key){
+  const part=markPart(key)
   if(!part)return
+  if(key==='states')part.querySelector('details').open=true
+  const active=$('jumpLinks').querySelector('[aria-current]')
+  if(active)active.scrollIntoView({block:'nearest',inline:'nearest'})
   part.tabIndex=-1
-  const focus=key==='resources'?$('hpAmount')||part:part
-  focus.focus({preventScroll:true})
+  part.focus({preventScroll:true})
   if(key==='top')window.scrollTo(0,0)
-  else part.scrollIntoView({block:'start'})
+  else part.scrollIntoView({block:'start',inline:'nearest'})
+}
+function changeState(target){
+  const {action,value:key}=target.dataset
+  const level=Number(target.closest('.stateChip')?.dataset.level)
+  const value=action==='stateToggle'?Number(target.getAttribute('aria-pressed')!=='true'):
+    action==='stateOff'?0:level+(action==='stateMore'?1:-1)
+  const pending=['hpAmount','damageType','hpCritical','pfDamageType','pfCritical','pfWard','pfBlock']
+    .map($).filter(Boolean)
+  if(isPF(h))setPFCondition(h,key,value)
+  else setCondition(h,key,value)
+  render()
+  for(const field of pending){
+    const current=$(field.id)
+    if(!current)continue
+    if(field.type==='checkbox')current.checked=field.checked
+    else current.value=field.value
+  }
+  const tracker=$('editor').querySelector('.stateTracker')
+  const next=[...tracker.querySelectorAll('button')].find(b=>b.dataset.action===action&&b.dataset.value===key&&!b.disabled)
+  const focus=next||tracker.querySelector('summary')
+  focus.focus({preventScroll:true})
 }
 function show(title,body){
   modal.innerHTML=`<div class="between modalBar"><h2 id="modalName">${esc(title)}</h2>${ib('close','x','Закрыть')}</div><div class="modalBody">${body}</div>`
@@ -644,6 +719,13 @@ function roll(label,sides,modifier,count,test,extras=[],follow){
   for(const [name,n,k,num=1] of extras)groups.push({label:(k<0?'Вычесть · ':'')+name,count:num,sides:n})
   return askDice(label,groups,finish)
 }
+function rollDamage(label,{sides,count,bonus},extras,critical,follow){
+  if(critical){
+    count*=2
+    for(const e of extras)e[3]=(e[3]||1)*2
+  }
+  return roll(label,sides,bonus,count,null,extras,follow)
+}
 function showRoll(label,sides,modifier,count,test,extras,follow,next){
   const check=test&&d20Test(d,test.kind,test.key,next)
   if(check?.autoFail)return show(label,'<p>Автоматический провал из-за состояния.</p>'+button('close','Закрыть','check','primary'))
@@ -661,13 +743,19 @@ function showRoll(label,sides,modifier,count,test,extras,follow,next){
   const attack=test?.kind==='attack'?d.attacks[test.key]:test?.kind==='cantrip'?d.cantrips[test.key]:null
   const damage=attack&&damageRoll(attack.damage)
   const onHit=!follow&&test?.kind==='spellAttack'&&extraDamage(d,{spell:true})
+  const face=check?.face??(sides===20&&count===1?values[0]:null)
+  const highlight=check?.critical?'Критическое попадание · '+face+' на к20':
+    check?.miss?'Автоматический промах · 1 на к20':face===20?'Натуральная 20':face===1?'Натуральная 1':''
+  const damageAction=onHit?.length?'hitBonus':test?.kind==='attack'?'damageRoll':'spellDamage'
   if((attack||test?.kind==='spellAttack'||test?.kind==='strike')&&d.effects.invisible){
     endInvisibility(h)
     render()
   }
   show(label,`<div class="diceResult row" role="status"><b>${result}</b><div>${count?values.length+'к'+sides+' '+(bonus?sign(bonus):'')+' · '+values.join(check?' / ':' + '):extras.length?'Дополнительный урон':'Фиксированный урон'}
     ${notes.length?`<small>${esc(notes.join(' · '))}</small>`:''}</div></div>
+    ${highlight?`<div class="rollBadge ${face===1?'rollMiss':'rollCrit'}" role="status">${icon(face===1?'x':'sparkles',18)}${highlight}</div>`:''}
     <div class="rollActions row">${button('reroll','Бросить ещё','dices','primary')}
+    ${check?.critical&&(damage||onHit?.length)?button(damageAction,'Крит. урон','dice-5','picked',test.key,'data-critical'):''}
     ${onHit?.length?button('hitBonus','Дополнительный урон','dice-5','',test.key):''}
     ${damage?button(test.kind==='attack'?'damageRoll':'spellDamage','Урон · '+attack.damage,'dice-5','',test.key):''}</div>
     <h4>Другие кости</h4>${test||!count?view.diceControls():view.diceControls(count,clamp(modifier,-99,99))}`)
@@ -712,7 +800,7 @@ function update(key,value){
     h.scores=value==='buy'?abilities.map(()=>8):value==='manual'?[...d.base]:[...standard]
   }else if(field==='hp') setHitPoints(h,d,value)
   else if(field==='temp') h.temp=clamp(value,0,9999)
-  else if(field==='exhaustion') h.exhaustion=clamp(value,0,6)
+  else if(field==='exhaustion') setCondition(h,'exhaustion',value)
   else if(field==='experience') h.experience=clamp(value,0,999999999)
   else if(field==='goldBg'){h.noBgPack=value==='none';h.goldBg=value==='true'}
   else if(field==='level') changeLevel(h,d,clamp(value,1,20))
@@ -736,6 +824,30 @@ function showResults(){
   if(el) el.innerHTML=ui.step===6?view.shopRows(d,ui):view.spellRows(activeGroup(),ui)
 }
 function showEdit(){show('Персонаж',view.editHero(h)+button('close','Готово','check','primary wide'))}
+// A correction belongs to this result only. Rendering a new sheet expires it.
+function healthFeedback(message,undo,style=''){
+  render()
+  const result=$('hpResult')
+  result.innerHTML=`<span class="${style}">${esc(message)}</span><button type="button" class="plain">Отменить</button>`
+  result.querySelector('button').onclick=()=>{
+    undo()
+    render()
+  }
+  return result
+}
+function applyDeathSave(mark,next){
+  if(!needsDeathSave(h,d))return
+  if(mark==='roll'&&!next)return askTest('Спасбросок от смерти · Сл 10',{kind:'deathSave'},roll=>applyDeathSave(mark,roll))
+  const {damage,deathSuccesses,deathFails,massiveDamage}=h
+  const outcome=deathSave(h,d,mark,next)
+  if(!outcome)return
+  const {test,label}=outcome
+  const rolled=test&&test.rolls.join(' / ')
+  const message=!test?label:test.critical||test.face===1?label+' · к20 '+rolled:
+    [label,'к20 '+rolled+' → '+test.total,...test.notes].join(' · ')
+  healthFeedback(message,()=>Object.assign(h,{damage,deathSuccesses,deathFails,massiveDamage}),
+    test?.critical?'rollCrit':test?.face===1?'rollMiss':'')
+}
 function applyHealth(delta,critical=false,type='',next){
   const initial=delta
   if(delta<0&&type){
@@ -755,14 +867,7 @@ function applyHealth(delta,critical=false,type='',next){
     failures>0&&'Провалы '+sign(failures),
     h.massiveDamage&&'Мгновенная смерть'
   ].filter(Boolean)
-  render()
-  // The next render discards this undo action along with the old sheet.
-  const result=$('hpResult')
-  result.innerHTML='<span>'+esc(changes.join(' · '))+'</span><button type="button" class="plain">Отменить</button>'
-  result.querySelector('button').onclick=()=>{
-    Object.assign(h,{damage,temp,deathSuccesses,deathFails,massiveDamage,focus,summons})
-    render()
-  }
+  healthFeedback(changes.join(' · '),()=>Object.assign(h,{damage,temp,deathSuccesses,deathFails,massiveDamage,focus,summons}))
   if(h.focus?.checks.length>focus?.checks.length)show('Концентрация',view.focusCheck(h))
 }
 function pfHealthChange(action,i){
@@ -770,12 +875,17 @@ function pfHealthChange(action,i){
   const battle={...h.battle},heroPoints=h.heroPoints
   const manifested=h.partners.eidolon?.manifested
   const cooldown=h.magic?.shieldCooldown
-  let message
-  if(action==='pfRecovery'){
+  let message,grade
+  if(action==='pfRecoveryMark'){
+    if(!applyRecovery(h,i))return
+    grade=i
+    message=degrees[i]
+  }else if(action==='pfRecovery'){
     const die=ui.pfAssist&&h.manual||dice(20),dc=recoveryDC(h)
     const result=recoverPF(h,die)
     if(!result)return
-    message=degrees[result.grade]+' · '+die+' против '+dc
+    grade=result.grade
+    message=degrees[grade]+' · '+die+' против '+dc
   }else{
     const quick=action==='pfHP'
     const amount=$('hpAmount')
@@ -790,15 +900,11 @@ function pfHealthChange(action,i){
     }
     message=['ПЗ '+sign(damage-h.damage),temp!==h.temp&&'временные '+sign(h.temp-temp),shieldHP!==h.shieldHP&&'щит '+sign(h.shieldHP-shieldHP)].filter(Boolean).join(' · ')
   }
-  render()
-  const result=$('hpResult')
-  result.innerHTML='<span>'+esc(message)+'</span><button type="button" class="plain">Отменить</button>'
-  result.querySelector('button').onclick=()=>{
+  const result=healthFeedback(message,()=>{
     Object.assign(h,{damage,temp,dying,wounded,dead,reaction,shieldHP,quickBlockSpent,battle,heroPoints})
     if(h.partners.eidolon)h.partners.eidolon.manifested=manifested
     if(h.magic)h.magic.shieldCooldown=cooldown
-    render()
-  }
+  },grade===undefined?'':'degree'+grade)
   if(h.dying>dying&&h.dead&&heroPoints){
     result.insertAdjacentHTML('beforeend',button('pfPreventDeath','Стабилизировать за все очки героя','','small'))
   }
@@ -807,11 +913,23 @@ function freeRoll(value){
   const result=sheetRoll(sheetHero(h),d,value)
   if(!result)return
   const adjustment=modal.open?clamp($('pfAdjustment')?.value,-999,999):0
+  const previousDC=modal.open&&$('pfDifficulty')?.value
   show(result.title,pfView.rollDialog(value,result,adjustment))
-  const field=$('pfAdjustment')
-  field.oninput=()=>{
-    $('pfRollTotal').textContent=field.validity.valid?result.total+Number(field.value):'—'
+  const field=$('pfAdjustment'),dc=$('pfDifficulty')
+  if(dc&&previousDC)dc.value=previousDC
+  function updateResult(){
+    const total=result.total+Number(field.value)
+    $('pfRollTotal').textContent=field.validity.valid?total:'—'
+    if(!dc)return
+    const die=result.face
+    $('pfGrade').innerHTML=!field.validity.valid||!dc.validity.valid?'':dc.value?
+      pfView.result(die,total-die,Number(dc.value)):
+      die===20?'<b class="degree3">20 на к20 · степень успеха на шаг выше</b>':
+      die===1?'<b class="degree0">1 на к20 · степень успеха на шаг ниже</b>':''
   }
+  field.oninput=updateResult
+  if(dc)dc.oninput=updateResult
+  updateResult()
 }
 function changeResource(key,delta){
   if(key==='hp')return applyHealth(-delta)
@@ -822,7 +940,7 @@ function changeResource(key,delta){
 function refreshGiftSpells(form){
   const {spellSearch,spellChoice}=form.elements
   const ids=new FormData(form).getAll('spell')
-  spellChoice.innerHTML=view.rewardSpellOptions(spellSearch.value,ids,form.elements.spellClass.value,form.elements.spellLevel.value)
+  spellChoice.innerHTML=view.rewardSpellOptions(spellSearch.value,ids,form.elements.spellClass.value,form.elements.spellLevel.value,h.wow)
   form.querySelector('[data-action=addGiftSpell]').disabled=!spellChoice.value
   if(!spellChoice.value)spellChoice.innerHTML='<option value="">Нет совпадений</option>'
 }
@@ -848,8 +966,7 @@ function showSpellRolls(sourceKey,spell,level,cast=false,after,feedback='',weapo
       const r=plan.rolls[Number(button.dataset.value)],crit=button.dataset.action==='castCrit'
       const extras=r.hit?extraDamage(d,{...plan.strike,spell}):[]
       if(plan.strikeDice)extras.unshift([...plan.strikeDice])
-      if(crit)for(const e of extras)e[3]=(e[3]||1)*2
-      roll(r.label+' · '+spell.name,r.sides,r.bonus,r.count*(crit?2:1),null,extras,values=>{
+      rollDamage(r.label+' · '+spell.name,r,extras,crit,values=>{
         const note=plan.orb&&new Set(values).size<values.length?'Совпали к8 · можно атаковать новую цель в пределах 30 фт.':''
         showSpellRolls(sourceKey,spell,level,cast,true,note,weaponIndex)
       })
@@ -909,6 +1026,20 @@ document.addEventListener('click',e=>{
     case 'pfDictionary':return dictionaryDialog()
     case 'pfChooseDictionary':return $('pfZip').click()
     case 'pfDropDictionary':return setDictionary(null)
+    case 'toggleWarcraft':
+      toggleWarcraft(h)
+      clearSearch()
+      render()
+      $('editor').querySelector('[data-action=toggleWarcraft]').focus({preventScroll:true})
+      if(!h.wow)toast('Новые варианты Азерота скрыты. Выбор героя сохранён.')
+      return
+    case 'wowGuide':
+      openGuide(dndGuide,13)
+      if(v){
+        guide.querySelector('[data-ref-filter=group]').value=v
+        updateGuide()
+      }
+      return
     case 'wowPack':
       wow=!wow
       try{localStorage.setItem(prefix+'wow',wow?'1':'0')}catch{}
@@ -1026,7 +1157,10 @@ document.addEventListener('click',e=>{
     case 'createWow':use(null,{...createHero(),wow:true,job:0,race:0,name:''});showEdit();return
     case 'createDnd':use(null,{...createHero(),name:''});showEdit();return
     case 'createPF':return use(null,createPF())
-    case 'pfFolk':return update('ancestry',v)
+    case 'pfFolk':
+      update('ancestry',v)
+      $('editor').querySelector('[data-action=pfFolk][aria-pressed=true]').focus({preventScroll:true})
+      return
     case 'pfFeat':return update('ancestryFeat',v)
     case 'pfFirstClassFeat':return update('classFeat',v)
     case 'pfSecondClassFeat':return update('secondFeat',v)
@@ -1212,9 +1346,9 @@ document.addEventListener('click',e=>{
     case 'pfNext':nextTurn(h);return render()
     case 'pfReaction':h.reaction=!h.reaction;return render()
     case 'pfState':return show('Состояния и опыт',pfView.stateForm(h,d))
-    case 'pfIntercept':case 'pfHP':case 'pfDamage':case 'pfHeal':case 'pfRecovery':return pfHealthChange(action,i)
+    case 'pfIntercept':case 'pfHP':case 'pfDamage':case 'pfHeal':case 'pfRecovery':case 'pfRecoveryMark':return pfHealthChange(action,i)
     case 'random':use(null,isPF(h)?{...createPF(true),name:randomName()}:createHero(true));toast('Новый герой добавлен в библиотеку');return
-    case 'library':return show('Мои герои',view.library([...heroes].reverse(),current,!!android,v))
+    case 'library':return show('Мои герои',view.library([...heroes].reverse(),current,localApp,v))
     case 'load':return use(v,null,8)
     case 'buildHero':return use(v)
     case 'copy':{
@@ -1229,7 +1363,7 @@ document.addEventListener('click',e=>{
       heroes.delete(v)
       positions.delete(v)
       if(v===current){current=null;switchSystem(system)}
-      return show('Мои герои',view.library([...heroes].reverse(),current,!!android))
+      return show('Мои герои',view.library([...heroes].reverse(),current,localApp))
     case 'edit':return showEdit()
     case 'toCasting':{
       const title=$('pfCastingTitle')
@@ -1371,16 +1505,15 @@ document.addEventListener('click',e=>{
       target.setAttribute('aria-pressed',!active)
       return render()
     }
+    case 'stateToggle':case 'stateOff':case 'stateMore':case 'stateLess':return changeState(target)
+    case 'deathSave':return applyDeathSave(v)
     case 'playState':return show('Состояния и опыт',view.statusEditor(h))
     case 'inspire':
       h.inspiration=!h.inspiration
       target.setAttribute('aria-pressed',h.inspiration)
       return render()
     case 'condition':{
-      const active=h.conditions.includes(v)
-      if(!active&&h.conditions.length>=40)return
-      h.conditions=active?h.conditions.filter(k=>k!==v):[...h.conditions,v]
-      if(active)delete h.conditionRounds[v]
+      setCondition(h,v,!h.conditions.includes(v))
       render()
       return show('Состояния и опыт',view.statusEditor(h))
     }
@@ -1388,19 +1521,24 @@ document.addEventListener('click',e=>{
       if(!/^death(Successes|Fails)\.[0-3]$/.test(v))return
       const [key,count]=v.split('.')
       h[key]=Number(count)
+      if(h[key]===3){
+        h[key==='deathFails'?'deathSuccesses':'deathFails']=0
+        render()
+        return show('Состояния и опыт',view.statusEditor(h))
+      }
       for(const b of target.parentElement.children)b.setAttribute('aria-pressed',b===target)
       return render()
     }
     case 'purse':return show('Монеты и настройка',view.purseEditor(h,d))
     case 'spellAttack':return roll('Атака · '+d.magic.sources[i].label,20,0,1,{kind:action,key:i})
-    case 'hitBonus':return roll('При попадании',0,0,0,null,extraDamage(d,{spell:true}))
+    case 'hitBonus':return rollDamage('При попадании',{sides:0,count:0,bonus:0},extraDamage(d,{spell:true}),target.hasAttribute('data-critical'))
     case 'attack':case 'cantrip':{
       const a=action==='attack'?d.attacks[i]:d.cantrips[i]
       return roll('Атака · '+a.name,20,0,1,{kind:action,key:i})
     }
     case 'damageRoll':case 'spellDamage':{
       const a=action==='damageRoll'?d.attacks[i]:d.cantrips[i],parts=damageRoll(a.damage)
-      if(parts)return roll('Урон · '+a.name,parts.sides,parts.bonus,parts.count,null,extraDamage(d,a))
+      if(parts)return rollDamage('Урон · '+a.name,parts,extraDamage(d,a),target.hasAttribute('data-critical'))
       return
     }
     case 'portrait':return $('portrait').click()
@@ -1436,7 +1574,17 @@ document.addEventListener('click',e=>{
       return refreshGiftSpells(form)
     }
     case 'customBg':return show('Своя предыстория',view.backgroundForm(h,d))
-    case 'reward':return show(v?'Изменить награду':'Добавить черту или бонус',view.rewardForm(h.rewards.find(r=>r.id===v)))
+    case 'wowReward':{
+      const entry=entryFor(v)
+      if(!h?.wow||!entry?.wow||!reader.open||modal.open)return
+      const gift=entry.spell?{name:entry.name,stat:d.magic.sources.find(s=>s.key==='job')?.stat,
+        spells:[{id:entry.spell.id,mode:'slots'}]}:{feat:entry.name}
+      reader.close()
+      show('Награда мастера · '+entry.name,view.rewardForm(gift,true))
+      if(entry.spell)$('campaignReward').elements.stat.focus()
+      return
+    }
+    case 'reward':return show(v?'Изменить награду':'Добавить черту или бонус',view.rewardForm(h.rewards.find(r=>r.id===v),h.wow))
     case 'removeReward':{
       const reward=h.rewards.find(r=>r.id===v)
       if(!reward)return
@@ -1446,10 +1594,22 @@ document.addEventListener('click',e=>{
       h.rewards=h.rewards.filter(r=>r.id!==v)
       modal.close()
       return render()
-    case 'race':if(h.race!==i){h.race=i;h.line=0}break
+    case 'race':
+    case 'wowRace':
+      if(h.race===i&&(raceCatalog(h)===wowFolk)===(action==='wowRace'))return
+      h.wowRace=action==='wowRace'
+      h.race=i;h.line=0
+      break
     case 'job':
-      if(h.job===i)return
-      h.path=h.path.map(k=>k===d.c.id?classes[i].id:k)
+    case 'wowJob':
+    case 'confirmWowJob':{
+      const warcraft=action!=='job'
+      if(h.job===i&&(jobCatalog(h)===wowJobs)===warcraft)return
+      if(action==='wowJob'&&h.path.length)return show('Сменить основной класс?',
+        '<p>Классы Азерота не поддерживают мультиклассирование. Все уровни героя перейдут в класс «'+esc(wowJobs[i].name)+'».</p>'+
+        button('confirmWowJob','Сменить класс','','primary wide',i))
+      h.wowJob=warcraft
+      h.path=warcraft?[]:h.path.map(k=>k===d.c.id?classes[i].id:k)
       h.job=i;h.subclass=h.gear=h.order=0
       h.plus1=h.plus2=-1
       h.armor=h.shield='auto'
@@ -1458,7 +1618,9 @@ document.addEventListener('click',e=>{
       for(const k of ['cantrip','book','prepared','style']) delete h.picks[k]
       for(const k of Object.keys(h.spent)) if(/^(r\d+|slot\d+|pact\d+|hitDice)/.test(k)) delete h.spent[k]
       h.createdSlots=[]
+      if(action==='confirmWowJob'){modal.close();return render()}
       break
+    }
     case 'rollStats':return rollAbilities()
     case 'group':ui.group=v;clearSearch();break
     case 'autoSpells':changeSpell(h,d.magic,activeGroup());clearSearch();break
@@ -1561,7 +1723,7 @@ document.addEventListener('click',e=>{
       return
     }
     case 'about':
-      return show('О проекте',`<p>Независимый конструктор персонажей для D&D 5e24 и Pathfinder 2e Remaster. Персонажи и портреты хранятся локально.</p><p>Памятки Pathfinder подготовлены по книгам Paizo. В расширенном справочнике использованы игровые данные PF2e для Foundry VTT и терминология <a href="https://gitlab.com/gnuraco/pf2r" target="_blank" rel="noopener">PF2R</a> от Doctor и сообщества. Часть карточек содержит только параметры. Русские названия народов и универсальных родословных сверены с <a href="https://pf2.ru/ancestries" target="_blank" rel="noopener">PF2.ru</a>. В D&D добавлены памятки Кузницы, параметры и фрагменты SRD на английском. Часть карточек содержит только параметры. Русский перевод полных описаний основной подборки D&D — команда <a href="https://next.dnd.su/" target="_blank" rel="noopener">DnD.su</a>. Названия навыков соответствуют листу Long Story Short (SRD). У каждой переведённой статьи есть ссылка на источник. Дополнительные материалы и варианты 5e14 согласуйте с мастером.</p><p>${android?'Справочник входит в приложение. Перед удалением приложения сохраните героев в JSON.':'Когда внизу страницы появится «Доступно офлайн», можно открыть этот же адрес без интернета в том же браузере.'} Внешним ссылкам нужна сеть.</p><p>Расчёты охватывают базовые правила одного класса. Особые условия черт и ситуативные эффекты проверяйте по описанию.</p><p>Includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd">dndbeyond.com/srd</a>. Licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><a href="https://github.com/Alvetore/DNDCharGen/blob/main/SOURCES.md">Все источники и лицензии</a>${pfView.notice}`)
+      return show('О проекте',`<p>Независимый конструктор персонажей для D&D 5e24 и Pathfinder 2e Remaster. Персонажи и портреты хранятся локально.</p><p>Памятки Pathfinder подготовлены по книгам Paizo. В расширенном справочнике использованы игровые данные PF2e для Foundry VTT и терминология <a href="https://gitlab.com/gnuraco/pf2r" target="_blank" rel="noopener">PF2R</a> от Doctor и сообщества. Часть карточек содержит только параметры. Русские названия народов и универсальных родословных сверены с <a href="https://pf2.ru/ancestries" target="_blank" rel="noopener">PF2.ru</a>. В D&D добавлены памятки Кузницы, параметры и фрагменты SRD на английском. Часть карточек содержит только параметры. Русский перевод полных описаний основной подборки D&D — команда <a href="https://next.dnd.su/" target="_blank" rel="noopener">DnD.su</a>. Названия навыков соответствуют листу Long Story Short (SRD). У каждой переведённой статьи есть ссылка на источник. Дополнительные материалы и варианты 5e14 согласуйте с мастером.</p><p>${localApp?'Справочник входит в приложение. Перед удалением приложения сохраните героев в JSON.':'Когда внизу страницы появится «Доступно офлайн», можно открыть этот же адрес без интернета в том же браузере.'} Внешним ссылкам нужна сеть.</p><p>Расчёты охватывают базовые правила одного класса. Особые условия черт и ситуативные эффекты проверяйте по описанию.</p><p>Includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd">dndbeyond.com/srd</a>. Licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><a href="https://github.com/Alvetore/DNDCharGen/blob/main/SOURCES.md">Все источники и лицензии</a>${pfView.notice}`)
     default:return
   }
   render()
@@ -2044,8 +2206,9 @@ async function prepareOffline(){
     status.innerHTML=icon('check',15)+'Доступно офлайн'
   }catch{status.textContent='Офлайн-версия недоступна'}
 }
+if(localApp)$('offline').innerHTML=icon('check',15)+'Работает без интернета'
+else prepareOffline()
 if(android){
-  $('offline').innerHTML=icon('check',15)+'Работает без интернета'
   window.forgeBack=()=>{
     if($('pfLoading').open)return true
     if($('diceChoice'))$('diceChoice').querySelector('[data-cancel]').click()
@@ -2063,4 +2226,4 @@ if(android){
     else return false
     return true
   }
-}else prepareOffline()
+}

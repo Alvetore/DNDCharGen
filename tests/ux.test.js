@@ -10,11 +10,16 @@ test('every sheet shortcut has a destination, including for non-casters',()=>{
     const h={...createHero(),race:0,job:classes.findIndex(c=>c.id===id),level:1,bg:0}
     const d=calculate(h),nav=sheetNav(h,d),html=editor(h,d,{step:8})
     const targets=[...nav.matchAll(/data-action="jump"[^>]+data-value="(\w+)"/g)].map(m=>m[1])
-    assert.deepEqual(targets,['resources','top','attacks','skills',...(id==='wizard'?['magic']:[]),'inventory','features','origin','notes'])
+    assert.deepEqual(targets,['resources','top','attacks','states','checks','skills',...(id==='wizard'?['magic']:[]),'inventory','features','origin','notes'])
     for(const key of targets)assert.equal(html.split('data-part="'+key+'"').length,2,key)
     assert.equal(html.match(/data-action="initiative"/g).length,1)
     assert.equal(html.match(/data-action="saveRoll"/g).length,6)
     assert.match(html,/data-action="inspire"[^>]*aria-pressed="false"/)
+    h.refs=['glossary/not-a-rule']
+    assert.doesNotMatch(sheetNav(h,d),/data-value="refs"/)
+    h.refs.push('glossary/exhaustion')
+    assert.match(sheetNav(h,d),/data-value="refs"/)
+    assert.match(sheet(h,d),/data-part="refs"/)
     assert.doesNotMatch(sheet(h,d,true),/data-action="(?:jump|initiative|inspire|edit)"|quickHp/)
   }
 })

@@ -30,10 +30,10 @@ import {curseLimit,isTouch,isHealing,spiritShield,actionDamage} from './pf2-spel
 import {magicSheet,spellEditor} from './pf2-magic-views.js'
 import {orc,ogl} from './pf2-licenses.js'
 import {attributes,short,skills} from './pf2-data.js'
-import {senseChoices,heritageOptions,moves,canAct,check,degrees,recoveryDC,limit} from './pf2.js'
+import {senseChoices,heritageOptions,moves,canAct,check,degrees,recoveryDC,limit,pfConditions} from './pf2.js'
 import {talentOf,originLoreFields} from './pf2-training.js'
 import {pfGuide,foldPF as fold,pfSearchNames as searchNames} from './pf2-base.js'
-import {equipmentFacts,pinnedRules,esc,icon,button,ib,select,info,link,textField,editHero,nameOf,portrait,portraitChoices,standardPortrait,sprite,stepNav as nav} from './views.js'
+import {equipmentFacts,pinnedRules,esc,icon,button,ib,select,info,link,textField,editHero,nameOf,portrait,portraitChoices,standardPortrait,sprite,stepNav as nav,stateTracker} from './views.js'
 import {sign} from './rules.js'
 
 const labels=['Народ','Происхождение','Класс','Характеристики','Навыки','Черты','Снаряжение','Личность','Лист персонажа','Магия']
@@ -178,7 +178,8 @@ const lines=(items,hero,d)=>items.map(row=>{
 }).join('')
 function equipmentLinks(h,d){
   const runes=Object.entries(pfGuide.fundamentalRunes||{}).map(([field,grades])=>d.w.consumable&&['potency','striking'].includes(field)?null:grades[h[field]]).filter(Boolean)
-  return `<div class="row wrapRow pfLinks">${pfLink(d.w.ref)}${d.natural?pfLink(d.natural,d.a.name):pfLink(d.a.ref||'gear/none')}${h.shield?pfLink('gear/shield'):''}${runes.map(k=>link(k)).join('')}</div>`
+  const penalties=Object.entries(d.armorPenalties).map(([skill,value])=>skill+' −'+value).join(' · ')
+  return `<div class="row wrapRow pfLinks">${pfLink(d.w.ref)}${d.natural?pfLink(d.natural,d.a.name):pfLink(d.a.ref||'gear/none')}${h.shield?pfLink('gear/shield'):''}${runes.map(k=>link(k)).join('')}</div>${penalties?info('Штрафы доспеха учтены',penalties):''}`
 }
 const tag=text=>`<span>${esc(text)}</span>`
 const tags=items=>`<div class="tags">${items.filter(Boolean).map(tag).join('')}</div>`
@@ -376,7 +377,7 @@ function folk(h,d){
       <input type="search" data-search="folk" aria-label="Поиск народа, языка или родословной" placeholder="Народ, язык…">
       <span class="select"><select id="pfRarity" aria-label="Редкость народа"><option value="">Все редкости</option><option>Обычный</option><option>Необычный</option><option>Редкий</option></select>${icon('chevron-down',15)}</span>
     </div>
-    <div class="pfGallery">${[[h.ancestry,r],...folkOrder.filter(([k])=>k!==h.ancestry)].map(([k,x])=>
+    <div class="pfGallery">${folkOrder.map(([k,x])=>
       `<button class="pfFolk" data-action="pfFolk" data-value="${k}" aria-pressed="${h.ancestry===k}"><span class="portrait">${standardPortrait(x.art,h.portraitStyle)}</span><span>${x.name}<small>${k==='awakened-animal'?'6–10 ПЗ':x.hp+' ПЗ · '+x.speed+' фт.'}</small></span></button>`).join('')}</div>
     <div id="pfCount" class="pfProfileResult" role="status"></div>
     ${profileHeader(r.ref,folkOrder.length)}
@@ -1286,7 +1287,7 @@ function gear(h,d){
     ${d.w.consumable?'<small>Руны оружия сохранены. На расходуемый предмет они не действуют.</small>':''}
     ${grid((d.w.consumable?'':rune('potency','Мощь оружия · атака')+rune('striking','Разящая · урон'))+rune('defense','Мощь доспеха · КБ')+rune('resilient','Стойкость · спасброски'))}
     ${select('shield','Щит',Number(h.shield),[[0,'Без щита'],[1,'Стальной щит · 2 зм']],true)}
-    ${equipmentLinks(h,d)}${info('Удар '+sign(d.baseAttack),weapon(h,d))}${weaponNotes(h,d)}${info(d.a.name,'Бонус +'+d.a.bonus+(d.a.cap<99?' · Предел ЛОВ +'+d.a.cap:'')+(d.penalty?' · Штраф проверок −'+d.penalty:''))}
+    ${equipmentLinks(h,d)}${info('Удар '+sign(d.baseAttack),weapon(h,d))}${weaponNotes(h,d)}${info(d.a.name,'Бонус КБ +'+d.a.bonus+(d.a.cap<99?' · Предел ЛОВ +'+d.a.cap:''))}
     <h3>Рюкзак</h3>${backpack(h,d)}
     ${textField(h,'equipment','Остальные предметы и монеты','Ручная запись вне авторасчёта',true)}`
 }
@@ -1303,8 +1304,9 @@ export function editor(h,d,{step,pfAssist}){
 export function sheetNav(h,d,{pfAssist}={}){
   const targets=[['top','Обзор','user'],['attacks',pfAssist?'Ход':'Атаки','swords'],['resources','Здоровье','heart'],['skills','Навыки','award'],['features','Черты','stars'],['inventory','Снаряжение','backpack'],['notes','Заметки','feather']]
   targets.splice(3,0,['partners','Спутники','users-round'])
+  targets.splice(2,0,['states','Состояния','shield'])
   if(d.magic)targets.splice(2,0,['magic','Магия','stars'])
-  if(h.refs?.length)targets.push(['refs','Памятки','book-open'])
+  if(h.refs?.some(k=>pfGuide.book.has(k)))targets.push(['refs','Памятки','book-open'])
   const hp=d.hp-h.damage
   return `<div class="quickHp">
     ${ib('pfHP','minus','Потерять 1 ПЗ',-1,h.dead?'disabled':'')}
@@ -1499,12 +1501,15 @@ function sheetModes(h,assist){
     ${button('pfAssist','Помощник в бою','swords','small','on',`aria-pressed="${assist}"`)}
     ${paused?`<small>Ход ${h.turn} сохранён · боевые эффекты на паузе</small>`:''}</div>`
 }
-export function rollDialog(value,{total,formula,rolled,note},adjustment){
+export function rollDialog(value,{total,formula,rolled,note,face},adjustment){
   return `<div class="pfFreeResult">
     <strong id="pfRollTotal" aria-live="polite">${total+adjustment}</strong>
     <div>${formula?'<b>'+esc(formula)+'</b>':''}<p>${esc(rolled.join(' · '))}</p>${note?'<p>'+esc(note)+'</p>':''}</div>
     </div><label class="field pfAdjustment"><span>Поправка к итогу</span>
       <input id="pfAdjustment" type="number" min="-999" max="999" value="${adjustment||''}" placeholder="±0"></label>
+    ${face?`<label class="field pfAdjustment"><span>СЛ или КБ цели</span>
+      <input id="pfDifficulty" type="number" min="1" max="999" placeholder="СЛ / КБ"></label>
+      <div id="pfGrade" aria-live="polite"></div>`:''}
     ${button('pfFree','Бросить ещё','dices','primary wide',value)}`
 }
 function counterControls(h,d){
@@ -1544,6 +1549,14 @@ function turn(h,d){
     <div class="between">${button('pfUndo','Отменить','','plain','',unavailable(!h.log.length))}${button('pfNext','Следующий ход','arrow-right','small picked')}</div></section>`
 }
 const condition=(h,d)=>h.dead?'Погиб':h.dying?'При смерти '+h.dying+' / '+limit(h):h.damage===d.hp?'Без сознания':''
+function trackedStates(h,d,paper){
+  const rows=pfConditions.filter(c=>c.key!=='dying'||!h.dead&&h.damage===d.hp).map(c=>({
+    ...c,ref:'pf/'+c.key,max:c.key==='dying'?limit(h):c.max,value:c.tracked?h.trackedConditions[c.key]:h[c.key]
+  }))
+  if(paper)return rows.filter(c=>c.tracked&&c.value).map(c=>c.name+(c.max>1?' '+c.value:'')).join(' · ')
+  return stateTracker(rows,button('pfState','Здоровье и опыт','settings-2','plain small'),
+    'Испуг, ранение и состояние «При смерти» связаны с листом. Остальные отметки служат памятками, их эффекты учитывайте вручную.')
+}
 function damageField(d){
   const kinds=new Set([...Object.keys(d.passive.resistances),...Object.keys(d.passive.weak)])
   if(!kinds.size)return ''
@@ -1566,7 +1579,10 @@ function health(h,d,assist){
         ${canBlock?'<label><input type="checkbox" id="pfBlock"> Блок щитом</label>':''}
         ${assist&&d.ward&&h.reaction&&h.damage<d.hp?'<label><input type="checkbox" id="pfWard"> Блок магией</label>':''}</div>
       ${assist&&h.profession==='guardian'?button('pfIntercept','Перехватить физический урон','','wide small','',unavailable(h.damage>=d.hp||!h.reaction&&!guardReaction(h))):''}
-      ${h.dying?button('pfRecovery','Восстановление · СЛ '+recoveryDC(h),'dices','wide picked'):''}`}
+      ${h.dying?`<div class="pfRecovery">
+        ${button('pfRecovery','Восстановление · СЛ '+recoveryDC(h),'dices','wide picked')}
+        <div>${[3,2,1,0].map(i=>button('pfRecoveryMark',degrees[i],'','small degree'+i,i)).join('')}</div>
+      </div>`:''}`}
     ${h.dying&&h.heroPoints&&!h.dead?button('pfHeroRecovery','Героическое восстановление · все очки','','wide small'):''}
     <div class="row wrapRow">${!d.magic?button('pfDay','Новый день','','plain small'):''}${assist?button('pfEnd','Завершить бой','','plain small'):''}</div>
     <div id="hpResult" role="status"></div>
@@ -1604,7 +1620,8 @@ export function sheet(hero,d,paper=false,assist=false){
     ${combat(h,d)}<div class="passive${d.magic?' pfCasterStats':''}"><div class="between"><span>СЛ класса</span><b>${d.classDC}</b></div>
     ${d.magic&&(d.c.magic||h.profession==='champion')?`<div class="between"><span>СЛ заклинаний · ${short[d.c.spellAttribute]}</span><b>${d.magic.dc}</b></div>`:''}
     ${Object.entries(d.magic?.sources||{}).map(([job,stats])=>`<div class="between"><span>СЛ · ${casterName(job)} · ${short[h.magic.archetypes[job].attribute]}</span><b>${stats.dc}</b></div>`).join('')}
-    <div class="between"><span>Очки героя</span><b>${h.heroPoints}/3</b></div><div class="between"><span>Опыт</span><b>${h.xp}</b></div></div></div>`
+    <div class="between"><span>Очки героя</span><b>${h.heroPoints}/3</b></div><div class="between"><span>Опыт</span><b>${h.xp}</b></div></div>
+    ${paper?'':trackedStates(h,d,false)}</div>`
   const inventory=`<section data-part="inventory">${edit('Снаряжение',6)}
     ${equipmentLinks(h,d)}${info('Удар '+sign(d.baseAttack),weapon(h,d))}${paper?weaponNotes(h,d):''}${h.shield?info('ПЗ щита',h.shieldHP+'/20'):''}
     ${trainingGear(h,d)}${backpack(h,d,paper)}${h.equipment?info('Прочее',h.equipment):''}</section>`
@@ -1616,7 +1633,7 @@ export function sheet(hero,d,paper=false,assist=false){
     assist,last:assist&&h.log.at(-1)?.id==='cast'?event(h.log.at(-1)):'',
     counters:d.magic&&!assist&&!paper?counterControls(h,d):''
   })
-  if(paper)return `<div class="sheet pfPaper"><h3>Pathfinder 2e · Remaster</h3>${profile}${info('Состояния',[condition(h,d),'Ранение '+h.wounded,'Испуг '+h.fear,'Временные ПЗ '+h.temp].filter(Boolean).join(' · '))}${inventory}${magic}${partnerSheets(h,d,true)}${checks(h,d,true)}${features}${notes}</div>`
+  if(paper)return `<div class="sheet pfPaper"><h3>Pathfinder 2e · Remaster</h3>${profile}${info('Состояния',[condition(h,d),'Ранение '+h.wounded,'Испуг '+h.fear,'Временные ПЗ '+h.temp,trackedStates(h,d,true)].filter(Boolean).join(' · '))}${inventory}${magic}${partnerSheets(h,d,true)}${checks(h,d,true)}${features}${notes}</div>`
   return `<div class="sheet pfSheet">${sheetModes(hero,assist)}${profile}<div class="sheetColumns">${checks(h,d,false,assist)}
     <div class="sheetColumn"><div class="sheetDuo">${assist?turn(h,d):freeAttacks(h,d)}${health(h,d,assist)}</div>${partnerSheets(h,d,false,result,assist,hero)}${magic}<div class="sheetDuo">${features}<div class="sheetColumn">${inventory}${notes}</div></div></div></div></div>`
 }

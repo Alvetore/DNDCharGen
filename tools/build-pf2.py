@@ -1380,10 +1380,20 @@ known=seen|stable|set(chapters)
 effect_names={row[3] for row in rows if row[6] in player.effect_groups}
 if player.outcomes.keys()-effect_names:raise ValueError(f'Unknown item outcomes: {player.outcomes.keys()-effect_names}')
 pending=set(player.notes)
+pending_editions=player.reviewed_remasters.copy()
 pending_gm=set(gm_titles)
 for row in rows:
     assert all(k in known for k in row[11]),(row[1],row[11])
     t,key,name,en=row[:4]
+    if key in pending_editions:
+        expected,title,page,path,details=pending_editions.pop(key)
+        book,license_id,edition=sources[row[5]]
+        if (en,book,edition)!=(expected,title,'Требует сверки'):
+            raise ValueError(f'Recheck edition and AoN link for {key}: {en}, {book}, {edition}')
+        # Source tuples are shared. Reassign only this record, preserving its license.
+        row[5]=index(sources,[book,license_id,'Remaster'])
+        row[10].update(details)
+        row[12].update(original='https://2e.aonprd.com/'+path,sourcePage=page)
     if key in gm_titles:
         if gm_titles[key]!=(en,name) or t not in (19,21,22,23):
             raise ValueError(f'GM entry mismatch: {key} {en}')
@@ -1397,6 +1407,8 @@ for row in rows:
         row[9]=note
         row[12]['playerNote']=True
     fields=row[10]
+    if key=='db/dFG2yWRg5yNCfugI':
+        fields['Ответный Удар']='Перед вашим броском враг проверяет Внимание против СЛ 38. При провале он застигнут врасплох для этого Удара, при критическом провале — для всех ваших атак до конца его следующего хода.'
     if t==1:
         if 'Признаки' in fields:fields['Признаки']=fields['Признаки'].replace('evil','Зло')
         if en=='Undying Flesh':fields.pop('Модификаторы при выполнении условий',None)
@@ -1443,6 +1455,7 @@ for row in rows:
                 .replace('{item|flags.system.rulesSelections.damageType}','выбранная энергия')
                 .replace('{item|flags.system.rulesSelections.featSpellmastersResilience}','урон выбранной традиции'))
 if pending:raise ValueError(f'Unknown player entries: {pending}')
+if pending_editions:raise ValueError(f'Missing reviewed entries: {list(pending_editions)}')
 if pending_gm:raise ValueError(f'Unknown GM entries: {pending_gm}')
 rows.sort(key=lambda r:(r[0],r[7] or 0,r[2].lower(),r[1]))
 print(len(rows),collections.Counter(r[0] for r in rows),len(aliases),len(sources))

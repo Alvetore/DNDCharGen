@@ -11,8 +11,8 @@ import {book, dndGuide, guideFor, entryFor, categories, gearCategory, ALL, SAVED
 import {species,originalPortraitStyle} from './species.js'
 import {capacity,facilities,budget,xpTotal,encounterPF,pfEnemy} from './dnd-table.js'
 import {damageTypes,wardLabels,durations} from './dnd-effects.js'
-import {classRequirement,wowFolk,wowJobs,wowFeats,jobFor,raceFor} from './dnd-career.js'
-import {backgroundFeats,abilities, short, skills, skillStat, skillLabel, sign, armors, standard, cost, points, shopPrice, passiveSkills, coinLabels, conditions, physical, damageRoll, packContents, codes, proficiencyOptions, isDead, magicItemState} from './rules.js'
+import {classRequirement,wowFolk,wowJobs,wowFeats,wowSpells,jobFor,raceFor,raceCatalog,jobCatalog} from './dnd-career.js'
+import {backgroundFeats,abilities, short, skills, skillStat, skillLabel, sign, armors, standard, cost, points, shopPrice, passiveSkills, coinLabels, conditions, physical, damageRoll, packContents, codes, proficiencyOptions, isDead, needsDeathSave, deathCritical, magicItemState} from './rules.js'
 import {proficiencyText} from './lss.js'
 import {peoples,classes as pfClasses,inventory as pfInventory} from './pf2-play.js'
 import {isPF} from './pf2.js'
@@ -65,9 +65,9 @@ export const topActions=()=>ib('dice','dices','Бросить кости')+'<i><
 export const introActions=playing=>(playing?button('print','Печать / PDF','printer','glass'):
   button('random','Случайный герой','shuffle','glass')+button('import','Импорт JSON','upload','glass'))+button('export','Экспорт','download','glass')
 export function sheetNav(h,d){
-  const targets=[['top','Обзор','user'],['attacks','Атаки','swords'],['skills','Навыки','award'],
+  const targets=[['top','Обзор','user'],['attacks','Атаки','swords'],['states','Состояния','shield'],['checks','Спасброски','dices'],['skills','Навыки','award'],
     ...(d.magic.sources.length?[['magic','Заклинания','sparkles']]:[]),['inventory','Снаряжение','backpack'],['features','Умения','stars'],
-    ...(h.refs.length?[['refs','Памятки','bookmark']]:[]),['origin','Вид','scan-face'],['notes','Заметки','feather']]
+    ...(h.refs.some(k=>book.has(k))?[['refs','Памятки','bookmark']]:[]),['origin','Вид','scan-face'],['notes','Заметки','feather']]
   const hp=d.hp-h.damage,dead=isDead(h,d)
   const health=`<div class="quickHp">
     ${ib('spend','minus','Потратить хит','hp',!dead&&(hp||h.temp)?'':'disabled')}
@@ -85,11 +85,11 @@ export function sprite(i,atlas=''){
   }
   if(atlas!=='classes'&&i>=20){
     const tile=(i-20)*2+Number(atlas==='alternate')
-    return `<span class="art expansion ${atlas}" style="--x:${tile%6*20}%;--y:${Math.floor(tile/6)*100/3}%" aria-hidden="true"></span>`
+    return `<span class="art speciesArt expansion ${atlas}" style="--x:${tile%6*20}%;--y:${Math.floor(tile/6)*100/3}%" aria-hidden="true"></span>`
   }
   if(atlas==='classes'&&i===13)i=7
   const cols=atlas.startsWith('classes')?4:5
-  return `<span class="art ${atlas}" style="--x:${i%cols*100/(cols-1)}%;--y:${Math.floor(i/cols)*100/3}%" aria-hidden="true"></span>`
+  return `<span class="art ${cols===5?'speciesArt ':''}${atlas}" style="--x:${i%cols*100/(cols-1)}%;--y:${Math.floor(i/cols)*100/3}%" aria-hidden="true"></span>`
 }
 const portraitAtlas=(race,style)=>style===originalPortraitStyle(race)?'':'alternate'
 const portraitMode=h=>h.portrait&&!h.portraitHidden?'custom':h.portraitStyle
@@ -106,7 +106,7 @@ export function standardPortrait(i,style){
   }
   return sprite(i,portraitAtlas(i,style))
 }
-export const portrait=(h,style=portraitMode(h))=>style==='custom'?`<img src="${esc(h.portrait)}" alt="">`:standardPortrait(isPF(h)?peoples[h.ancestry].art:h.wow?wowFolk[h.race].art:h.race,style)
+export const portrait=(h,style=portraitMode(h))=>style==='custom'?`<img src="${esc(h.portrait)}" alt="">`:standardPortrait(isPF(h)?peoples[h.ancestry].art:raceCatalog(h)[h.race].art??h.race,style)
 export function portraitChoices(h){
   const options=[['male','Мужской'],['female','Женский']]
   if(h.portrait)options.push(['custom','Свой'])
@@ -139,12 +139,28 @@ export function summary(h,d){
     <div class="between prof"><span>Бонус владения</span><b>${sign(d.pb)}</b></div>
     ${button('step','Лист персонажа','scroll-text','primary wide',8)}</div>`
 }
-const card=(x,i,current,atlas)=>`<button type="button" class="card ${x.name.length>12?'long':''}" aria-pressed="${i===current}" data-action="${atlas==='classes'?'job':'race'}" data-value="${i}">${sprite(x.art??i,atlas)}<strong>${x.name.replace("Драконо","Драконо<wbr>")}</strong>${i===current?`<i>${icon('check',14)}</i>`:''}</button>`
+function gallery(h,job,filter=1){
+  const base=job?classes:species,extra=job?wowJobs:wowFolk
+  const catalog=job?jobCatalog(h):raceCatalog(h),index=job?h.job:h.race
+  function cards(list,action){
+    return '<div class="gallery">'+list.map((x,i)=>{
+      const active=list===catalog&&index===i
+      if(list===extra&&!h.wow&&!active)return ''
+      if(list===species&&(filter===0&&i>=10||filter===2&&i<10))return ''
+      const art=x.art??i
+      return `<button type="button" class="card ${x.name.length>12?'long':''}" aria-pressed="${active}" data-action="${action}" data-value="${i}">${sprite(art,job?'classes':portraitAtlas(art,h.portraitStyle))}<strong>${x.name.replace("Драконо","Драконо<wbr>")}</strong>${active?`<i>${icon('check',14)}</i>`:''}</button>`
+    }).join('')+'</div>'
+  }
+  const normal=cards(base,job?'job':'race')
+  if(!h.wow&&catalog!==extra)return normal
+  return `<section class="wowChoices"><h3>${h.wow?'Азерот':'Выбрано из Азерота'}</h3>${cards(extra,job?'wowJob':'wowRace')}</section>
+    <section class="wowChoices"><h3>D&amp;D 5e24</h3>${normal}</section>`
+}
 function raceStep(h,d,ui){
   const r=d.r
-  const filter=h.wow?'<span class="fact">Азерот</span>':select('filter','',ui.filter,[[0,'Книга игрока'],[1,'Все виды'],[2,'Дополнения']],true)
+  const filter=select('filter','',ui.filter,[[0,'Книга игрока'],[1,'Все виды'],[2,'Дополнения']],true)
   return `<div class="between speciesHeading"><h2>Выберите вид</h2>${filter}${portraitChoices(h)}</div>`+
-    `<div class="gallery">${(h.wow?wowFolk:species).map((x,i)=>!h.wow&&(ui.filter===0&&i>=10||ui.filter===2&&i<10)?'':card(x,i,h.race,portraitAtlas(x.art??i,h.portraitStyle))).join('')}</div>`+
+    gallery(h,false,ui.filter)+
     line+title(r.name,link(speciesKey(r),'О виде'),'h3')+
     `<div class="facts">${fact('ruler',d.size)}${fact('footprints',d.speed+' фт.') }${d.dark?fact('moon','Тёмное зрение '+d.dark+' фт.'):''}</div><p>${r.story}</p>`+
     fieldset((r.options?select('line',r.lineage,h.line,byIndex(r.options),true):'')+
@@ -193,8 +209,8 @@ function careerPanel(h,d){
 }
 function classStep(h,d){
   const c=d.c
-  return title('Выберите класс',levelControl(h))+`<div class="gallery">${(h.wow?wowJobs:classes).map((x,i)=>card(x,i,h.job,'classes')).join('')}</div>`+
-    line+(h.wow?'<p>Азерот · используется таблица класса «'+esc(c.baseName)+'». Особенности специализации сверяйте по карточке класса.</p>':careerPanel(h,d))+line+title(c.name,link(c.path||'class/'+c.id,'О классе'),'h3')+
+  return title('Выберите класс',levelControl(h))+gallery(h,true)+
+    line+(c.path?'<p>Азерот · используется таблица класса «'+esc(c.baseName)+'». Особенности специализации сверяйте по карточке класса.</p>':careerPanel(h,d))+line+title(c.name,link(c.path||'class/'+c.id,'О классе'),'h3')+
     `<div class="facts">${fact('heart','Кость хитов к'+c.die)}${fact('stars',c.primary)}</div>`+
     info('Владение спасбросками',d.saveProfs.map(i=>abilities[i]).join(', ')||'—')+info('Доспехи',d.armor)+info('Оружие',d.arms)+
     fieldset((d.sub?select('subclass','Подкласс',h.subclass,byIndex(c.sub.map(s=>s.name)),true):'')+
@@ -252,7 +268,7 @@ function bgStep(h,d,ui){
     <div class="bgList">${available.map(([x,i])=>button('bg',x.name,h.bg===i?'check':'',h.bg===i?'picked':'',i,`aria-pressed="${h.bg===i}"`)).join('')||'<p>Совпадений нет.</p>'}</div>`+
     line+title(b.name,b.id?link('backgrounds/'+b.id,'Подробнее'):button('customBg','Изменить','pencil','small'),'h3')+(b.description?info('Описание',b.description):'')+info('Характеристики',b.stats.map(i=>abilities[i]).join(', '))+
     info('Навыки',b.skills.map(skillLabel).join(', '))+info('Инструменты',b.tool)+
-    (h.wow&&d.r.id==='wow/human'?select('choices.wowOrigin','Черта Азерота',h.choices.wowOrigin||'', [['','Из предыстории'],...wowFeats.filter(f=>f.kind==='origin').map(f=>f.name)]):'')+
+    (d.r.id==='wow/human'?select('choices.wowOrigin','Черта Азерота',h.choices.wowOrigin||'', [['','Из предыстории'],...wowFeats.filter(f=>f.kind==='origin').map(f=>f.name)]):'')+
     (b.darkGift?select('choices.darkGift','Стартовая черта или Тёмный дар',d.traits[0],backgroundFeats(b)):'')+featInfo(d.traits[0])+
     info('Снаряжение',b.gear+(b.gear==='50 ЗМ'?'':' или 50 ЗМ'))
 }
@@ -265,9 +281,9 @@ function spellFilters(pool,ui){
   const field=(k,label,options)=>ui?select(k,label,ui[k]??'',options):formSelect(k,label,'',options)
   return fieldset(field('spellClass','Класс',cls)+field('spellLevel','Уровень заклинания',levels),'two')
 }
-export function rewardSpellOptions(query='',picked=[],cls,level){
-  return spells.filter(s=>!picked.includes(s.id)&&spellMatches(s,cls,level)&&contains(s.name+' '+s.en,query))
-    .map(s=>option(s.id,(s.level?s.level+' ур.':'Заговор')+' · '+s.name)).join('')
+export function rewardSpellOptions(query='',picked=[],cls,level,wow=false){
+  return (wow?[...spells,...wowSpells]:spells).filter(s=>!picked.includes(s.id)&&spellMatches(s,cls,level)&&contains(s.name+' '+s.en,query))
+    .map(s=>option(s.id,(s.level?s.level+' ур.':'Заговор')+' · '+s.name+(s.wow?' · WoW':''))).join('')
 }
 export function rewardSpellRow(id,mode='daily'){
   const s=book.get('spells/'+id)?.spell
@@ -276,8 +292,8 @@ export function rewardSpellRow(id,mode='daily'){
     <div class="between"><strong>${esc(s.name)} · ${s.level?s.level+' ур.':'Заговор'}</strong>${ib('dropGiftSpell','trash-2','Убрать · '+s.name)}</div>
     ${s.level?formSelect('mode','Сотворение',mode,Object.entries(spellModes)):'<input type="hidden" name="mode" value="will">'}</div>`
 }
-export function rewardForm(r){
-  const list=[...feats].sort((a,b)=>a.name.localeCompare(b.name,'ru')).map(f=>[f.name,f.name+' · '+featLabel(f.name)])
+export function rewardForm(r,wow=false){
+  const list=[...feats,...wowFeats.filter(f=>wow||r?.feat===f.name)].sort((a,b)=>a.name.localeCompare(b.name,'ru')).map(f=>[f.name,f.name+' · '+featLabel(f.name)+(wowFeats.includes(f)?' · WoW':'')])
   return `<form id="campaignReward" data-id="${esc(r?.id)}">
     ${formSelect('feat','Черта',r?.feat||'',[['','Своя черта или бонус'],...list])}
     <label class="field customOnly" ${r?.feat?'hidden':''}><span>Название</span><input name="name" maxlength="100" placeholder="Например, Дар хранителя" value="${esc(r&&!r.feat?r.name:'')}"></label>
@@ -290,14 +306,18 @@ export function rewardForm(r){
       <h3>Заклинания</h3>
       ${formSelect('stat','Характеристика магии',r?.stat??3,byIndex(abilities))}
       <div id="giftSpells">${(r?.spells||[]).map(s=>rewardSpellRow(s.id,s.mode)).join('')}</div>
-      ${spellFilters(spells)}
+      ${spellFilters(wow?[...spells,...wowSpells]:spells)}
       <label class="field"><span>Найти заклинание</span><input type="search" name="spellSearch" placeholder="Название на русском или английском"></label>
-      <div class="row giftPick"><select name="spellChoice" aria-label="Заклинание">${rewardSpellOptions('',r?.spells?.map(s=>s.id))}</select>${button('addGiftSpell','Добавить заклинание','plus','small')}</div>
+      <div class="row giftPick"><select name="spellChoice" aria-label="Заклинание">${rewardSpellOptions('',r?.spells?.map(s=>s.id),'','',wow)}</select>${button('addGiftSpell','Добавить заклинание','plus','small')}</div>
     </div>
     <p>Дополнительный бонус суммируется с остальными эффектами черты.</p>
     ${formSelect('target','Дополнительный бонус',r?.target||'',[['','Без бонуса'],...Object.entries(rewardTargets)])}
     <label class="field" ${r?.target?'':'hidden'}><span>Величина бонуса или штрафа</span><input name="value" type="number" min="-999" max="999" value="${r?.value||1}"></label>
-    ${formSave(r?'Сохранить':'Добавить награду')}</form>`
+    ${formSave(r?.id?'Сохранить':'Добавить награду')}</form>`
+}
+function featOption(f,a){
+  const reason=a.blocked.get(f.name)
+  return [f.name,[f.name,wowFeats.includes(f)&&'WoW',reason].filter(Boolean).join(' · '),!!reason&&f!==a.feat]
 }
 const advanceFields=(a,label)=>a.changes.map(x=>select('choices.'+x.key,'Бонус +1',x.value,x.available.map(i=>[i,abilities[i]]),true)).join('')+
   (a.variant?select('choices.'+a.variant.key,a.variant.label+' · '+label,a.variant.value,[['','Выберите вариант'],...a.variant.options]):'')
@@ -327,7 +347,7 @@ function statsStep(h,d){
     fieldset(select('scheme','Схема',h.scheme,[['pair','+2 и +1'],['triple','+1, +1 и +1']])+
     (h.scheme==='pair'?[2,1].map(n=>select('plus'+n,'Бонус +'+n,h['plus'+n],d.b.stats.map(i=>[i,abilities[i]]),true)).join(''):''))+
     (d.advances.some(a=>!a.reward)?line+title('Черты по уровням','','h3')+'<p>Для недоступных черт указаны требования на момент повышения. Особые условия кампании уточните у ведущего.</p>':'')+
-    d.advances.filter(a=>!a.reward).map(a=>fieldset(select('choices.feat'+a.level,a.level+' уровень'+(h.path.length?' · '+a.job+' '+a.classLevel:''),a.feat.name,a.options.map(f=>a.blocked.has(f.name)?[f.name,f.name+' · '+a.blocked.get(f.name),f!==a.feat]:f.name))+
+    d.advances.filter(a=>!a.reward).map(a=>fieldset(select('choices.feat'+a.level,a.level+' уровень'+(h.path.length?' · '+a.job+' '+a.classLevel:''),a.feat.name,a.options.map(f=>featOption(f,a)))+
     advanceFields(a,a.level+' ур.'))+
     featLink(a.feat.name)+(a.blocked.has(a.feat.name)?warn(a.blocked.get(a.feat.name)):'')).join('')+line+rewards(h,d)
 }
@@ -371,7 +391,7 @@ function skillList(d,paper=false){
 export function searchBar(placeholder,options=[],value='',filter='',key='query'){
   return `<div class="fields search"><label>${icon('search')}<input type="search" data-search="${key}" placeholder="${placeholder}" aria-label="${placeholder}" value="${esc(value)}"></label>${options.length?select(key+'Filter','',filter,options):''}</div>`
 }
-export const spellInfo=s=>`<small>${s.level?s.level+' ур.':'Заговор'} · ${s.school} · ${esc(s.info)}</small>`
+export const spellInfo=s=>`<small>${s.wow?'WoW · ':''}${s.level?s.level+' ур.':'Заговор'} · ${s.school} · ${esc(s.info)}</small>`
 export const contains=(s,q)=>s.toLowerCase().replaceAll('ё','е').includes(q.trim().toLowerCase().replaceAll('ё','е'))
 const bookStatus=(g,s)=>[g.book?.prepared.has(s)&&'Подготовлено',g.book?.familiar===s&&'Немёртвый фамильяр'].filter(Boolean).join(' · ')
 export function spellRows(g,ui){
@@ -491,6 +511,15 @@ const notices=(h,d)=>[
   h.mode==='buy'&&points(h.scores)<27&&'Остались очки характеристик — '+(27-points(h.scores))+'.'
 ].filter(Boolean).map(warn).join('')+gearWarnings(d)
 const resets={short:'Короткий отдых',long:'Долгий отдых',one:'+1 за Короткий отдых',manual:'Вручную'}
+function deathControls(h,d){
+  const mark=(key,name,n)=>`<button type="button" data-action="deathSave" data-value="${key}" aria-label="Добавить ${name.toLowerCase()} · ${n} из 3">
+    <span>${icon('plus',15)}${name}</span><span class="saveDots" aria-hidden="true">${[1,2,3].map(i=>'<i'+(n>=i?' class="filled"':'')+'></i>').join('')}</span></button>`
+  return `<div class="deathTrack">
+    <div class="between">${link('glossary/death-saving-throw','Спасброски от смерти')}<small>Сл 10</small></div>
+    <div class="deathActions">${mark('success','Успех',h.deathSuccesses)}${mark('failure','Провал',h.deathFails)}
+      ${button('deathSave','к20','dices','small','roll','title="Бросить спасбросок от смерти или ввести свой к20"')}</div>
+    <small>1 — два провала · ${deathCritical(d)===18?'18–20':'20'} — восстановить 1 хит</small></div>`
+}
 function hitPoints(h,d,paper){
   const hp=d.hp-h.damage,dead=isDead(h,d)
   const state=dead?(h.massiveDamage?'Мгновенная смерть от урона':'Смерть'):
@@ -499,13 +528,13 @@ function hitPoints(h,d,paper){
   if(paper)return info('Хиты',hp+' / '+d.hp)+info('Временные хиты',h.temp)+(state?info('Состояние',state):'')
   return fieldset(`<label class="field"><span>Хиты из ${d.hp}</span><input type="number" data-key="hp" data-number value="${hp}" min="0" max="${d.hp}"></label>
     <label class="field"><span>Временные хиты</span><input type="number" data-key="temp" data-number value="${h.temp}" min="0" max="9999"></label>`)+
-    (state?`<div class="hpState">${state}${dead?' · Лечение недоступно':''}</div>`:'')+
+    (needsDeathSave(h,d)?deathControls(h,d):state?`<div class="hpState">${state}${dead?' · Лечение недоступно':''}</div>`:'')+
+    '<div id="hpResult" role="status"></div>'+
     (dead?'':`<div class="hpChange">
       <input id="hpAmount" inputmode="numeric" autocomplete="off" placeholder="Сумма" aria-label="Количество урона или лечения" required>
       ${button('applyHp','Урон','minus','harm','damage')}
       ${button('applyHp','Лечение','plus','heal','healing',hp===d.hp?'disabled':'')}
-    </div><label class="field damageType"><span>Тип урона</span><select id="damageType" aria-label="Тип урона"><option value="">Итоговый урон</option>${damageTypes.map(t=>option(t,t+(d.wards.immune.includes(t)?' · иммунитет':(d.wards.resist.includes(t)?' · ½':'')+(d.wards.weak.includes(t)?' · ×2':'')))).join('')}</select></label>${hp?'':'<label class="hpCritical"><input id="hpCritical" type="checkbox">Критическое попадание · 2 провала</label>'}`)+
-    '<div id="hpResult" role="status"></div>'
+    </div><label class="field damageType"><span>Тип урона</span><select id="damageType" aria-label="Тип урона"><option value="">Итоговый урон</option>${damageTypes.map(t=>option(t,t+(d.wards.immune.includes(t)?' · иммунитет':(d.wards.resist.includes(t)?' · ½':'')+(d.wards.weak.includes(t)?' · ×2':'')))).join('')}</select></label>${hp?'':'<label class="hpCritical"><input id="hpCritical" type="checkbox">Критическое попадание · 2 провала</label>'}`)
 }
 function counters(h,d,paper){
   const {sorcery:recover,options}=restOptions(d)
@@ -547,6 +576,36 @@ function attacks(d,paper){
   </section>`
 }
 const conditionName=k=>Object.hasOwn(conditions,k)?conditions[k]:k
+export function stateTracker(rows,settings,hint){
+  const active=rows.filter(r=>r.value)
+  const chips=active.map(({key,name,ref,value,max,turns})=>{
+    const level=max>1
+    const label=name+(turns?' · '+turns+' р.':'')
+    return `<div class="stateChip" data-level="${Number(value)}">${ref?link(ref,label):`<span>${esc(label)}</span>`}
+      ${level?ib('stateLess','minus','Уменьшить · '+name,key)+`<b>${value}</b>`+ib('stateMore','plus','Увеличить · '+name,key,value>=max?'disabled':''):''}
+      ${ib('stateOff','x','Снять · '+name,key)}</div>`
+  }).join('')
+  const groups=new Map()
+  for(const {key,name,group='',value} of rows){
+    if(!groups.has(group))groups.set(group,[])
+    groups.get(group).push(button('stateToggle',name,value?'check':'plus','small',key,`aria-pressed="${!!value}"`))
+  }
+  return `<div class="stateTracker" data-part="states">
+    <details class="statePicker"><summary>${icon('plus',16)} Состояния${active.length?' · '+active.length:''}${icon('chevron-down',15)}</summary>
+    <div class="statePanel">${[...groups].map(([group,buttons])=>`<div>${group?`<b>${esc(group)}</b>`:''}${buttons.join('')}</div>`).join('')}
+      <small>${hint}</small></div>
+    </details>${chips}${settings}
+  </div>`
+}
+function heroConditions(h){
+  const rows=[{key:'exhaustion',name:'Истощение',ref:'glossary/exhaustion',max:6,value:h.exhaustion}]
+  for(const key of new Set([...Object.keys(conditions),...h.conditions])){
+    const ref='glossary/'+key
+    rows.push({key,name:conditionName(key),ref:book.has(ref)?ref:null,value:h.conditions.includes(key),turns:h.conditionRounds[key]})
+  }
+  return stateTracker(rows,button('playState','Раунды и опыт','settings-2','plain small'),
+    'Нажмите на состояние, чтобы добавить или снять его. Срок в раундах можно указать в настройках.')
+}
 export function diceChoice(label,groups){
   return `<div class="between modalBar"><h2 id="diceTitle">${esc(label)}</h2><button type="button" class="square" aria-label="Отмена" data-cancel>${icon('x')}</button></div>
     <div class="modalBody"><form class="stack">
@@ -643,10 +702,10 @@ function battleSummary(h,d,paper){
   </div>`
 }
 function session(h,paper){
-  const state=[...(paper?[h.inspiration?'Есть вдохновение':'Без вдохновения']:[]),'Истощение '+h.exhaustion,...h.conditions.map(conditionName)]
+  const state=[h.inspiration?'Есть вдохновение':'Без вдохновения','Истощение '+h.exhaustion,...h.conditions.map(conditionName)]
   return `<div class="playState between wrapRow">
     ${paper?'':button('inspire','Вдохновение','sparkles','small','',`aria-pressed="${h.inspiration}"`)+button('playState','Состояния','settings-2','small')}
-    <div>${paper?esc(state.join(' · ')):[link('glossary/exhaustion',state[0]),...h.conditions.map(k=>book.has('glossary/'+k)?link('glossary/'+k):esc(conditionName(k)))].join(' · ')}<small>${paper?'Спасброски от смерти':link('glossary/death-saving-throw','Спасброски от смерти')} · успехи ${h.deathSuccesses}/3 · провалы ${h.deathFails}/3</small></div>
+    ${paper?'<div>'+esc(state.join(' · '))+'</div>':''}
   </div>`
 }
 export function purseEditor(h,d){
@@ -679,7 +738,7 @@ function buffLabel(b){
 function playTools(h,d,paper){
   const f=h.focus,points=sorceryOptions(d)?.points
   const target=f?.kind==='minor'?'Цель в пределах 15 фт.':targetEffects.includes(f?.kind)?'Отмеченная цель':'Действует на меня'
-  const active=[...h.conditions.map(k=>conditionName(k)+roundLabel(h.conditionRounds[k])),...h.buffs.map(buffLabel)]
+  const active=h.buffs.map(buffLabel)
   const timed=f||Object.keys(h.effects).length||h.buffs.some(b=>b.left)||Object.keys(h.conditionRounds).length||h.summons.some(s=>s.left||s.battle)
   if(paper)return ''
   return `<div class="playTools">
@@ -688,9 +747,9 @@ function playTools(h,d,paper){
       ${points?button('sorcery','Очки чародейства · '+points.left+'/'+points.max,'','small'):''}
       ${button('summons','Призыв · '+h.summons.length,'','small')}
       ${button('buffs','Бафы · '+h.buffs.length,'','small')}
-      ${button('playState','Состояния · '+h.conditions.length,'','small')}
       ${timed?button('tick','Раунд прошёл','clock','small'):''}
     </div>
+    ${heroConditions(h)}
     ${active.length?'<small>'+esc(active.join(' • '))+'</small>':''}
     ${h.effects.innate?info('Врождённое чародейство',h.effects.innate+' р. · +1 Сл, Преимущество на атаки заклинаниями Чародея'):''}
     ${f?`<div class="focusCard">
@@ -1106,10 +1165,10 @@ export function sheet(h,d,paper=false,withAbilities=true){
             ${h.attunements.some(a=>a.name)?info('Записи настройки',h.attunements.filter(a=>a.name).map(a=>(a.checked?'✓ ':'○ ')+a.name).join(', ')):''}
           </section>
           ${!paper&&(h.level>=5||h.bastion.name)?button('bastion',h.bastion.name||'Мой бастион','home','wide'):''}
-          <div data-part="notes">
-            ${sections||paper?sections:'<section><h3>Заметки</h3><p>Здесь появятся сведения о личности и истории героя.</p></section>'}
-            ${paper?'':button('step','Изменить личность','feather','small',7)}
-          </div>
+          ${paper&&!h.journal?'':`<section data-part="notes"><h3>Заметки</h3>${paper?`<p>${esc(h.journal)}</p>`:
+            `<textarea data-text="journal" aria-label="Заметки" rows="6" maxlength="6000" placeholder="События сессии, имена, зацепки…">${esc(h.journal)}</textarea>`}</section>`}
+          ${sections}
+          ${paper?'':button('step','Изменить личность','feather','small',7)}
         </div>
       </div>
     </div>
@@ -1118,7 +1177,12 @@ export function sheet(h,d,paper=false,withAbilities=true){
 export function editor(h,d,ui){
   const i=ui.step
   if(i===8)return sheet(h,d)
-  return [raceStep,classStep,bgStep,statsStep,profStep,spellStep,gearStep,personalStep][i](h,d,ui)+
+  const group=['Виды','Классы','Черты','Черты','','Заклинания','Магические предметы'][i]
+  const pack=`<div class="between wowBar">
+    <button class="plain" data-action="toggleWarcraft" role="switch" aria-checked="${h.wow}"><span aria-hidden="true"></span>World of Warcraft</button>
+    ${h.wow?button('wowGuide',group||'Азерот','book-open','plain',group||'','title="Открыть в справочнике World of Warcraft"'):''}
+  </div>`
+  return pack+[raceStep,classStep,bgStep,statsStep,profStep,spellStep,gearStep,personalStep][i](h,d,ui)+
     `<div class="between bottom">${i?button('step','Назад','arrow-left','',i-1):button('import','Импорт JSON','upload','plain')}${button('step','Далее · '+steps[i+1],'arrow-right','primary next',i+1)}</div>`
 }
 export function library(heroes,current,android=false,filter=''){
@@ -1126,7 +1190,7 @@ export function library(heroes,current,android=false,filter=''){
   const systems=new Set(heroes.map(([,h])=>system(h)))
   const selected=systems.has(filter)?filter:''
   const list=heroes.filter(([,h])=>!selected||selected===system(h))
-  const describe=h=>isPF(h)?peoples[h.ancestry].name+' · '+pfClasses[h.profession].name:raceFor(h).name+' · '+jobFor(h).name+(h.wow?' · WoW':'')
+  const describe=h=>isPF(h)?peoples[h.ancestry].name+' · '+pfClasses[h.profession].name:raceFor(h).name+' · '+jobFor(h).name+(h.wow||h.wowJob||h.wowRace?' · WoW':'')
   return `<div class="row libraryActions">${button('import','Импорт JSON','upload')}${button('new','Новый герой','plus','primary')}</div>
     <p>${android?'На устройстве':'В этом браузере'} · ${heroes.length}. Имя открывает лист, карандаш — конструктор.</p>
     ${systems.size>1?'<div class="tabs">'+['',...systems].map(s=>button('library',s||'Все','',s===selected?'picked':'',s,'aria-pressed="'+(s===selected)+'"')).join('')+'</div>':''}
@@ -1683,7 +1747,7 @@ function articleBrief(e,back,spellSource){
   }).join('')
   return `<p class="brief"><small>Кратко о вере</small><br>${faith}</p>${links?'<div class="pfIntercessions">'+links+'</div>':''}`
 }
-export function article(key,back=false,saved=false,level,pinned,carried=false,d,rank){
+export function article(key,back=false,saved=false,level,pinned,carried=false,d,rank,allowWowReward=false){
   const e=entryFor(key)
   const spellSource=creatureSpellSource(e,back)
   const skip=e.pf&&e.type===13?['Основная проверка','Доп. проверки','Помощники']:[]
@@ -1753,6 +1817,7 @@ export function article(key,back=false,saved=false,level,pinned,carried=false,d,
       <div class="readerBody">
         ${e.magicItem&&pinned!==undefined?`<div class="magicReader">${magicReaderTools(e,pinned,d,carried)}</div>`:
           pinned!==undefined||creature||e.pf&&(e.type===7||e.type===12&&e.group==='Посвящение')?`<div class="pfReaderTools row">${pinned===undefined?'':pinButton(key,pinned)}
+          ${allowWowReward&&e.wow&&(e.spell||e.group==='Черты')?button('wowReward','Награда мастера','award','small',key):''}
           ${pfEnemy(e)?button('enemy','В бой','swords','small',key)+button('pfEncounter','Сцена','','small'):''}
           ${actionTitle?button('toActions','Действия','chevron-down','small'):''}
           ${casting?button('toCasting','Магия','sparkles','small'):''}

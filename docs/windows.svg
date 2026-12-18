@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="191" height="48" viewBox="0 0 191 48">
+  <title>Windows x64</title>
+  <rect x=".5" y=".5" width="190" height="47" rx="11" fill="#1c344b" stroke="#bfe0ff" stroke-opacity=".46"/>
+  <g transform="translate(16 12)" fill="none" color="#bfe0ff" stroke="#bfe0ff" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path fill="currentColor" stroke="none" d="M2 4l9-1v8H2zm11-1 9-1v9h-9zM2 13h9v8l-9-1zm11 0h9v9l-9-1z"/></g>
+  <text x="113.0" y="30" text-anchor="middle" fill="#bfe0ff" font-family="Segoe UI, DejaVu Sans, sans-serif" font-size="16" font-weight="bold">Windows x64</text>
+</svg>

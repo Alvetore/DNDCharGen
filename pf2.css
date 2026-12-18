@@ -153,8 +153,14 @@
 .pfSheet .pfMoves{gap:6px;margin:10px 0}
 .pfMoves button,.pfHealth button{padding:7px 4px;min-height:40px;font-size:13px}
 .pfHealth{grid-template-columns:1fr 1fr 1fr;margin-top:12px}
-.pfHealth [data-action=pfHeal],.degree2,.degree3{color:#8edfc1}
+.pfHealth [data-action=pfHeal],.degree2{color:#8edfc1}
 .degree0,.degree1{color:#ffaaa9}
+.degree3{color:var(--gold);background:#edbd701a;border-color:#ac8b5a}
+.degree0{background:#ef73731a;border-color:#884c53}
+:is(b,span):is(.degree3,.degree0){display:inline-block;padding:4px 7px;border-radius:6px;font-weight:800}
+#pfGrade:not(:empty){font-size:14px;line-height:1.6;margin-top:8px}
+.pfRecovery>div{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.pfRecovery button.small{padding:5px 3px;font-size:12px;min-height:38px;overflow-wrap:anywhere}
 .pfPips{font-size:19px;letter-spacing:2px;white-space:nowrap;line-height:1}
 .pfPips span{color:var(--muted)}
 .pfLog{font-size:13px;line-height:1.65;padding-left:22px;margin:10px 0;color:var(--sub)}

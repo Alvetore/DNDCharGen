@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="201" height="48" viewBox="0 0 201 48">
+  <title>Чат в Telegram</title>
+  <rect x=".5" y=".5" width="200" height="47" rx="11" fill="#18314b" stroke="#ace6ff" stroke-opacity=".46"/>
+  <g transform="translate(16 12)" fill="none" color="#ace6ff" stroke="#ace6ff" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M2 11 22 3l-4 18-8-6 7-7-10 6Z"/></g>
+  <text x="118.0" y="30" text-anchor="middle" fill="#ace6ff" font-family="Segoe UI, DejaVu Sans, sans-serif" font-size="16" font-weight="bold">Чат в Telegram</text>
+</svg>

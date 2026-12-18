@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createPF,editPF,calculatePF,readPF,castPF,takeAction,undoAction,healthPF} from '../pf2.js'
+import {createPF,editPF,calculatePF,readPF,castPF,takeAction,undoAction,healthPF,setPFCondition,applyRecovery,recoverPF} from '../pf2.js'
 import {classes} from '../pf2-play.js'
 import {sheetHero,sheetRoll,adjustSheet,sheetCounters} from '../pf2-sheet.js'
-import {editor,sheet,sheetNav} from '../pf2-views.js'
+import {editor,sheet,sheetNav,rollDialog,result} from '../pf2-views.js'
 import '../pf2-book.js'
 
 function make(job,level=1){
@@ -16,6 +16,52 @@ const top=n=>n
 const stats=h=>calculatePF(sheetHero(h))
 const adjust=(h,key,delta)=>adjustSheet(h,stats(h),key+':'+delta)
 const roundtrip=h=>assert.deepEqual(readPF(JSON.parse(JSON.stringify(h))),h)
+
+test('condition marks share fear, respect health and keep manual levels through save and print',()=>{
+  const h=make('fighter'),before=stats(h)
+  setPFCondition(h,'fear',2)
+  setPFCondition(h,'dying',1)
+  assert.equal(h.dying,0)
+  assert.equal(stats(h).baseAttack,before.baseAttack-2)
+  setPFCondition(h,'slowed',3)
+  setPFCondition(h,'prone',5)
+  setPFCondition(h,'unknown',4)
+  assert.deepEqual(h.trackedConditions,{slowed:3,prone:1})
+  roundtrip(h)
+  const d=stats(h)
+  assert.match(sheet(h,d),/data-action="stateLess"[^>]+data-value="slowed"/)
+  assert.doesNotMatch(sheet(h,d),/data-action="stateLess"[^>]+data-value="prone"/)
+  assert.match(sheet(h,d,true),/Замедление 3/)
+  assert.doesNotMatch(sheet(h,d,true),/stateToggle|stateOff/)
+  assert.deepEqual(readPF({...h,trackedConditions:{slowed:-1,fear:3,prone:'yes',unknown:8}}).trackedConditions,{})
+  setPFCondition(h,'slowed',0)
+  assert.deepEqual(h.trackedConditions,{prone:1})
+})
+
+test('manual recovery uses the same four degrees as a rolled recovery',()=>{
+  for(const [grade,face] of [1,6,14,20].entries()){
+    const h=make('fighter')
+    assert.equal(applyRecovery(h,grade),false)
+    healthPF(h,-stats(h).hp,true)
+    assert.match(sheet(h,stats(h)),/data-action="pfRecoveryMark"/)
+    const copy=structuredClone(h)
+    assert.equal(recoverPF(copy,face).grade,grade)
+    assert.ok(applyRecovery(h,grade))
+    assert.deepEqual(h,copy)
+    if(grade===3)assert.deepEqual([h.dying,h.wounded],[0,1])
+  }
+})
+
+test('only d20 rolls offer a DC and a natural twenty promotes a single degree',()=>{
+  const h=make('fighter'),d=stats(h)
+  const check=sheetRoll(h,d,'check:0',top)
+  assert.equal(check.face,20)
+  assert.match(rollDialog('check:0',check,0),/id="pfDifficulty"/)
+  assert.doesNotMatch(rollDialog('damage:normal',sheetRoll(h,d,'damage:normal',top),0),/pfDifficulty/)
+  assert.match(result(20,0,20),/degree3/)
+  assert.match(result(20,0,25),/degree2/)
+  assert.match(result(11,10,11),/degree3/)
+})
 
 test('each class opens on a free sheet with explicit combat opt-in and clean print',()=>{
   for(const job of Object.keys(classes)){

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="210" viewBox="0 0 1160 210">
+  <title>Кузница героев • D&amp;D 5e24 и Pathfinder 2e Remaster</title>
+  <defs>
+    <linearGradient id="sky" x2="1" y2=".3">
+      <stop stop-color="#131522"/><stop offset=".5" stop-color="#202638"/><stop offset="1" stop-color="#101b25"/>
+    </linearGradient>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#fff5da"/><stop offset="1" stop-color="#efbd71"/>
+    </linearGradient>
+    <g id="edge" fill="none" stroke="#d7b575">
+      <path d="M37 68V35h33m-43 18 18-28m97 80H30M77 98l7 7-7 7-7-7zM34 142v33h36" opacity=".6"/>
+      <path d="M108 92l3 10 10 3-10 3-3 10-3-10-10-3 10-3Z" fill="#edcb88"/>
+      <path d="m173 27-43 78 43 78m18-156-43 78 43 78m18-156-43 78 43 78" opacity=".2"/>
+    </g>
+  </defs>
+  <rect width="1160" height="210" rx="20" fill="url(#sky)"/>
+  <rect x="13" y="13" width="1134" height="184" rx="11" fill="none" stroke="#aa8b58" opacity=".6"/>
+  <use href="#edge"/><use href="#edge" transform="translate(1160 0) scale(-1 1)"/>
+  <g transform="translate(234 39) scale(2.35)" fill="none" stroke="#EBC179" stroke-linejoin="round" stroke-width="1.7">
+    <path d="M28 3 50 15.5v25L28 53 6 40.5v-25Z" fill="#332b21"/>
+<path d="m28 3 14 29-14 21-14-21Zm0 10 14 19H14Zm0 0L6 15.5 14 32l-8 8.5 22-3 22 3-8-8.5 8-16.5-22-2.5Z" fill="#161925"/>
+<path d="M28 3v10m0 24.5V53M14 32l14 5.5L42 32" stroke-width="1.2"/>
+<path d="m28 18 1.4 5.6L34 26l-4.6 1.4L28 31l-1.4-3.6L22 26l4.6-2.4Z" fill="#ffce85" stroke="none"/>
+  </g>
+  <text x="390" y="110" font-family="Georgia, DejaVu Serif, serif" font-size="61" font-weight="bold" fill="url(#gold)">Кузница героев</text>
+  <text x="395" y="152" font-family="Segoe UI, DejaVu Sans, sans-serif" font-size="23" letter-spacing="1.5" fill="#9fe2d8">D&amp;D 5e24   ·   Pathfinder 2e Remaster</text>
+</svg>

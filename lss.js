@@ -1,6 +1,7 @@
 import {classes, backgrounds, equipment, spells, specialOptions} from './catalog.js'
 import {species,originalPortraitStyle} from './species.js'
-import {jobFor,raceFor,progression,wowFolk,wowJobs} from './dnd-career.js'
+import {jobFor,raceFor,jobCatalog,raceCatalog,progression,toggleWarcraft,wowJobs,wowFolk,wowSpells} from './dnd-career.js'
+import {heroSpell} from './dnd-spells.js'
 import {abilities, calculate, clamp, createHero, readHero, skillStat, skillLabel, skills, origins, codes, coinRates, physical, passiveSkills, packContents, trainingKeys, isDead, ancientLessons, repeatableInvocations} from './rules.js'
 import {cards} from './lss-cards.js'
 import {backgroundFor,rewardDetails} from './rules.js'
@@ -18,7 +19,15 @@ const named=fields=>Object.fromEntries(Object.entries(fields).map(([name,value])
 const uid=prefix=>prefix+'-'+crypto.randomUUID()
 const norm=s=>String(s??'').toLowerCase().replaceAll('ё','е').replace(/[^a-zа-я0-9]/g,'')
 const byCard=new Map(spells.filter(s=>cards[s.id]).map(s=>[cards[s.id],s]))
+// External editors may discard forge24. Preserve the catalogue even for identical names.
+const wowLabel=name=>name+' (WoW)'
 const byTitle=new Map(spells.flatMap(s=>[[norm(s.en),s],[norm(s.name),s]]))
+for(const s of wowSpells){
+  for(const name of [s.name,s.en]){
+    byTitle.set(norm(wowLabel(name)),s)
+    if(!byTitle.has(norm(name)))byTitle.set(norm(name),s)
+  }
+}
 // The SRD wizard and the grimoire use different IDs for the same cantrip.
 byCard.set('698197eda5dc6923c7029220',byTitle.get('thaumaturgy'))
 byTitle.set('тавматургия',byTitle.get('thaumaturgy'))
@@ -44,7 +53,7 @@ function makeMagic(h,d,text){
     else {
       const field=inBook?'spellbook':'spells-level-'+s.level
       if(!fallback.has(field))fallback.set(field,new Set())
-      fallback.get(field).add(s.name)
+      fallback.get(field).add(s.wow?wowLabel(s.name):s.name)
     }
   }
   for(const src of d.magic.sources){
@@ -100,9 +109,9 @@ export function toLss(input){
   // Use the same validation for local saves and the optional round-trip copy.
   const h=readHero(input),d=calculate(h)
   const {c,r,b,prof}=d
-  const charClass=d.jobs.length>1?d.jobs.map(j=>j.c.name+' '+j.levels).join(' / '):c.name
+  const charClass=d.jobs.length>1?d.jobs.map(j=>j.c.name+' '+j.levels).join(' / '):c.path?wowLabel(c.name):c.name
   const info=named({charClass,charSubclass:d.sub?.name||'',level:h.level,background:b.name,
-    playerName:h.player,race:r.name,alignment:h.alignment,experience:h.experience||''})
+    playerName:h.player,race:raceCatalog(h)===wowFolk?wowLabel(r.name):r.name,alignment:h.alignment,experience:h.experience||''})
   info.size=field(d.size==='Маленький'?'small':'medium')
   const stats={},saves={},skillData={},bonuses=[]
   function modifier(label,target,value){
@@ -128,7 +137,7 @@ export function toLss(input){
     traits:[...d.jobs.flatMap(j=>j.features.map(([level,name])=>(d.jobs.length>1?j.c.name+' ':'')+level+' ур. · '+name)),...d.activeStyles,
       ...d.jobs.flatMap(j=>j.special.choices.map(g=>[g.value,g.origin?.value||g.cantrip?.value].filter(Boolean).join(' — ')))].filter(Boolean),
     allies:[r.options?.[h.line],r.details?.[h.line],...r.traits,b.description].filter(Boolean),feats:[...d.traitLabels,
-      ...h.rewards.map(r=>[r.name,...rewardDetails(r),...(r.spells||[]).map(s=>spells.find(x=>x.id===s.id).name)].join(' · '))],
+      ...h.rewards.map(r=>[r.name,...rewardDetails(r),...(r.spells||[]).map(s=>heroSpell(h,s.id).name)].join(' · '))],
     attacks:[],items:[],ideals:[],bonds:[],'notes-1':[],'notes-2':[],
     'notes-3':d.magic.sources.map(s=>s.label+' · '+abilities[s.stat]+' · Сл '+s.dc+' · атака '+(s.attack>=0?'+':'')+s.attack)
   }
@@ -137,6 +146,11 @@ export function toLss(input){
   lines.items.push(...d.magicGear.items.map(m=>m.entry.name+(m.equipped?' (надето)':'')))
   lines.prof=[proficiencyText(lines.prof.join('\n'),prof,true)]
   const text=Object.fromEntries(Object.entries(lines).map(([key,values])=>[key,makeText(key,values)]))
+  if(h.journal){
+    let n=4
+    while(text['notes-'+n])n++
+    text['notes-'+n]={...makeText('notes-'+n,[h.journal]),customLabel:'Заметки Кузницы'}
+  }
   const magic=makeMagic(h,d,text)
   const coins={total:field(d.gold)}
   for(const [key,value] of Object.entries(d.coins))coins[key]=field(value)
@@ -306,15 +320,27 @@ const aliases={
   bg:{гильдейскийрем:'Ремесленник',гильдейскаярем:'Ремесленник',гильдейскийремесленник:'Ремесленник',беспризорник:'Бродяга',благородный:'Дворянин',народныйгерой:'Фермер'}
 }
 const matches=[
-  ['job','Класс','charClass',classes],['race','Вид','race',species],['bg','Предыстория','background',backgrounds]
+  ['job','Класс','charClass',classes,wowJobs,'wowJob'],['race','Вид','race',species,wowFolk,'wowRace'],['bg','Предыстория','background',backgrounds]
 ]
+const cleanLabel=raw=>raw.replace(/\s*[\[(].*$/,'').replace(/\s+\d+\s*(?:ур\.?)?$/i,'')
 function matchIndex(key,items,raw,id){
-  const cleaned=raw.replace(/\s*[\[(].*$/,'').replace(/\s+\d+\s*(?:ур\.?)?$/i,'')
+  const cleaned=cleanLabel(raw)
   const exact=items.findIndex(x=>norm(x.name)===norm(cleaned))
   if(exact>=0)return exact
   const value=norm(aliases[key]?.[norm(raw)]||aliases[key]?.[norm(cleaned)]||cleaned)
   const byName=items.findIndex(x=>norm(x.name)===value||x.id&&norm(x.id.replace(/^\d+-/,''))===value)
   return byName>=0||!id?byName:items.findIndex(x=>x.id&&norm(x.id.replace(/^\d+-/,''))===norm(id.split(':').pop()))
+}
+// The mapping dialog appends WoW to the base list. Keep the same indices for automatic matches.
+function catalogIndex(key,normal,extra,raw,id,wasExtra){
+  const index=matchIndex(key,normal,raw,id)
+  if(!extra)return index
+  const tagged=/\(wow\)|\[wow\]/i.test(raw)
+  if(!tagged&&!wasExtra&&index>=0)return index
+  const name=norm(cleanLabel(raw))
+  const wowIndex=extra.findIndex(x=>norm(x.name)===name)
+  if(wowIndex>=0)return normal.length+wowIndex
+  return tagged?-1:index
 }
 const subNames={lifedomain:'Домен жизни',champion:'Чемпион',thief:'Вор',collegeoflore:'Коллегия знаний',pathoftheberserker:'Путь берсерка',evoker:'Воплотитель',circleoftheland:'Круг земли',warrioroftheopenhand:'Воин открытой ладони',oathofdevotion:'Клятва преданности',hunter:'Охотник',draconicsorcery:'Драконье чародейство',fiendpatron:'Исчадие'}
 
@@ -474,8 +500,11 @@ function readProf(h,sheet,{apply,layers},choices){
   }
 }
 
-function spellList(file,sheet){
+function spellList(file,sheet,old){
   const prepared=new Set(),book=new Set(),unknown=[],unmapped=[]
+  // Old exports used the same plain text for both versions of Find Steed.
+  const previous=new Map()
+  if(old)for(const s of [...old.prepared,...old.book])if(s.wow)previous.set(norm(s.name),s)
   for(const key of ['prepared','granted','slotless','book']){
     for(const item of list(file.spells?.[key])){
       const id=typeof item==='string'?item:item?._id||item?.id
@@ -489,7 +518,7 @@ function spellList(file,sheet){
   }
   for(const key of ['spellbook',...Array.from({length:10},(_,i)=>'spells-level-'+i)]){
     for(const name of splitList(getText(sheet,key))){
-      const spell=byTitle.get(norm(name))||byTitle.get(norm(name.match(/\[([^\]]+)\]/)?.[1]))||byTitle.get(norm(name.split('[')[0]))
+      const spell=previous.get(norm(name))||byTitle.get(norm(name))||byTitle.get(norm(name.match(/\[([^\]]+)\]/)?.[1]))||byTitle.get(norm(name.split('[')[0]))
       if(spell)(key==='spellbook'?book:prepared).add(spell)
       else unknown.push(name)
     }
@@ -498,12 +527,11 @@ function spellList(file,sheet){
 }
 
 function readSpells(h,file,sheet,prior,notes,warnings){
-  const {prepared,book,unknown,unmapped}=spellList(file,sheet)
+  const old=prior&&spellList(prior,JSON.parse(prior.data))
+  const {prepared,book,unknown,unmapped}=spellList(file,sheet,old)
+  if(!prior&&!h.wow&&[...prepared,...book].some(s=>s.wow))toggleWarcraft(h)
   h.unmappedCards=unmapped
-  if(prior){
-    const old=spellList(prior,JSON.parse(prior.data))
-    if(same(unknown,old.unknown)&&same([...prepared],[...old.prepared])&&same([...book],[...old.book]))return
-  }
+  if(old&&same(unknown,old.unknown)&&same([...prepared],[...old.prepared])&&same([...book],[...old.book]))return
   const {sources,groups}=calculate(h).magic
   const fixed=new Set(sources.flatMap(src=>src.fixed.map(g=>g.spell)))
   for(const spell of fixed)prepared.delete(spell)
@@ -739,6 +767,10 @@ function readNotes(h,sheet,old,fields,notes,warnings){
     if(used.has(key)||key.startsWith('spells-level-'))continue
     const text=plain(block)
     if(old&&text===getText(old,key))continue
+    if(/^notes-\d+$/.test(key)&&string(block?.customLabel)==='Заметки Кузницы'&&(!h.journal||old?.text[key]?.customLabel==='Заметки Кузницы')){
+      h.journal=text
+      continue
+    }
     h.blocks=h.blocks.filter(b=>b.key!==key)
     const title=string(block?.customLabel)||labels[key]||key.replace(/^notes-/,'Заметки ')
     if(text)h.blocks.push({key,title,text})
@@ -770,25 +802,34 @@ export function fromLss(file,resolved={}){
   const fields=file.dndBratislavaBuilder?.fields??{}
   const warnings=[],notes=[],missing=[]
   const classText=string(info.charClass)
-  const levels=!h.wow&&resolved.job===undefined&&classText!==string(old?.info.charClass)&&classList(classText)
-  for(const [key,label,field,normal] of matches){
-    const items=h.wow&&key==='job'?wowJobs:h.wow&&key==='race'?wowFolk:normal
+  const levels=resolved.job===undefined&&classText!==string(old?.info.charClass)&&classList(classText)
+  let changedCatalog=false
+  for(const [key,label,field,normal,extra,flag] of matches){
     const raw=string(info[field])||string(info[field]?.id)||string(fields[field])||string(old?.info[field])
     if(key==='bg'&&h.bg===-1&&raw===h.customBg.name&&resolved.bg===undefined)continue
     const kept=key==='job'&&old&&h.path.length&&raw===string(old.info.charClass)
-    const selected=resolved[key]??(kept?h.job:levels&&key==='job'?classes.findIndex(c=>c.id===levels[0]):matchIndex(key,items,raw,string(info[field]?.id)))
-    if(!Number.isInteger(selected)||selected<0||selected>=items.length){
+    const wasExtra=key==='job'?jobCatalog(h)===extra:key==='race'&&raceCatalog(h)===extra
+    const selected=resolved[key]??(kept?h.job:levels&&key==='job'?classes.findIndex(c=>c.id===levels[0]):
+      catalogIndex(key,normal,extra,raw,string(info[field]?.id),wasExtra))
+    if(!Number.isInteger(selected)||selected<0||selected>=normal.length+(extra?.length||0)){
+      const items=extra?[...normal,...extra.map(x=>({name:wowLabel(x.name)}))]:normal
       missing.push({key,label,raw,items})
     }else{
-      h[key]=selected
+      const useExtra=selected>=normal.length
+      if(extra&&wasExtra!==useExtra){
+        h[flag]=useExtra
+        changedCatalog=true
+      }
+      h[key]=useExtra?selected-normal.length:selected
       if(resolved[key]!==undefined&&raw)notes.push(label+' в LSS: '+raw)
     }
   }
   if(missing.length)return {missing}
-  if(!prior)h.portraitStyle=originalPortraitStyle(h.race)
-  if(old&&(h.job!==file.forge24.job||h.bg!==file.forge24.bg||h.race!==file.forge24.race)){
-    const {job,race,bg,customBg,rewards,portrait,portraitStyle,portraitHidden,wow}=h
-    h={...createHero(),job,race,bg,customBg,rewards,portrait,portraitStyle,portraitHidden,wow}
+  if(changedCatalog&&!h.wow&&(h.wowJob||h.wowRace))toggleWarcraft(h)
+  if(!prior)h.portraitStyle=originalPortraitStyle(raceFor(h).art??h.race)
+  if(old&&(changedCatalog||h.job!==file.forge24.job||h.bg!==file.forge24.bg||h.race!==file.forge24.race)){
+    const {job,race,bg,customBg,rewards,portrait,portraitStyle,portraitHidden,wow,wowJob,wowRace}=h
+    h={...createHero(),job,race,bg,customBg,rewards,portrait,portraitStyle,portraitHidden,wow,wowJob,wowRace}
     old=prior=null
   }
   h.name=string(sheet.name)||string(info.charName)||string(info.name)||string(file.name)||string(fields.characterName)||string(old?.name)
@@ -831,7 +872,9 @@ export function fromLss(file,resolved={}){
   if(subIndex>=0)h.subclass=subIndex
   const r=raceFor(h)
   const lineage=string(info.subrace)||string(fields.subrace)||getText(sheet,'allies').split('\n')[0]||string(info.race)
-  const index=r.options?.findIndex(x=>norm(lineage).includes(norm(x.split(' · ')[0])))
+  // Prefer a complete name before looking inside longer LSS descriptions (Гном / Механогном).
+  const exact=r.options?.findIndex(x=>norm(x)===norm(lineage))
+  const index=exact>=0?exact:r.options?.findIndex(x=>norm(lineage).includes(norm(x.split(' · ')[0])))
   if(index>=0)h.line=index
   else if(!prior&&r.id==='elf'&&/\(л\)/i.test(string(info.race)))h.line=1
   else if(!prior&&r.options)warnings.push('В листе не найден вариант происхождения. Проверьте раздел «Вид».')

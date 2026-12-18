@@ -5,7 +5,18 @@ import {pfGuide} from '../pf2-book.js'
 import {peoples,classes} from '../pf2-play.js'
 import {sprite,standardPortrait,portrait} from '../views.js'
 import {createPF,readPF,calculatePF,editPF} from '../pf2.js'
-import {advancePicker,filterAdvances,sheet} from '../pf2-views.js'
+import {advancePicker,filterAdvances,sheet,editor} from '../pf2-views.js'
+
+test('selecting an ancestry marks it without rearranging the 54 cards',()=>{
+  const h=createPF()
+  const expected=Object.keys(peoples).sort((a,b)=>peoples[a].name.localeCompare(peoples[b].name,'ru'))
+  for(const key of [expected.at(-1),expected[24],expected[0]]){
+    editPF(h,'ancestry',key)
+    const cards=[...editor(h,calculatePF(h),{step:0}).matchAll(/data-action="pfFolk" data-value="([^"]+)" aria-pressed="(true|false)"/g)]
+    assert.deepEqual(cards.map(m=>m[1]),expected)
+    assert.deepEqual(cards.filter(m=>m[2]==='true').map(m=>m[1]),[key])
+  }
+})
 
 test('PF2 guide and builder share 108 distinct ancestry portraits and 29 distinct class portraits',()=>{
   const serviceWorker=readFileSync(new URL('../sw.js',import.meta.url),'utf8')

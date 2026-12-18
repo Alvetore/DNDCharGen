@@ -14,11 +14,19 @@ export const wowFolk=azerothFolk.map(r=>({...r,lineage:'Наследие Азе�
 export const wowFeats=azerothFeats
 export const wowSpells=warcraft.filter(t=>t[2]==='Заклинания').map(([key,name,,detail,fields,text])=>({
   id:key.slice(7),name,en:text.split(' · ')[0],level:parseInt(detail)||0,school:detail.split(' · ')[1],classes:fields.Класс?.split(', ')||[],
-  info:[fields.Сотворение,fields.Эффект].filter(Boolean).join(' · ')
+  wow:true,info:[fields.Сотворение,fields.Эффект,fields.Спасбросок].filter(Boolean).join(' · ')
 }))
-export const jobFor=h=>(h.wow?wowJobs:classes)[h.job]
+// Older heroes used one switch for both catalogues. Keep their numeric indices intact.
+export const jobCatalog=h=>(h.wowJob??h.wow)?wowJobs:classes
+export const raceCatalog=h=>(h.wowRace??h.wow)?wowFolk:species
+export function toggleWarcraft(h){
+  h.wowJob=jobCatalog(h)===wowJobs
+  h.wowRace=raceCatalog(h)===wowFolk
+  h.wow=!h.wow
+}
+export const jobFor=h=>jobCatalog(h)[h.job]
 export function raceFor(h){
-  if(!h.wow)return species[h.race]
+  if(raceCatalog(h)===species)return species[h.race]
   const r=wowFolk[h.race],line=r.variants[h.line]||r.variants[0]
   return {...r,...line,name:r.name,story:'Азерот · '+line.name,traits:line.traits}
 }
@@ -33,7 +41,7 @@ export function classRequirement(c,scores){
   return list?list.map(i=>stats[i]).join(c.id==='fighter'?' или ':' и ')+' 13+':'Только основной класс'
 }
 export function normalizePath(h){
-  if(h.wow){h.path=[];return}
+  if(jobCatalog(h)===wowJobs){h.path=[];return}
   const id=classes[h.job].id
   h.path=Array.isArray(h.path)?h.path.slice(0,h.level-1).map(k=>typeof k==='string'&&Object.hasOwn(requirements,k)?k:id):[]
   while(h.path.at(-1)===id)h.path.pop()
