@@ -4,7 +4,8 @@ import {jobFor,raceFor,jobCatalog,raceCatalog,progression,toggleWarcraft,wowJobs
 import {heroSpell} from './dnd-spells.js'
 import {abilities, calculate, clamp, createHero, readHero, skillStat, skillLabel, skills, origins, codes, coinRates, physical, passiveSkills, packContents, trainingKeys, isDead, ancientLessons, repeatableInvocations} from './rules.js'
 import {cards} from './lss-cards.js'
-import {backgroundFor,rewardDetails} from './rules.js'
+import {backgroundFor,rewardDetails,languageChoices} from './rules.js'
+import {book,featKey} from './book.js'
 import {isPF,readPF} from './pf2.js'
 
 const skillKeys={
@@ -105,7 +106,54 @@ function exportAttacks(d){
   }))
 }
 
-export function toLss(input){
+const packs=equipment.filter(item=>item.group==='item_pack')
+function sheetDetails(h,d,detailed){
+  const {r,b,prof}=d
+  const description=key=>detailed&&book.get(key)?.brief
+  const feat=name=>[name,description(featKey(name))].filter(Boolean)
+  const traits=d.jobs.flatMap(j=>j.features.flatMap(([level,name,id])=>{
+    const header=(d.jobs.length>1?j.c.name+' ':'')+level+' ур. · '+name
+    if(!detailed)return [header]
+    const entry=book.get('class/'+j.id+'#'+id)
+    const value=j.row[name]
+    return [header+(value?' · '+value:''),entry?.name===name&&entry.brief].filter(Boolean)
+  }))
+  traits.push(...d.activeStyles.flatMap(feat))
+  for(const j of d.jobs)for(const g of j.special.choices){
+    if(!g.value)continue
+    traits.push([g.value,g.origin?.value||g.cantrip?.value].filter(Boolean).join(' — '))
+    const brief=description(g.article||'class/'+j.id+'/'+j.special.path+'@'+g.value)
+    if(brief)traits.push(brief)
+  }
+  const feats=[...d.traitLabels.flatMap(feat),...h.rewards.map(r=>
+    [r.name,...rewardDetails(r),...(r.spells||[]).map(s=>heroSpell(h,s.id).name)].join(' · '))]
+  // Keep the selected lineage first for editors which drop the native copy.
+  const allies=[r.options?.[h.line],r.details?.[h.line],detailed&&r.name+' · '+d.size,
+    detailed&&d.dark&&'Тёмное зрение · '+d.dark+' футов',
+    ...r.traits.map(t=>detailed&&r.id==='aasimar'&&t.startsWith('Исцеляющие руки')?
+      'Исцеляющие руки — действием Магия коснитесь существа и восстановите ему '+d.pb+'к4 хитов. Один раз до Долгого отдыха.':t),
+    b.description].filter(Boolean)
+  // Starting gold belongs in coins. Do not reinterpret a player's custom inventory.
+  const items=[h.gear===-1?d.pack:packContents(d.pack),packContents(d.bgPack),...h.cart.map(i=>equipment[i].name)]
+  const lines={traits,feats,allies,equipment:[...items,h.extra].filter(Boolean),attacks:[]}
+  if(!detailed)return lines
+  for(const name of prof.mastery){
+    const item=equipment.find(i=>i.group.endsWith('_weapon')&&i.name===name)
+    const entry=item&&book.get('equipment/'+item.id)
+    const effect=entry?.full?.split('Мастерство:')[1]?.trim()||entry?.fields['Мастерство']
+    if(effect)lines.attacks.push('Мастерство '+name+': '+effect)
+  }
+  // One description per type of pack. The actual quantities stay in the inventory.
+  const names=items.slice(h.gear===-1?1:0).flatMap(row=>row.split(/,\s*/))
+  for(const pack of packs)if(names.includes(pack.name)){
+    const contents=book.get('equipment/'+pack.id)?.fields['В наборе']
+    if(contents)lines.equipment.push(pack.name+' (состав): '+contents)
+  }
+  return lines
+}
+
+export const toLss=input=>exportSheet(input,true)
+function exportSheet(input,detailed){
   // Use the same validation for local saves and the optional round-trip copy.
   const h=readHero(input),d=calculate(h)
   const {c,r,b,prof}=d
@@ -130,15 +178,10 @@ export function toLss(input){
     modifier('Умения класса · '+skillLabel(skill),'skill.'+name,d.skillBonus[skill]-d.mods[skillStat[skill]]-isProf*d.pb)
   }
   passiveSkills.forEach((s,i)=>modifier('Пассивная проверка','passive.'+skillKeys[s],d.passive[i]-10-d.skillBonus[s]))
-  // Starter packs include their starting gold. The actual balance goes into coins only.
   const lines={
     prof:['Инструменты:','Языки:','Доспехи: '+d.armor,'Оружие: '+d.arms],
-    equipment:[h.gear===-1?d.pack:packContents(d.pack),packContents(d.bgPack),...h.cart.map(i=>equipment[i].name),h.extra].filter(Boolean),
-    traits:[...d.jobs.flatMap(j=>j.features.map(([level,name])=>(d.jobs.length>1?j.c.name+' ':'')+level+' ур. · '+name)),...d.activeStyles,
-      ...d.jobs.flatMap(j=>j.special.choices.map(g=>[g.value,g.origin?.value||g.cantrip?.value].filter(Boolean).join(' — ')))].filter(Boolean),
-    allies:[r.options?.[h.line],r.details?.[h.line],...r.traits,b.description].filter(Boolean),feats:[...d.traitLabels,
-      ...h.rewards.map(r=>[r.name,...rewardDetails(r),...(r.spells||[]).map(s=>heroSpell(h,s.id).name)].join(' · '))],
-    attacks:[],items:[],ideals:[],bonds:[],'notes-1':[],'notes-2':[],
+    ...sheetDetails(h,d,detailed),
+    items:[],ideals:[],bonds:[],'notes-1':[],'notes-2':[],
     'notes-3':d.magic.sources.map(s=>s.label+' · '+abilities[s.stat]+' · Сл '+s.dc+' · атака '+(s.attack>=0?'+':'')+s.attack)
   }
   for(const [k,v] of Object.entries(bio))lines[k]=[h[v]]
@@ -176,7 +219,7 @@ export function toLss(input){
   const disabledBlocks={_id:crypto.randomUUID().replaceAll('-','').slice(0,24)}
   for(const side of ['left','right'])for(const section of ['info','subinfo','notes'])disabledBlocks[section+'-'+side]=[]
   return {jsonType:'character',version:'2',edition:'2024',sheetEdition:'2024',tags:[],rooms:[],disabledBlocks,
-    linkAccess:'none',spells:magic.cards,data:JSON.stringify(inner),lastWriterSessionId:uid('sheet'),forge24:h}
+    linkAccess:'none',spells:magic.cards,data:JSON.stringify(inner),lastWriterSessionId:uid('sheet'),forge24:h,forge24TextVersion:2}
 }
 
 // Both ProseMirror documents and the older HTML fields are read as plain text.
@@ -447,7 +490,10 @@ function readLists(h,sheet,choices){
     if(values)h.adjustments[key]=unique(values.map(x=>key==='toolList'&&norm(x)==='каллиграфическиепринадлежности'?'Инструменты каллиграфа':x))
   }
   const langs=h.adjustments.known??list(choices?.languages?.languages).map(string)
-  langs.filter(s=>!['Общий','Воровской жаргон','Друидический'].includes(s)).slice(0,4).forEach((s,i)=>h.choices['lang'+i]=s)
+  const {fixedLanguages,languageSources}=calculate({...h,choices:{...h.choices}}).prof
+  const {common,extra}=languageChoices(langs,fixedLanguages)
+  common.forEach((s,i)=>h.choices['lang'+i]=s)
+  extra.slice(0,languageSources.length-2).forEach((s,i)=>h.choices['lang'+(i+2)]=s)
 }
 
 function readProf(h,sheet,{apply,layers},choices){
@@ -496,6 +542,7 @@ function readProf(h,sheet,{apply,layers},choices){
   for(const [k,v] of Object.entries(h.adjustments)){
     if(!Array.isArray(v)||!(k in natural.prof||k==='saves'))continue
     const base=k==='saves'?natural.saveProfs:natural.prof[k]
+    if(k==='toolList'&&natural.prof.duplicateTool)continue
     if(same(v,base))delete h.adjustments[k]
   }
 }
@@ -795,7 +842,8 @@ export function fromLss(file,resolved={}){
   if(file.forge24){
     try{
       h=readHero(file.forge24)
-      prior=toLss(h)
+      // Old generated headings and unexpanded packs are not user edits.
+      prior=exportSheet(h,file.forge24TextVersion===2)
     }catch{h=createHero()}
   }
   let old=prior&&JSON.parse(prior.data)

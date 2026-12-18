@@ -169,7 +169,8 @@ test('nested LSS sections preserve languages, actual skill choices and active in
   assert.equal(d.worn.name,'Проклёпанный кожаный доспех')
   assert.match(d.pack,/Припасы\nРюкзак\nМел/)
   assert.deepEqual([d.ac,d.speed,d.hp,d.hp-h.damage],[14,25,15,8])
-  assert.deepEqual(h.adjustments,{})
+  // Infernal is rare and this warlock has no extra language. Keep the explicit list.
+  assert.deepEqual(h.adjustments,{known:['Общий','Инфернальный','Гномий']})
   assert.equal(d.attacks[0].linkedSpell.en,'Eldritch Blast')
   assert.equal(d.attacks[0].damage,'1к10+3')
   assert.equal(d20Test(d,'attack',0,()=>10).total,13)
@@ -182,7 +183,7 @@ test('imported proficiency lists replace automatic slots even on older saves',()
   file.data.info={charClass:field('Плут'),level:field(2),race:field('Человек'),background:field('Преступник')}
   file.data.text.prof=field('Языки: Общий, Сильван, Орочий\nИнструменты: Воровские инструменты')
   const {hero}=fromLss(file)
-  assert.equal(hero.choices.lang2,undefined)
+  assert.equal(hero.choices.lang2,'Сильван') // Rare language fits the rogue's flexible choice.
   assert.equal(hero.choices.swap0,undefined)
   Object.assign(hero.choices,{lang0:'Эльфийский',lang1:'Дварфийский',lang2:'Великаний',swap0:'Бандура'})
   const h=readHero(hero),d=calculate(h)
@@ -196,7 +197,9 @@ test('imported proficiency lists replace automatic slots even on older saves',()
   h.adjustments={}
   const normal=calculate(h).prof
   assert.equal(normal.groups.filter(g=>g.key.startsWith('lang')).length,3)
-  assert.ok(normal.groups.some(g=>g.key==='swap0'))
+  assert.ok(!normal.groups.some(g=>g.key==='swap0'))
+  h.swapTools=true
+  assert.ok(calculate(h).prof.groups.some(g=>g.key==='swap0'))
 })
 
 test('edited lists survive reload and standalone LSS export without losing other notes',()=>{

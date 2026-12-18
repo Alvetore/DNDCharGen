@@ -19,13 +19,23 @@ export const coinLabels={pp:'ПМ',gp:'ЗМ',ep:'ЭМ',sp:'СМ',cp:'ММ'}
 export const trainingKeys={light_armor:'armor-light',medium_armor:'armor-medium',heavy_armor:'armor-heavy',shield:'armor-label',simple:'weapon-simple',martial:'weapon-martial'}
 export const conditions={blinded:'Ослеплённый',charmed:'Очарованный',deafened:'Оглохший',frightened:'Испуганный',grappled:'Схваченный',incapacitated:'Недееспособный',invisible:'Невидимый',paralyzed:'Парализованный',petrified:'Окаменевший',poisoned:'Отравленный',prone:'Лежащий ничком',restrained:'Опутанный',stunned:'Ошеломлённый',unconscious:'Бессознательный'}
 export const physical={age:'Возраст',height:'Рост',weight:'Вес',eyes:'Глаза',skin:'Кожа',hair:'Волосы'}
-const languages = ['Эльфийский','Дварфийский','Великаний','Гномий','Гоблинский','Драконий','Орочий','Полуросликов','Всеобщий язык жестов','Бездны','Небесный','Глубинная речь','Инфернальный','Первичный','Сильван','Подземный']
+export const commonLanguages=['Эльфийский','Дварфийский','Великаний','Гномий','Гоблинский','Драконий','Орочий','Язык полуросликов','Общий жестовый']
+const languages=[...commonLanguages,'Язык Бездны','Небесный','Глубинная речь','Инфернальный','Первичный','Сильван','Подземный','Воровской жаргон','Друидический']
+const languageNames=new Map(['Общий',...languages].map(s=>[s.toLowerCase(),s]))
+languageNames.set('полуросликов','Язык полуросликов').set('всеобщий язык жестов','Общий жестовый').set('бездны','Язык Бездны')
+export const languageName=s=>languageNames.get(String(s).toLowerCase())??s
+// Lists from outside the builder need not put the two standard choices first.
+export function languageChoices(known,fixed){
+  const free=[...new Set(known.map(languageName))].filter(s=>!fixed.has(s))
+  const common=free.filter(s=>commonLanguages.includes(s)).slice(0,2)
+  return {common,extra:free.filter(s=>!common.includes(s))}
+}
 const instruments = 'Бандура|Барабан|Виола да гамба|Волынка|Дульцимер|Лира|Лютня|Рожок|Флейта|Флейта Пана|Цистра|Шалмей|Яртинг'.split('|')
 const tools = equipment.filter(i=>i.group==='artisan_tool').map(i=>i.name)
 const crafterTools = tools.filter(name=>['гончара','каменщика','кожевника','кузнеца','плотника','резчика по дереву','ремонтника','ткача'].some(kind=>name==='Инструменты '+kind))
 const games = ['Кости','Игральные карты','Драконьи шахматы','Ставка трёх драконов']
 const allTools = equipment.filter(i=>['artisan_tool','toolkit'].includes(i.group) && !['Игровой набор','Музыкальный инструмент'].includes(i.name)).map(i=>i.name)
-export const proficiencyOptions={known:['Общий',...languages,'Воровской жаргон','Друидический'],toolList:allTools}
+export const proficiencyOptions={known:['Общий',...languages],toolList:allTools}
 export const armors = equipment.filter(i=>i.group.endsWith('_armor'))
 export const origins = feats.filter(f=>f.kind==='origin').map(f=>f.name)
 export const backgroundTools=[...new Set([...allTools,...backgrounds.map(b=>b.tool).filter(t=>!t.startsWith('Выберите'))])].sort((a,b)=>a.localeCompare(b,'ru'))
@@ -94,6 +104,14 @@ function campaignBonuses(h){
 }
 export const styles = feats.filter(f=>f.kind==='fighting_style').map(f=>f.name)
 export const standard = [15,14,13,12,10,8]
+// PHB 2024, ch. 2, Standard Array by Class. The order is STR DEX CON INT WIS CHA.
+const phbArrays={
+  barbarian:[15,13,14,10,12,8],bard:[8,14,12,13,10,15],cleric:[14,8,13,10,15,12],
+  druid:[8,12,14,13,15,10],fighter:[15,14,13,8,10,12],monk:[12,15,13,10,14,8],
+  paladin:[15,10,13,8,12,14],ranger:[12,15,13,8,14,10],rogue:[12,15,13,14,10,8],
+  sorcerer:[10,13,14,8,12,15],warlock:[8,14,13,12,10,15],wizard:[8,12,13,15,14,10]
+}
+export const phbArray=c=>c.path?undefined:phbArrays[c.id]?.slice()
 const priorities = {
   pugilist:'021435',
   barbarian:'021435',bard:'512430',fighter:'021435',wizard:'312450',druid:'421350',cleric:'421053',
@@ -112,6 +130,7 @@ export function createHero(random=false){
     version:1, name:random?randomName():'Элира Вейл', level:1, race:random?dice(10)-1:1, job:random?dice(classes.length)-1:10,
     bg:random?dice(16)-1:9, customBg:null, rewards:[], line:0, size:'Средний', origin:'Везучий', subclass:0, style:'Стрельба', order:0,
     mode:'auto', scores:[...standard], scheme:'pair', plus2:-1, plus1:-1, choices:{}, picks:{},
+    swapTools:false,rulePermissions:[],
     gear:0, goldBg:false, armor:'auto', shield:'auto', extra:'', custom:'', cart:[], extraGold:0,
     player:'', alignment:'', appearance:'', hook:'', reason:'', past:'', weakness:'', notes:'', journal:'', portrait:'',
     portraitStyle:random?pick(['male','female']):'female',portraitHidden:false,
@@ -195,7 +214,8 @@ export function readHero(input){
     if(Array.isArray(adj.training))h.adjustments.training=Object.keys(trainingKeys).filter(k=>adj.training.includes(k))
     if(codes.includes(adj.spellStat))h.adjustments.spellStat=adj.spellStat
   }
-  if(!['auto','standard','manual','buy','roll'].includes(h.mode)) h.mode='auto'
+  if(Array.isArray(input.rulePermissions))h.rulePermissions=[...new Set(input.rulePermissions.filter(s=>typeof s==='string'&&s.length<=500))].slice(0,100)
+  if(!['auto','phb','standard','manual','buy','roll'].includes(h.mode)) h.mode='auto'
   if(h.mode==='standard' && String([...h.scores].sort((a,b)=>b-a))!==String(standard)) h.mode='auto'
   if(h.mode==='buy' && (h.scores.some(n=>n<8||n>15)||points(h.scores)>27)) h.mode='auto'
   if(Array.isArray(input.cart)) h.cart=input.cart.filter(i=>Number.isInteger(i)&&equipment[i]?.price!=null).slice(0,500)
@@ -226,7 +246,13 @@ export function readHero(input){
       }
     }
   }
-  calculate(h)
+  // Only migrate a replacement actually granted by the old sheet, not a stale slot.
+  const {prof}=calculate(h)
+  if(input.swapTools===undefined&&prof.duplicateTool&&!h.adjustments.toolList&&
+      allTools.includes(h.choices.swap0)&&h.choices.swap0!==backgroundFor(h).tool){
+    h.swapTools=true
+    calculate(h)
+  }
   return h
 }
 
@@ -420,20 +446,46 @@ function proficiencies(h,c,b,r,sub,traits,row,training,jobs){
     add('Дар умелости · Экспертность','expertBoon',trained,1,expert)
   }
   // An explicit LSS list owns the whole category, including when it is empty.
-  const known=h.adjustments.known??['Общий']
+  const fixedLanguages=new Map([['Общий','Создание персонажа']])
+  const languageSources=['Обычный язык 1','Обычный язык 2']
+  if(traits.includes('Эхо прошлых жизней'))languageSources.push('Эхо прошлых жизней')
+  if(jobs.some(j=>j.id==='ranger'&&j.levels>=2))languageSources.push('Искусный исследователь 1','Искусный исследователь 2')
+  if(jobs.some(j=>j.id==='rogue')){
+    fixedLanguages.set('Воровской жаргон','Плут')
+    languageSources.push('Воровской жаргон')
+  }
+  if(hasSchool('Баннерет'))languageSources.push('Посланник рыцарства')
+  if(jobs.some(j=>j.id==='druid'))fixedLanguages.set('Друидический','Друид')
+  else if(hasSchool('Коллегия луны'))fixedLanguages.set('Друидический','Коллегия луны')
+  if(hasSchool('Космический покровитель')){
+    fixedLanguages.set('Небесный','Космический покровитель')
+    fixedLanguages.set('Глубинная речь','Космический покровитель')
+  }
+  const known=h.adjustments.known??[...fixedLanguages.keys()]
   if(!h.adjustments.known){
-    if(jobs.some(j=>j.id==='rogue')) known.push('Воровской жаргон')
-    if(jobs.some(j=>j.id==='druid')||hasSchool('Коллегия луны')) known.push('Друидический')
-    if(hasSchool('Космический покровитель'))known.push('Небесный','Глубинная речь')
-    add('Язык','lang',languages,2+Number(traits.includes('Эхо прошлых жизней'))+(jobs.some(j=>j.id==='ranger'&&j.levels>=2)?2:0)+Number(jobs.some(j=>j.id==='rogue')),known)
+    languageSources.forEach((source,i)=>{
+      const key='lang'+i,prior=languageName(h.choices[key])
+      const options=(i<2?commonLanguages:languages).filter(name=>!known.includes(name))
+      // A rare language picked in a pre-3.0 sheet stays visible until replaced.
+      if(i<2&&languages.includes(prior)&&!commonLanguages.includes(prior)&&!known.includes(prior))options.push(prior)
+      const value=options.includes(prior)?prior:options[0]
+      h.choices[key]=value
+      known.push(value)
+      groups.push({label:i<2?source:'Язык · '+source,key,options,value})
+    })
   }
   const toolList=h.adjustments.toolList??prof.filter(s=>!skills.includes(s))
+  const choiceTool=['Игровой набор','Музыкальный инструмент'].includes(b.tool)||b.tool.includes('емесленны')
+  const fixedTools=[...new Set(choiceTool?granted:[...granted,b.tool])]
+  const duplicateTool=!choiceTool&&granted.includes(b.tool)
   if(!h.adjustments.toolList){
-    toolList.push(...granted)
+    toolList.push(...new Set(granted))
     if(b.tool==='Игровой набор') add('Игровой набор','game',games,1,toolList)
     else if(b.tool==='Музыкальный инструмент') add('Инструмент предыстории','perform',instruments,1,toolList)
     else if(b.tool.includes('емесленны')) add('Ремесло','craft',tools,1,toolList)
-    else if(toolList.includes(b.tool)) add('Замена инструмента','swap',allTools,1,toolList)
+    else if(toolList.includes(b.tool)){
+      if(h.swapTools)add('Замена инструмента','swap',allTools,1,toolList)
+    }
     else toolList.push(b.tool)
     if(id==='pugilist')add('Игровой набор кулачника','pugilist',games,1,toolList)
     if(id!=='bard'&&jobs.some(j=>j.id==='bard'))add('Инструмент барда','bard',instruments,1,toolList)
@@ -459,7 +511,7 @@ function proficiencies(h,c,b,r,sub,traits,row,training,jobs){
   const count=jobs.reduce((sum,j)=>sum+(Number(j.row['Оружейное мастерство'])||(['rogue','paladin','ranger'].includes(j.id)?2:0)),0)
   add('Оружейное мастерство','mastery',types.map(t=>t.name),count+Number(traits.includes('Мастер оружия')),mastery)
   return {groups,trained:h.adjustments.trained?[...new Set([...h.adjustments.trained,...awarded])]:trained,
-    expert,known,toolList,mastery,fixed}
+    expert,known,fixedLanguages,languageSources,toolList,fixedTools,duplicateTool,mastery,fixed}
 }
 
 export const ancientLessons='Уроки древних'
@@ -483,7 +535,9 @@ function distinctChoice(h,key,label,pool,previous){
 }
 function growth(h,c,b,r,priority,career,adj){
   const auto=standard.map((_,i)=>standard[priority.indexOf(i)])
-  const base=h.mode==='auto'?auto:h.scores.slice()
+  const recommended=h.mode==='phb'&&phbArray(c)
+  if(h.mode==='phb'&&!recommended)h.mode='auto'
+  const base=recommended||(h.mode==='auto'?auto:h.scores.slice())
   const order=priority.filter(x=>b.stats.includes(x))
   if(!order.includes(h.plus2)) h.plus2=order[0]
   if(!order.includes(h.plus1)||h.plus1===h.plus2) h.plus1=order.find(i=>i!==h.plus2)
@@ -560,7 +614,7 @@ function growth(h,c,b,r,priority,career,adj){
     for(const f of options){
       let reason=featRequirement(f,scores,traits,training,casting)
       if(parseInt(f.id)===548){
-        const tools=h.adjustments.toolList||[b.tool,...Object.values(h.choices)]
+        const tools=h.adjustments.toolList||[b.tool,...Object.entries(h.choices).filter(([k])=>k!=='swap0'||h.swapTools).map(([,v])=>v)]
         if(!tools.some(v=>/^Инструменты (каллиграфа|картографа|художника)$/.test(v)))reason='Инструменты каллиграфа, картографа или художника'
       }
       if(reason)blocked.set(f.name,reason)

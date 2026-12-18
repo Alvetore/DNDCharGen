@@ -445,6 +445,13 @@ dialog h2{font-size:22px}
 .modalBody .stack{display:grid;gap:8px;align-content:start;min-width:0}
 .modalBody .previewScores{margin:10px 0}
 .modalBody .warning{font-size:13px}
+.ruleReport article{border-top:1px solid var(--line);padding:4px 0 10px}
+.ruleReport article p{color:#ffca88;font-size:14px}
+.ruleReport article.approved p,.ruleClear{color:#9de0c2}
+.ruleReport p .icon,.ruleClear .icon{vertical-align:middle;margin-right:6px}
+.ruleReport .row{flex-wrap:wrap;gap:4px 12px}
+.ruleReport button{max-width:100%;white-space:normal;font-size:13px}
+.ruleReport button[data-action=allowRule]{margin-left:auto}
 .modalBody h3{font-size:20px}
 .modalBody form>.field{margin-bottom:10px}
 .modalBody .editHero{margin:0 0 12px}

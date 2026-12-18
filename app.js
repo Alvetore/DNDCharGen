@@ -503,7 +503,7 @@ function go(step,group=''){
   document.querySelector('main').classList.toggle('playing',playing)
   document.querySelector('.intro h1').textContent=isPF(h)?(playing?'Лист · PF2e':'Создание · PF2e'):(playing?'Лист персонажа':'Создание персонажа')
   $('steps').setAttribute('aria-label',playing?'Разделы листа':'Этапы создания')
-  $('tools').innerHTML=view.introActions(playing)
+  $('tools').innerHTML=view.introActions(playing,isPF(h))
   for(const btn of $('nav').querySelectorAll('button')){
     const active=btn.dataset.action===(playing?'step':'builder')
     btn.classList.toggle('active',active)
@@ -817,8 +817,9 @@ function update(key,value){
     h.scores[index]=clamp(value,h.mode==='buy'?8:1,h.mode==='buy'?15:30)
   }else if(field==='mode'){
     if(value==='roll'){render();return rollAbilities()}
+    const copy=value==='manual'||value==='standard'&&h.mode==='phb'
     h.mode=value
-    h.scores=value==='buy'?abilities.map(()=>8):value==='manual'?[...d.base]:[...standard]
+    h.scores=value==='buy'?abilities.map(()=>8):copy?[...d.base]:[...standard]
   }else if(field==='hp') setHitPoints(h,d,value)
   else if(field==='temp') h.temp=clamp(value,0,9999)
   else if(field==='exhaustion') setCondition(h,'exhaustion',value)
@@ -1706,6 +1707,21 @@ document.addEventListener('click',e=>{
     case 'roll':return roll('Бросок костей',i,clamp($('mod').value,-99,99),clamp($('count').value,1,50))
     case 'export':return showExport()
     case 'lss':download(true);return modal.close()
+    case 'checkHero':if(!isPF(h))show('Проверить персонажа',view.ruleReport(h,d));return
+    case 'allowRule':{
+      if(isPF(h))return
+      const body=modal.querySelector('.modalBody'),top=body.scrollTop
+      if(h.rulePermissions.includes(v))h.rulePermissions=h.rulePermissions.filter(id=>id!==v)
+      else if(h.rulePermissions.length<100)h.rulePermissions.push(v)
+      else return toast('Сохранено 100 разрешений. Сначала отмените одно из них.')
+      save()
+      body.innerHTML=view.ruleReport(h,d)
+      body.scrollTop=top
+      Array.from(body.querySelectorAll('[data-action=allowRule]')).find(el=>el.dataset.value===v)?.focus({preventScroll:true})
+      return
+    }
+    case 'swapTools':h.swapTools=!h.swapTools;break
+    case 'resetAdjustment':delete h.adjustments[v];break
     case 'resetAdjustments':h.adjustments={};break
     case 'download':download();return modal.close()
     case 'json':return show('JSON персонажа',`<textarea readonly rows="14">${esc(JSON.stringify(h,null,2))}</textarea>${button('download','Скачать JSON','download','primary wide')}`)

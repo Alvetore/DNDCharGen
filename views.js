@@ -3,7 +3,9 @@ import {formula} from './dnd-dice.js'
 import {heroSpell,spellFields,spellChecks,spellResults,schools,spellRolls,hasSpellRolls,isRitual} from './dnd-spells.js'
 import {rankNames} from './pf2-advance.js'
 import {classes, backgrounds, equipment, feats, spells} from './catalog.js'
-import {backgroundTools,origins,rewardTargets,rewardDetails,spellModes,spellResource,spellLimit,outsideBard,sorceryOptions,restOptions} from './rules.js'
+import {backgroundTools,origins,rewardTargets,rewardDetails,spellModes,spellResource,spellLimit,outsideBard,sorceryOptions,restOptions,phbArray,commonLanguages,languageName} from './rules.js'
+import {adjustmentLabels,adjustmentValue,gearNotes,inspectHero,readiness} from './dnd-check.js'
+export {missing} from './dnd-check.js'
 import {buffNames,buffScopes,buffValues,choiceLists,spellEffects,targetEffects,timedSpell,extraDamage} from './dnd-session.js'
 import {summonForms,summonSpells,summonStats,summoner,summonPreset,spiritPreset,splitSpell,familiarEnergy,familiarPower} from './dnd-summons.js'
 import {spirits} from './dnd-spirits.js'
@@ -62,8 +64,9 @@ export const topActions=()=>ib('dice','dices','Бросить кости')+'<i><
      aria-label="Поддержать проект на Boosty" title="Поддержать проект на Boosty · откроется в новой вкладке">
     <img src="./assets/support.svg" alt="" width="22" height="22"><span>Поддержать</span>
   </a>`+button('new','Новый герой','plus','primary')
-export const introActions=playing=>(playing?button('print','Печать / PDF','printer','glass'):
-  button('random','Случайный герой','shuffle','glass')+button('import','Импорт JSON','upload','glass'))+button('export','Экспорт','download','glass')
+export const introActions=(playing,pf)=>(playing?button('print','Печать / PDF','printer','glass'):
+  button('random','Случайный герой','shuffle','glass')+button('import','Импорт JSON','upload','glass'))+
+  (pf?'':button('checkHero','Проверить персонажа','badge-check','glass','','title="Проверить персонажа" aria-haspopup="dialog"'))+button('export','Экспорт','download','glass')
 export function sheetNav(h,d){
   const targets=[['top','Обзор','user'],['attacks','Атаки','swords'],['states','Состояния','shield'],['checks','Спасброски','dices'],['skills','Навыки','award'],
     ...(d.magic.sources.length?[['magic','Заклинания','sparkles']]:[]),['inventory','Снаряжение','backpack'],['features','Умения','stars'],
@@ -335,10 +338,11 @@ function rewards(h,d,paper=false){
   }).join('')+(paper?'':button('reward','Добавить черту или бонус','plus','small wide'))
 }
 function statsStep(h,d){
-  const buy=h.mode==='buy', manual=h.mode==='manual', fixed=h.mode==='auto', roll=h.mode==='roll'
-  return title('Характеристики')+fieldset(select('mode','Способ распределения',h.mode,[['auto','Автоматически'],['standard','Стандартный набор'],['buy','Покупка за 27 очков'],['roll','Броски 4к6'],['manual','Вручную']])+
+  const buy=h.mode==='buy', manual=h.mode==='manual', phb=h.mode==='phb', fixed=h.mode==='auto'||phb, roll=h.mode==='roll'
+  const recommendation=phbArray(d.c)?[['phb','По рекомендации PHB 2024']]:[]
+  return title('Характеристики')+fieldset(select('mode','Способ распределения',h.mode,[['auto','Автоматически · Кузница'],...recommendation,['standard','Стандартный набор'],['buy','Покупка за 27 очков'],['roll','Броски 4к6'],['manual','Вручную']])+
     (buy?`<b>Осталось очков — ${27-points(h.scores)}</b>`:roll?button('rollStats','Перебросить','dices'):''))+
-    `<p>${fixed?'Значения распределены по приоритетам класса.':buy?'Значения от 8 до 15. Повышение до 14 или 15 стоит два очка.':manual?'Введите базовые значения до применения бонусов.':(roll?'Для каждого значения берём три лучших кубика из четырёх. ':'')+'Выберите число, чтобы поменять две характеристики местами.'}</p>
+    `<p>${phb?'Стандартный набор для класса «'+esc(d.c.name)+'» из '+link('newbie/character-creation','главы 2 PHB 2024')+'. Бонусы предыстории выбираются отдельно.':fixed?'Кузница распределяет стандартный набор по приоритетам класса.':buy?'Значения от 8 до 15. Повышение до 14 или 15 стоит два очка.':manual?'Введите базовые значения до применения бонусов.':(roll?'Для каждого значения берём три лучших кубика из четырёх. ':'')+'Выберите число, чтобы поменять две характеристики местами.'}</p>
     <div class="scoreTable"><div><span>Параметр</span><span>База</span><span>Бонус</span><span>Итог</span><span>Мод.</span></div>${abilities.map((name,i)=>{
       const v=d.base[i], inc=d.scores[i]-v
       const input=fixed?v:manual?`<input type="number" aria-label="${name}" min="1" max="30" value="${v}" data-key="scores.${i}" data-number>`:select('scores.'+i,'',v,(buy?[8,9,10,11,12,13,14,15]:[...new Set(h.scores)].sort((a,b)=>b-a)).map(n=>[n,n,buy&&points(h.scores)-cost(v)+cost(n)>27]),true)
@@ -352,36 +356,38 @@ function statsStep(h,d){
     featLink(a.feat.name)+(a.blocked.has(a.feat.name)?warn(a.blocked.get(a.feat.name)):'')).join('')+line+rewards(h,d)
 }
 function adjustmentPanel(h){
-  const keys={hp:'Хиты',ac:'КЗ',speed:'Скорость',dark:'Тёмное зрение',initiative:'Инициатива',pb:'Бонус владения',
-    training:'Доспехи и оружие',spellStat:'Характеристика магии',scores:'Характеристики',saving:'Бонусы спасбросков',skills:'Бонусы навыков',passive:'Пассивные проверки',slots:'Ячейки',spellAttack:'Атака заклинанием',spellDC:'Сл заклинаний',
-    trained:'Навыки',expert:'Экспертность',known:'Языки',toolList:'Инструменты',saves:'Спасброски',mastery:'Оружейное мастерство'}
   const entries=Object.entries(h.adjustments)
   if(!entries.length)return ''
-  return details('Поправки LongStoryShort',entries.map(([key,value])=>info(keys[key],
-    Array.isArray(value)?value.map((x,i)=>{
-      if(key==='saves')return abilities[x]
-      if(key==='training')return ({light_armor:'Лёгкие',medium_armor:'Средние',heavy_armor:'Тяжёлые',shield:'Щиты',simple:'Простое оружие',martial:'Воинское оружие'})[x]
-      if(key==='trained'||key==='expert')return skillLabel(x)
-      if(typeof x!=='number')return x
-      return x?skillLabel(({skills,passive:passiveSkills,scores:short,saving:short})[key]?.[i]||i+1+' ур.')+' '+sign(x):''
-    }).filter(Boolean).join(', ')||'—':key==='spellStat'?abilities[codes.indexOf(value)]:sign(value))).join('')+
+  return details('Поправки LongStoryShort',entries.map(([key,value])=>`<div class="between">${info(adjustmentLabels[key],adjustmentValue(key,value))}
+    ${button('resetAdjustment','По правилам','rotate-ccw','small',key,'aria-description="Убрать поправку для поля '+adjustmentLabels[key]+'"')}</div>`).join('')+
     '<p>Перечисленные владения взяты из файла и заменяют выбор Кузницы. Числа прибавлены к расчёту.</p>'+
     button('resetAdjustments','Вернуть авторасчёт','rotate-ccw','small'))
 }
 function importedList(h,key,label){
   const values=h.adjustments[key]
   if(!values)return ''
-  const available=proficiencyOptions[key].filter(name=>!values.includes(name))
-  const fields=values.map((name,i)=>select(key+'.'+i,label+' '+(i+1),name,[name,...available,['','Убрать из списка']]))
+  const taken=key==='known'?values.map(languageName):values
+  const available=proficiencyOptions[key].filter(name=>!taken.includes(name))
+  const choice=s=>key==='known'&&s!=='Общий'&&proficiencyOptions.known.includes(s)?[s,s+(commonLanguages.includes(s)?' · обычный':' · редкий')]:s
+  const fields=values.map((name,i)=>select(key+'.'+i,label+' '+(i+1),name,[[name,name],...available.map(choice),['','Убрать из списка']]))
   if(available.length&&values.length<100)fields.push(select(key+'.'+values.length,'Добавить '+label.toLowerCase(),'',[
-    ['','Выберите из списка',true],...available]))
+    ['','Выберите из списка',true],...available.map(choice)]))
   return fields.join('')
 }
 function profStep(h,d){
   const p=d.prof
+  const languages=`<h3>Языки</h3><p>${link('mechanics/languages','Два обычных языка')} на выбор. Дополнительные языки могут быть редкими.</p>
+    ${[...p.fixedLanguages].map(([name,source])=>info(source,name+(p.known.some(s=>languageName(s)===name)?'':' · нет в листе'))).join('')}
+    ${h.adjustments.known&&p.languageSources.length>2?info('Дополнительный выбор',p.languageSources.slice(2).join(', ')):''}`
+  const replace=p.duplicateTool?`<p>«${esc(d.b.tool)}» встречается дважды. Владение учитывается один раз. Количество предметов в инвентаре не меняется.</p>
+    ${h.adjustments.toolList?'<p>Инструменты взяты из файла. Для выбора замены верните их расчёт по правилам.</p>':
+      `<div class="between wowBar"><button class="plain" data-action="swapTools" role="switch" aria-checked="${h.swapTools}"><span aria-hidden="true"></span>Домашнее правило · разрешить замену</button>
+      ${link('newbie/character-creation','Правила создания')}</div>`}`:''
+  const field=g=>select('choices.'+g.key,g.label,g.value,g.options.map(s=>[s,skillLabel(s)+(g.key.startsWith('lang')&&!commonLanguages.includes(s)?' · редкий':'')]))
   return title('Владения')+adjustmentPanel(h)+'<p>Предыстория, вид и награды мастера могут дать постоянные навыки. Остальные владения можно заменить в списках ниже.</p>'+
-    badges(p.fixed.map(skillLabel))+fieldset(p.groups.map(g=>select('choices.'+g.key,g.label,g.value,g.options.map(s=>[s,skillLabel(s)]))).join('')+
-      importedList(h,'known','Язык')+importedList(h,'toolList','Инструмент'),'two')+
+    badges(p.fixed.map(skillLabel))+fieldset(p.groups.filter(g=>!/^(lang|swap)/.test(g.key)).map(field).join(''),'two')+
+    replace+fieldset(p.groups.filter(g=>g.key.startsWith('swap')).map(field).join('')+importedList(h,'toolList','Инструмент'),'two')+
+    languages+fieldset(p.groups.filter(g=>g.key.startsWith('lang')).map(field).join('')+importedList(h,'known','Язык'),'two')+
     details('Все навыки',skillList(d),true)
 }
 function skillList(d,paper=false){
@@ -448,12 +454,7 @@ export function shopRows(d,ui){
     return `<div class="pickRow">${link('equipment/'+item.id,item.name)}<span>${price!=null?price+' ЗМ '+ib('buy','plus','Добавить '+item.name,i,price>d.gold?'disabled':''):'По договорённости'}</span></div>`
   }).join('')||'<p>Совпадений нет.</p>'
 }
-const gearWarnings=d=>[
-  d.slow&&'Не хватает Силы для доспеха. Скорость снижена на 10 футов.',
-  d.shield&&!d.training.shield&&'Нет тренированности со Щитами. Щит не даёт +2 к КЗ.',
-  d.noisy&&!d.untrained&&'Доспех даёт Помеху проверкам Скрытности.',
-  d.untrained&&'Нет тренированности с этим доспехом. Нельзя творить заклинания. Тесты к20 с Силой или Ловкостью совершаются с Помехой.'
-].filter(Boolean).map(warn).join('')
+const gearWarnings=d=>gearNotes(d).map(warn).join('')
 function gearStep(h,d,ui){
   return title('Снаряжение',fact('coins',d.gold+' ЗМ'))+
     fieldset(select('gear','Снаряжение класса',h.gear,[...d.c.gear.map((name,i)=>[i,/^\d+\s*ЗМ$/.test(name)?'Золото · '+name:'Набор '+('АБ'[i])]),[-1,'Свой набор']],true)+
@@ -502,14 +503,7 @@ function personalStep(h){
     Object.entries(bio).slice(2).map(([k,label],i)=>textField(h,k,label,['Что сразу замечают спутники?','Ради чего вы отправились в путь?','Где вы выросли? Кого оставили дома?','Что может сбить вас с пути?','Рост, одежда, особые приметы'][i],true)).join('')
 }
 export const armorResult=d=>info('Класс Защиты',d.ac)+gearWarnings(d)
-export const missing=d=>d.magic.groups.reduce((n,g)=>n+Math.max(0,g.target-g.selected.length),0)
-const notices=(h,d)=>[
-  ...d.warnings,
-  !h.name.trim()&&'Укажите имя в разделе «Личность».',
-  missing(d)>0&&'Не выбрано заклинаний — '+missing(d)+'.',
-  d.gold<0&&'Покупки превышают доступное золото.',
-  h.mode==='buy'&&points(h.scores)<27&&'Остались очки характеристик — '+(27-points(h.scores))+'.'
-].filter(Boolean).map(warn).join('')+gearWarnings(d)
+const notices=(h,d)=>readiness(h,d).map(row=>warn(row.text)).join('')
 const resets={short:'Короткий отдых',long:'Долгий отдых',one:'+1 за Короткий отдых',manual:'Вручную'}
 function deathControls(h,d){
   const mark=(key,name,n)=>`<button type="button" data-action="deathSave" data-value="${key}" aria-label="Добавить ${name.toLowerCase()} · ${n} из 3">
@@ -719,13 +713,27 @@ const packing=(h,d)=>(h.gear===-1?(d.pack?packInfo('Свой набор',d.pack)
   (packContents(d.bgPack)?packInfo('Предыстория',packContents(d.bgPack)):'')+
   (h.cart.length?`<div class="info"><strong>Покупки</strong> ${h.cart.map(i=>link('equipment/'+equipment[i].id)).join(', ')}</div>`:'')+
   (h.extra?info('Личные вещи',h.extra):'')
+export function ruleReport(h,d,preview=false){
+  const rows=inspectHero(h,d)
+  const count=rows.filter(row=>!row.allowed).length
+  if(!rows.length)return preview?'':'<p class="ruleClear">'+icon('badge-check')+' По проверенным правилам замечаний нет.</p><p>Проверены владения, языки, выборы, снаряжение и поправки листа. Условия кампании согласуйте с мастером.</p>'
+  const header=count?'Требуют внимания · '+count:'Все исключения согласованы'
+  return `<section class="ruleReport"><h3>${header}</h3>
+    ${preview?'':'<p>Проверка не меняет лист. Отметьте только те исключения, которые разрешил мастер.</p>'}
+    ${rows.map(row=>{
+      const rule=book.has(row.rule)?row.rule:'newbie/character-creation'
+      const action=row.id&&!preview?button('allowRule',row.allowed?'Отменить разрешение':'Мастер разрешил','check','small',row.id,'aria-pressed="'+!!row.allowed+'"'):''
+      return `<article class="${row.allowed?'approved':''}"><p>${icon(row.allowed?'badge-check':'circle-alert',16)}${row.allowed?'Согласовано · ':''}${esc(row.text)}</p>
+        <div class="row">${link(rule,book.get(rule).name)}${preview?'':button('step',steps[row.step],'arrow-right','plain small',row.step)}${action}</div></article>`
+    }).join('')}</section>`
+}
 export function importSummary(h,d){
   return `<div class="importSummary"><div class="previewScores">${short.map((k,i)=>`<span>${k}<b>${d.scores[i]}</b></span>`).join('')}</div>
     ${info('Атаки',d.attacks.map(a=>a.name+' '+sign(a.attack-2*d.exhaustion)+' · '+a.damage).join(', ')||'—')}
     ${d.prof.mastery.length?info('Оружейное мастерство',d.prof.mastery.join(', ')):''}
     ${info('Языки',d.prof.known.join(', ')||'—')}${info('Инструменты',d.prof.toolList.join(', ')||'—')}
     ${info('Снаряжение',[h.gear===-1?d.pack:packContents(d.pack),packContents(d.bgPack),...h.cart.map(i=>equipment[i].name),h.extra].filter(Boolean).join(', ')||'—')}
-    ${d.exhaustion?info('Истощение',d.exhaustion+' · учтён штраф −'+2*d.exhaustion+' к броскам атаки'):''}</div>`
+    ${d.exhaustion?info('Истощение',d.exhaustion+' · учтён штраф −'+2*d.exhaustion+' к броскам атаки'):''}</div>${ruleReport(h,d,true)}`
 }
 const focusReminder='После урона сделайте спасбросок Телосложения. Сл равна половине урона с округлением вниз, минимум 10, максимум 30.'
 const countLeft=r=>r.left+' / '+r.max
