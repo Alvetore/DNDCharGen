@@ -79,18 +79,26 @@ export function sheetNav(h,d){
 export const stepNav=(active,labels=steps,symbols=icons,order=Object.keys(labels).map(Number))=>`<div class="kicker">Этапы создания</div>${order.map(i=>`${i===8?'<hr>':''}<button data-action="step" data-value="${i}" ${i===active?'aria-current="step"':''}>${icon(symbols[i],20)}${labels[i]}${i===active?icon('chevron-right',17):''}</button>`).join('')}`
 
 export function sprite(i,atlas=''){
+  if(atlas==='classes'&&typeof i==='string'&&i.startsWith('job')){
+    atlas='classes pfJob'
+    i=Number(i.slice(3))
+  }
   if(atlas!=='classes'&&i>=20){
     const tile=(i-20)*2+Number(atlas==='alternate')
     return `<span class="art expansion ${atlas}" style="--x:${tile%6*20}%;--y:${Math.floor(tile/6)*100/3}%" aria-hidden="true"></span>`
   }
   if(atlas==='classes'&&i===13)i=7
-  const cols=atlas==='classes'?4:5
+  const cols=atlas.startsWith('classes')?4:5
   return `<span class="art ${atlas}" style="--x:${i%cols*100/(cols-1)}%;--y:${Math.floor(i/cols)*100/3}%" aria-hidden="true"></span>`
 }
 const portraitAtlas=(race,style)=>style===originalPortraitStyle(race)?'':'alternate'
 const portraitMode=h=>h.portrait&&!h.portraitHidden?'custom':h.portraitStyle
 export function standardPortrait(i,style){
   if(i==='leshy')return `<span class="art leshy" style="--x:${style==='female'?100:0}%" aria-hidden="true"></span>`
+  if(typeof i==='string'&&i.startsWith('folk')){
+    const tile=Number(i.slice(4))*2+Number(style==='female')
+    return `<span class="art pfArt" style="background-image:url(assets/pf2-folk-5.webp);--cols:6;--rows:6;--x:${tile%6*20}%;--y:${Math.floor(tile/6)*20}%" aria-hidden="true"></span>`
+  }
   if(typeof i==='string'&&i.startsWith('pf')){
     const tile=Number(i.slice(2)),atlas=1+Math.floor(tile/8),rows=atlas===4?2:4
     const col=tile%2*2+Number(style==='female'),row=Math.floor(tile%8/2)
@@ -1266,7 +1274,7 @@ export function equipmentFacts(e){
 function rowFacts(e,mount){
   if(e.hazardSkills){
     const detection=e.fields.Обнаружение
-    const preview=[detection,e.fields.Отключение||e.brief].filter(Boolean).join(' · ')
+    const preview=[detection,e.fields.Отключение||e.fields.Предвестники||e.brief].filter(Boolean).join(' · ')
     return {value:e.detail,preview}
   }
   if(e.casting){
@@ -1353,7 +1361,10 @@ function rowFacts(e,mount){
 export function referenceRows(entries,saved,mount,query=''){
   return entries.map(e=>{
     const {value,detail,preview,end,extra,concentration}=rowFacts(e,mount)
-    const original=query&&e.otherName&&e.en?e.en+' · ':''
+    const hint=e.nameHint||(query&&e.otherName&&e.en)
+    const original=hint?hint+' · ':''
+    const edition=e.edition==='Требует сверки'?'Редакция?':e.edition==='Legacy'&&!e.name.includes('[Legacy]')?'Legacy':''
+    const badge=edition?` <span class="pfEdition">${edition}</span>`:''
     const expanded=mount&&e.heartEffects||e.itemKind&&e.playerNote||e.itemEffect||e.weaponCategory||e.pf&&[21,22].includes(e.type)
     const subtitle=preview?`<small class="refPreview${expanded?' pfMountPreview':''}">${esc(original+preview)}</small>`:
       `<small class="refFacts"><span>${esc(detail)}${extra?`<span class="components"> · ${esc(extra)}</span>`:''}</span>
@@ -1361,7 +1372,7 @@ export function referenceRows(entries,saved,mount,query=''){
     return `<div class="refRow row">
       <button class="plain" data-action="read" data-value="${esc(e.key)}" aria-haspopup="dialog">
         ${thumb(e)}<span class="refInfo">
-          <span class="refHeadline"><span>${esc(e.name)}</span><small>${esc(value)}</small></span>
+          <span class="refHeadline"><span>${esc(e.name)}${badge}</span><small>${esc(value)}</small></span>
           ${subtitle}
         </span>
       </button>${bookmark(e,saved.has(e.key))}
@@ -1552,7 +1563,8 @@ function creatureCasting(e,inlineLinks){
         if(s.variant){
           const [facts,...rules]=s.variant.split('\n')
           return `<details class="pfCastVariant"><summary><span>${esc(label)}</span>${icon('chevron-down',15)}</summary>
-            <div><strong>${row.rank} ранг · ${esc(facts)}</strong>${rules.map(ruleProse).join('')}</div></details>`
+            <div><strong>${row.rank} ранг · ${esc(facts)}</strong>${rules.map(ruleProse).join('')}
+            <small>${esc(s.reason)}<br>${esc(s.origin)}</small></div></details>`
         }
         if(!s.key)return '<span>'+esc(label)+'</span>'
         inlineLinks.add(s.key)
@@ -1584,9 +1596,18 @@ function creatureSpellSource(e,back){
 }
 function ruleLinks(e){
   if(e.grantLinks){
-    const rows=e.grantLinks.map(({title,spells,note,patron})=>
-      `<div><dt>${patron?link(patron):esc(title)}${note?'<small>'+esc(note)+'</small>':''}</dt><dd>${spells.map(k=>link(k)).join('')}</dd></div>`)
-    return `<dl class="pfItemSpells pfSpellChoices pfGrantLinks" aria-label="Врождённые заклинания">${rows.join('')}</dl>`
+    const mixed=e.grantLinks.some(row=>!row.spells.length)
+    const dragons=!!e.grantLinks[0].groups
+    const rows=e.grantLinks.map(({title,spells,note,patron,groups})=>{
+      const hint=note?'<small>'+esc(note)+'</small>':''
+      if(groups){
+        const ranks=groups.map(([rank,keys])=>`<div><b>${rank} ранг</b>${keys.map(k=>link(k,undefined,rank)).join('')}</div>`)
+        return `<div><dt>${link(patron,title)}${hint}</dt><dd>${ranks.join('')}</dd></div>`
+      }
+      return `<div><dt>${patron?link(patron):esc(title)}${mixed?'':hint}</dt><dd>${spells.map(k=>link(k)).join('')}${mixed?hint:''}</dd></div>`
+    })
+    const search=dragons?`<input type="search" data-search="pfDragons" aria-label="Поиск по драконам и заклинаниям" placeholder="Дракон, традиция, заклинание…"><small role="status">Драконов · ${rows.length}</small>`:''
+    return search+`<dl class="pfItemSpells pfSpellChoices pfGrantLinks${dragons?' pfDragons':''}" aria-label="${mixed?'Дары по облику':'Врождённые заклинания'}">${rows.join('')}</dl>`
   }
   if(!e.gearLinks)return ''
   const tiers=['Посвящённый','Адепт','Парагон']
@@ -1605,7 +1626,7 @@ function placementLinks(e){
     places.map(place=>button('pfPlacement',place,'search','plain readLink',place)).join('')
   }</dd></div>`
 }
-const hazardSteps=['Отключение','Эффект','Цикл','Повтор']
+const hazardSteps=['Отключение','Предвестники','Подготовка','Эффект','Цикл','План (1к20)','Повтор','Противодействие']
 function hazardLine(line){
   const result=line.match(/^(Крит\. успех|Успех|Провал|Крит\. провал|Стадия \d+) — (.+)$/)
   return result?'<p><strong>'+esc(result[1])+'</strong> — '+inlineRule(result[2])+'</p>':ruleProse(line)
@@ -1705,7 +1726,9 @@ export function article(key,back=false,saved=false,level,pinned,carried=false,d,
   const gear=ruleLinks(e)
   const itemLinks=e.weaponCategory&&e.spellChoices?spells+gear:gear+spells
   const pfDetail=spellSource?e.detail.replace(/^(\d+) ранг/,'Базовый ранг $1'):e.detail
-  const detail=e.pf?['PF2e',pfDetail,e.en,e.otherName&&'PF2R · '+e.otherName].filter(Boolean).join(' · '):e.type===5?'Предыстория':e.category&&lines.length>1&&lines[0].length<70?lines.shift():e.detail
+  const conflict=e.edition==='Требует сверки'
+  const edition=conflict?'Редакция требует сверки':e.edition==='Без отметки'||e.name.includes('[Legacy]')?'':e.edition
+  const detail=e.pf?['PF2e',edition,pfDetail,e.en,e.otherName&&'PF2R · '+e.otherName].filter(Boolean).join(' · '):e.type===5?'Предыстория':e.category&&lines.length>1&&lines[0].length<70?lines.shift():e.detail
   // Only fold exact duplicates into the summary. Keep different units and qualifiers.
   if(lines[0]===e.brief)lines.shift()
   const repeated=new Set(fields.map(([k,v])=>(k==='Цена'?'Стоимость':k)+': '+v))
@@ -1739,7 +1762,7 @@ export function article(key,back=false,saved=false,level,pinned,carried=false,d,
         ${!e.pf&&e.cr?'<div class="pfReaderTools row">'+button('enemy','В бой','swords','small',key)+button('encounter','Сцена','','small')+button('toActions','Действия','chevron-down','small')+'</div>':''}
         ${key==='gm/encounter'?button('encounter','Составить сцену','swords','small'):''}
         ${key==='bastion/'&&pinned!==undefined?button('bastion','Мой бастион','home','small'):''}
-        ${articleBrief(e,back,spellSource)}${table}${itemLinks}${skillPanel(e,d)}${magic}
+        ${articleBrief(e,back,spellSource)}${conflict?'<p class="pfEditionNote">В данных указана прежняя редакция, а книга «'+esc(e.publication)+'» вышла для Remaster. Сверьте правило с книгой перед игрой.</p>':''}${table}${itemLinks}${skillPanel(e,d)}${magic}
         ${e.pf&&e.en==='Wayfinder'?button('pfStones','Все камни эонов','','small'):''}
         ${rulesFirst?'':local}
         ${fields.length?`<dl>${fields.map(([name,value])=>feat&&name==='Черта'?
@@ -1748,7 +1771,7 @@ export function article(key,back=false,saved=false,level,pinned,carried=false,d,
           name==='Размещение'&&(e.itemKind?.includes('С местом ношения')||e.itemKind?.includes('В руках'))?placementLinks(e):
           name==='Чувства'&&e.senseLinks?`<div class="pfLinkedField"><dt>Чувства</dt><dd>${value.split(' · ').map((s,i)=>e.senseLinks[i]?link(e.senseLinks[i],s):'<span>'+esc(s)+'</span>').join('')}</dd></div>`:
           e.linkedFields?.[name]?`<div class="pfLinkedField"><dt>${esc(name)}</dt><dd>${e.linkedFields[name].map(linkedFieldLink).join('')}</dd></div>`:
-          proseFields&&/^(Критический |Провал|Успех|Завершение|Длительность|Активация|Усиление|Особенности)/.test(name)?`<div class="pfProseField"><dt>${esc(name)}</dt><dd>${esc(value)}</dd></div>`:
+          (e.pf&&name==='Цель'&&value.length>40||proseFields&&/^(Критический |Провал|Успех|Завершение|Длительность|Активация|Усиление|Особенности)/.test(name))?`<div class="pfProseField"><dt>${esc(name)}</dt><dd>${esc(value)}</dd></div>`:
           `<div><dt>${spellSource&&name==='Ранг'?'Базовый ранг':esc(name)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`:''}
         ${sidebar?'':related}
         ${text?`<details class="expanded" open><summary><span>${actionTitle||(!e.pf&&e.cr?'Характеристики и действия':e.shortText?'Подробнее':e.pf&&e.type===8&&e.group==='Народ'||e.indexCard?'Подробности и источник':'Полное описание')}</span>${icon('chevron-down')}</summary>

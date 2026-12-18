@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createPF,readPF,calculatePF,editPF,castPF,undoAction,beginDay,moveArchetypes} from '../pf2.js'
-import {otherCasting} from '../pf2-tables.js'
+import {otherCasting,deities} from '../pf2-tables.js'
 import {pfGuide} from '../pf2-book.js'
 import {abilities,spells,traditions,traditionKeys,traditionSkills} from '../pf2-play.js'
 import {selectSpell,spellChoices} from '../pf2-magic.js'
@@ -18,6 +18,7 @@ function build(job,level=20,profession='fighter'){
   const h=readPF({...createPF(),level,folk:[3,5],free:[0,3,4,5],origin:[0,4],
     trained:['Религия','Природа','Дипломатия','Общество'],...(job==='prophet'?{background:'merchant'}:{})})
   if(profession!=='fighter')editPF(h,'profession',profession)
+  if(job==='mantis')editPF(h,'deity',Object.keys(deities).find(k=>deities[k].en==='Achaekek'))
   editPF(h,'picks.classFeat2',id)
   assert.equal(h.picks.classFeat2,id)
   if(job==='hedge')editPF(h,'study.classFeat2_tradition','divine')

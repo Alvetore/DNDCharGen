@@ -33,14 +33,35 @@ excluded = {
     'feat5349': 'Ошибка в падеже слова «ведьма»',
     'feat5754': 'Черта помогает обезвреживать духов',
     'feat6955': 'Опечатка в слове «растворение»',
+    'db/9s5tqqXNzcoKamWx': 'Web отмечено как Remaster в Player Core 2',
+}
+
+# These spellings can help a reader locate the right article, but must never
+# become display names or link targets. Do not equate distinct rules or actors.
+searchable = {
+    'db/zAE9QOrE4DzEFS1Y', 'db/fqVYXvfhHIclVnu2', 'db/3twiNkpDG862fnnY',
+    'db/BbWTlbl43SmPNIdo', 'db/ZFWmfZezeJDWSMFA', 'db/20eTy6lRpCnMymTp',
+    'talent5135', 'feat1424', 'feat5293', 'feat5349', 'feat6955', 'db/9s5tqqXNzcoKamWx',
+}
+
+# The Animal Companions dictionary is a separate module. Its titles include
+# labels such as "Преимущество поддержки (Акула)" and nonliteral translations.
+companion_excluded = {
+    'ac/IoWvKP6WDijlkrin': 'Knock Aside отталкивает, сбивает с ног другой манёвр',
+    'ac/xssFjTXqGlsaddvl': 'Takedown сбивает с ног, захвата нет',
+    'ac/HzGLDKNJJBs7fsYN': 'Snatch позволяет унести добычу, это не Рывок',
+    'ac/H1ElYt6KovGYGzLD': 'Lumbering Knockdown применяется после движения с разбега',
+    'ac/IOD6OoDYcncviidf': 'Swimming Snap даёт укус во время плавания',
+    'ac/Sb8e7jIDTGghYvEk': 'Wildfire Scorcher связан с огненным уроном',
+    'ac/lm4QlSITABQKhx5K': 'Shade означает теневого спутника',
 }
 
 
 def alternate(key, title, name):
     if not name or not re.search('[а-яё]', name, re.I) or normalized(title) == normalized(name):
         return None
-    if key in excluded:
+    if key in companion_excluded or (key in excluded and key not in searchable):
         return None
-    if re.search(r'[<>@\[\]{}\r\n]', name):
+    if re.search(r'[<>@{}\r\n]', name) or (key not in searchable and re.search(r'[\[\]]', name)):
         raise ValueError(f'Unexpected title markup for {key}')
     return name.strip()

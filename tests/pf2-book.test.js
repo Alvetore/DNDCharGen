@@ -17,7 +17,8 @@ test('campaign awards keep the original progression separate from level and stor
   const h=createPF()
   const cards=pfGuide.byType[8].filter(e=>['Особая','Мифическая'].includes(e.group))
   assert.equal(cards.length,121)
-  assert.equal(Object.keys(campaignFeats).length,121)
+  assert.equal(Object.values(campaignFeats).filter(rule=>!rule.progression).length,121)
+  assert.equal(Object.values(campaignFeats).filter(rule=>rule.progression==='Мифическая судьба · Божок').length,14)
   for(const [progression,n] of Object.entries({'Повсеместная магия':4,'Девиантные способности':30,'Реинкарнация':25,'Последствия':13,'Мифическое развитие':49})){
     const entries=search(8,'',{progression})
     assert.equal(entries.length,n)

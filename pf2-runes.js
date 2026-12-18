@@ -151,4 +151,59 @@ export const runes=[
     'В эманации 30 фт. вы и союзники получаете бонус состояния +1 к КБ и спасброскам против магии и сопротивление 10 урону магических эффектов.',
     'Распределите 70 ПЗ лечения жизненной силой между существами в области. Вы и союзники в области получаете на раунд бонус состояния +20 фт. к скоростям и ускорение. Дополнительное действие только на Перемещение или Удар.')
 ]
-export const runeByName=new Map(runes.map(r=>[r.name,r]))
+export const runeByName=new Map(runes.flatMap(r=>[[r.name,r],[r.en,r]]))
+export const runeName=name=>runeByName.get(name)?.name||name
+
+// Show the numbers the player needs now. The full card retains the scaling rule.
+export function runeValues(r,level){
+  if(!r||level<r.level)return ''
+  const steps=Math.floor((level-r.level)/2),dice=steps+1
+  const skill='Бонус состояния +'+(1+Number(level>=9)+Number(level>=17))
+  switch(number(r)){
+    case 1:return 'Сопротивление −'+(5+steps)+' · '+dice+'к8 огнём'
+    case 3:return 'За концентрацию '+(steps+2)+' · '+dice+'к4 ментального урона'
+    case 4:return dice+'к8 рубящего урона'
+    case 6:case 13:case 15:return skill
+    case 7:return dice+'к4 холодом'
+    case 9:return 'Твёрдость +'+(2+Math.floor(steps/2))
+    case 11:return 'Без движения '+(3+steps)+' · '+dice+'к8 электричеством'
+    case 14:return 'Сопротивление −'+dice+' · '+dice+'к6 кислотой · продолжительный урон '+dice
+    case 24:return 'К урону +'+(2+Math.floor(level/2))+' состояния'
+    case 26:return 'Удар +'+(3+steps)+' · '+(4+steps)+'к10 пустотой · лечение '+(12+3*steps)+' ПЗ'
+    case 27:return skill
+    case 28:return 'Лечение каждому · '+(20+5*steps)+' ПЗ'
+    case 31:return 'Сопротивление '+(4+steps)+' · ответный урон '+(2+steps)+' · '+(8+2*steps)+'к4'
+    case 32:return 'Ментальный урон · '+(20+5*steps)+' / '+(40+10*steps)
+    case 35:return level>=17?'СЛ 10 · сопротивление 20':'СЛ 15 · сопротивление 10'
+    case 36:return 'Ремонт щита · '+(40+10*Math.floor((level-9)/3))+' ПЗ'
+    case 37:return 'Продолжительный урон духом · '+(level>=17?2:1)+'к8'
+    case 38:return 'Продолжительный урон огнём · '+2*dice+'к4'
+    default:return ''
+  }
+}
+
+export const tattooFeat='db/r3fOPLERrcog5X6J',flyFree='db/iFalS8jTlNgp3hP5'
+export const fluency='db/7s0I9i0eyo8Gkapa',shades='db/36JoI5dAnXQ1PrPb'
+export const isMark=name=>!!runeByName.get(name)?.diacritic
+export const limitedMark=name=>runeByName.get(name)?.upgrade===limited
+const number=r=>Number(r.id.split('/')[1])
+// Usage refers to damage dealt by the rune itself, including its ongoing effect.
+const damaging=new Set([1,3,4,7,8,11,14,26,31,32,42])
+const elemental=new Set([1,7,11,14,31,42])
+export function markIssue(base,accent){
+  const r=runeByName.get(base),mark=runeByName.get(accent)
+  if(!base||r?.diacritic||!mark?.diacritic)return 'Знак наносится на одну основную руну без другого знака.'
+  if(!r)return '' // The table decides how to classify a custom rune.
+  const id=number(r),key=number(mark)
+  const valid=key===19?!damaging.has(id):key===20?damaging.has(id)&&id!==26:
+    key===23?elemental.has(id):![18,24,37].includes(key)||damaging.has(id)
+  return valid?'':mark.name+' · '+mark.usage
+}
+export function etchingIssue(etched){
+  for(const [i,name] of etched.entries())if(isMark(name)){
+    const issue=markIssue(etched[i-1],name)
+    if(issue)return issue
+    if(limitedMark(name)&&etched.indexOf(name)!==i)return name+' · разрешена только одна копия.'
+  }
+  return ''
+}

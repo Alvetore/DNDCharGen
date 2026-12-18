@@ -1,0 +1,243 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import '../pf2-book.js'
+import {readPF,createPF,editPF,calculatePF,normalizePF,takePartnerAction,recordCampaignFeat,campaignIssue,beginDay,undoAction,packPF,healthPF} from '../pf2.js'
+import {fam,familiarSlots} from '../pf2-bonds.js'
+import {configurePartner,changePartnerHealth,partnerInfo,chooseMember,activeMembers,packMembers,beastmaster,
+  undeadMaster,additionalCompanion,maturePack,companionCry,masterCall,leadPack,lord,myth,reborn} from '../pf2-companions.js'
+import {wear,otherCasting,partnerSources,abilities} from '../pf2-tables.js'
+import {limitInvested,invest,splinterItem} from '../pf2-wear.js'
+import {firstFrost} from '../pf2-archetype-magic.js'
+import {sheet,campaignPreview} from '../pf2-views.js'
+
+const incredible='db/aEws1NR19Lbu1Kio',special='db/bki36RiEM5FR4aiT',scion='db/JbE823xBNt12IAD5'
+const wolf='ac/eBgMfYf0PVbsGOYp',horse='ac/8gSeDqJLLQRlQWis'
+const zombie='ac/xiSoZz2JHX095nHo',ghost='ac/2nVLooSZdV9tJw9E'
+const hero=props=>readPF({...createPF(),level:20,...props})
+const copy=h=>readPF(JSON.parse(JSON.stringify(h)))
+const info=(h,k)=>partnerInfo(h,calculatePF(h),k)
+const mark=(h,k,v)=>editPF(h,'qualification.'+k,v)
+const set=(h,k,v)=>{
+  assert.ok(configurePartner(h,calculatePF(h),k,v))
+  normalizePF(h)
+}
+const add=(h,k)=>assert.ok(recordCampaignFeat(h,k),campaignIssue(h,k))
+const fighter=(master,more={})=>hero({legacyAlignment:'evil',trained:['Природа'],picks:{
+  classFeat2:master,classFeat4:additionalCompanion,classFeat6:companionCry,classFeat8:maturePack,
+  classFeat10:incredible,classFeat14:special,...more}})
+
+test('a legacy undead profile and its current command migrate together without inventing a second companion',()=>{
+  const h=hero({legacyAlignment:'evil',picks:{classFeat2:undeadMaster},partners:{animal:{name:'Тень',model:ghost,damage:9}},
+    log:[{id:'partner',kind:'animal',mode:'command'}]})
+  assert.equal(h.partners.animal,undefined)
+  assert.equal(h.partners.undead.damage,9)
+  assert.equal(info(h,'undead').left,2)
+  assert.deepEqual(copy(h),h)
+})
+test('restoring an already paid bond after a level correction does not consume another daily investment',()=>{
+  const h=hero({qualifications:{splinter:9}})
+  editPF(h,'level',8)
+  assert.equal(h.artifact,undefined)
+  assert.equal(calculatePF(h).passive.resistances.spirit,undefined)
+  const saved=copy(h)
+  editPF(saved,'level',9)
+  assert.equal(saved.artifact,splinterItem)
+  assert.equal(saved.invested,1)
+})
+
+test('Companion’s Cry at 6 through either dedication grants three actions, supports reload and undo',()=>{
+  for(const [master,kind] of [[beastmaster,'animal'],[undeadMaster,'undead']]){
+    const h=fighter(master)
+    assert.equal(h.picks.classFeat6,companionCry)
+    set(h,kind,{name:'Первый'})
+    set(h,kind+'2',{name:'Второй'})
+    assert.ok(!takePartnerAction(h,kind+'2','program'))
+    assert.ok(takePartnerAction(h,kind,'program'))
+    assert.equal(calculatePF(h).left,1)
+    assert.equal(info(h,kind).left,3)
+    assert.ok(takePartnerAction(h,kind,'support'))
+    assert.ok(!takePartnerAction(h,kind,'primary'))
+    assert.ok(!chooseMember(h,calculatePF(h),kind+'2'))
+    assert.ok(takePartnerAction(h,kind,'move'))
+    assert.ok(takePartnerAction(h,kind,'move'))
+    const saved=copy(h)
+    assert.equal(info(saved,kind).left,0)
+    for(let i=0;i<4;i++)undoAction(saved)
+    assert.equal(calculatePF(saved).left,3)
+    assert.ok(chooseMember(saved,calculatePF(saved),kind+'2'))
+    const early=fighter(master,{classFeat4:companionCry,classFeat6:''})
+    assert.equal(early.pendingFeats.classFeat4,companionCry)
+  }
+})
+test('Their Master’s Call shows only inactive undead. Lead the Pack respects one command for both profiles',()=>{
+  const h=fighter(undeadMaster,{classFeat12:masterCall,classFeat16:leadPack})
+  assert.deepEqual(packMembers(h,calculatePF(h)),['undead','undead2'])
+  set(h,'undead',{model:zombie,name:'Первый'})
+  set(h,'undead2',{model:ghost,name:'Тень <img>'})
+  assert.ok(!configurePartner(h,calculatePF(h),'undead2',{model:horse}))
+  assert.equal(info(h,'undead2').inactive,true)
+  const html=sheet(h,calculatePF(h))
+  assert.match(html,/Тень &lt;img&gt;/)
+  assert.ok(html.includes('При вас останки или якорь'))
+  assert.ok(chooseMember(h,calculatePF(h),'undead2',true))
+  const fresh=copy(h)
+  assert.deepEqual(activeMembers(fresh,calculatePF(fresh)),['undead','undead2'])
+  assert.ok(!sheet(fresh,calculatePF(fresh),true).includes('При вас останки или якорь'))
+  assert.ok(takePartnerAction(fresh,'undead2','command'))
+  assert.ok(!takePartnerAction(fresh,'undead','command'))
+})
+test('the bond, extra HP and weakness belong to one member. Removing a prerequisite suspends but keeps the gift',()=>{
+  let h=fighter(beastmaster)
+  set(h,'animal',{name:'Бурый',model:wolf,specialties:['tracker']})
+  set(h,'animal2',{name:'Гром',model:horse,stage:3,specialties:['racer']})
+  const base=info(h,'animal2'),first=info(h,'animal')
+  mark(h,'united','animal2')
+  add(h,lord)
+  mark(h,'mythGift','silver')
+  add(h,myth)
+  assert.equal(info(h,'animal2').hp,base.hp+30)
+  assert.equal(info(h,'animal2').stats[3],0)
+  assert.deepEqual(info(h,'animal').stats,first.stats)
+  assert.equal(info(h,'animal').hp,first.hp)
+  assert.ok(chooseMember(h,calculatePF(h),'animal2'))
+  assert.ok(changePartnerHealth(h,calculatePF(h),'animal2',-3,'silver'))
+  assert.equal(copy(h).partners.animal2.damage,13)
+  assert.equal(copy(h).partners.animal.damage,0)
+  assert.ok(campaignPreview(h,lord).includes('Гром'))
+  assert.match(sheet(h,calculatePF(h),true),/слабость 10/)
+  editPF(h,'picks.classFeat4','')
+  h=copy(h)
+  assert.equal(info(h,'animal2'),undefined)
+  assert.ok(campaignIssue(h,lord))
+  assert.equal(h.qualifications.united,'animal2')
+  editPF(h,'picks.classFeat4',additionalCompanion)
+  assert.equal(info(h,'animal2').hp,base.hp+30)
+  assert.equal(info(h,'animal2').current,base.hp+17)
+  assert.equal(info(h,'animal').hp,first.hp)
+  recordCampaignFeat(h,lord,true)
+  assert.equal(info(h,'animal2').hp,base.hp)
+  assert.ok(campaignIssue(h,myth))
+})
+test('the gift checks the actual attack, mount, immunity, flight and reflected damage',()=>{
+  const h=fighter(beastmaster)
+  set(h,'animal',{model:horse})
+  add(h,lord)
+  add(h,myth)
+  mark(h,'mythGift','heads')
+  assert.match(campaignIssue(h,myth),/пастью/)
+  mark(h,'mythGift','flight')
+  assert.equal(info(h,'animal').speed,50)
+  set(h,'animal',{model:wolf})
+  const pet=info(h,'animal')
+  assert.equal(pet.speeds.fly,pet.speed)
+  mark(h,'mythGift','heads')
+  assert.equal(campaignIssue(h,myth),'')
+  mark(h,'mythGift','immune-fire')
+  changePartnerHealth(h,calculatePF(h),'animal',-7,'fire')
+  assert.equal(h.partners.animal.damage,0)
+  mark(h,'mythGift','acid')
+  assert.match(sheet(h,calculatePF(h)),/нападающий получает 10/)
+})
+test('three different specializations apply once per member and the fourth choice is refused',()=>{
+  const h=fighter(beastmaster,{classFeat16:special,classFeat18:special,classFeat20:special})
+  assert.equal(h.picks.classFeat18,special)
+  assert.equal(h.pendingFeats.classFeat20,special)
+  set(h,'animal',{model:wolf})
+  const base=info(h,'animal')
+  set(h,'animal',{specialties:['racer','ambush','wrecker']})
+  set(h,'animal2',{model:wolf,specialties:['bully','tracker','dare']})
+  const a=info(h,'animal'),b=info(copy(h),'animal2')
+  assert.equal(a.hp,base.hp+h.level)
+  assert.equal(a.speed,base.speed+10)
+  assert.equal(a.ac,base.ac+3)
+  assert.equal(a.dice,3)
+  assert.equal(b.stats[5],base.stats[5]+3)
+  assert.equal(b.perception,base.perception+1)
+  assert.equal(b.hp,base.hp)
+})
+test('druid and ranger companions also gain three distinct specialization choices without the pack dedication',()=>{
+  for(const [i,profession] of ['druid','ranger'].entries()){
+    const [animal,mature,improved,upgrade]=['animal','mature','incredible','specialized'].map(k=>partnerSources[k][i])
+    const h=hero({profession,classFeat:animal,paths:{'druid-order':'db/POBvoXifa9HaejAg'},picks:{
+      ['classFeat'+abilities[mature][1]]:mature,['classFeat'+abilities[improved][1]]:improved,
+      classFeat16:upgrade,classFeat18:upgrade,classFeat20:upgrade}})
+    set(h,'animal',{model:wolf,specialties:['tracker','ambush','racer']})
+    assert.equal(info(copy(h),'animal').growth.choices,3,profession)
+  }
+})
+test('Reincarnation specializes just one animal and can qualify it for a later mythic gift',()=>{
+  const h=fighter(beastmaster,{classFeat14:''})
+  set(h,'animal',{model:wolf})
+  set(h,'animal2',{model:wolf,specialties:['tracker']})
+  mark(h,'reincarnated','animal2')
+  add(h,scion)
+  add(h,reborn)
+  assert.equal(info(h,'animal').dice,2)
+  assert.equal(info(h,'animal2').dice,3)
+  mark(h,'united','animal2')
+  add(h,lord)
+  add(h,myth)
+  mark(h,'award-'+reborn,19)
+  assert.ok(campaignIssue(h,myth))
+  mark(h,'award-'+myth,19)
+  assert.equal(campaignIssue(h,myth),'')
+})
+test('two additional familiar abilities stop working with the award, but return on restoring it',()=>{
+  let h=hero({profession:'witch',level:14})
+  const slots=()=>familiarSlots(h,calculatePF(h))
+  const base=slots()
+  add(h,scion)
+  add(h,reborn)
+  assert.equal(slots(),base+2)
+  set(h,'familiar',{abilities:[fam.fly,fam.dig,fam.climb,fam.swim,fam.scent,fam.tough,fam.dark]})
+  assert.equal(info(h,'familiar').hp,98)
+  recordCampaignFeat(h,scion,true)
+  h=copy(h)
+  assert.equal(slots(),base)
+  assert.equal(info(h,'familiar').hp,70)
+  add(h,scion)
+  assert.equal(info(copy(h),'familiar').hp,98)
+})
+test('artifacts charge once across migration, edits, inventory loss and preparation, with typed resistance',()=>{
+  const ice=otherCasting[firstFrost].item,bag={[ice]:1,[splinterItem]:1}
+  for(const cold of [true,false]){
+    const h=hero({bag,invested:4,...cold?{picks:{classFeat2:firstFrost}}:{qualifications:{splinter:2}}})
+    assert.equal(h.invested,5)
+    assert.equal(copy(h).invested,5)
+    const type=cold?'cold':'spirit',item=cold?ice:splinterItem
+    assert.equal(calculatePF(h).passive.resistances[type],20)
+    healthPF(h,-25,false,false,type)
+    assert.equal(h.damage,5)
+    packPF(h,item,-1)
+    assert.equal(copy(h).artifact,item)
+    beginDay(h)
+    assert.equal(h.invested,1)
+    if(cold)editPF(h,'picks.classFeat2','')
+    else mark(h,'splinter',0)
+    assert.equal(h.invested,1)
+    assert.equal(h.artifact,undefined)
+    beginDay(h)
+    assert.equal(h.invested,0)
+  }
+  const full=hero({bag,invested:10})
+  editPF(full,'picks.classFeat2',firstFrost)
+  mark(full,'splinter',2)
+  assert.equal(full.artifact,undefined)
+})
+test('fourteen investments survive reload. A lower limit suspends excess gear without refunding charges',()=>{
+  const first=Object.keys(otherCasting).find(k=>otherCasting[k].job==='hedge')
+  const h=hero({folk:[3,5],free:[0,3,4,5],origin:[0,4],trained:['Религия','Природа','Дипломатия','Общество'],
+    increases:{3:'Религия',7:'Религия',15:'Религия'},study:{classFeat2_tradition:'divine',classFeat2_attribute:'4'},
+    picks:{classFeat2:first,classFeat4:otherCasting[first].basic,classFeat8:'db/vQHnEkyBjcuER8Kf',classFeat10:'db/K55m23rd9QlKEQsK',generalFeat11:'talent5161'}})
+  assert.equal(limitInvested(h),14)
+  const items=Object.keys(wear).filter(k=>['','ring'].includes(wear[k][0])).slice(0,14)
+  for(const k of items){assert.ok(packPF(h,k,1));assert.ok(invest(h,k))}
+  const saved=copy(h)
+  assert.deepEqual(saved.worn,items)
+  editPF(saved,'picks.generalFeat11','')
+  assert.equal(saved.worn.length,12)
+  assert.equal(saved.invested,14)
+  editPF(saved,'picks.generalFeat11','talent5161')
+  assert.deepEqual(saved.worn,items)
+  assert.equal(saved.invested,14)
+})

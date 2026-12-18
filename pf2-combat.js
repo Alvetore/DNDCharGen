@@ -1,9 +1,10 @@
 import {tacticState,tactics,tacticMoves,tacticAllowed} from './pf2-tactics.js'
-import {abilities} from './pf2-play.js'
-import {talents} from './pf2-effects.js'
+import {abilities,kit} from './pf2-play.js'
+import {talents,weaponTraining} from './pf2-effects.js'
 import {disciplines,disciplineState,disciplineMoves,disciplineActions,disciplineAllowed,disciplineBonus,grave} from './pf2-disciplines.js'
 import {familiarHas} from './pf2-bonds.js'
-import {curses} from './pf2-tables.js'
+import {curses,weaponFamiliarity} from './pf2-tables.js'
+import {divineFeats,favoredWeapon} from './pf2-faith.js'
 import {curseLimit,isHealing} from './pf2-spellcasting.js'
 
 // Class state that survives the end of the turn. Per-turn uses are derived from the log.
@@ -42,13 +43,14 @@ export const animalAttacks=[
   ['Челюсти, рога или хвост',10],['Быстрая атака',6,'agile'],['Челюсти или клыки',8],
   ['Жало',6],['Парирующая атака',4],['Челюсти тираннозавра',8,'deadly-d12'],['Жало осы',4,'deadly-d8']
 ]
-export function unarmed(h,c,w,fist){
-  if(h.profession==='exemplar'&&w.category==='simple')return {...w,die:Math.min(12,w.die+2)}
+export function unarmed(h,c,w,fist,feats=[]){
   if(activePath(h,c)==='Animal Instinct'){
     const [name,die,trait]=animalAttacks[h.battle.animal]
     return {...fist,name,die:die+(h.level>=7?2:0),agile:trait==='agile',finesse:false,traits:trait?[trait]:[],ref:c.chosen[0][0]}
   }
-  return w===fist&&(h.profession==='monk'||Object.values(h.picks).includes(talents.monk))?{...w,die:6}:w
+  const divine=w.ref===favoredWeapon(h)?.ref&&(h.profession==='champion'||feats.includes(divineFeats.simplicity)||c.grants.some(([k])=>k===divineFeats.simplicity))
+  if(w.category==='simple'&&(divine||h.profession==='exemplar'))return {...w,die:Math.min(12,w.die+2)}
+  return w===fist&&(divine||h.profession==='monk'||Object.values(h.picks).includes(talents.monk))?{...w,die:6}:w
 }
 const instincts={
   'Fury Instinct':[3,7,13],'Spirit Instinct':[3,7,13],'Superstition Instinct':[3,7,13],
@@ -98,16 +100,89 @@ export function classSpeed(h){
   return 0
 }
 export const agileAttack=w=>!w.range&&(w.finesse||w.agile)
+export function sneakWeapon(h,c,w){
+  if(w.finesse||w.agile||w.range)return 'normal'
+  if(c.primary==='Ruffian'&&w.category!=='unarmed'&&w.die<=(w.category==='simple'?8:6))return 'ruffian'
+  if(c.primary==='Avenger'&&w.ref===favoredWeapon(h)?.ref)return 'prey'
+  return ''
+}
+
+// Keep the equipped runes for switching back, but never transfer them to a consumable.
+export function strikeWeapon(h,c,feats){
+  const w=unarmed(h,c,kit[h.kit],kit.fist,feats)
+  if(!w.traits.includes('consumable'))return {...w,dice:1+h.striking,attackBonus:h.potency}
+  const vial=h.profession==='alchemist'&&w.ref==='db/ljT5pe8D7rudJqus'
+  const grade=vial?Number(h.level>=4)+Number(h.level>=12)+Number(h.level>=18):0
+  return {...w,consumable:true,vial,dice:1+grade,attackBonus:grade||w.attackBonus||0,splash:vial?1+grade:w.splash}
+}
 export const onPrey=h=>h.battle.prey&&!h.battle.other
 export const isFirearm=w=>['firearm','crossbow'].includes(w.group)
-export const monastic=(w,feats)=>w.category==='unarmed'||feats.includes('db/YW4FdWgzTwRFneFF')&&w.traits.includes('monk')&&w.category!=='advanced'
-export function classRank(h,c,w,feats){
-  const base=c.ranks[w.category]||0
-  if(h.profession==='fighter'&&h.level>=5&&h.level<19&&h.weaponGroup===w.group)return base+1
-  if(h.profession==='monk'&&monastic(w,feats))return Math.max(base,c.ranks.unarmed)
-  if(h.profession==='gunslinger'&&isFirearm(w))return 2+Number(h.level>=5)+Number(h.level>=13)-Number(w.category==='advanced')
-  return base
+export const monastic=(w,feats)=>w.category==='unarmed'||feats.includes('db/YW4FdWgzTwRFneFF')&&w.traits.includes('monk')&&
+  (w.category!=='advanced'||feats.includes('db/Sebm8u9jyKPRguNf'))
+const weapons=Object.values(kit).filter(w=>w.category!=='unarmed')
+const polearm=w=>['spear','polearm'].includes(w.group)
+const filters={
+  clan:w=>w.ref==='db/kJJvKm80KwWXPukV',saber:w=>w.ref==='db/wkzxLpSe7LN6c5Ld',butterfly:w=>w.ref==='db/JuR0cug2xq4sWxHR',
+  polearm,staff:w=>polearm(w)||['db/FVjTuBCIefAgloUU','db/hMYdSFmMWzidzHih','db/DV4qelKHrviM0O5i'].includes(w.ref),
+  pistol:w=>w.group==='firearm'&&w.oneHand,firearm:w=>w.group==='firearm',martialGun:w=>w.group==='firearm'&&w.category==='martial',
+  bowGun:w=>['bow','firearm'].includes(w.group),archer:w=>['bow','crossbow'].includes(w.group)
 }
+const groups=Object.fromEntries(Object.entries(filters).map(([k,filter])=>[k,weapons.filter(filter)]))
+groups.any=weapons
+export const weaponLabels={any:'Хотя бы одно оружие',polearm:'Копьё или древковое оружие',staff:'Посох, копьё или древковое оружие',
+  clan:'Клановый кинжал',saber:'Зазубренная сабля',butterfly:'Меч-бабочка',unconventional:'Выбранное нетрадиционное оружие',
+  pistol:'Одноручное огнестрельное оружие',firearm:'Огнестрельное оружие',martialGun:'Воинское огнестрельное оружие',
+  bowGun:'Лук или огнестрельное оружие',archer:'Лук или арбалет'}
+
+// Use the very same ranks for the readied weapon and for a feat's whole group.
+// Familiarity changes the original category once, even with multiple sources.
+export function weaponRanks(h,c,feats){
+  const {level,profession,study}=h
+  const acquired=[h.ancestryFeat,...feats,...Object.entries(h.picks).filter(([id])=>id.startsWith('ancestryFeat')).map(([,k])=>k)]
+  const familiar=acquired.map(k=>weaponFamiliarity[k]).filter(Boolean)
+  const trained=new Set()
+  let unconventional,practice
+  for(const [id,k] of [['ancestryFeat1',h.ancestryFeat],['generalFeat1',h.heritage==='versatile'&&h.general],
+      ['bonusGeneral1',h.bonusGeneral],...Object.entries(h.picks)]){
+    const ref=study?.[id+'_weapon']
+    if(!ref)continue
+    if(k===weaponTraining)trained.add(ref)
+    if(k==='feat4480')unconventional=ref
+    if(k==='feat5679')practice=ref
+  }
+  const favored=favoredWeapon(h)?.ref
+  function rank(w){
+    const advanced=w.category==='advanced',gun=isFirearm(w)
+    const known=w.ref===unconventional||w.ref===practice||familiar.some(f=>f.weapons.includes(w.ref)||f.traits.some(t=>w.traits.includes(t)))||
+      feats.includes('db/4QFElZoWjg1X0vsg')&&filters.archer(w)||
+      gun&&(advanced?feats.includes('db/HBZSP3ABqmsV9FXH'):feats.includes('db/USt0jwK8XI5loG4E'))||
+      acquired.includes('feat3283')&&filters.firearm(w)||advanced&&profession==='champion'&&w.ref===favored
+    const category=known&&advanced?'martial':known&&w.category==='martial'?'simple':w.category
+    let value=Math.max(c.ranks[w.category]||0,c.ranks[category]||0)
+    if(profession==='alchemist'&&w.group==='bomb'&&w.traits.includes('alchemical'))value=Math.max(value,c.ranks.simple)
+    if(c.primary==='Avenger'&&w.ref===favored)value=Math.max(value,c.ranks.martial)
+    if(profession==='fighter'&&level>=5&&level<19&&(c.legend?['spear','polearm'].includes(w.group):h.weaponGroup===w.group))value++
+    if(profession==='monk'&&monastic(w,feats))value=Math.max(value,c.ranks.unarmed)
+    if(profession==='gunslinger'&&gun)value=Math.max(value,2+Number(level>=5)+Number(level>=13)-Number(category==='advanced'))
+    if(profession==='cleric'&&w.ref===favored){
+      const war=c.primary==='Warpriest'
+      const creed=c.primary==='Battle Creed'
+      value=Math.max(value,1+Number(level>=(creed?5:war?7:11))+Number(creed?level>=13:war&&level>=19))
+    }
+    if(w.ref===unconventional&&acquired.includes('feat78'))value=Math.max(value,c.ranks.simple,c.ranks.martial,c.ranks.unarmed)
+    if(trained.has(w.ref))value=Math.max(value,level>=11?2:1)
+    return value
+  }
+  function requiredRank(key){
+    const candidates=key==='unconventional'?weapons.filter(w=>w.ref===unconventional):groups[key]
+    // "Trained in martial firearms" requires the whole category. Knowing a
+    // single uncommon pistol qualifies only for the one-weapon prerequisites.
+    if(key==='martialGun')return candidates.length?Math.min(...candidates.map(rank)):0
+    return Math.max(0,...candidates.map(rank))
+  }
+  return {rank,requiredRank}
+}
+export const classRank=(h,c,w,feats)=>weaponRanks(h,c,feats).rank(w)
 export function classCombat(h,c,w,rank,feats){
   const n=h.level,b=h.battle,actions=disciplines.includes(h.profession)?disciplineActions(h):tacticMoves(h),path=activePath(h,c)
   if(h.profession==='necromancer'&&b.method==='reaper'&&!w.range&&h.log.at(-1)?.key===grave.create&&!h.log.some(x=>x.id==='teamwork'))actions.push('teamwork')

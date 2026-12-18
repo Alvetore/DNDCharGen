@@ -38,7 +38,7 @@ test('every innate grant resolves to a local source and a legal non-focus pool',
       }
     }
   }
-  assert.deepEqual(counts,{heritage:29,origin:13,Народ:254,Навык:1,Общая:1,award:12})
+  assert.deepEqual(counts,{heritage:29,origin:13,Народ:261,Архетип:6,Посвящение:1,Навык:1,Общая:1,award:12})
 })
 
 test('old martial hero gains a fixed cantrip and a choice with no fictitious spell or slots',()=>{
@@ -156,7 +156,7 @@ test('rank filters for Spellhorn and distinct choices for Celestial Magic',()=>{
   }
   assert.deepEqual(rows(h).map(r=>r.rank),[5,1,2])
   assert.deepEqual(reload(h),h)
-  const n=hero({heritage:'nephilim',level:9,picks:{ancestryFeat9:'feat4558'}})
+  const n=hero({heritage:'nephilim',ancestryFeat:'feat4542',level:9,picks:{ancestryFeat9:'feat4558'}})
   const [a,b]=choices(n,0)
   assert.ok(learn(n,0,a))
   assert.ok(!learn(n,1,a)&&learn(n,1,b))

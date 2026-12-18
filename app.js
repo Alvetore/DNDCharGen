@@ -12,11 +12,12 @@ import {damageAfter,damageTypes,durations,tickEffects} from './dnd-effects.js'
 import {changeMagicItem,changeSpell,createHero, calculate, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, shopPrice, d20Test, damageRoll, coinLabels, coinValue, proficiencyOptions, skillLabel, setHitPoints, changeHitPoints} from './rules.js'
 import * as view from './views.js'
 import {importFile, readNative, toLss} from './lss.js'
-import {kinds,configurePartner,changePartnerHealth,partnerInfo,partnerChecks} from './pf2-companions.js'
+import {kinds,configurePartner,changePartnerHealth,partnerInfo,partnerChecks,chooseMember} from './pf2-companions.js'
 import {runeForm,applyRunes,editRuneForm} from './pf2-discipline-views.js'
 import {partnerForm,partnerInputs,filterFamiliar,refreshPartner,searchAnimals} from './pf2-companion-views.js'
 import {changePlan} from './pf2-combat.js'
 import {loreChoice} from './pf2-training.js'
+import {membershipConflict,eventConflict} from './pf2-membership.js'
 import {sheetHero,sheetRoll,adjustSheet} from './pf2-sheet.js'
 import {isPF,createPF,calculatePF,editPF,packPF,recordCampaignFeat,beginDay,endEncounter,takeBreak,heroRecovery,normalizePF,takePartnerAction,takeAction,castPF,undoAction,nextTurn,healthPF,recoverPF,recoveryDC,degrees,moveArchetypes} from './pf2.js'
 import {invest} from './pf2-wear.js'
@@ -144,7 +145,8 @@ function readArticle(key,previous,rank,origin){
     // The same sense can have separate precise and imprecise ranges.
     const occurrence=readerLinks(key,childRank).indexOf(origin)
     const variants=Array.from(reader.querySelectorAll('.pfCastVariant'),el=>el.open)
-    trail.push({key:reader.dataset.key,scroll,expanded:reader.querySelector('details')?.open,variants,child:key,
+    const dragonQuery=reader.querySelector('[data-search=pfDragons]')?.value
+    trail.push({key:reader.dataset.key,scroll,expanded:reader.querySelector('details')?.open,variants,child:key,dragonQuery,
       childRank,occurrence,rank:Number($('pfRankPreview')?.value??reader.dataset.spellRank)})
   }
   reader.dataset.key=key
@@ -156,6 +158,11 @@ function readArticle(key,previous,rank,origin){
   const level=isPF(h)?(key==='pf/class/'+h.profession||[11,13].includes(entryFor(key)?.type)?h.level:undefined):d?.jobs?.find(j=>key==='class/'+j.id)?.levels
   reader.innerHTML=view.article(key,trail.at(-1),shelf.saved.has(key),level,sameSystem?h.refs.includes(key):undefined,h?.magicItems?.some(m=>m.key===key),sameSystem?d:undefined,spellRank)
   dictionary.localDescription(entryFor(key),$('pfLocal'))
+  const dragonSearch=reader.querySelector('[data-search=pfDragons]')
+  if(dragonSearch){
+    dragonSearch.value=previous?.dragonQuery??''
+    pfView.filterDragons(dragonSearch,!previous&&h?.dragon)
+  }
   if(!reader.open)reader.showModal()
   if(previous?.expanded===false)reader.querySelector('details').open=false
   if(previous?.variants.length)reader.querySelectorAll('.pfCastVariant').forEach((el,i)=>el.open=previous.variants[i])
@@ -462,6 +469,62 @@ function show(title,body){
   if(!modal.open) modal.showModal()
   else modal.querySelector('[data-action=close]').focus({preventScroll:true})
 }
+function openCampaignAward(id,focus=true){
+  const panel=$('pfAward').closest('.pfAwards')
+  panel.open=true
+  panel.innerHTML=pfView.campaignEditor(h,id)
+  if(focus)$('pfAward').focus()
+}
+function showPartnerForm(kind){
+  show(kinds[kind],partnerForm(h,d,kind))
+  if(kind==='familiar')refreshPartner($('pfPartnerEdit'),h,d)
+}
+function advancePosition(row){
+  const body=row.closest('.modalBody'),input=body.querySelector('[data-search=pfAdvance]')
+  const filter=body.querySelector('[data-advance-filter]')
+  return {slot:input.dataset.slot,key:row.dataset.advance,query:input.value,next:row.nextElementSibling?.dataset.advance,
+    filter:filter.value,custom:filter.dataset.custom,kind:body.querySelector('[data-advance-kind]')?.value,
+    offset:row.getBoundingClientRect().top-row.parentElement.getBoundingClientRect().top,scroll:body.scrollTop}
+}
+function finishRequirement(back=modal.querySelector('.modalBody')?.returnAdvance){
+  const award=modal.querySelector('.modalBody')?.dataset.returnAward
+  if(award&&$('pfAward')){
+    modal.close()
+    return openCampaignAward(award)
+  }
+  if(!back)return modal.close()
+  show('Развитие героя',pfView.advancePicker(h,d,back.slot))
+  const input=modal.querySelector('[data-search=pfAdvance]')
+  if(!input)return modal.close()
+  input.value=back.query
+  const filter=modal.querySelector('[data-advance-filter]'),kind=modal.querySelector('[data-advance-kind]')
+  filter.value=back.filter
+  if(back.custom)filter.dataset.custom=back.custom
+  if(kind&&back.kind&&[...kind.options].some(o=>o.value===back.kind))kind.value=back.kind
+  const row=modal.querySelector('[data-advance="'+back.key+'"]')
+  pfView.filterAdvances(input,row)
+  if(row){
+    // Eligibility changes the sort order. Keep the old neighbours until the next filter change.
+    const list=row.parentElement
+    const next=back.next?list.querySelector('[data-advance="'+back.next+'"]'):null
+    if(row.nextElementSibling!==next&&(!back.next||next)){
+      row.originalNext=row.nextElementSibling
+      list.insertBefore(row,next)
+    }
+    input.parentElement.scrollTop=back.scroll
+    list.scrollTop=row.getBoundingClientRect().top-list.getBoundingClientRect().top-back.offset
+  }
+  const target=row?.querySelector('[data-action="pfAdvance"]')||row?.querySelector('button')||input
+  target.focus({preventScroll:true})
+  target.scrollIntoView({block:'nearest'})
+}
+function dismissModal(){
+  if(modal.querySelector('.modalBody')?.returnAdvance)return finishRequirement()
+  modal.close()
+}
+modal.addEventListener('cancel',e=>{
+  if(modal.querySelector('.modalBody')?.returnAdvance){e.preventDefault();finishRequirement()}
+})
 let encounter,sceneBook,sceneKey
 function selectScene(pf){
   const book=pf?pfGuide.book:dndGuide.book
@@ -880,16 +943,13 @@ document.addEventListener('click',e=>{
       return render()
     }
     case 'pfShop':return openGuide(pfGuide,10)
+    case 'pfEditAward':return openCampaignAward(v)
     case 'pfRecordAward':case 'pfRemoveAward':{
       const panel=target.closest('.pfAwards')
       if(!panel||!recordCampaignFeat(h,v,action==='pfRemoveAward'))return
       const id=$('pfAward').value
       render()
-      const reopened=$('pfAward').closest('.pfAwards')
-      reopened.open=true
-      reopened.innerHTML=pfView.campaignEditor(h,id)
-      $('pfAward').focus({preventScroll:true})
-      return
+      return openCampaignAward(id)
     }
     case 'pfPack':case 'pfUnpack':{
       if(!isPF(h))return
@@ -961,7 +1021,7 @@ document.addEventListener('click',e=>{
     case 'reloadSite':
       if(memoryOnly)return show('Сохраните героя','<p>Перед обновлением скачайте JSON. Изменения не сохранились в браузере.</p>'+button('download','Скачать JSON','download','primary wide'))
       return location.reload()
-    case 'close':return modal.close()
+    case 'close':return dismissModal()
     case 'new':return show('Выберите систему',pfView.systems())
     case 'createWow':use(null,{...createHero(),wow:true,job:0,race:0,name:''});showEdit();return
     case 'createDnd':use(null,{...createHero(),name:''});showEdit();return
@@ -994,12 +1054,31 @@ document.addEventListener('click',e=>{
     case 'pfRunes':return show('Рунный репертуар',runeForm(h))
     case 'pfRuneAdd':return editRuneForm(h,target.form,v)
     case 'pfInvoke':return update('discipline.invoke',v)
-    case 'pfGraveFocus':if(refocus(h,true))render();return
-    case 'pfPartnerEdit':
-      show(kinds[v],partnerForm(h,d,v))
-      if(v==='familiar')refreshPartner($('pfPartnerEdit'))
+    case 'pfFadeTattoo':
+      if(h.profession==='runesmith'&&h.battle.tattoo&&!h.battle.inactiveTattoo&&!h.log.length){
+        h.battle.faded=true
+        delete h.battle.signs.body
+        h.battle.invoke=[]
+        render()
+      }
       return
-    case 'pfAnimalPick':return refreshPartner($('pfPartnerEdit'),v)
+    case 'pfGraveFocus':if(refocus(h,true))render();return
+    case 'pfPackActive':case 'pfPackSecond':
+      if(chooseMember(h,d,v,action==='pfPackSecond'))render()
+      return
+    case 'pfPartnerEdit':{
+      showPartnerForm(v)
+      if(target.closest('.pfAwards'))modal.querySelector('.modalBody').dataset.returnAward=$('pfAward').value
+      return
+    }
+    case 'pfRequirement':{
+      const kind=v.split('.')[0],back=advancePosition(target.closest('[data-advance]'))
+      if(kind==='deity')show('Божества, пантеоны и заветы',pfView.deityPicker(h))
+      else showPartnerForm(kind)
+      modal.querySelector('.modalBody').returnAdvance=back
+      return
+    }
+    case 'pfAnimalPick':return refreshPartner($('pfPartnerEdit'),h,d,v)
     case 'pfPartnerCheck':{
       if(!ui.pfAssist)return freeRoll('petCheck:'+v)
       const [kind,index]=v.split(':')
@@ -1094,8 +1173,8 @@ document.addEventListener('click',e=>{
     }
     case 'pfChooseDeity':return show('Божества, пантеоны и заветы',pfView.deityPicker(h))
     case 'pfDeity':
-      modal.close()
-      return update('deity',v)
+      update('deity',v)
+      return finishRequirement()
     case 'pfChooseAdvance':return show('Развитие героя',pfView.advancePicker(h,d,v))
     case 'pfAdvance':{
       const [slot,key]=v.split('.')
@@ -1112,7 +1191,7 @@ document.addEventListener('click',e=>{
     }
     case 'pfLearn':{
       const [field,n,key]=v.split('.')
-      if(selectSpell(h,field,Number(n),key)){modal.close();render()}
+      if(selectSpell(h,field,Number(n),key)){normalizePF(h);modal.close();render()}
       return
     }
     case 'pfCast':{
@@ -1534,6 +1613,7 @@ document.addEventListener('input',e=>{
   if(search==='pfFeats'||search==='pfClassFeats')pfView.filterFeats(e.target)
   if(search==='pfSkills')pfView.filterSkills(e.target,d)
   if(search==='pfAdvance')pfView.filterAdvances(e.target)
+  if(search==='pfDragons')pfView.filterDragons(e.target)
   if(search==='pfDeity')pfView.filterDeities(e.target)
   if(search==='pfFamiliar')filterFamiliar(e.target.form)
   if(search==='pfAnimal')searchAnimals(e.target.form)
@@ -1605,7 +1685,12 @@ document.addEventListener('change',e=>{
     save()
     return showBastion()
   }
-  if(el.form?.id==='pfPartnerEdit')return refreshPartner(el.form)
+  if(el.form?.id==='pfPartnerEdit'){
+    // Text fields commit on blur. Replacing a preview during pointerdown
+    // would remove the link before the browser delivers its click.
+    if(el.matches('select,input[type=checkbox]'))refreshPartner(el.form,h,d)
+    return
+  }
   if(el.id==='pfWard'&&el.checked&&$('pfBlock'))$('pfBlock').checked=false
   if(el.id==='pfBlock'&&el.checked&&$('pfWard'))$('pfWard').checked=false
   if(el.dataset.pfNumber){el.value=h[el.dataset.pfNumber]||'';return}
@@ -1637,6 +1722,35 @@ document.addEventListener('change',e=>{
   if(el.dataset.refFilter)return updateGuide()
   if(!el.dataset.key||el.closest('#mapping'))return
   const key=el.dataset.key
+  if(isPF(h)&&(key.startsWith('membership.')||key.startsWith('event.')||key.startsWith('threshold.')&&el.closest('[data-advance]')||el.closest('.pfFaithChoice,.pfProfileChoice'))){
+    const [kind,record]=key.split('.')
+    const textValue=kind==='threshold'||kind==='qualification'&&(record.startsWith('weapon-')||['grantor','united','reincarnated','mythGift','unionLanguage'].includes(record))
+    const value=record&&!textValue&&el.value!==''?Number(el.value):el.value
+    const records=kind==='event'?h.events:h.memberships
+    const issue=kind==='event'?eventConflict(records,record,value):kind==='membership'?membershipConflict(records,record,value):''
+    if(issue){
+      el.value=records[record]??''
+      el.setCustomValidity(issue)
+      el.reportValidity()
+      el.addEventListener('input',()=>el.setCustomValidity(''),{once:true})
+      return
+    }
+    const award=el.closest('.pfAwards')&&$('pfAward').value
+    const row=el.closest('[data-advance]'),back=row&&advancePosition(row)
+    const panelSelector='.pfMemberships details,.pfBeliefs details,.pfEvents details,.pfArchetypes details.pfMembership'
+    const panels=[...$('editor').querySelectorAll(panelSelector)]
+    const open=panels.map(panel=>panel.open)
+    if(kind==='learnLanguage'){
+      if(!value)return
+      update('spoken.'+value,Number(el.closest('[data-language-level]').dataset.languageLevel))
+    }else update(key,value)
+    if(back)return finishRequirement(back)
+    if(award)openCampaignAward(award,false)
+    if(open.some(Boolean))$('editor').querySelectorAll(panelSelector).forEach((panel,i)=>panel.open=open[i])
+    const field=$('editor').querySelector('[data-key="'+key+'"]')
+    if(field?.checkVisibility?.())field.focus({preventScroll:true})
+    return
+  }
   if(isPF(h)&&key.startsWith('study.')&&el.tagName==='INPUT'){
     const current=h.study[key.slice(6)],value=loreChoice(el.value)
     const duplicate=value&&d.checks.some(t=>t.key!==current&&t.key.toLowerCase()===value.toLowerCase())
@@ -1648,9 +1762,9 @@ document.addEventListener('change',e=>{
       return
     }
   }
-  if(isPF(h)&&(key.startsWith('trained.')||key==='baseSkill')&&el.value==='@lore'){
-    const i=key==='baseSkill'?key:Number(key.split('.')[1])
-    el.value=key==='baseSkill'?h.baseSkill:h.trained[i]
+  if(isPF(h)&&(key.startsWith('trained.')||key==='baseSkill'||/^study\.classFeature(5|9|13|17)_skill$/.test(key))&&el.value==='@lore'){
+    const i=key.startsWith('trained.')?Number(key.split('.')[1]):key
+    el.value=key==='baseSkill'?h.baseSkill:key.startsWith('study.')?h.study[key.slice(6)]||'':h.trained[i]
     show('Своё Знание',pfView.loreForm(h,i))
     return $('pfLore').elements.lore.focus()
   }
@@ -1749,13 +1863,14 @@ document.addEventListener('submit',e=>{
   }
   if(e.target.id==='pfLore'){
     const slot=e.target.dataset.slot,value=loreChoice(data.get('lore'))
-    const current=slot==='baseSkill'?h.baseSkill:h.trained[slot]
+    const junction=/^study\.classFeature(5|9|13|17)_skill$/.test(slot)
+    const current=slot==='baseSkill'?h.baseSkill:junction?h.study[slot.slice(6)]:h.trained[slot]
     const error=e.target.querySelector('[role=alert]')
     if(!value)return error.textContent='Укажите название области без угловых скобок.'
     if(d.checks.some(t=>t.key!==current&&t.key.toLowerCase()===value.toLowerCase()))return error.textContent='Герой уже знает эту область.'
     const known=d.trainingInfo.available.find(k=>k.toLowerCase()===value.toLowerCase())
     modal.close()
-    return update(slot==='baseSkill'?slot:'trained.'+slot,known||value)
+    return update(slot==='baseSkill'||junction?slot:'trained.'+slot,known||value)
   }
   if(e.target.id==='guest'){
     const max=clamp(data.get('hp'),1,9999)
@@ -1778,8 +1893,8 @@ document.addEventListener('submit',e=>{
     if(typeof values==='string')return $('pfPetError').textContent=values
     if(!configurePartner(h,d,kind,values))return $('pfPetError').textContent='Завершите ход спутника перед изменением.'
     normalizePF(h)
-    modal.close()
-    return render()
+    render()
+    return finishRequirement()
   }
   if(e.target.id==='pfState'){
     if(h.battle.wood&&Number(data.get('temp'))!==h.temp)h.battle.wood=false
@@ -1943,7 +2058,7 @@ if(android){
     }else if(guide.open){
       if(guide.classList.contains('home'))guide.close()
       else section(ALL,true)
-    }else if(modal.open)modal.close()
+    }else if(modal.open)dismissModal()
     else if(ui.step!==0)go(ui.step===8?ui.builderStep:0)
     else return false
     return true

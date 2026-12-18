@@ -26,13 +26,13 @@ test('all supported wizard curricula and branches supply the right slots on relo
   let programs=0
   for(const [,,school] of schools){
     const h=caster('wizard',20,school)
-    if(['Runelord','School of Unified Magical Theory'].includes(school)){
+    if(school==='School of Unified Magical Theory'){
       assert.equal(h.magic.known.length,10)
       assert.equal(h.magic.ranks.length,28)
       continue
     }
     programs++
-    for(let i=0;i<(school==='School of Rooted Wisdom'?5:1);i++){
+    for(let i=0;i<(school==='Runelord'?7:school==='School of Rooted Wisdom'?5:1);i++){
       editPF(h,'variant',i)
       const {curriculum}=calculatePF(h).magic.extra,m=h.magic
       assert.equal(m.variant,i)
@@ -51,7 +51,7 @@ test('all supported wizard curricula and branches supply the right slots on relo
       assert.deepEqual(reload(h).magic,m)
     }
   }
-  assert.equal(programs,17)
+  assert.equal(programs,18)
 })
 
 test('school slots accept heightened curriculum spells but never an unrelated spell from the book',()=>{

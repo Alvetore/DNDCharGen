@@ -1,7 +1,7 @@
 import {azerothFeats} from './dnd-azeroth.js'
 import {addSkills} from './dnd-skills.js'
 import {options,expandBook} from './dnd-reference.js'
-import {pfGuide} from './pf2-base.js'
+import {pfGuide,foldPF} from './pf2-base.js'
 import {classes, spells, equipment, backgrounds, feats, specialOptions} from './catalog.js'
 import {species} from './species.js'
 import {articles} from './book-data.js'
@@ -110,19 +110,20 @@ export const entryFor=key=>guideFor(key).book.get(key)
 const indexes=new WeakMap()
 function index(e){
   if(!indexes.has(e)){
-    const names=[e.name,e.spell?.en,e.en,e.packName,e.otherName].filter(Boolean).map(normalize)
-    const text=normalize([e.name,e.detail,e.key,e.job,categories[e.category],...(e.spell?.classes||[]),
-      ...(e.pf||e.local?[e.en,e.otherName,e.alias,e.brief,e.full,e.publication,e.packName,...Object.values(e.fields)]:[])].join(' '))
+    const fold=e.pf?foldPF:normalize
+    const names=[e.name,e.spell?.en,e.en,e.packName,e.otherName,e.lookupName].filter(Boolean).map(fold)
+    const text=fold([e.name,e.detail,e.key,e.job,categories[e.category],...(e.spell?.classes||[]),
+      ...(e.pf||e.local?[e.en,e.otherName,e.lookupName,e.alias,e.brief,e.full,e.publication,e.packName,...Object.values(e.fields)]:[])].join(' '))
     // Keep spell names by rank so a staff with a 3rd-rank fireball and another
     // 5th-rank spell doesn't match a search for a 5th-rank fireball.
-    const spellNames=e.itemSpells?.map(([rank,keys])=>[rank===null?'none':String(rank),normalize(keys.flatMap(k=>{
+    const spellNames=e.itemSpells?.map(([rank,keys])=>[rank===null?'none':String(rank),fold(keys.flatMap(k=>{
       const spell=entryFor(k)
-      return [spell.name,spell.en,spell.otherName]
+      return [spell.name,spell.en,spell.otherName,spell.lookupName]
     }).join(' '))])
     const casting=e.casting?.flatMap(block=>block.rows.map(row=>({
       block,row,names:row.spells.map(s=>{
         const spell=s.key&&entryFor(s.key)
-        return normalize([spell?.name,spell?.en,spell?.otherName,s.name,s.alias,s.note,block.title].join(' '))
+        return fold([spell?.name,spell?.en,spell?.otherName,spell?.lookupName,s.name,s.alias,s.note,s.origin,block.title].join(' '))
       })
     })))
     indexes.set(e,{names,text,spellNames,casting})
@@ -131,7 +132,7 @@ function index(e){
 }
 export const ALL=-1, SAVED=-2
 export function findEntries(type,q,filter={},saved=new Set(),guide=dndGuide,includeWow=false){
-  const query=normalize(q),terms=query.split(' ')
+  const query=guide===pfGuide?foldPF(q):normalize(q),terms=query.split(' ')
   const filters=Object.entries(filter).filter(([,v])=>v!=null&&v!=='')
   const hits=[[],[],[],[]]
   const entries=guide.byType?.[type]||guide.all||guide.book.values()
@@ -148,10 +149,11 @@ export function findEntries(type,q,filter={},saved=new Set(),guide=dndGuide,incl
       // Require rank, list and spell name to refer to the same entry. A
       // creature can have multiple traditions with separate spells and DCs.
       const missing=terms.filter(t=>!text.includes(t))
+      const variants=filter.castingType===pfGuide.variantFilter
       if(!casting.some(({block,row,names})=>
-        (!filter.castingType||block.kind===filter.castingType||block.tradition===filter.castingType)&&
+        (!filter.castingType||variants||block.kind===filter.castingType||block.tradition===filter.castingType)&&
         (!filter.castingRank||(filter.castingRank==='cantrip'?row.cantrip:String(row.rank)===filter.castingRank))&&
-        names.some(name=>missing.every(t=>name.includes(t)))))continue
+        names.some((name,i)=>(!variants||row.spells[i].variant)&&missing.every(t=>name.includes(t)))))continue
     }else if(!terms.every(t=>text.includes(t)||spellNames?.some(([rank,s])=>
       (!filter.itemRanks||rank===filter.itemRanks)&&s.includes(t))))continue
     if(!query){hits[0].push(e);continue}

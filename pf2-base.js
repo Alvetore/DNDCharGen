@@ -9,6 +9,9 @@ import {castingTime} from './pf2-magic.js'
 const sections=['Правила','Действия','Состояния','Навыки','Народы','Родословные','Происхождения','Классы','Черты','Умения','Снаряжение','Заклинания',
   'Архетипы','Ритуалы','Фамильяры','Божества и дары','Транспорт','Верные звери','Ведение игры','Бестиарий','Персонажи ведущего','Опасности','Умения существ','Kingmaker','Мир и путешествия']
 const book=new Map()
+// Use the same punctuation rules for Russian titles copied into any PF2 picker.
+export const foldPF=s=>s.toLowerCase().replaceAll('ё','е').replace(/['’ʼ]/g,'').replace(/[-‐‑–—_./\s()[\]«»"·]+/g,' ').trim()
+export const pfSearchNames=e=>[e?.name,e?.en,e?.otherName,e?.lookupName,e?.alias].filter(Boolean).join(' ')
 const chapter='https://pf2.ru/rules/player-core/'
 const chapters=['playing-the-game','playing-the-game','playing-the-game','skills','ancestries-and-backgrounds','ancestries-and-backgrounds','ancestries-and-backgrounds','classes','feats','classes','equipment','spells']
 // Archives of Nethys IDs. Link individual rules, or the owning class for a class feature.
@@ -202,7 +205,7 @@ for(const [id,c] of Object.entries(classes)){
   for(const [k,[name,brief,level=1]] of rows){
     const [en,full,links]=featureInfo[k]
     add(traitIds.includes(k)?9:8,k,name,en,c.name+' · '+level+' ур.',brief,full,['class/'+id,...links.split(' ')],
-      {'Класс':c.name,'Уровень':level},{job:c.name,group:'Класс',level,classArt:id==='fighter'?2:9})
+      {'Класс':c.name,'Уровень':level,...(k==='reactive'||k==='block'?{Применение:'Реакция'}:{})},{job:c.name,group:'Класс',level,classArt:id==='fighter'?2:9})
   }
 }
 for(const [id,owner,name,en,brief,full,link] of [
@@ -214,7 +217,8 @@ for(const [id,owner,name,en,brief,full,link] of [
  ['bond','wizard','Магическая связь','Arcane Bond','Волшебник устанавливает связь с выбранным предметом во время ежедневной подготовки.','Обычно раз в день, пока связанный предмет при вас, можно воспользоваться связью, чтобы снова сотворить подготовленное и уже использованное сегодня заклинание. Само сотворение всё ещё требует действий.','cast']
 ]){
   const job=classInfo[owner][0]
-  add(9,id,name,en,job+' · 1 ур.',brief,full,['class/'+owner,...link.split(' ')],{'Класс':job},{job})
+  const cost={hunt:'◆',composition:'По композиции',bond:'Свободное'}[id]||'Пассивное'
+  add(9,id,name,en,job+' · 1 ур.',brief,full,['class/'+owner,...link.split(' ')],{'Класс':job,Применение:cost},{job})
 }
 const castingFeats={
   domain:[4644,'Domain Initiate','Выберите основной домен божества и получите его начальное заклинание фокусировки. При повторном выборе укажите другой домен.','spell1836 font'],
@@ -239,8 +243,13 @@ for(const [id,[sourceID,en,full,links]] of Object.entries(castingFeats)){
   const owners=Object.keys(classes).filter(k=>Object.hasOwn(classes[k].feats,id))
   const job=owners.map(k=>classes[k].name).join(' / ')
   const [name,brief,level=1]=classes[owners[0]].feats[id]
+  const fields={'Класс':job,'Уровень':level}
+  const requirement={hands:'Исцеляющий божественный источник',stormBorn:'Орден бури',prodigy:'Обучение Мистицизму',linger:'Муза маэстро',overture:'Муза маэстро'}[id]
+  if(requirement)fields.Требования=requirement
+  const spell={linger:'spell1769',hymn:'spell1768',overture:'spell1779'}[id]
+  if(spell)fields.Применение='Заклинание · '+castingTime(spells[spell])
   add(8,id,name,en,job+' · '+level+' ур.',brief,full,[...owners.map(k=>'class/'+k),...links.split(' ')],
-    {'Класс':job,'Уровень':level},{job,group:'Класс',level,original:'https://2e.aonprd.com/Feats.aspx?ID='+sourceID})
+    fields,{job,group:'Класс',level,original:'https://2e.aonprd.com/Feats.aspx?ID='+sourceID})
 }
 for(const [owner,index,en,page,full,links] of [
   ['cleric',0,'Cloistered Cleric','Doctrines.aspx?ID=4','Жрец начинает с обучения защите без брони. Домен Солнца относится к основным доменам Саренрэй.','font domain spell1836'],
@@ -250,7 +259,7 @@ for(const [owner,index,en,page,full,links] of [
   ['bard',0,'Maestro','Muses.aspx?ID=6','Маэстро учится продлевать композиции проверкой Исполнения. На 1-м уровне в репертуаре два выбранных заклинания и дополнительное «Утешение».','linger spell1678 composition']
 ]){
   const c=classes[owner],[name,brief,id]=c.traits[index]
-  add(9,id,name,en,c.name+' · 1 ур.',brief,full,['class/'+owner,...links.split(' ')],{'Класс':c.name},
+  add(9,id,name,en,c.name+' · 1 ур.',brief,full,['class/'+owner,...links.split(' ')],{'Класс':c.name,Применение:id==='substitution'?'10 мин.':'Пассивное'},
     {job:c.name,original:'https://2e.aonprd.com/'+page})
 }
 const examples={
@@ -370,5 +379,5 @@ for(const e of book.values()){
   }
 }
 // The larger catalog is attached on the first PF2e session, keeping D&D startup independent.
-export const pfGuide={book,sections,baseSize:book.size}
+export const pfGuide={book,sections,baseSize:book.size,variantFilter:'Магия из профиля'}
 export {add,key}

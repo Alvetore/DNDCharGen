@@ -26,6 +26,9 @@ def benefits(name, system, skills, worn=False):
         if name=='Invulnerable Rager':out['heavyRage']=True
         if name=='Arcana of Iron':out['weaponExpertise']=True
         if name=='Dandy Dedication':out['improve']=['Обман','Общество']
+        if name=='Linguist Dedication':
+            out['improve']=['Общество']
+            out['multilingual']=2
         if name=='Red Mantis Assassin Dedication':out['improve']=['Скрытность','Знание · Убийцы']
         if name=='Prophet of Kalistrade Dedication':out['skills']={'Общество':2}
         if name=='Keepsake of Power':out['invested']=2

@@ -1,6 +1,6 @@
 import {orders,transcend} from './pf2-discipline-data.js'
-import {commandSlots,paths,attuned,runeCapacity,activeRunes,disciplineMoves,grave} from './pf2-disciplines.js'
-import {runes as catalog,runeByName} from './pf2-runes.js'
+import {commandSlots,paths,attuned,runeCapacity,runeGroups,canPair,signAvailable,disciplineMoves,grave} from './pf2-disciplines.js'
+import {runes as catalog,runeByName,runeName,runeValues,tattooFeat,flyFree,fluency,shades,isMark,markIssue,etchingIssue,limitedMark} from './pf2-runes.js'
 import {castingFeats} from './pf2-magic.js'
 import {button,link,esc,select} from './views.js'
 import {sign} from './rules.js'
@@ -43,9 +43,18 @@ export function disciplineFields(h,d){
 function runePreview(h,r){
   return `<div class="info">${rule(r.id,r.name)}<small>${r.level} ур. · ${esc(r.usage)}</small>
     ${esc(r.effect)}<p><b>Активация</b> · ${esc(r.invoke)}</p>${r.upgrade?'<small>'+esc(r.upgrade)+'</small>':''}
+    ${runeValues(r,h.level)?'<b>'+h.level+' ур. · '+runeValues(r,h.level)+'</b>':''}
     ${r.diacritic?'<small>Нанесите знак на основную руну. При призвании они считаются одной руной.</small>':''}
     ${r.level>h.level?'<small>Доступно с '+r.level+'-го уровня</small>':'<div class="row wrapRow">'+
-      button('pfRuneAdd','В репертуар','plus','small','learn')+button('pfRuneAdd','Выгравировать','plus','small','etch')+'</div>'}</div>`
+      button('pfRuneAdd','В репертуар','plus','small','learn')+button('pfRuneAdd',r.diacritic?'К последней гравировке':'Выгравировать','plus','small','etch')+
+      (!r.diacritic&&castingFeats(h).includes(tattooFeat)?button('pfRuneAdd','На тело','','small','tattoo'):'')+'</div>'}</div>`
+}
+function runeReserve(b,edit=false){
+  const names=(b.reserve||[]).filter(Boolean),etched=(b.reserveEtched||[]).filter(Boolean)
+  if(!names.length&&!etched.length)return ''
+  return '<div class="info"><strong>Отложено до восстановления уровня или черты</strong>'+
+    (names.length?'<br>Руны · '+esc(names.join(', ')):'')+(etched.length?'<br>Гравировки · '+esc(etched.join(', ')):'')+
+    (edit?'<label><input type="checkbox" name="clearReserve"> Удалить отложенные записи при сохранении</label>':'')+'</div>'
 }
 export function runeForm(h){
   const feats=castingFeats(h)
@@ -60,16 +69,19 @@ export function runeForm(h){
     <div id="pfRunePreview" aria-live="polite">${runePreview(h,first)}</div>
     <p role="status" aria-live="polite"></p>
     ${field('runes','Репертуар · до '+total)}${field('etched','Гравировки · до '+etched)}
+    ${runeReserve(h.battle,true)}
     <small>По одному названию на строку. Можно вписать свои руны. «Выгравировать» добавит руну и в репертуар. Гравировки можно повторять.</small>
     ${known>any?'<small>Две дополнительные руны из глоссария могут быть не выше 9-го уровня.</small>':''}
     ${total>known?'<small>Одно место для собственной руны «Создания нового слова».</small>':''}
-    ${feats.includes('db/r3fOPLERrcog5X6J')?'<small>«Руническую татуировку» учитывайте отдельно. Эта гравировка сверх лимита действует только на вас и восстанавливается при ежедневной подготовке.</small>':''}
-    <small>В разделе «Ход» знаки отмечаются отдельно. Сами выбирайте основную руну для знака и учитывайте их как одну при призвании.</small>
+    ${feats.includes(tattooFeat)?`<label class="field"><span>Руническая татуировка · сверх лимита</span>
+      <input name="tattoo" maxlength="48" value="${esc(h.battle.tattoo)}" placeholder="Известная основная руна"></label>
+      <small>Действует на вас. Смена или удаление занимает день простоя. После призыва выцветает до ежедневной подготовки.</small>`:''}
+    <small>Знак пишите отдельной строкой сразу после основной руны. На руну можно нанести один знак. Для призыва это один выбор. Для своих рун согласуйте условия с ведущим.</small>
     <small>Изменение рун очищает временные начертания. Гравировка занимает 10 минут или входит в ежедневную подготовку.</small>
     <div class="modalFoot"><p role="alert"></p><button class="primary wide">Сохранить</button></div></form>`
 }
 function readRunes(data){
-  const read=k=>String(data.get(k)??'').split('\n').map(s=>s.trim()).filter(Boolean)
+  const read=k=>String(data.get(k)??'').split('\n').map(s=>runeName(s.trim())).filter(Boolean)
   return {runes:[...new Set(read('runes'))],etched:read('etched')}
 }
 function runeError(h,{runes,etched}){
@@ -82,7 +94,7 @@ function runeError(h,{runes,etched}){
   if(known.length>cap.known)return 'Последнее место предназначено для собственной руны.'
   if(known.filter(r=>r.level>9).length>cap.any)return 'Дополнительные руны глоссария должны быть не выше 9-го уровня.'
   if(etched.some(s=>!runes.includes(s)))return 'Гравировать можно только руны из репертуара.'
-  return ''
+  return etchingIssue(etched)
 }
 export function editRuneForm(h,form,action){
   const r=runeByName.get(form.querySelector('#pfRunePicker').value)
@@ -101,6 +113,7 @@ export function editRuneForm(h,form,action){
   const error=runeError(h,draft)
   if(error){status.textContent=error;return}
   for(const key of ['runes','etched'])form.elements.namedItem(key).value=draft[key].join('\n')
+  if(action==='tattoo')form.elements.namedItem('tattoo').value=r.name
   status.textContent='В репертуаре '+draft.runes.length+' · Гравировок '+draft.etched.length
 }
 export function applyRunes(h,data){
@@ -109,8 +122,22 @@ export function applyRunes(h,data){
   const error=runeError(h,{runes,etched})
   if(error)return error
   const same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i])
-  if(same(runes,h.battle.runes)&&same(etched,h.battle.etched))return ''
-  Object.assign(h.battle,{runes,etched,traces:[],older:0,invoke:[]})
+  const b=h.battle
+  const tattoo=data.has('tattoo')?runeName(String(data.get('tattoo')).trim()):b.tattoo
+  if(tattoo!==b.tattoo&&(!castingFeats(h).includes(tattooFeat)||tattoo&&(!runes.includes(tattoo)||isMark(tattoo))))
+    return 'Для татуировки выберите одну основную руну из репертуара.'
+  if(etched.some(k=>limitedMark(k)&&b.cooling.includes(k)))return 'Для этого знака нужен перерыв 10 минут.'
+  const clear=data.get('clearReserve')
+  // An explicit edit has priority over dormant entries. Keep the latter
+  // unless the player explicitly discards them, even at a very low level.
+  const reserve=clear?[]:(b.reserve||[]).filter(k=>k&&!runes.includes(k))
+  const reserveEtched=clear?[]:(b.reserveEtched||[]).filter(k=>k&&(reserve.includes(k)||runes.includes(k)))
+  if(runes.length+reserve.length>16||etched.length+reserveEtched.length>6)return 'Нет места с учётом отложенных записей. Сократите список или удалите отложенные записи.'
+  if(clear){delete b.reserve;delete b.reserveEtched}
+  if(same(runes,b.runes)&&same(etched,b.etched)&&tattoo===b.tattoo)return ''
+  if(!same(runes,b.runes)&&b.reserve)b.reserve=reserve.length?[...runes.map(()=>''),...reserve]:[]
+  if(!same(etched,b.etched)&&b.reserveEtched)b.reserveEtched=reserveEtched.length?[...etched.map(()=>''),...reserveEtched]:[]
+  Object.assign(h.battle,{runes,etched,tattoo,traces:[],signs:{},older:0,invoke:[]})
   return ''
 }
 export function runeSheet(h,paper){
@@ -121,10 +148,20 @@ export function runeSheet(h,paper){
     const n=etched.filter(x=>x===name).length
     const title=r&&!paper?rule(r.id,name):esc(name)
     const note=paper&&r?[r.usage,r.effect,'Активация · '+r.invoke,r.upgrade].filter(Boolean).join(' '):''
-    return '<div class="info">'+title+(n?' · гравировок '+n:'')+(r?.level>h.level?' · нужен уровень '+r.level:'')+(note?'<br>'+esc(note):'')+'</div>'
+    const values=runeValues(r,h.level)
+    return '<div class="info">'+title+(n?' · гравировок '+n:'')+(values?'<small>'+values+'</small>':'')+(note?'<br>'+esc(note):'')+'</div>'
   }).join('')
-  if(!entries&&paper)return ''
-  return '<div class="between"><h3>Рунный репертуар</h3>'+(paper?'':button('pfRunes','Записать руны','pencil','small','',blocked(h.log.length)))+'</div>'+entries
+  const reserve=runeReserve(h.battle)
+  const b=h.battle
+  if(!entries&&!reserve&&!b.tattoo&&paper)return ''
+  const tattoo=b.tattoo?'<div class="info">'+rule(tattooFeat)+' · '+esc(b.tattoo)+' · '+
+    (b.inactiveTattoo?'отложена':b.faded?'выцвела до ежедневной подготовки':'1/1')+
+    (paper||b.inactiveTattoo||b.faded?'':button('pfFadeTattoo','Отметить расход','','small','',blocked(h.log.length)))+
+    (Object.values(h.picks).includes(flyFree)?'<small>'+rule(flyFree)+' · начертите на подходящих целях в конусе 15 фт. Татуировка выцветает.</small>':'')+'</div>':''
+  const pairs=runeGroups(b).filter(g=>g.mark).map(g=>'<small>'+esc(g.label)+' · '+esc(runeByName.get(g.mark).invoke)+'</small>').join('')
+  const timers=[...b.cooling,b.fluentUsed&&'Диакритическое мастерство'].filter(Boolean)
+  const wait=timers.length?'<small>Перерыв 10 минут · '+esc(timers.join(', '))+'</small>'+(paper?'':button('pfBreak','Перерыв · 10 мин','','small','',blocked(h.log.length||h.dead||h.dying))):''
+  return '<div class="between"><h3>Рунный репертуар</h3>'+(paper?'':button('pfRunes','Записать руны','pencil','small','',blocked(h.log.length)))+'</div>'+tattoo+pairs+wait+entries+reserve
 }
 export function disciplinePanel(h,d,toggle,rest){
   const c=d.c,b=h.battle
@@ -171,8 +208,18 @@ export function disciplinePanel(h,d,toggle,rest){
       if(b.runes.length)controls+=select('discipline.selected','Начертить',b.selected,b.runes)+rule('db/WcpJPssJB98lsdI5','Начертание')
       const selected=runeByName.get(b.selected)
       if(selected)controls+=rule(selected.id,selected.name)
-      if(activeRunes(b).length)controls+=rule('db/gP5oTU1Mh6GkuseX','Призвать одну или две')+activeRunes(b).map((k,i)=>
-        button('pfInvoke',k+' · '+(i<b.etched.length?'гравировка':i<b.etched.length+b.older?'этот ход':'до конца след. хода'),'','small',String(i),'aria-pressed="'+b.invoke.includes(String(i))+'"')).join('')
+      const groups=runeGroups(b)
+      const source=id=>id==='body'?'татуировка':id[0]==='e'?'гравировка '+(+id[1]+1):+id[1]<b.older?'этот ход':'до конца след. хода'
+      if(selected?.diacritic){
+        const targets=groups.filter(r=>!r.mark&&!markIssue(r.name,b.selected))
+        controls+=signAvailable(b,b.selected)&&targets.length?select('discipline.onto','На какую руну',b.onto,[['','Выберите руну'],...targets.map(r=>[r.id,r.name+' · '+source(r.id)])]):'<small>Нет подходящей руны или знак пока недоступен. '+esc(selected.usage)+'</small>'
+      }else if(canPair(b)){
+        const signs=b.runes.filter(k=>signAvailable(b,k)&&!markIssue(b.selected,k))
+        if(signs.length)controls+=rule(b.shades?shades:fluency)+select('discipline.accent','Вместе с начертанием',b.accent,[['','Без знака'],...signs.map(k=>[k,k])])
+      }
+      if(b.fluentUsed||b.cooling.length)controls+=rest
+      if(groups.length)controls+=rule('db/gP5oTU1Mh6GkuseX','Призвать до двух · 30 фт.')+groups.map(({id,label},i)=>
+        button('pfInvoke',label+' · '+source(id),'','small',String(i),'aria-pressed="'+b.invoke.includes(String(i))+'"')).join('')
       break
     }
     default:return ''

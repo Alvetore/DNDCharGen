@@ -23,7 +23,7 @@ function pick(h,key){
 const article=id=>pfGuide.book.get('pf/'+id)
 
 test('alternative translations keep distinct rules and saved IDs when names overlap',()=>{
-  assert.equal(Object.keys(alternateNames).length,1268)
+  assert.equal(Object.keys(alternateNames).length,1269)
   for(const [id,title] of Object.entries(alternateNames)){
     assert.equal(article(id).otherName,title,id)
     assert.notEqual(article(id).name,title,id)

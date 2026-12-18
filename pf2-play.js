@@ -1,18 +1,20 @@
 // Join the pinned compendium to legacy builder IDs without changing the guide's base set.
+import {gateTag} from './pf2-gates.js'
 import * as base from './pf2-data.js'
 import {firstEvolutions} from './pf2-bonds.js'
 import {folkFeats as original} from './pf2-folk.js'
 import {spells as classic} from './pf2-spells.js'
 import {rankEffects} from './pf2-magic-data.js'
 import * as tables from './pf2-tables.js'
+import {castingIssue,elementalist,elementNames,wizardElement} from './pf2-magic-conditions.js'
+import {divineFeats,favoredWeapon,simpleFavored} from './pf2-faith.js'
 
 export const peoples={},folkFeats={...original},versatileHeritages={...base.versatileHeritages}
-const portraitSource={azarketi:'merfolk',anadi:'surki',android:'automaton',bugbear:'hobgoblin',vanara:'tanuki',vishkanya:'nagaji',
-  goloma:'yaksha',ghoran:'leshy',gremlin:'goblin',fleshwarp:'yaoguai',kashrishi:'sarangay',conrasu:'leshy',nymph:'elf',
-  strix:'tengu',faun:'centaur',fetchling:'wayang',shisk:'human',shoony:'kholo'}
+const extraPortraits=['azarketi','anadi','android','bugbear','vanara','vishkanya',
+  'goloma','ghoran','gremlin','fleshwarp','kashrishi','conrasu','nymph','strix','faun','fetchling','shisk','shoony']
 for(const [id,p] of Object.entries(tables.peoples)){
   const old=base.peoples[id]
-  peoples[id]={...p,art:old?.art??base.peoples[portraitSource[id]].art,...old,heritages:{...old?.heritages},feats:{...old?.feats}}
+  peoples[id]={...p,art:old?.art??'folk'+extraPortraits.indexOf(id),...old,heritages:{...old?.heritages},feats:{...old?.feats}}
 }
 // These choices use the same fixed bonuses as the original heritage cards.
 const heritageStats={
@@ -86,13 +88,13 @@ export const archetypeTags=k=>tables.archetypeRules[k]?.paths?.map(id=>abilities
 export const classes={},traditions=['Арканная','Божественная','Оккультная','Природная']
 const casting={wizard:0,magus:0,cleric:1,oracle:1,animist:1,bard:2,necromancer:2,psychic:2,druid:3,witch:0,sorcerer:0,summoner:0}
 export const flexible=['witch','sorcerer','summoner']
-const classArt={barbarian:0,champion:8,investigator:9,monk:7,oracle:5,sorcerer:11,swashbuckler:9,ranger:10,witch:6,
-  animist:4,inventor:12,kineticist:7,magus:8,commander:8,necromancer:6,summoner:11,runesmith:12,gunslinger:10,thaumaturge:6,
-  exemplar:8,psychic:11,alchemist:12}
+const classArt={barbarian:0,champion:8,monk:7,sorcerer:11,ranger:10,witch:6,alchemist:12}
+const extraClasses=['investigator','oracle','swashbuckler','animist','guardian','inventor','kineticist','magus',
+  'commander','necromancer','summoner','runesmith','gunslinger','thaumaturge','exemplar','psychic']
 export const saves=['fortitude','reflex','will']
 for(const [id,j] of Object.entries(tables.jobs)){
   const old=base.classes[id]
-  classes[id]={art:old?.art??classArt[id]??2,traits:[],...old,...j,
+  classes[id]={art:old?.art??classArt[id]??'job'+extraClasses.indexOf(id),traits:[],...old,...j,
     keys:old?.keys||j.keys,feats:{...old?.feats},attack:j.base.simple,perception:j.base.perception,saves:saves.map(k=>j.base[k]),
     magic:traditions[casting[id]],daily:['cleric','druid','animist','necromancer'].includes(id),
     paths:Object.entries(tables.paths).filter(([tag])=>tag.startsWith(id+'-')||id==='animist'&&tag==='animistic-practice')}
@@ -132,7 +134,6 @@ for(const [id,p] of Object.entries(peoples)){
   }
 }
 const levelOneImpulses=Object.keys(classes.kineticist.feats).filter(k=>abilities[k]?.[1]===1&&abilities[k][3].includes('impulse'))
-const gateTag=gate=>gate.split(' ')[0].toLowerCase()
 function gateImpulses(h,primary){
   const second=h.battle?.gate||primary
   const chosen=[],options=[]
@@ -143,13 +144,15 @@ function gateImpulses(h,primary){
     chosen.push(list.includes(current)?current:list.find(k=>!existing.includes(k))||list[0])
     options.push(list)
   }
-  return {chosen,options,elements:[primary,second].map(gateTag)}
+  return {chosen,options,elements:[...new Set([primary,second].map(gateTag))]}
 }
 // In the same order as traditions. Draconic bloodlines and dragon eidolons
 // grant the skill of the selected tradition, not a second independent choice.
 export const traditionSkills=['Мистицизм','Религия','Оккультизм','Природа']
 export const traditionKeys=['arcane','divine','occult','primal']
 const deitySkill=['Навык божества',Object.keys(base.skills)]
+// These two archetypes modify a base class without replacing its other paths.
+export const optionalArchetype={fighter:'db/Mkzi1UwdU4zbV3w1',witch:'db/HIu1miRRGvGvHevN'}
 function classSkillChoice(job,primary){
   if(job==='fighter')return ['Навык воина',['Атлетика','Акробатика']]
   if(job==='runesmith')return ['Навык рунотворца',traditionSkills]
@@ -162,9 +165,22 @@ function classSkillChoice(job,primary){
 }
 export function classInfo(h){
   const c=classes[h.profession]
+  const variant=optionalArchetype[h.profession]
+  const legend=!!variant&&h.classArchetype===variant&&h.profession==='fighter'
+  const seneschal=!!variant&&h.classArchetype===variant&&h.profession==='witch'
   const paths=c.paths.map(([tag,options])=>options.find(v=>v[0]===h.paths?.[tag])||options[0])
+  // Keep the original school on the hero for retraining. Its grants, including
+  // a unified wizard's bonus feat, do not apply to a school of one element.
+  if(h.profession==='wizard'&&h.classArchetype===elementalist){
+    const e=wizardElement(h)
+    paths[0]=e?[tables.elementalFocus[e][0],'Школа стихии · '+elementNames[e],'Elemental School',[],[],null,[],tables.elementalFocus[e]]:c.paths[0][1][0]
+  }
+  if(seneschal){
+    paths[0]=[...paths[0]]
+    paths[0][7]=['db/IqBfoUaWDennHYoZ']
+  }
   const primary=paths[0]?.[2],defaultPath=!paths.length||paths[0]===c.paths[0][1][0]
-  const features=c.gains.filter(([level,,,,condition])=>level<=h.level&&(!condition||condition===primary||condition==='standard'&&primary!=='Battle Creed'))
+  const features=c.gains.filter(([level,id,,,condition])=>level<=h.level&&!(legend&&id==='block')&&(!condition||condition===primary||condition==='standard'&&primary!=='Battle Creed'))
   if(primary==='Avenger'){
     const i=features.findIndex(([,key])=>key==='surprise')
     if(i!==-1)features[i]=[1,'hunt','Выследить добычу',{},'',0]
@@ -184,7 +200,8 @@ export function classInfo(h){
     ranks.medium=Math.max(2,ranks.medium)
   }
   if(primary==='Battle Creed'&&h.level>=19)ranks.unarmored=3
-  if(primary==='Avenger')ranks.medium=ranks.light
+  if(primary==='Avenger'||primary==='Ruffian')ranks.medium=ranks.light
+  if(legend)ranks.heavy=0
   if(h.profession==='monk'){
     if(h.level>=7)ranks[h.perfection]=3
     if(h.level>=11)ranks[h.secondPath]=3
@@ -198,7 +215,8 @@ export function classInfo(h){
   const skills=[...c.skills,...grantsFrom.flatMap(x=>x[3])]
   const patron=tables.deities[h.deity]
   const divine=patron&&(h.profession==='cleric'||h.profession==='champion'||primary==='Avenger')
-  const choice=divine?['Навык божества',patron.skills]:classSkillChoice(h.profession,primary)
+  const choice=legend?null:divine?['Навык божества',patron.skills]:classSkillChoice(h.profession,primary)
+  if(legend)skills.push('Атлетика','Акробатика')
   let baseSkill=''
   if(choice){
     const options=choice[1]
@@ -214,23 +232,37 @@ export function classInfo(h){
   // Class archetypes spend the second-level class slot. They aren't free
   // level-one features and must participate in normal archetype progression.
   const required=grants.findIndex(([id])=>tables.featRules[id]?.primary)
-  const dedication=required<0?'':grants.splice(required,1)[0][0]
+  const fixedTradition=traditions[traditionKeys.indexOf(paths[0]?.[5])]
+  const magic=fixedTradition||(flexible.includes(h.profession)?h.tradition:c.magic)
+  const castOptions=magic&&required<0?Object.keys(tables.castingVariants).filter(k=>!castingIssue(h.profession,magic,k)):[]
+  const castingArchetype=castOptions.includes(h.classArchetype)?h.classArchetype:''
+  const dedication=legend||seneschal?variant:required<0?castingArchetype:grants.splice(required,1)[0][0]
+  if(legend)grants.push(['talent5140',abilities.talent5140[0]])
+  if((primary==='Warpriest'||primary==='Battle Creed')&&simpleFavored(favoredWeapon(h)))
+    grants.push([divineFeats.simplicity,abilities[divineFeats.simplicity][0]])
+  if(seneschal&&h.level>=2)grants.push(['db/52QyoGaysrfBOy5H',abilities['db/52QyoGaysrfBOy5H'][0]])
   if(h.profession==='runesmith'&&h.level>=2)grants.push(['talent5178','Магическое ремесло'])
   if(h.profession==='summoner'&&firstEvolutions.includes(h.evolution))grants.push([h.evolution,abilities[h.evolution][0]])
   const impulses=h.profession==='kineticist'?gateImpulses(h,primary):null
   if(impulses)for(const id of impulses.chosen)grants.push([id,abilities[id][0]])
   const fixedFeat=defaultPath?c.fixedFeat:''
   const path=paths.map(x=>x[1]).join(' · ')||c.path||''
-  const traits=defaultPath?c.traits:[]
+  const traits=legend?c.traits.filter(([name])=>name!==abilities.talent5212[0]):defaultPath?c.traits:[]
   // Some original class profiles already describe a path or a first-level feature.
   const described=(id,name)=>traits.some(([title,,key])=>key?key===id:title===name)
   const featureLines=features.filter(([,id,name])=>!described(id,name)).map(([n,k,name])=>[name,n+' ур.',k])
   const pathLines=paths.filter(([id,name])=>!described(id,name)).map(([k,name])=>[name,'Специализация',k])
-  const fixedTradition=traditions[traditionKeys.indexOf(paths[0]?.[5])]
-  const magic=fixedTradition||(flexible.includes(h.profession)?h.tradition:c.magic)
+  if(legend||seneschal){
+    const [key,name]=tables.featRules[variant].primary
+    pathLines.push([name,'Архетип класса',key])
+  }
+  if(castingArchetype){
+    const [key,name]=tables.castingVariants[castingArchetype]
+    pathLines.push([name,'Архетип класса',key])
+  }
   const maestro=h.profession==='bard'&&(primary==='Maestro'||Object.values(h.study||{}).includes('maestro'))
   const spellAttribute=h.profession==='magus'?3:h.profession==='champion'?5:h.key
-  return {...c,magic,spellAttribute,fixedTradition,primary,maestro,chosen:paths,path,traits,grants,dedication,impulses,fixedFeat,keys,
+  return {...c,magic,castOptions,spellAttribute,fixedTradition,primary,maestro,chosen:paths,path,traits,grants,dedication,legend,seneschal,impulses,fixedFeat,keys,
     skills,trained,choice,baseSkill,divineSkill:choice===deitySkill||!!divine,traditionSkill,ranks,features,featureLines,pathLines,specialization}
 }
 

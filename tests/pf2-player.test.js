@@ -428,7 +428,7 @@ test('general and skill slots show effect, source level, cost and optional rules
   editPF(h,'picks.skillFeat4','medicine')
   const restored=readPF(JSON.parse(JSON.stringify(h)))
   const html=sheet(restored,calculatePF(restored))
-  assert.ok(html.includes('3 ур. · Общая · ◆ · '+entry(grit).brief))
+  assert.ok(html.includes('3 ур. · Общая · Уточните условие в разделе «Черты» · ◆ · '+entry(grit).brief))
   assert.ok(html.includes('4 ур. · Навык · 1 действие · '+entry('medicine').brief))
   assert.equal(restored.secondSkill,'Сшивание плоти')
   const extra=idOf('Different Worlds')
@@ -571,7 +571,7 @@ test('familiar notes, filters, activation costs and linked abilities use the sam
 
 test('all companion profiles, support benefits and maneuvers have searchable localized rules and correct owners',()=>{
   const cards=pfGuide.byType[17]
-  assert.equal(cards.length,377)
+  assert.equal(cards.length,378)
   for(const card of cards){
     assert.ok(card.playerNote&&card.brief.length>30,card.en)
     if(['Поддержка','Манёвр'].includes(card.group)){
@@ -1512,7 +1512,7 @@ test('Предметы из шести книг Core имеют памятки, 
   assert.equal(new Set(core.map(e=>e.publication)).size,6)
   assert.equal(core.length,333)
   assert.ok(core.every(e=>e.playerNote))
-  assert.deepEqual(pfGuide.equipmentFilters('Предметы').map(f=>f[0]),['group','level','itemKind','placement','itemRanks','sourceBook'])
+  assert.deepEqual(pfGuide.equipmentFilters('Предметы').map(f=>f[0]),['group','level','itemKind','placement','itemRanks','edition','sourceBook'])
   for(const [itemKind,n] of [['С памяткой',1591],['Знамёна',41],['Чудесные фигурки',10],['Драгоценные материалы',31],['Путеводные компасы',16]]){
     assert.equal(gearItems({itemKind}).length,n)
   }
@@ -1904,7 +1904,7 @@ test('Яды и западни показывают только примени�
     const all=effectItems(group)
     assert.equal(all.length,count)
     const selectors=pfGuide.equipmentFilters(group)
-    assert.deepEqual(selectors.map(f=>f[0]),['group','level','itemSave','itemConditions','itemEffect','sourceBook'])
+    assert.deepEqual(selectors.map(f=>f[0]),['group','level','itemSave','itemConditions','itemEffect','edition','sourceBook'])
     for(const [field,,values] of selectors.slice(2,5)){
       assert.deepEqual(new Set(values),new Set(all.flatMap(e=>e[field])))
     }
@@ -2000,7 +2000,7 @@ test('Оружие основного и расширенного набора �
   assert.equal(weapons.filter(e=>e.indexCard&&e.playerNote).length,651)
   assert.equal(weaponSearch({level:'0'}).length,253)
   const selectors=pfGuide.equipmentFilters('Оружие')
-  assert.deepEqual(selectors.map(f=>f[0]),['group','level','weaponCategory','weaponGroup','weaponTraits','weaponRunes','itemRanks','sourceBook'])
+  assert.deepEqual(selectors.map(f=>f[0]),['group','level','weaponCategory','weaponGroup','weaponTraits','weaponRunes','itemRanks','edition','sourceBook'])
   assert.deepEqual(new Set(selectors[6][2].map(([rank])=>rank)),new Set(weapons.flatMap(e=>e.itemRanks)))
   for(const [field,,values] of selectors.slice(2,6)){
     assert.deepEqual(new Set(values),new Set(weapons.flatMap(e=>e[field])))
@@ -2167,8 +2167,8 @@ test('У всего снаряжения есть памятки, а новые 
     const items=effectItems(group)
     assert.equal(items.length,count)
     const filters=pfGuide.equipmentFilters(group)
-    assert.deepEqual(filters.map(f=>f[0]),['group','level','itemSave','itemConditions','itemEffect',extra,'sourceBook'])
-    for(const [k,,values] of filters.slice(2,-1)){
+    assert.deepEqual(filters.map(f=>f[0]),['group','level','itemSave','itemConditions','itemEffect',extra,'edition','sourceBook'])
+    for(const [k,,values] of filters.slice(2,-2)){
       assert.deepEqual(new Set(values.map(v=>Array.isArray(v)?v[0]:v)),new Set(items.flatMap(e=>e[k])))
     }
     for(const e of items){
@@ -2256,7 +2256,8 @@ test('Рюкзак и печатный лист показывают лечен�
 })
 
 test('all player titles are localized and authored summaries keep stable pack identifiers',()=>{
-  assert.equal(new Set(rows.map(([id])=>id)).size,16080)
+  assert.equal(rows.length,16081)
+  assert.equal(new Set(rows.map(([id])=>id)).size,rows.length)
   for(const e of pfGuide.book.values()){
     if(e.scope==='Игрокам'&&/[a-z]/i.test(e.name))assert.match(e.name,/[а-яё]/i,e.key)
   }

@@ -3,6 +3,8 @@
 import {classes,abilities,flexible,traditionKeys,traditions,spells} from './pf2-play.js'
 import {archetypeRules,pathMagic,otherCasting,captivatorSpells,coldSpells} from './pf2-tables.js'
 import {apparitions} from './pf2-discipline-data.js'
+import {withDragonArcana} from './pf2-dragons.js'
+import {futureList} from './pf2-focus.js'
 import {traditionLists,fill,spellRank,correspondingSlot} from './pf2-spellcasting.js'
 
 export const hasClassMagic=h=>!!classes[h.profession].magic||h.profession==='champion'
@@ -31,6 +33,18 @@ export function slotSources(h,c,picks,study){
     if(tradition)result.push([job,tradition])
   }
   return result
+}
+// A dedication that grants only cantrips or a focus pool does not confer
+// the spellcasting class feature. Use the actual basic spellcasting feat.
+export function castingSources(h,c,picks,study){
+  const feats=new Set(Object.values(picks))
+  const jobs=new Set([h.profession])
+  for(const id of feats){
+    const job=abilities[id]?.[7]||otherCasting[id]?.job
+    const rule=classes[job]?.archetypeCasting||otherCasting[id]
+    if(rule?.basic&&feats.has(rule.basic))jobs.add(job)
+  }
+  return slotSources(h,c,picks,study).filter(([job])=>jobs.has(job))
 }
 export function bonusCantrips(h,job){
   return Object.entries(h.picks).filter(([slot,id])=>['gunner','cathartic'].includes(otherCasting[id]?.job)&&h.study[slot+'_source']===job).length
@@ -81,19 +95,23 @@ function profile(h,slot,id,job,alreadyCasts){
   for(let rank=1;rank<=top;rank++){
     if((job==='gunner'||job==='gelid')&&(rank<=3?!basic:rank<=6&&!expert))continue
     const copies=breadth&&rank<=top-(halcyon?1:2)?2:1
-    ranks.push(...Array(copies).fill(rank))
+    // Exultant Blood Magic doubles slots, not the spells learned per rank.
+    ranks.push(...Array(job==='bloodrager'&&master?2:copies).fill(rank))
     // The hedge mage gains three choices per new slot rank, from a lower rank band.
     if(hedge)bookRanks.push(...Array(3).fill(Math.ceil(rank/3)))
     else if(book||spontaneous||innate)bookRanks.push(...Array(book?2:innate?1:copies+Number(halcyon)).fill(rank))
   }
-  const m={job,id,tradition,attribute,proficiency:master?3:expert?2:1,bookCaster:book,spirit,additional,
+  const future=futureList(h,job)
+  const m={job,id,tradition,attribute,proficiency:master?3:expert?2:1,bookCaster:book,spirit,
+    ...(future.length&&{future}),
+    additional:innate||halcyon||job==='gelid'?additional:withDragonArcana(h,[...additional,...future]),
     spontaneous,psiOptions:psi,amp,cantripCount:cantrips,ranks,bookRanks,
     signatureCount:spontaneous&&!halcyon?Number(basic&&h.level>=6)+Number(expert)+Number(master):0,
     ...(innate&&{innate:true}),...(hedge&&feats.includes(rule.detect)&&{detect:true})}
   if(bonus)m.bonus=bonus
   if(prophet&&!connected)m.prophetGift=true
   if(focus)m.focusSpell=focus
-  if(job==='archer'&&!connected||job==='gunner')m.attackCantrip=true
+  if(job==='archer'&&!connected||job==='gunner'||job==='bloodrager')m.attackCantrip=true
   if(halcyon){
     m.halcyon=true
     m.cascade=cascade
@@ -111,14 +129,14 @@ function halcyonList(cascade){
   return halcyonRanks[Number(cascade)]??=traditionLists(lists[0]).map((_,rank)=>
     [...new Set(lists.flatMap(t=>traditionLists(t)[rank]))].filter(k=>!spells[k].rare).sort((a,b)=>spells[a].name.localeCompare(spells[b].name,'ru')))
 }
-function byRank(m){
+export function archetypeLists(m){
   if(m.innate)return innateRanks
   if(m.job==='gelid')return frostRanks
   if(m.halcyon)return halcyonList(m.cascade)
   return traditionLists(m.tradition,m.additional)
 }
 function bookChoices(m,rank){
-  const options=byRank(m)
+  const options=archetypeLists(m)
   if(m.innate||m.halcyon)return options[rank]
   if(m.bookCaster&&!['magus','necromancer','hedge'].includes(m.job))return options[rank].filter(k=>!spells[k].rare)
   const candidates=options.slice(1,rank+1).flat()
@@ -140,10 +158,10 @@ export function sharedAt(shared,rank){
 function preparation(m,i){
   const rank=m.ranks[i]
   if(apparitionOnly(m,i))return m.spirit.slice(1,rank+1)
-  const pool=m.bookCaster?m.book.filter(k=>spells[k].rank<=rank):byRank(m).slice(1,rank+1).flat()
+  const pool=m.bookCaster?[...new Set([...m.book,...m.future||[]])].filter(k=>spells[k].rank<=rank):archetypeLists(m).slice(1,rank+1).flat()
   return m.shared?[...new Set([...pool,...sharedAt(m.shared,rank)])]:pool
 }
-const availableCantrips=m=>(m.job==='gelid'?traditionLists(m.tradition):byRank(m))[0].filter(k=>!m.psi.includes(k)&&(!m.bookCaster||!spells[k].rare))
+const availableCantrips=m=>(m.job==='gelid'?traditionLists(m.tradition):archetypeLists(m))[0].filter(k=>!m.psi.includes(k)&&(!m.bookCaster||!spells[k].rare))
 export const signatureKey=(m,i)=>m.bookRanks[i]+':'+m.book[i]
 function restore(m,old,avoid=[]){
   const ranks=Array.isArray(old.ranks)?old.ranks.slice(0,20):[]
@@ -179,7 +197,7 @@ function restore(m,old,avoid=[]){
       m.prepared.push(pool.includes(prior)?prior:pool.find(k=>spells[k].rank===rank)||pool[0])
     }
     const valid=typeof used==='string'&&Object.hasOwn(spells,used)&&spells[used].rank>0&&spells[used].rank<=rank
-    return valid&&(byRank(m)[spells[used].rank].includes(used)||sharedAt(m.shared,rank).includes(used))&&(!apparitionOnly(m,i)||m.spirit.includes(used))?used:''
+    return valid&&(archetypeLists(m)[spells[used].rank].includes(used)||sharedAt(m.shared,rank).includes(used))&&(!apparitionOnly(m,i)||m.spirit.includes(used))?used:''
   })
   m.signature=[]
   m.heighten=[]
@@ -194,7 +212,7 @@ function restore(m,old,avoid=[]){
   return m
 }
 
-export function archetypeMagic(h){
+export function archetypeProfiles(h){
   const sources={}
   const prior={}
   for(const [slot,id] of Object.entries(h.picks)){
@@ -207,14 +225,58 @@ export function archetypeMagic(h){
     const m=profile(h,slot,id,job,alreadyCasts)
     if(m)sources[job]=m
   }
+  return sources
+}
+// A weapon requirement or a membership correction can suspend a spell list.
+// Keep only bounded player choices, never an old source's grants or permissions.
+const resumableCasters=Object.entries(otherCasting).filter(([,r])=>['gunner','archer','mantis','attendant','halcyon'].includes(r.job))
+function deferredChoices(h){
+  if(!h.deferredMagic&&!Object.keys(h.pendingFeats||{}).length)return {}
+  const pending=Object.values(h.pendingFeats||{}),active=Object.values(h.picks),saved={},recover={}
+  for(const [id,rule] of resumableCasters){
+    const job=rule.job
+    const blocked=pending.includes(id)||active.includes(id)&&[rule.basic,rule.expert,rule.master,rule.breadth].some(k=>k&&pending.includes(k))
+    if(!blocked&&(!h.deferredMagic?.[job]||!active.includes(id)))continue
+    const old=h.deferredMagic?.[job]||h.magic?.archetypes?.[job]
+    if(!old)continue
+    const data={}
+    for(const key of ['known','book','ranks','bookRanks','prepared','spent','signature','heighten']){
+      if(!Array.isArray(old[key]))continue
+      data[key]=old[key].slice(0,24).map(v=>Number.isInteger(v)&&v>=0&&v<=10?v:
+        typeof v==='string'&&v.length<=80&&(Object.hasOwn(spells,v)||key==='signature'&&/^\d:/.test(v))?v:'')
+    }
+    if(traditions.includes(old.tradition))data.tradition=old.tradition
+    if([3,5].includes(old.attribute))data.attribute=old.attribute
+    recover[job]=data
+    if(blocked)saved[job]=data
+  }
+  if(Object.keys(saved).length)h.deferredMagic=saved
+  else delete h.deferredMagic
+  return recover
+}
+function previousChoices(old,saved){
+  if(!saved)return old||{}
+  if(!old)return saved
+  // Preserve edits to restored ranks while the player reconfirms other tiers.
+  const result={...saved}
+  for(const key of ['known','book','ranks','bookRanks','prepared','spent','signature','heighten']){
+    if(!Array.isArray(old[key]))continue
+    result[key]=[...old[key].slice(0,24),...(saved[key]||[]).slice(old[key].length)]
+  }
+  return result
+}
+export function archetypeMagic(h){
+  const sources=archetypeProfiles(h)
+  const deferred=deferredChoices(h)
   // Resolve the shared book before the recipient classes, independent of order.
-  if(sources.attendant)restore(sources.attendant,h.magic?.archetypes?.attendant||{})
-  if(sources.halcyon)restore(sources.halcyon,h.magic?.archetypes?.halcyon||{},sources.attendant.known)
+  const prior=job=>previousChoices(h.magic?.archetypes?.[job],deferred[job])
+  if(sources.attendant)restore(sources.attendant,prior('attendant'))
+  if(sources.halcyon)restore(sources.halcyon,prior('halcyon'),sources.attendant.known)
   for(const m of Object.values(sources)){
     if(m.halcyon||m.job==='attendant')continue
     const shared=classes[m.job]&&sharedSpells(sources,m.tradition)
     if(shared?.length)m.shared=shared
-    restore(m,h.magic?.archetypes?.[m.job]||{})
+    restore(m,prior(m.job))
   }
   return sources
 }

@@ -8,7 +8,8 @@ import {patrons,signsFor} from '../pf2-lineage.js'
 import {giftRule,giftNote} from '../pf2-innate.js'
 import {selectSpell,spellChoices} from '../pf2-magic.js'
 import {adjustSheet} from '../pf2-sheet.js'
-import {sheet} from '../pf2-views.js'
+import {editor,sheet} from '../pf2-views.js'
+import {article} from '../views.js'
 
 const hero=values=>readPF({...createPF(),...values})
 const copy=h=>JSON.parse(JSON.stringify(h))
@@ -22,6 +23,9 @@ const spend=(h,k,n=-1)=>{
 const caravan='db/5Bfzt3sZyiaKrBO0',zodiac='db/Sq3jh7PnlRT6Jt5S'
 const surki={ancestry:'surki',heritage:'h310',ancestryFeat:'feat5384',level:17}
 const machine={ancestry:'automaton',ancestryFeat:'feat3092',heritage:'h184',level:17}
+const feyPicks={ancestryFeat5:'feat1239',ancestryFeat9:'feat4048'}
+const fey=(form,options={})=>hero({level:9,heritage:'versatile',trained:[],picks:feyPicks,study:{ancestryFeat5_fey:form},...options})
+const triple='db/c8R2fpk88fBwJ1ie'
 const fly='db/A2JfEKe6BZcTG1S8',silence='db/gIdDLrbswTV3OBJy'
 
 test('all family patrons use their own first-rank spell without changing a cleric’s personal faith',()=>{
@@ -264,4 +268,118 @@ test('enhanced Core Attunement gives two extra spells at base rank and Overburn 
   editPF(hot,'study.ancestryFeat17_augment','feat9405')
   assert.equal(hot.magic.gifts[0].rank,7)
   roundtrip(hot)
+})
+
+test('all eight Fey Influence choices agree with Ascension, offline tables, the sheet and print',()=>{
+  const base=pfGuide.book.get('pf/feat1239'),upgrade=pfGuide.book.get('pf/feat4048')
+  const forms=[
+    ['anteater','Муравьед','spell1548',['slow'],/Эксперт в атаках/],
+    ['cat-sith','Кот-сит','spell1626',[],/СЛ 13/],
+    ['cursed-bluebird','Проклятая синяя птица','spell1566',['spell1626'],/4-й ранг.*синяя птица/],
+    ['dryad','Дриада','spell1705',[],/1к6 рубящего/],
+    ['faun','Фавн','spell1531',['spell1463','spell1675',triple],/Шаг или Перемещение/],
+    ['gremlin','Гремлин','spell1447',['db\/tFKJCPvOQZxKq6ON'],/Эксперт в атаках/],
+    ['monarch','Монарх','spell1684',[],/10 минут/],
+    ['unicorn','Единорог','heal',[],/\+2 к спасброскам против ядов и очарования/]
+  ]
+  for(const entry of [base,upgrade]){
+    const html=article(entry.key)
+    assert.equal(entry.grantLinks.length,8)
+    assert.doesNotMatch(html,/undefined|NaN|<dd><\/dd>/)
+    for(const k of entry.grantLinks.flatMap(t=>t.spells))assert.equal(html.split('data-value="'+k+'"').length,2)
+  }
+  for(const [id,name,key,extra,note] of forms){
+    const h=fey(id),d=calculatePF(h)
+    assert.deepEqual(h.study,{ancestryFeat5_fey:id})
+    assert.deepEqual(d.advanced.training.filter(t=>t.lineage).map(t=>t.id),['ancestryFeat5_fey'])
+    assert.deepEqual(h.magic.gifts.map(g=>g.key),[key,...extra])
+    assert.ok(h.magic.gifts.every(g=>g.tradition==='primal'&&g.uses===1))
+    assert.equal(d.advanced.ranks.Медицина,id==='unicorn'?1:undefined)
+    assert.deepEqual(base.grantLinks.find(r=>r.title===name).spells,['pf/'+key])
+    assert.deepEqual(upgrade.grantLinks.find(r=>r.title===name).spells,extra.map(k=>'pf/'+k))
+    if(id==='cat-sith')assert.match(giftNote(h.magic.gifts[0]),/кошки/)
+    if(id==='cursed-bluebird')assert.equal(h.magic.gifts[1].rank,4)
+    for(const paper of [false,true]){
+      const html=sheet(h,d,paper)
+      assert.ok(html.includes('Вознесение феи · '+name))
+      assert.match(html,note)
+    }
+    roundtrip(h)
+  }
+})
+
+test('no default fey form, forged future study or orphaned gift can supply an earlier benefit',()=>{
+  const h=fey('constructor',{study:{ancestryFeat5_fey:'constructor',ancestryFeat9_fey:'unicorn'},magic:fey('unicorn').magic})
+  assert.deepEqual(h.study,{})
+  assert.deepEqual(h.picks,feyPicks)
+  assert.ok(!h.magic)
+  assert.equal(calculatePF(h).advanced.ranks.Медицина,undefined)
+  assert.match(editor(h,calculatePF(h),{step:5}),/Выберите облик/)
+  editPF(h,'study.ancestryFeat5_fey','unicorn')
+  assert.equal(h.magic.gifts[0].key,'heal')
+  editPF(h,'level',8)
+  assert.equal(calculatePF(h).advanced.ranks.Медицина,undefined)
+  assert.equal(h.magic.gifts[0].key,'heal')
+  editPF(h,'picks.ancestryFeat5','')
+  assert.deepEqual(h.study,{})
+  assert.ok(!h.magic)
+  const later=fey('unicorn',{level:13,picks:{ancestryFeat9:'feat1239',ancestryFeat13:'feat4048'},study:{ancestryFeat9_fey:'gremlin',ancestryFeat13_fey:'unicorn'}})
+  assert.deepEqual(later.study,{ancestryFeat9_fey:'gremlin'})
+  assert.equal(later.magic.gifts[0].key,'spell1447')
+  editPF(later,'picks.ancestryFeat9','')
+  assert.ok(!later.picks.ancestryFeat13&&!later.magic)
+  roundtrip(later)
+})
+
+test('Unicorn advances Medicine only from Ascension onward, never lowers it and rechecks dependent feats',()=>{
+  const h=fey('unicorn',{level:10,trained:['Медицина'],picks:{...feyPicks,skillFeat8:'talent5237',skillFeat10:'talent5137'}})
+  assert.equal(calculatePF(h).advanced.ranks.Медицина,2)
+  assert.ok(!h.picks.skillFeat8)
+  assert.equal(h.picks.skillFeat10,'talent5137')
+  editPF(h,'study.ancestryFeat5_fey','monarch')
+  assert.equal(calculatePF(h).advanced.ranks.Медицина,1)
+  assert.equal(h.pendingFeats.skillFeat10,'talent5137')
+  const master=fey('unicorn',{trained:['Медицина'],increases:{3:'Медицина',7:'Медицина'}})
+  assert.equal(calculatePF(master).advanced.ranks.Медицина,3)
+})
+
+test('Anteater and Gremlin improve primal innate DC and attacks without changing other traditions or higher ranks',()=>{
+  for(const form of ['anteater','gremlin']){
+    const h=fey(form,{ancestry:'elf',heritage:'h242',ancestryFeat:'feat4410',fear:1})
+    const d=calculatePF(h)
+    const dc=10+h.level+2+d.mods[5]-1
+    assert.deepEqual(d.magic.rows.map(r=>[r.dc,r.attack]),[[dc,dc-10],[dc+2,dc-8],[dc+2,dc-8]])
+    editPF(h,'level',8)
+    assert.equal(calculatePF(h).magic.rows.at(-1).dc,dc-1)
+    const mage=calculatePF(fey(form,{profession:'wizard',level:19}))
+    assert.ok(mage.magic.rows.filter(r=>r.innate).every(r=>r.dc===10+19+8+mage.mods[5]))
+  }
+})
+
+test('Faun daily cantrip spends no focus, other gifts stay independent and both feats lock the shared choice',()=>{
+  const h=fey('faun')
+  const change=()=>editPF(h,'study.ancestryFeat5_fey','dryad')
+  const cast=()=>castPF(h,3,{cost:1},()=>10)
+  assert.equal(h.magic.gifts[3].rank,5)
+  assert.ok(cast())
+  assert.ok(!cast())
+  assert.ok(!h.log.at(-1).focus&&!h.magic.focusUsed)
+  assert.deepEqual(h.magic.gifts.map(g=>g.used),[0,0,0,1])
+  change()
+  assert.equal(h.study.ancestryFeat5_fey,'faun')
+  roundtrip(h)
+  undoAction(h)
+  assert.deepEqual(h.magic.gifts.map(g=>g.used),[0,0,0,0])
+  spend(h,'spell1531')
+  spend(h,'spell1463')
+  spend(h,'spell1675')
+  assert.deepEqual(h.magic.gifts.map(g=>g.used),[1,1,1,0])
+  spend(h,'spell1463',1)
+  spend(h,'spell1675',1)
+  change()
+  assert.equal(h.study.ancestryFeat5_fey,'faun')
+  beginDay(h)
+  change()
+  assert.deepEqual(h.magic.gifts.map(g=>g.key),['spell1705'])
+  roundtrip(h)
 })

@@ -2,7 +2,7 @@ import {moves,rollSpellEffect,strikeDamage} from './pf2.js'
 import {battleState} from './pf2-combat.js'
 import {spells} from './pf2-play.js'
 import {curseLimit,isHealing} from './pf2-spellcasting.js'
-import {spellCost} from './pf2-magic.js'
+import {spellCost,collectionSlot} from './pf2-magic.js'
 import {spellPool} from './pf2-archetype-magic.js'
 import {giftFor} from './pf2-innate.js'
 import {partnerChecks,partnerInfo,damageRoll} from './pf2-companions.js'
@@ -12,7 +12,7 @@ import {dice,sign} from './rules.js'
 // history when calculating the sheet, including spells and companion stats.
 export function sheetHero(h){
   const battle={...h.battle},initial=battleState(h.profession)
-  for(const key of ['rage','fatigued','prey','panache','trance','psyche','strain','drive','power','boost','exposed','empower','spark']){
+  for(const key of ['rage','fatigued','prey','panache','trance','psyche','strain','drive','power','boost','exposed','empower','spark','aura']){
     if(key in battle)battle[key]=initial[key]
   }
   return {...h,log:[],manual:0,battle,magic:h.magic&&{...h.magic,anthem:0}}
@@ -35,6 +35,10 @@ export function sheetRoll(h,d,value,roll=dice){
   if(type==='attack'&&['0','1','2'].includes(key))return check(d.w.name,d.baseAttack-Number(key)*d.combat.penalty)
   if(type==='damage')return amount(key==='crit'?'Критический урон':'Урон',strikeDamage(h,d,key==='crit',die).damage)
   if(type==='spellAttack'&&d.magic){
+    if(key==='focus'){
+      const row=d.magic.rows[Number(index)]
+      return row?.grant&&spells[row.key].attack?check('Атака заклинанием фокусировки',row.attack):undefined
+    }
     if(key==='innate'){
       const row=d.magic.rows[Number(index)]
       return row?.innate?check('Атака врождённым заклинанием',row.attack):undefined
@@ -127,7 +131,7 @@ export function adjustSheet(h,d,value){
     const locked=i=>h.log.some(x=>x.id==='cast'&&x.archetype===row.archetype&&(spirit?x.spirit===i:x.slot===i||x.bond&&x.key===spent[i]))
     let slot=spirit?row.spirit:row.slot
     if(delta>0&&row.source!=='prepared'){
-      slot=spent.findLastIndex((k,i)=>k&&ranks[i]===row.rank&&!locked(i))
+      slot=spent.findLastIndex((k,i)=>k&&ranks[i]===row.rank&&!locked(i)&&(!row.collection||collectionSlot(m,i)))
     }
     if(slot<0||locked(slot)||!!spent[slot]!==(delta>0))return false
     spent[slot]=delta>0?'':row.key

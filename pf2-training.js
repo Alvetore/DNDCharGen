@@ -1,12 +1,13 @@
 import {abilities,backgrounds,byKind,classInfo,loreKey,selectedGrants} from './pf2-play.js'
 import {requirementsAt} from './pf2-advance.js'
 import {featRules} from './pf2-tables.js'
+import {variantStatus} from './pf2-qualifications.js'
 import {skills,talents,terrain} from './pf2-data.js'
 export {loreChoice} from './pf2-play.js'
 
 const byName=new Map(Object.values(talents).map(t=>[t.name,t]))
 const skillFeats=[...byName.values()].filter(t=>!t.general&&t.level<=2).sort((a,b)=>a.name.localeCompare(b.name,'ru'))
-const needsLoreName=new Set(skillFeats.filter(t=>featRules[t.key]?.groups?.some(group=>group.some(([kind])=>kind==='namedLore'))).map(t=>t.key))
+const needsCheck=new Set(skillFeats.filter(t=>featRules[t.key]?.groups?.some(group=>group.some(([kind])=>kind==='namedLore'||kind==='deity'))).map(t=>t.key))
 // Preserve the two original defaults. Adopted Ancestry needs a second ancestry selection.
 const firstLevel=[talents[5150],talents[5227],...Object.values(talents).filter(t=>t.general&&t.level===1&&![5115,5150,5227].includes(t.id))]
 // Early slots store skill feat names. Append compendium options after the
@@ -94,9 +95,10 @@ export function generalOptions(h,mods,heritage){
   const available={}
   for(const t of firstLevel){
     if(!meetsStat(t,mods))continue
-    if(t.id===5140&&(heritage.diehard||h.ancestryFeat==='feat4543'||h.background==='returned'))continue
+    if(variantStatus(h,featRules[t.key]?.qualification)?.reason)continue
+    if(t.id===5140&&(heritage.diehard||h.ancestryFeat==='feat4543'||h.background==='returned'||h.profession==='fighter'&&h.classArchetype))continue
     if(t.id===5227&&heritage.tough||backgrounds[h.background].feats.includes(t.id))continue
-    if([5120,5212].includes(t.id)&&h.profession==='fighter')continue
+    if([5120,5212].includes(t.id)&&h.profession==='fighter'&&!h.classArchetype)continue
     available[t.key]=[t.name,t.text,t.key]
   }
   return available
@@ -128,7 +130,7 @@ function choices(known,taken,mods,level,expert,check){
     if(t.level>level||!meetsStat(t,mods))continue
     if(t.id===5121)continue
     if(taken.has(t.name)&&![5114,5181,5214,5223,5224].includes(t.id))continue
-    if(needsLoreName.has(t.key)){
+    if(needsCheck.has(t.key)){
       if(check(t.key))continue
     }else if(t.skills&&!t.skills.some(k=>(t.rank===2?ranks:trained).has(k)))continue
     if(t.id===5122){
@@ -160,7 +162,11 @@ export function skillProgress(h,locked,b,heritage,mods,normalize=false,initialSk
     for(const feat of extraSkills){
       if(!acquired.has(feat.key)&&!check(feat.key))options.push(feat.name)
     }
-    const name=choose(h[key],options),t=talentOf(name)
+    const old=h.pendingFeats?.[key]
+    const prior=byName.get(old)||byName.get(h[key])
+    const pending=active&&prior&&prior.level<=level&&!options.includes(prior.name)&&
+      (featRules[prior.key]?.qualification||featRules[prior.key]?.groups?.some(g=>g.some(([type])=>type==='deity')))?prior.name:''
+    const name=choose(options.includes(old)?old:h[key],options),t=talentOf(name)
     const focuses=focusOptions(t,trained).filter(s=>!lines.some(([label])=>label===name+' · '+s))
     const extraLore=t.id===5114
     const focus=extraLore&&h[key]===name?h[focusKey].slice(0,70):choose(h[focusKey],focuses)
@@ -168,7 +174,7 @@ export function skillProgress(h,locked,b,heritage,mods,normalize=false,initialSk
       h[key]=name
       h[focusKey]=focus
     }
-    slots[key]={options,focusKey,focuses,extraLore,t}
+    slots[key]={options,focusKey,focuses,extraLore,t,pending,reason:pending?check(prior.key):''}
     if(!active)return
     let label=focus
     if(extraLore){

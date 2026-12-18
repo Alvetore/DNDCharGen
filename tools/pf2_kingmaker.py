@@ -82,7 +82,10 @@ def parameters(category, item, fields):
     if category == 'camping-activities':
         if item['isLocked']:
             fields['Доступ'] = 'Особое занятие спутника. Сначала проверьте доступ к нему.'
-        for skill in item['skills']:
+        if len({(x['dcType'], x.get('dc'), x['proficiency']) for x in item['skills']}) > 1:
+            raise ValueError(f"Kingmaker activity requires separate skill checks: {item['id']}")
+        if item['skills']:
+            skill = item['skills'][0]
             if skill['dcType'] == 'static':
                 fields['СЛ'] = skill['dc']
             elif skill['dcType'] in ('zone', 'actorLevel'):

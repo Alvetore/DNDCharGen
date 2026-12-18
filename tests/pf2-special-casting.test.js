@@ -67,15 +67,31 @@ test('attack cantrips respect tradition, attribute and the presence of earlier s
       assert.ok(spells[reload(h).magic.archetypes[job].known[0]].attack)
     }
   }
-  const wizard=build('gunner',8,'wizard')
-  editPF(wizard,'study.classFeat6_attribute','5')
+  // Full casters reach expert proficiency with simple weapons at 11.
+  function caster(job,profession,level=14){
+    const h=hero(level,profession)
+    if(profession==='wizard')editPF(h,'paths.wizard-arcane-school','unified')
+    const [key,rule]=ruleFor(job)
+    editPF(h,'picks.classFeat12',key)
+    assert.equal(h.picks.classFeat12,key)
+    if(level>=14)editPF(h,'picks.classFeat14',rule.basic)
+    return h
+  }
+  for(const job of ['gunner','archer']){
+    const early=build(job,8,'wizard')
+    assert.equal(early.pendingFeats.classFeat6,ruleFor(job)[0])
+    assert.match(calculatePF(early).advanced.review.classFeat6,/Эксперт/)
+    assert.equal(early.magic.archetypes,undefined)
+  }
+  const wizard=caster('gunner','wizard')
+  editPF(wizard,'study.classFeat12_attribute','5')
   assert.equal(wizard.magic.archetypes.gunner.attribute,5)
   assert.equal(wizard.magic.archetypes.gunner.known.length,1)
   assert.equal(wizard.magic.known.length,11)
   assert.equal(wizard.magic.cantrips.length,6)
-  assert.equal(build('gunner',8,'bard').magic.cantrips.length,5)
-  assert.equal(build('archer',6,'wizard').magic.archetypes,undefined)
-  assert.deepEqual(build('archer',8,'wizard').magic.archetypes.archer.known,[])
+  assert.equal(caster('gunner','bard').magic.cantrips.length,5)
+  assert.equal(caster('archer','wizard',12).magic.archetypes,undefined)
+  assert.deepEqual(caster('archer','wizard').magic.archetypes.archer.known,[])
   const later=build('archer',14)
   pick(later,14,'Cathartic Mage Dedication')
   assert.equal(later.study.classFeat14_source,'archer')

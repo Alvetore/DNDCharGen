@@ -32,11 +32,14 @@ const patrons={
 export const giftForPatron=en=>Object.hasOwn(patrons,en)?'db/'+patrons[en]:''
 export const patronGift=(h,c)=>h.profession==='witch'?giftForPatron(c.primary):''
 export const familiarThesis=c=>!!c?.chosen.some(x=>x[2]==='Improved Familiar Attunement'||x[2]==='Shaman')
+export const familiarMaster='db/4zaU3GlTGMNqLFS8',familiarSage='db/YKBDNQEqYPKE8dlH',enhancedFamiliar='db/N7dTFxpjXGn4ddq8'
 export function familiarSlots(h,d){
   const feats=[...d.classFeats,...d.c.grants.map(x=>x[0])]
   const bonus=h.profession==='witch'||h.profession==='wizard'&&familiarThesis(d.c)
-  const enhanced=feats.includes('db/N7dTFxpjXGn4ddq8')||bonus&&feats.includes('db/4zaU3GlTGMNqLFS8')
-  return (feats.includes('db/Joy1e6pdqx6fN9mH')||feats.includes('db/OnlmhRfHvtwgY2Z4')?6:enhanced?4:2)+(bonus?1+Math.floor(h.level/6):0)
+  const enhanced=d.advanced.enhancedFamiliar
+  const incredible=feats.some(k=>['db/Joy1e6pdqx6fN9mH','db/OnlmhRfHvtwgY2Z4','db/KcNXoSvULnuQjC9a'].includes(k))
+  const reborn=h.qualifications.reincarnated==='familiar'&&d.awards?.includes('db/z74e0oQxRSiviC91')
+  return (incredible?6:enhanced?4:2)+(bonus?1+Math.floor(h.level/6):0)+(reborn?2:0)
 }
 export const physical=['bludgeoning','piercing','slashing']
 export const energy=['acid','cold','electricity','fire']
@@ -51,6 +54,8 @@ const pick=(v,list)=>list.includes(v)?v:list[0]
 const list=(v,options,max)=>Array.isArray(v)?[...new Set(v.slice(0,max).filter(k=>options.includes(k)))]:[]
 export function normalizeFamiliar(p,raw={}){
   p.abilities=list(raw.abilities,Object.keys(familiar),20)
+  const extra=list(raw.bonusAbilities,Object.keys(familiar),2)
+  if(extra.length)p.bonusAbilities=extra
   p.skill=pick(raw.skill,['Медицина',...skillChoices])
   p.extraSkills=list(raw.extraSkills,skillChoices,skillChoices.length).filter(k=>k!==p.skill)
   p.fast=pick(raw.fast,['land','swim','fly','climb'])

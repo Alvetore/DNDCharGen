@@ -115,7 +115,7 @@ test('rogue dedication provides two distinct skills and one sneak die that chang
   const h=build('monk',5)
   pick(h,2,'Rogue Dedication')
   pick(h,4,'Sneak Attacker')
-  const [a,b]=stat(h).advanced.training
+  const [a,b]=stat(h).advanced.training.filter(row=>row.slot==='classFeat2')
   assert.ok(a.key)
   assert.ok(!b.list.includes(a.key))
   editPF(h,'study.'+b.id,b.list[0])
@@ -281,7 +281,7 @@ const choices=(h,slot)=>{
 }
 test('shared paths resolve to real dedications and skill slots unlock later dedications',()=>{
   const rules=Object.values(archetypeRules)
-  assert.equal(rules.filter(x=>x.paths).length,34)
+  assert.equal(rules.filter(x=>x.paths).length,40)
   assert.equal(rules.filter(x=>x.skill).length,107)
   for(const rule of rules)for(const path of rule.paths||[])assert.equal(abilities[path][2],'Посвящение')
   const h=build('champion')

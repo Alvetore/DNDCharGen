@@ -602,6 +602,40 @@ spell_costs = {
     'Wish':'Мелкий пепел, магические пигменты и самоцвет огранки «маркиз» на 100 000 зм',
 }
 
+# The original spell articles include the area and range but omit the target.
+# Use the structured source for ordinary targets and the spell text for modes.
+base_targets = {
+    '1 creature':'1 существо', 'you or 1 ally':'Вы или 1 союзник', '1 ally':'1 союзник',
+    '1 or 2 creatures':'1 или 2 существа', '1 ally and 1 enemy':'1 союзник и 1 враг',
+    '1 object (cook, lift, or tidy only)':'1 предмет при готовке, подъёме или уборке',
+    '1 object':'1 предмет', '1 creature or object':'1 существо или предмет',
+    '1 dying creature':'1 существо при смерти',
+    '1 unattended object of light Bulk or less':'1 предмет без присмотра с лёгкой или меньшей нагрузкой',
+    '1 creature that is undead or otherwise has void healing':'1 нежить или другое существо с исцелением пустотой',
+    '1 living creature':'1 живое существо', 'the triggering creature':'Существо, вызвавшее реакцию',
+    'enemies in the area':'Враги в области', 'you and allies in the area':'Вы и союзники в области',
+    '1 cubic foot':'Объём 1 куб. фут', '1 item or spell effect':'1 предмет или эффект заклинания',
+    '1 falling creature':'1 падающее существо',
+    '1 creature or unattended object':'1 существо или предмет без присмотра',
+    '1 willing creature':'1 согласное существо',
+    '1 object no more than 10 feet by 10 feet by 10 feet':'1 предмет размером до 10 × 10 × 10 фт.',
+    '1 lock, or a door or container with a latch':'1 замок, дверь или контейнер с защёлкой',
+    'non-magical object of light Bulk or less':'Немагический предмет с лёгкой или меньшей нагрузкой',
+    '1 willing creature that is your companion':'1 согласный спутник',
+    '1 weapon that is unattended or wielded by a willing creature':'1 оружие без присмотра или в руках согласного существа',
+    'the triggering foe':'Враг, вызвавший реакцию',
+    '1 spell effect or unattended magic item':'1 эффект заклинания или магический предмет без присмотра',
+}
+target_modes = {
+    'Heal':'◆ или ◆◆ — 1 согласное живое существо или 1 нежить. ◆◆◆ — все живые существа и нежить в эманации 30 фт.',
+    'Harm':'◆ или ◆◆ — 1 живое существо или 1 согласная нежить. ◆◆◆ — все живые существа и нежить в эманации 30 фт.',
+    'Concordant Choir':'◆ — 1 враг. ◆◆ — все существа во взрыве 10 фт. ◆◆◆ — все существа в эманации 30 фт.',
+    'Force Barrage':'По 1 видимому существу на снаряд. Несколько снарядов можно направить в одну цель.',
+    'Infuse Vitality':'По 1 согласному существу за каждое действие, от 1 до 3',
+    'Grease':'4 смежные клетки или 1 предмет с нагрузкой не более 1',
+    'Fear':'1 существо, с 3-го ранга до 5 существ',
+}
+
 spell_fields = {
     '1 creature':'1 существо', '1 allied creature':'1 союзник',
     '1 humanoid creature':'1 гуманоид', '1 creature that has a shadow':'1 существо с тенью',

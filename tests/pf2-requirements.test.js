@@ -5,6 +5,7 @@ import {createPF,editPF,calculatePF,readPF} from '../pf2.js'
 import {advancement,requirementsAt} from '../pf2-advance.js'
 import {advancePicker,editor} from '../pf2-views.js'
 import {abilities,archetypeRules,featRules,paths} from '../pf2-tables.js'
+import {optionalArchetype} from '../pf2-play.js'
 
 function hero(job='fighter',level=12){
   const h=createPF()
@@ -41,7 +42,9 @@ test('PF2e: Magus requires Intelligence AND either physical attribute at the cho
   editPF(f,'origin.1',2)
   editPF(f,'advances.5.3',3)
   assert.match(reason(f,'classFeat6',mixed),/Интеллект.*или.*Мудрость.*или.*Харизма/)
-  assert.match(featRules[mixed].manual,/фокусировку.*членство/)
+  assert.match(reason(f,'classFeat6',mixed),/заклинание фокусировки/)
+  assert.equal(featRules[mixed].membership,'spells')
+  assert.equal(featRules[mixed].manual,undefined)
   assert.match(advancePicker(h,calculatePF(h),'classFeat6'),new RegExp('data-advance="'+mixed+'" data-state="review"'))
 })
 
@@ -112,13 +115,15 @@ test('PF2e: specialization, additional order, and class feat alternatives depend
   roundTrip(wizard)
 })
 
-test('PF2e: all eight class archetypes use the required level-two slot once and unlock their own progression',()=>{
+test('PF2e: all ten class archetypes use the required level-two slot once and unlock their own progression',()=>{
   const entries=Object.entries(featRules).filter(([,r])=>r.primary)
-  assert.equal(entries.length,8)
+  assert.equal(entries.length,10)
   for(const [k,{primary:[key]}] of entries){
     const tag=Object.keys(paths).find(t=>paths[t].some(row=>row[0]===key))
-    const h=hero(tag.split('-')[0],1)
-    editPF(h,'paths.'+tag,key)
+    const job=tag?tag.split('-')[0]:Object.keys(optionalArchetype).find(job=>optionalArchetype[job]===k)
+    const h=hero(job,1)
+    if(tag)editPF(h,'paths.'+tag,key)
+    else editPF(h,'classArchetype',k)
     assert.ok(!calculatePF(h).features.some(t=>t[2]===k))
     assert.ok(!h.picks.classFeat2)
     editPF(h,'level',12)
@@ -135,7 +140,8 @@ test('PF2e: all eight class archetypes use the required level-two slot once and 
     assert.equal(h.pendingFeats.classFeat2,id('Celebrity Dedication'))
     assert.ok(!h.picks.archetypeFeat2)
     roundTrip(h)
-    editPF(h,'paths.'+tag,paths[tag].find(row=>row[0]!==key)[0])
+    if(tag)editPF(h,'paths.'+tag,paths[tag].find(row=>row[0]!==key)[0])
+    else editPF(h,'classArchetype','')
     assert.equal(h.picks.classFeat2,id('Celebrity Dedication'))
     roundTrip(h)
   }

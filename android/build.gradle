@@ -15,10 +15,10 @@ def webAssets = tasks.register('bundleForge', Sync) {
         include 'pf2.js', 'pf2-data.js', 'pf2-options.js', 'pf2-training.js', 'pf2-folk.js', 'pf2-feats.js', 'pf2-licenses.js', 'pf2-views.js', 'pf2-book.js', 'pf2-reference.js', 'pf2.css'
         include 'pf2-spells.js', 'pf2-magic.js', 'pf2-magic-views.js', 'pf2-sheet.js', 'pf2-skill-actions.js'
         include 'pf2-magic-data.js', 'pf2-magic-guide.js', 'pf2-archetype-magic.js'
-        include 'pf2-play.js', 'pf2-tables.js', 'pf2-aliases.js', 'pf2-advance.js', 'pf2-combat.js', 'pf2-wear.js', 'pf2-spellcasting.js', 'pf2-faith.js', 'pf2-innate.js', 'pf2-lineage.js'
+        include 'pf2-play.js', 'pf2-tables.js', 'pf2-aliases.js', 'pf2-advance.js', 'pf2-combat.js', 'pf2-wear.js', 'pf2-spellcasting.js', 'pf2-faith.js', 'pf2-innate.js', 'pf2-lineage.js', 'pf2-dragons.js', 'pf2-focus.js'
         include 'pf2-tactics.js', 'pf2-companions.js', 'pf2-companion-data.js', 'pf2-companion-views.js'
         include 'pf2-bonds.js', 'pf2-effects.js', 'pf2-disciplines.js', 'pf2-discipline-data.js', 'pf2-discipline-views.js', 'pf2-runes.js'
-        include 'pf2-base.js', 'pf2-atlas.js', 'pf2-chapters.js', 'pf2-dictionary.js'
+        include 'pf2-base.js', 'pf2-atlas.js', 'pf2-chapters.js', 'pf2-dictionary.js', 'pf2-membership.js', 'pf2-origins.js', 'pf2-magic-conditions.js', 'pf2-gates.js', 'pf2-qualifications.js'
         include 'app.js', 'book.js', 'book-data.js', 'catalog.js', 'lss.js',
                 'lss-cards.js', 'portrait.js', 'rules.js', 'species.js', 'views.js'
     }
@@ -33,8 +33,8 @@ android {
         applicationId = 'io.github.alvetore.dndchargen'
         minSdk = 26
         targetSdk = 36
-        versionCode = 91
-        versionName = '2.76.0'
+        versionCode = 116
+        versionName = '2.101.0'
     }
 
     compileOptions {

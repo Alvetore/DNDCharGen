@@ -35,6 +35,16 @@
 .pfSpellChoices small{color:#bbcdc9}
 .pfGrantLinks dt{overflow-wrap:anywhere}
 .pfGrantLinks dt small{display:block;font-size:12px;font-weight:400}
+.pfGrantLinks dd small{width:100%;font-size:13px;line-height:1.4;padding:3px 0}
+.readerBody [data-search=pfDragons]{width:100%;margin-top:5px}
+.readerBody [data-search=pfDragons]+small{display:block;color:#a6e4cc;margin:4px 0}
+.pfDragons>div[hidden]{display:none}
+.pfDragons dd>div{display:flex;align-items:baseline;gap:0 10px;flex-wrap:wrap;width:100%}
+.pfDragons dd b{font-size:12px;color:#bbcdc9}
+@media(max-width:600px){
+  .readerBody .pfDragons>div{grid-template-columns:1fr;gap:0}
+  .pfDragons dt small{display:inline;margin-left:8px}
+}
 .pfItemSpells>div+div{border-top:1px solid #355057}
 .readerBody .pfItemSpells dt{color:#a6e4cc;font-weight:650}
 .readerBody .pfItemSpells dd{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 13px;margin:0;min-height:32px}
@@ -53,12 +63,13 @@
 .pfCastVariant[open]{flex-basis:100%}
 .pfCastVariant>div{border-left:2px solid #65bfa6;padding:2px 0 2px 10px;margin:0 0 7px;line-height:1.55}
 .pfCastVariant strong{color:#a6e4cc}
+.pfCastVariant>div>small{display:block;color:#b8cbd2;font-size:12px;line-height:1.45;margin-top:6px;overflow-wrap:anywhere}
 .pfCastVariant p{margin:5px 0 0;font-weight:500;color:#dce1ea}
 @media(max-width:520px){
   .pfCastBlock .pfItemSpells>div:has(.pfCastVariant[open]){display:block}
 }
 .readerBody dl.pfHazard{display:block;padding:0 12px;background:#142b31;border-color:#335054}
-.pfHazard>div{display:grid;grid-template-columns:6.4em minmax(0,1fr);gap:8px;padding:8px 0;font-size:13px}
+.pfHazard>div{display:grid;grid-template-columns:9em minmax(0,1fr);gap:8px;padding:8px 0;font-size:13px}
 .pfHazard>div+div{border-top:1px solid #355057}
 .readerBody .pfHazard dt{color:#a6e4cc;font-size:13px;font-weight:700}
 .pfHazardCost{display:block;color:#cadad8;font-weight:500;font-size:12px}
@@ -90,7 +101,9 @@
 .pfBuilder>.field,.pfBuilder>.tags,.pfBuilder>h3{margin-top:12px}
 .pfBuilder h3{font-size:17px}
 .pfBuilder>.between>.field>span:first-child{display:none}
-.portrait .art.pfArt,.portraitSample .art.pfArt,.thumb .art.pfArt:not(.classes){background-size:407% calc(var(--rows)*102%);background-position:var(--x) var(--y)}
+.portrait .art.pfArt,.portraitSample .art.pfArt,.thumb .art.pfArt:not(.classes){background-size:calc(var(--cols,4)*102%) calc(var(--rows)*102%);background-position:var(--x) var(--y)}
+.art.classes.pfJob{background-image:url(assets/pf2-classes.webp)}
+.pfOptions .portrait .art.classes,.thumb .art.classes.pfJob{background-position:var(--x) var(--y)}
 .pfFind{display:grid;grid-template-columns:1fr minmax(0,38%);gap:8px;margin:12px 0 8px}
 .pfFind input,.pfFind select{min-width:0;width:100%;font-size:13px}
 .pfFind.pfOriginFilters{grid-template-columns:2fr minmax(0,1.15fr) minmax(0,1.15fr)}
@@ -170,13 +183,27 @@
 .pfBagLine>.between>div:first-child>small{display:block}
 .pfActiveBonus{color:#8edfc1}
 .pfProgression{min-width:0}
+.pfTrick{min-width:0;align-self:start}
+.pfProgression:has(.pfTrick){grid-column:1/-1}
 .pfIncomplete .pfSpellChoice{border-color:var(--gold)}
 .pfReason{color:#ffb798;overflow-wrap:anywhere;line-height:1.4}
 .pfProgression .pfReason{display:block;margin:4px 2px}
-.pfProgression:has(.pfReason){grid-column:1/-1}
-.pfSpellList [data-state=blocked]>div{grid-column:1/-1}
+.pfProgression:has(.pfReason,.pfSpellChoice+small){grid-column:1/-1}
+.pfProgression>.pfSpellChoice+small{display:block;margin:4px 2px;line-height:1.4}
+.pfSpellList [data-state=blocked]:not(:has(>[data-action=pfRequirement]))>div{grid-column:1/-1}
+.pfSpellList [data-advance].pfReturning{background:#243337;border-left:3px solid #80d5b6;padding-inline:8px}
+.pfSpellList [data-advance]>.pfReason{font-weight:600}
+#modal:has([data-search=pfAdvance],[data-search=pfDeity],[data-search=pfSpells]){width:min(760px,100vw)}
+.modalBody:has(>[data-search=pfAdvance]){display:flex;flex-direction:column;min-height:0;padding-block:10px}
+.modalBody:has(>[data-search=pfAdvance])>:not(.pfSpellList){flex:none}
+.modalBody:has(>[data-search=pfAdvance])>.pfSpellList{min-height:min(140px,40dvh);max-height:68dvh}
+.modalBody .pfSpellFilters [data-advance-filter],.modalBody .pfSpellFilters [data-advance-kind]{flex:1 1 190px}
+.pfSpellFilters #advanceCount{font-size:12px}
+@media(max-width:480px){
+  .modalBody .pfSpellFilters [data-advance-filter],.modalBody .pfSpellFilters [data-advance-kind]{flex-basis:100%}
+  .pfSpellList [data-advance] .readLink{font-size:14px}
+}
 .pfSpellList [data-state=review] small{color:#e0c58f}
-.pfSpellFilters [data-advance-filter],.pfSpellFilters [data-advance-kind]{max-width:100%}
 .pfArchetypes .between{flex-wrap:wrap;gap:3px 8px}
 .pfFreeSwitch{padding:5px 0;min-height:36px;border:none;background:none;display:inline-flex;align-items:center;gap:8px;font-size:14px}
 .pfFreeSwitch::before{content:"";box-sizing:border-box;width:32px;height:18px;border:1px solid #778293;border-radius:20px;background:radial-gradient(circle at 8px,#bec5d0 5px,transparent 6px) #303645;flex-shrink:0}
@@ -197,6 +224,7 @@
 .pfSheet .pfMoves button{overflow-wrap:anywhere}
 .pfWeapon{padding:10px 0 2px}
 .pfWeapon small{white-space:nowrap}
+.pfWeaponNote{margin-block:5px;font-size:13px;line-height:1.4;overflow-wrap:anywhere}
 .pfModes{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:var(--grid-gap)}
 .pfModes button{background:transparent;color:var(--sub);border-color:transparent;min-height:36px}
 .pfModes button[aria-pressed=true]{color:var(--gold);background:#302a26;border-color:#866941}
@@ -249,6 +277,11 @@
   .pfPaper .pfStats div{background:white}
   .pfPaper .pfStats,.pfPaper .combat,.pfPaper .profile{break-inside:avoid}
   .pfPaper .hero-name{font-size:18pt}
+  #paper .pfPaper{overflow-wrap:anywhere}
+  #paper .pfPaper .info{padding-block:3px;break-inside:auto;orphans:2;widows:2}
+  #paper .pfPaper .info b:first-child{break-after:avoid}
+  #paper .pfPaper :is(.pfCheckLine,.pfCastRow,.pfBagLine){break-inside:avoid}
+  #paper .pfPaper :is(.pfStats div,.pfCasterStats>div,.pfPet,.pfMagic){background:white}
 }
 
 /* Select a ruleset in the app, or independently while browsing a book. */
@@ -337,7 +370,24 @@
 .pfAward,.pfAwards .info{overflow-wrap:anywhere;line-height:1.45}
 .pfAward small,.pfAwards small{display:block;margin:4px 0}
 .pfAwards .info>div{margin-top:7px}
+.pfAwards h3{margin:14px 0 6px}
+.pfAward>button{display:block;margin-top:6px}
 .pfAwards .select,.pfAwards select{min-width:0;max-width:100%}
+.pfMemberships summary,.pfBeliefs summary,.pfEvents summary{color:var(--gold);cursor:pointer;padding:7px 0}
+.pfEvents summary{font-size:14px;line-height:1.5;font-weight:600;padding:10px 0}
+.pfEvents summary small{float:right;font-variant-numeric:tabular-nums;margin-left:6px}
+.pfEvents details+details,.pfEvents .pfEvent+.pfEvent{border-top:1px solid var(--line)}
+.pfMembership{grid-column:1/-1;min-width:0}
+.pfMembership details>summary{cursor:pointer;color:var(--gold);font-size:13px;padding:5px 0}
+.pfMembership .field{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:4px 8px;font-size:12px;line-height:1.35;margin:3px 0}
+.pfMembership .field span{overflow-wrap:anywhere;min-width:0}
+.pfMembership .field select{min-height:36px;font-size:13px;padding-block:5px;width:100%}
+.pfMembership .field:focus-within{color:var(--gold)}
+.pfProfileChoice .field{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
+.pfLanguages .pfLanguageList>small,.pfOrigins>small{display:block;margin:4px 0 8px}
+.pfLanguageList .pfProfileChoice+.pfProfileChoice{border-top:1px solid var(--line)}
+.pfEvent .field{grid-template-columns:minmax(0,1fr) clamp(108px,36%,165px);margin:5px 0}
+.pfMemberships .pfMembership+.pfMembership{border-top:1px solid var(--line)}
 #pfRunes .field,#pfRunes small{display:block;margin:8px 0}
 #pfRunes select,#pfRunes textarea{width:100%;min-width:0;max-width:100%}
 #pfRunes small{line-height:1.4;color:var(--sub)}
@@ -369,8 +419,17 @@
 .pfRankChange.active{color:var(--text)}
 .pfRankChange b{font-size:13px}
 .pfSpellList{margin-top:5px;max-height:53dvh;overflow-y:auto;scrollbar-color:#746247 #141923}
-.pfJobs{max-height:min(350px,43vh);overflow-y:auto;scrollbar-color:#746247 #141923;padding:2px}
-.pfJobs button{overflow-wrap:anywhere}
+.pfJobs{max-height:min(350px,43vh);overflow-y:auto;scrollbar-color:#746247 #141923;padding:2px;gap:6px;grid-template-columns:repeat(auto-fit,minmax(min(188px,100%),1fr))}
+.pfJobs button:not([hidden]){display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;align-items:center;gap:2px 7px;overflow-wrap:anywhere;padding:6px;font-size:14px;line-height:1.2}
+.pfJobs button .portrait{grid-row:span 2;width:40px;height:40px;margin:0}
+.pfJobs button small{margin:0;line-height:1.25}
+@media(max-width:680px){
+  .pfJobs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pfJobs button:not([hidden]){font-size:12px;gap:3px 4px;padding:5px}
+  .pfJobs button .portrait{width:29px;height:29px;grid-row:auto}
+  .pfJobs button small{grid-column:1/-1;font-size:11px}
+  .pfFind:has(#pfKeyStat){grid-template-columns:minmax(0,1fr) minmax(0,48%)}
+}
 .pfSpellList>:is([data-advance],[data-deity],[data-spell]):not([hidden]),.pfCastRow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px;padding:7px 1px;border-bottom:1px solid var(--line);break-inside:avoid}
 .pfSpellList p{grid-column:1/-1;font-size:13px;margin:0;line-height:1.4}
 .pfMagic h4{font-size:13px;margin:14px 0 0;color:var(--gold)}
@@ -422,6 +481,8 @@
   .pfSpellList button.small{padding-inline:7px}
 }
 .pfScopes,.pfReaderTools{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.pfEdition{display:inline-block;border:1px solid #536775;color:#c1d5df;border-radius:4px;padding:1px 5px;font-weight:600;font-size:11px;line-height:1.3;vertical-align:1px}
+.pfEditionNote{border-left:2px solid var(--gold);padding-left:10px;color:#edcf9f;line-height:1.5}
 .pfScopes{width:100%;margin-bottom:8px}
 .pfScopes button[aria-pressed=true],.pfReaderTools button[aria-pressed=true]{border-color:#d6af75;background:#3a3129;color:var(--gold)}
 .pfScopes [data-action=pfDictionary]{margin-left:auto;color:var(--sub)}
@@ -438,9 +499,13 @@
 #guide:has(.pfCover) .pfSections button,.noHero .pfSections button{height:clamp(82px,12dvh,118px);padding:10px 12px;line-height:1.15;overflow-wrap:anywhere}
 .pfSections button .cover{top:-22%}
 .pfSections button:after{background:linear-gradient(0deg,#070e1bf7 0%,#09101ed9 27%,#0b111c55 70%,transparent)}
+@media(min-width:681px){
+  #refFilters:has([data-ref-filter=edition]){flex-wrap:wrap}
+  #refFilters:has([data-ref-filter=edition]) .select{flex:1 1 166px}
+}
 @media(max-width:680px){
   #refFilters:has(.select:nth-child(4)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-  #refFilters .select:nth-child(5):last-child{grid-column:1/-1}
+  #refFilters .select:nth-child(2n+5):last-child{grid-column:1/-1}
   .pfScopes,.pfReaderTools{gap:4px}
   .pfScopes button,.pfReaderTools button{padding-inline:7px;font-size:12px}
   #guide:has(.pfCover) .pfSections button,.noHero .pfSections button{height:clamp(74px,10.5dvh,94px);padding:7px;font-size:clamp(14px,4.1vw,17px)}
@@ -459,6 +524,10 @@
 .pfPet .pfMoves>div{display:grid;align-content:start;text-align:center;gap:3px}
 .pfPet .pfMoves button{width:100%}
 .pfPet small{color:var(--sub)}
+.pfPet>small,.pfInvest>small{display:block;margin:4px 0}
+details.pfPet>summary{font-weight:600;font-size:14px;line-height:1.5;color:var(--gold);cursor:pointer}
+details.pfPet>summary::before{content:'▸ ';color:var(--sub)}
+details.pfPet[open]>summary::before{content:'▾ '}
 .pfPet .pfPetChecks{gap:2px 8px;margin:6px 0}
 .pfPetChecks .small{min-height:33px;padding:3px 4px;font-size:13px}
 .pfPet .pfLog{padding-left:0;list-style:none;margin:5px 0 0}
@@ -480,8 +549,9 @@
 #pfAnimalPreview{border-top:1px solid var(--line);padding-top:8px;overflow-wrap:anywhere}
 #pfPartnerEdit fieldset{border:1px solid var(--line);border-radius:8px;padding:6px 10px 10px}
 #pfPartnerEdit legend{color:var(--gold);font-size:13px}
-#pfPartnerEdit label:has(input[type=checkbox]){display:flex;align-items:center;gap:7px;min-height:36px;font-size:14px;cursor:pointer}
-#pfPartnerEdit input[type=checkbox]{accent-color:var(--gold);width:17px;height:17px;flex-shrink:0}
+#pfPartnerEdit label:has(input[type=checkbox]),#pfRunes label:has(input[type=checkbox]){display:flex;align-items:center;gap:7px;min-height:36px;font-size:14px;cursor:pointer}
+#pfPartnerEdit input[type=checkbox],#pfRunes input[type=checkbox]{accent-color:var(--gold);width:17px;height:17px;flex-shrink:0}
+#pfRunes input[type=checkbox]{min-height:17px;margin:0}
 .pfPetFilters{display:grid;grid-template-columns:1.35fr 1fr;gap:8px;align-items:end}
 .pfPetFilters>*{min-width:0}
 #pfPartnerEdit .between{flex-wrap:wrap;gap:4px 8px}
@@ -489,6 +559,7 @@
 .pfPetChoices>div:not([hidden]){display:flex;align-items:center;border-bottom:1px solid var(--line);gap:5px}
 .pfPetChoices label{flex:1;overflow-wrap:anywhere;padding-block:6px}
 .pfFamiliarNote{margin-block:6px;break-inside:avoid}
+.pfSpecialties>.field:first-child:nth-last-child(2):has(+[hidden]){grid-column:1/-1}
 .pfFamiliarNote .readLink{text-wrap:balance}
 .pfFamiliarNote small,.pfPetChoices small{display:block;color:var(--sub);font-size:13px;line-height:1.4;margin-top:2px}
 .pfPetChoices:not(.single) input:not(:checked)+span small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}

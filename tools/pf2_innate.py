@@ -6,6 +6,41 @@ actually grant spells belong here, not prerequisites or spell-like effects.
 from functools import partial
 
 
+def dragon_tables(results, byname, casters):
+    """Keep the rank actually prepared by the caster, including heightened spells."""
+    dragons = results['dragons'] = {}
+    disciples = results['discipleDragons'] = {}
+    choices = byname['heritages', 'Dragonblood']['system']['rules'][0]['choices']
+    types = {row['value']['dragon']: row['value'] for row in choices}
+    resist = byname['feats-srd', 'Dragon Disciple Dedication']['system']['rules'][1]['choices']
+    for row in resist:
+        kind = row['label'].split('.')[-1]
+        slug = kind.lower()
+        ref, title, _ = casters[f'{kind} Dragon (Adult, Spellcaster)']
+        name = title.removeprefix('Взрослый ').split(' (')[0]
+        disciples[slug] = dict(name=name[0].upper()+name[1:], ref=ref, damage=row['value'])
+        if slug not in types:
+            continue  # Older chromatic and metallic dragons belong to the legacy dedication.
+        pools = [[], [], [], []]
+        for age in ('Young', 'Adult', 'Ancient'):
+            _, _, sections = casters[f'{kind} Dragon ({age}, Spellcaster)']
+            book, = [c for c in sections if c['kind'] == 'Подготовленные']
+            for group in book['rows']:
+                rank = group['rank']
+                if group.get('cantrip') or not 1 <= rank <= 4:
+                    continue
+                pool = pools[rank-1]
+                for spell in group['spells']:
+                    key = spell['key'].removeprefix('pf/')
+                    magic = results['magic'][key]
+                    assert not magic[4] and 0 < magic[1] <= rank, (kind, key, rank)
+                    if key not in pool:
+                        pool.append(key)
+        assert all(pools), kind
+        dragons[slug] = {**types[slug], 'spells': pools}
+    assert set(dragons) == set(types) and len(dragons) == 40
+
+
 def innate_rules(results, refs):
     rules = {}
 
@@ -44,6 +79,19 @@ def innate_rules(results, refs):
     heritage = partial(add, 'heritages')
     origin = partial(add, 'backgrounds')
     feat = partial(add, 'feats-srd')
+    # Each confirmed selection is a separate daily grant from the same deity.
+    extras = {'Gendowyn':['Oaken Resilience'], 'Iomedae':['Fire Shield'],
+              'Irori':['Mountain Resilience'], 'Kazutal':['Mystic Armor','Mountain Resilience'],
+              'Milani':['Fire Shield','Mystic Armor'], 'Ragathiel':['Fire Shield'],
+              'Sarenrae':['Wall of Fire']}
+    results['benedictionSpells'] = {refs['deities',god][0]:[refs['spells-srd',s][0] for s in names]
+                                   for god,names in extras.items()}
+    feat('Vigilant Benediction', 'divine', 'Unfettered Movement','Cleanse Affliction',
+         'Resist Energy','Spell Immunity','Status', choose=True, distinct=True, rank=4,
+         upgrade=[14,5], finalUpgrade=[16,6], benediction=True)
+    results['dragonArcanaSpells'] = [refs['spells-srd', spell][0] for spell in (
+        'Shield', 'Sure Strike', 'Resist Energy', 'Haste', 'Spell Immunity', 'Chromatic Wall',
+        'Dragon Form', 'Mask of Terror', 'Prismatic Wall', 'Overwhelming Presence')]
 
     def speaker(source, divine, primal, **options):
         feat(source, 'divine primal', *divine, *primal, choose=True, split=len(divine), **options)
@@ -180,6 +228,35 @@ def innate_rules(results, refs):
          note='На себя. Подавляется холодом. Если не холод снизил ПЗ до 0, можно сотворить реакцией.')
     feat('Grand Metamorphosis', 'arcane divine occult primal', 'Fly', evolution='wings',
          note='Только на себя. Яркий свет на 20 футов, затем ещё 20 футов тусклого света.')
+    for form, spell in [('anteater', 'Grim Tendrils'), ('cat-sith', 'Pest Form'),
+                        ('cursed-bluebird', 'Ill Omen'), ('dryad', 'Summon Plant or Fungus'),
+                        ('faun', 'Fleet Step'), ('gremlin', 'Bane'), ('monarch', 'Spider Sting'),
+                        ('unicorn', 'Heal')]:
+        feat('Fey Influence', 'primal', spell, fey=form,
+             **({'note': 'Только облик кошки.'} if form == 'cat-sith' else {}))
+    feat('Fey Ascension', 'primal', 'Slow', fey='anteater')
+    feat('Fey Ascension', 'primal', 'Pest Form', fey='cursed-bluebird', rank=4,
+         note='Только синяя птица. Цель — вы или один согласный союзник.')
+    feat('Fey Ascension', 'primal', 'Charm', 'Sleep', 'Triple Time', fey='faun', uses=1,
+         note='Во время сотворения можно сделать Шаг или Перемещение.')
+    feat('Fey Ascension', 'primal', 'Mad Monkeys', fey='gremlin')
+    feat('Time Mage Dedication','arcane divine occult primal','Time Sense',sourceTradition=True)
+    feat('Shadow Power','occult','Shadow Blast',rank='shadow',
+         note='Рефлекс или Воля по выбору цели. Базовое испытание.')
+    for rank in (1, 2, 3, 4):
+        feat('Dracomancer' if rank <= 2 else 'Elite Dracomancer', 'arcane divine occult primal',
+             rank=rank, dragon='kobold', requires='Dragonscaled Kobold')
+    feat('Draconic Veil', 'arcane divine occult primal', 'Humanoid Form', rank=5, dragon='exemplar',
+         note='Продолжительность увеличена до 1 часа.')
+    feat('Form of the Dragon', 'arcane divine occult primal', 'Dragon Form', rank=8, dragon='exemplar',
+         note='Облик предка. Черта драконьей крови с традицией разрешает любой вид этой традиции.')
+    feat('Ascendant Blood', 'arcane divine occult primal', 'Interplanar Teleport', uses=2, period='week',
+         dragon='exemplar', note='Только на план предка или оттуда во Вселенную. Планарный ключ не нужен.')
+    feat('Call Draconic Ally', 'arcane divine occult primal', 'Summon Dragon', rank='auto', dragon='acolyte',
+         note='Только пока вы направляете драконью сущность.')
+    feat('Cloud Walk', 'arcane', 'Air Walk', period='hour', note='На себя, только для ходьбы по облакам или туману.')
+    for source in ('Shape of the Dragon', 'Shape of the Cloud Dragon'):
+        feat(source, 'arcane', 'Dragon Form', rank='disciple', note='Критический успех безоружного Удара в этой форме восстанавливает дыхание.')
     feat('Awakened Magic', 'primal', rank=0)
     feat('Fearsome Form', 'primal', 'Mask of Terror')
     feat('Animal Summoner', 'primal', 'Summon Animal', rank='auto')

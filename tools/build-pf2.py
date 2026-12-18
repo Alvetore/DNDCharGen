@@ -9,12 +9,13 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tarfile
 import zipfile
 import pf2_player as player
 import pf2_hazards as hazards
 import pf2_kingmaker as kingmaker
-from pf2_names import alternate
+from pf2_names import alternate, searchable
 from pf2_casting import creature_spells
 
 root = Path('.work/pfsource')
@@ -30,8 +31,10 @@ source = """import {pfGuide as g} from './pf2-base.js'
 import {addChapters} from './pf2-chapters.js'
 const chapters=[]
 addChapters((type,id)=>chapters.push(id))
-console.log(JSON.stringify([[...g.book.values()].slice(0,g.baseSize).map(e=>[e.key.slice(3),e.type,e.name,e.en]),chapters]))"""
-base,chapters = json.loads(subprocess.check_output(['node','--input-type=module','-e',source]))
+const cards=[...g.book.values()].slice(0,g.baseSize)
+console.log(JSON.stringify([cards.map(e=>[e.key.slice(3),e.type,e.name,e.en]),chapters,
+    Object.fromEntries(cards.map(e=>[e.key.slice(3),Object.keys(e.fields)]))]))"""
+base,chapters,base_fields = json.loads(subprocess.check_output(['node','--input-type=module','-e',source]))
 def dump(x):
     return json.dumps(x,ensure_ascii=False,separators=(',',':'))
 
@@ -97,11 +100,21 @@ def term(s):
     return skills.get(s) or terms.get(norm(s)) or s.replace('-',' ')
 def profile(s):
     return s.get('publication') or s.get('details',{}).get('publication') or {}
+def publication(pub,book):
+    # The same book can contain both flags. Never infer edition from the license.
+    remaster=pub.get('remaster')
+    edition={True:'Remaster',False:'Legacy',None:None}[remaster]
+    if remaster is False and ('(Remastered)' in book or re.match(r'^Pathfinder (Player|GM|Monster|NPC) Core\b',book)):
+        edition='Требует сверки'
+    return [book,pub.get('license','OGL'),edition]
 def price(m):
     return join((f'{n} {unit}' for k,unit in [('pp','пм'),('gp','зм'),('sp','см'),('cp','мм')] if (n:=m.get(k))), ' ')
 def costs(s):
     a=val(s,'actionType')
     return time(val(s,'actions') or a)
+def frequency(freq):
+    units={'day':'день','turn':'ход','round':'раунд','PT1M':'минуту','PT10M':'10 мин.','PT1H':'час','P1D':'день','P1W':'неделю','P1M':'месяц','P1Y':'год'}
+    return str(freq['max'])+' / '+units.get(freq['per'],freq['per'])
 def attrs(x):
     return [stats[k] for k in stats if k in x]
 def boosts(s):
@@ -406,6 +419,7 @@ packs=[]
 rows=[]
 aliases={}
 alternate_names={}
+search_names={}
 ancestry_spells={}
 def index(seq,item):
     if item not in seq:seq.append(item)
@@ -510,6 +524,8 @@ def prepare(p,path,t,a,x):
                 localized=label or player.prerequisite(text,skills,ranks)
             if t==12 and (localized or text)=='way of the spellshot':localized='Путь магического стрелка'
             if t==12 and (localized or text)=='Golden Legionnaire Dedication':localized=label
+            if text=='expert in Arcana and Crafting, or an ally with expert proficiency in those skills willing to augment you':
+                localized='Вы эксперт и в Мистицизме, и в Ремесле, либо союзник с обоими рангами эксперта готов провести операцию'
             req.append(localized or text)
         field('Требования',join(req,' · '))
         if t==8 and group in ('Особая','Мифическая'):
@@ -521,7 +537,7 @@ def prepare(p,path,t,a,x):
         if t==8 and extra.get('audience'):field('Народ',join(extra['audience']))
         field('Применение',cost)
         freq=s.get('frequency')
-        if freq:field('Частота',str(freq['max'])+' / '+{'day':'день','turn':'ход','round':'раунд','PT1M':'минуту','PT10M':'10 мин.','PT1H':'час','P1D':'день','P1W':'неделю','P1M':'месяц','P1Y':'год'}.get(freq['per'],freq['per']))
+        if freq:field('Частота',frequency(freq))
         elif t==14:field('Частота',player.familiar_frequency.get(en))
         if t==1:field('Частота',player.action_frequency(en))
         grant('Даёт',[uuid(i.get('uuid','')) for i in s.get('rules',[]) if i.get('key')=='GrantItem'])
@@ -1038,6 +1054,19 @@ def prepare(p,path,t,a,x):
             extra['hazardSkills']=methods or ['Без явной проверки']
             brief,disable,effect,cycle,reset,refs=hazard_notes[key]
             extra['hazardNote']=True
+            if bool(disable or checks)!=bool(d.get('disable')):
+                raise ValueError(f'Check hazard disable method: {key}')
+            if not d.get('disable'):
+                field('Противодействие',hazards.countermeasures(key))
+                extra['hazardSkills']=['Без отключения в профиле']
+            if key in hazards.disasters:
+                anticipate,prepare=hazards.disasters[key]
+                field('Предвестники',anticipate)
+                field('Подготовка',prepare)
+                extra['hazardSkills'].append('Подготовка к катастрофе')
+                add_skills(k for k,label in skills.items() if label in anticipate or label in prepare)
+            if key in ('db/59P7RXOjA4nwcMMj','db/Pc86yoga9y1MAJS0'):
+                field('План (1к20)',hazards.planar_effects(key))
             field('Отключение',disable or checks)
             field('Эффект',effect)
             field('Цикл',cycle)
@@ -1114,6 +1143,10 @@ def prepare(p,path,t,a,x):
                     if original.startswith('Regeneration ') and '(' in original:
                         aliases_here.append(original)
                     effects=creature_effects(original,r,strikes,family=target in family_rules)
+                elif t==21 and not d.get('disable') and typ=='action':
+                    # Here the note covers every outcome. The generic extractor
+                    # flattens mutually exclusive damage rolls into one attack.
+                    effects=join(effect_checks(val(r,'description') or '',normalize_checks=True),' · ')
                 else:effects=impact(r,normalize_checks=t==21) if typ=='action' else ''
                 if t==16:effects=effects.replace('flat СЛ','Чистая проверка СЛ')
                 lines.append('• '+join([item,costs(r),effects],' · '))
@@ -1175,7 +1208,9 @@ def prepare(p,path,t,a,x):
     if not detail:detail=group
     if key in stable or key in player.notes or key in gm_titles or t in (4,7) or p==family_pack:
         other=alternate(key,name,x.get('name'))
-        if other:alternate_names[key]=other
+        if other:
+            target=search_names if key in searchable else alternate_names
+            target[key]=other
     if key in stable and t==8 and group=='Народ':
         # Hand-written feat cards retain their own summaries and links. Attach
         # only explicit spell and ritual references from that source record.
@@ -1185,11 +1220,23 @@ def prepare(p,path,t,a,x):
             if target and target not in spells:spells.append(target)
         if spells:ancestry_spells[key]=spells
     if key in stable and t!=7:
-        aliases[key]=[index(packs,pack_name.get(p,p)),en,index(sources,[book,pub.get('license','OGL')])]
+        aliases[key]=[index(packs,pack_name.get(p,p)),en,index(sources,publication(pub,book))]
         if t in [1,8,9,11] and jobs:aliases[key].append(jobs)
+        # Preserve authored fields and their wording. Fill gaps only after matching
+        # the source pack and ID, without replacing the article or its bookmark.
+        missing={}
+        if t in (8,9):
+            for label in ('Применение','Частота','Требования'):
+                if label in fields and label not in base_fields[key]:
+                    missing[label]=fields[label]
+        if t==11 and val(s,'target') and 'Цель' not in base_fields[key]:
+            missing['Цель']=player.target_modes[en] if en in player.target_modes else player.base_targets[val(s,'target')]
+        if missing:
+            if len(aliases[key])==3:aliases[key].append(None)
+            aliases[key].append(missing)
         return
     if not links:connect(fallback[t])
-    rows.append([t,key,name,en,index(packs,pack_name.get(p,p)),index(sources,[book,pub.get('license','OGL')]),group,lvl,detail,brief,fields,links,extra,'\n'.join(lines)])
+    rows.append([t,key,name,en,index(packs,pack_name.get(p,p)),index(sources,publication(pub,book)),group,lvl,detail,brief,fields,links,extra,'\n'.join(lines)])
 
 for p,entries in sorted(data.items()):
     lex=dictionary(p)
@@ -1239,8 +1286,10 @@ for i,(category,a) in ac.items():
         path='data/community/modules/packs/pf2e-animal-companions/pf2e-animal-companions.'+label+'.json'
         ac_gloss[pack]=json.loads(glossary.read(path).decode('utf-8-sig'))['entries']
     en=a['name']
-    name=clean(ac_gloss[pack].get(en,{}).get('name')) or en
+    dictionary_name=ac_gloss[pack].get(en,{}).get('name')
+    name=clean(dictionary_name) or en
     if 'ac/'+i in player.notes:name=player.notes['ac/'+i][1]
+    if other:=alternate('ac/'+i,name,dictionary_name):search_names['ac/'+i]=other
     s=a['system']
     pub=profile(s)
     ref=['companion-guide']
@@ -1271,14 +1320,27 @@ for i,(category,a) in ac.items():
         f['ПЗ за уровень']=s.get('hp')
         f['Обучение']=join(map(term,s['trainedSkills']['value']))
     if 'actions' in s:f['Применение']=costs(s)
+    if s.get('frequency'):f['Частота']=frequency(s['frequency'])
+    requirements=[]
+    for requirement in val(s,'prerequisites') or []:
+        text=requirement['value']
+        if text=='armor, construct, or weapon innovation':
+            requirements.append('Инновация доспеха, конструкта или оружия. Для Удара спутником нужен конструкт.')
+            ref.append(lookup['feats-srd','Megaton Strike'])
+        else:
+            target=lookup['feats-srd',text]
+            requirements.append(labels_by_id[target])
+            ref.append(target)
+    if requirements:f['Требования']=join(requirements,' · ')
     if category=='ac-support-benefits':f['Применение']='◆'
     if category=='ac-advanced-maneuvers' and f.get('Применение')=='Пассивное':
         f['Применение']='Манёвр · стоимость не указана'
     if category!='ac-ancestries-and-class':f['Параметры']=impact(s).replace('type СЛ','Чистая проверка СЛ')
     f['Признаки']=join(map(term,s['traits'].get('value',[])))
-    supplemental(17,'ac/'+i,name,en,pack,[pub['title'],pub['license']],group,val(s,'level'),f,list(dict.fromkeys(ref)))
+    supplemental(17,'ac/'+i,name,en,pack,publication(pub,pub['title']),group,val(s,'level'),f,list(dict.fromkeys(ref)))
 
 kingdom=checked('kingmaker.tar.gz','f0c1ca722254da5921394e6fa0039d4b06d47435f52bd321266c0dc3772553f1')
+kingdom_records={}
 kg=json.loads(glossary.read('data/community/modules/pf2e-kingmaker-tools.json').decode('utf-8-sig'))['pf2e-kingmaker-tools']
 categories={'structures':'Здания','events':'События','recipes':'Трапезы','camping-activities':'Лагерь','governments':'Правление',
             'charters':'Хартии','heartlands':'Земли','milestones':'Достижения'}
@@ -1307,7 +1369,9 @@ with tarfile.open(kingdom) as tar:
             for i,stage in enumerate(v.get('stages',[])):f['Стадия '+str(i+1)]=join(map(term,stage.get('skills',[])))
         if cat=='camping-activities':f['Навыки']=join(term(x.get('name')) for x in v['skills'])
         kingmaker.parameters(cat,v,f)
-        supplemental(23,'km/'+cat+'/'+v['id'],name,en,'kingmaker-tools',['Pathfinder Kingmaker','OGL'],categories[cat],v.get('level'),f,
+        key='km/'+cat+'/'+v['id']
+        kingdom_records[key]=(23,'kingmaker-tools',en,None)
+        supplemental(23,key,name,en,'kingmaker-tools',['Pathfinder Kingmaker','OGL'],categories[cat],v.get('level'),f,
                      ['gm-camp'] if cat in ['camping-activities','recipes'] else ['gm-kingdom'])
 
 kingmaker.apply_notes(rows,terms)
@@ -1385,10 +1449,15 @@ print(len(rows),collections.Counter(r[0] for r in rows),len(aliases),len(sources
 def local_text(entry):
     return any(isinstance(entry.get(k),str) and entry[k].strip() for k in
                ['description','descriptionHazard','disable','routine','reset'])
+if '--audit-gm' in sys.argv:
+    from pf2_gm_audit import audit
+    records={ids[path]:(t,pack_name.get(p,p),a['name'],a) for p,entries in data.items() for path,t,a in entries if t>=18}
+    audit(records | kingdom_records,rows,packs,caster_spells)
+
 with Path('pf2-atlas.js').open('w',encoding='utf8',newline='\n') as f:
     f.write('// Generated by tools/build-pf2.py. Reference data only. See SOURCES.md, ORC.md and OGL.md.\n')
     for const,v in [('packs',packs),('sources',sources),('aliases',aliases),
-                    ('alternateNames',alternate_names),('ancestrySpells',ancestry_spells)]:
+                    ('alternateNames',alternate_names),('searchNames',search_names),('ancestrySpells',ancestry_spells)]:
         f.write('export const '+const+'='+dump(v)+'\n')
     # The optional local glossary is a known ZIP. Only expose ranges of its compressed JSON entries.
     offsets={}
@@ -1410,3 +1479,9 @@ with Path('pf2-atlas.js').open('w',encoding='utf8',newline='\n') as f:
     f.write('export const atlas=[\n')
     for row in rows:f.write(dump(row)+',\n')
     f.write(']\n')
+
+if '--audit-player' in sys.argv:
+    from pf2_player_audit import audit
+    records={ids[path]:(t,pack_name.get(p,p),a) for p,entries in data.items() for path,t,a in entries if t<18}
+    records.update({'ac/'+i:(17,'ac/'+animal_groups[category][0],a) for i,(category,a) in ac.items()})
+    audit(records,time)

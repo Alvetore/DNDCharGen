@@ -1,9 +1,12 @@
 // Class-specific spells that do not come from the standard tradition list.
 import {classInfo,spells,traditions} from './pf2-play.js'
-import {pathMagic,healing,deities} from './pf2-tables.js'
+import {pathMagic,healing,deities,spellTraits,universalElements,elementalFocus} from './pf2-tables.js'
+import {elementalist,elementNames,elementsAt,wizardElement,elementalReplacement} from './pf2-magic-conditions.js'
 import {curricula} from './pf2-magic-data.js'
 
 export const hands='db/zNN9212H2FGfM7VS',voidTouch='db/jFmWSIpJGGebim6y',spiritShield='db/ZL97DcoJ8us6EwAF'
+export const healCompanion='db/KIV2LqzS5KtqOItV',healAnimal='db/Zmh4ynfnCtwKeAYl',shadowBlast='db/IqJ9URobmJ9L9UBG'
+export const animalHealing=k=>k===healAnimal||k===healCompanion
 // Damage for one, two and three actions respectively. A number is fixed
 // damage without a save. A null variant deals no damage.
 export const actionDamage={
@@ -17,6 +20,7 @@ export const actionDamage={
 const choices={champion:[hands,voidTouch,spiritShield],witch:['db/aq1yonHeYpbaj3XI','db/rMOI8JFJ0nT2mrCF']}
 const branches=['Cascade Bearers','Emerald Boughs','Rain-Scribes','Tempest-Sun Mages','Uzunjati']
 export const influences={
+  Runelord:['Зависть','Чревоугодие','Алчность','Похоть','Гордыня','Лень','Гнев'],
   'School of Rooted Wisdom':['Несущие каскад','Изумрудные ветви','Писцы дождя','Маги бури-солнца','Узунджати'],
   'Bloodline: Elemental':['Воздух','Земля','Огонь','Металл','Вода','Дерево'],
   'Bloodline: Genie':['Джанни','Джаатум','Ифрит','Файдаан','Джабали']
@@ -25,11 +29,15 @@ export const isHealing=k=>!!healing[k]
 export const isTouch=k=>k===hands||k===voidTouch
 export const isHex=(h,k)=>h.profession==='witch'&&(choices.witch.includes(k)||classInfo(h).chosen[0][7].includes(k))
 export const spellRank=h=>Math.ceil(h.level/2)
+export function devotionOptions(h){
+  const patron=deities[h.deity]
+  return patron?choices.champion.filter(k=>k===spiritShield||patron.fonts.includes(k===hands?'heal':'harm')):choices.champion
+}
 export function classSpells(h,c=classInfo(h)){
   const {primary,chosen}=c,job=h.profession
-  const path=pathMagic[chosen[0]?.[0]]||{}
+  const path=c.seneschal?{lessons:traditionLists(c.magic)[1].filter(k=>!spells[k].rare)}:pathMagic[chosen[0]?.[0]]||{}
   const patron=deities[h.deity]
-  const options=job==='champion'&&patron?choices.champion.filter(k=>k===spiritShield||patron.fonts.includes(k===hands?'heal':'harm')):choices[job]||[]
+  const options=job==='champion'?devotionOptions(h):choices[job]||[]
   const special=options.includes(h.magic?.special)?h.magic.special:options[0]||''
   const labels=influences[primary]||path.lessons?.map(k=>spells[k].name)||[]
   const variant=primary==='Bloodline: Draconic'?traditions.indexOf(c.magic):
@@ -42,10 +50,19 @@ export function classSpells(h,c=classInfo(h)){
     const rank=job==='psychic'?i+1:job==='sorcerer'&&!path.variants?i:spells[key].rank
     return {key,rank}
   }).filter(x=>x.rank<=spellRank(h))
-  const curriculum=job==='wizard'?[...curricula[primary]||[],...primary==='School of Rooted Wisdom'?curricula[branches[variant]]:[]]:[]
+  const sin=path.sins?.[variant]
+  const school=wizardElement(h)
+  const elements=h.classArchetype===elementalist?elementsAt(h.picks,h.study):null
+  const elementalList=elements?elementalSpells(elements):null
+  const curriculum=school?elementalList.flat().filter(k=>spellTraits[k]?.includes(school)):
+    sin?[...new Set([...path.curriculum,...sin.curriculum])]:
+    job==='wizard'?[...curricula[primary]||[],...primary==='School of Rooted Wisdom'?curricula[branches[variant]]:[]]:[]
+  const schoolSpells=school?elementalFocus[school]:job==='wizard'?[sin?.spell||chosen[0][7][0],path.advancedSchool]:[]
+  const replacements=elementalReplacement(h,primary,variant)
+  const substituted=replacements.filter(k=>Array.isArray(h.magic?.substituted)&&h.magic.substituted.includes(k))
   const studious=path.studious?.filter((_,i)=>h.level>=[7,11,13][i]).flat()||[]
   const divine=job==='cleric'&&patron?patron.grants.map(([key,rank])=>({key,rank:Math.max(rank,spells[key].rank)})):[]
-  return {options,special,variant,labels,lesson,psi,granted,curriculum,studious,divine,
+  return {options,special,variant,labels,lesson,psi,granted,curriculum,schoolSpells,studious,divine,elements,elementalList,replacements,substituted,
     focus:path.focus||[],battleFont:primary==='Battle Creed'}
 }
 export const curseLimit=h=>2+Number(h.level>=11)+Number(h.level>=17)
@@ -81,6 +98,17 @@ export function psiDice(key,rank,amp,melee){
 }
 
 const spellLists=new Map()
+function elementalSpells(elements){
+  const key='elements:'+elements.join(',')
+  if(!spellLists.has(key)){
+    const keys=Object.keys(spellTraits).filter(k=>{
+      const tags=spellTraits[k].filter(t=>Object.hasOwn(elementNames,t))
+      return tags.length&&tags.every(t=>elements.includes(t))
+    })
+    spellLists.set(key,traditionLists(null,[...universalElements,...keys]))
+  }
+  return spellLists.get(key)
+}
 export function traditionLists(tradition,additional=[]){
   const key=tradition+':'+additional.join(',')
   if(!spellLists.has(key)){

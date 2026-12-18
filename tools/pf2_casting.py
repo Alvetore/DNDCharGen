@@ -36,7 +36,7 @@ def variant_damage(system, rank):
     return f"{dice + increment * (levels // heighten['interval'])}к{size}"
 
 
-def spell_variant(item, source, title, rank, notes):
+def spell_variant(item, source, title, rank, notes, match, same_type):
     system = item['system']
     name, facts, rules = variants[source, title]
     rules = list(rules)
@@ -64,14 +64,30 @@ def spell_variant(item, source, title, rank, notes):
         targets = 'до 10 существ' if title == 'Veil' else '2 существа или предмета'
         facts += ' · Только на себя' if only_self else ' · 30 фт. · ' + targets
         if title == 'Veil':
-            rules.append('Можно принять облик любого существа того же размера, в том числе конкретного знакомого.' if rank >= 7
-                         else 'Нужны сходные телосложение, рост и вес. Нельзя точно скопировать конкретное существо.')
+            rules.append('Допустим любой облик того же размера. Для точной копии нужно прежде увидеть это существо.' if rank >= 7
+                         else 'Телосложение должно совпадать, разница в росте до 6 дюймов, в весе до 50 фунтов. Точная копия невозможна.')
             if rank >= 5:
-                rules.append('Маскирует также голос и запах.')
+                rules.append('Маскирует также голос и запах. Добавляются слуховой и обонятельный признаки.')
+            else:
+                rules.append('Голос и запах сохраняются.')
+    elif title == 'Wish' and 'non-arcane spell' in system['description']['value']:
+        rules[0] = 'Для неарканного заклинания до 7-го ранга тоже требуется доступ, даже если оно обычное.'
     elif title == 'Divine Vessel':
         facts += ' · 10 мин. · 60 временных ПЗ' if rank >= 9 else ' · 1 мин. · 40 временных ПЗ'
         rules.append('Слабость к противоположному мировоззрению — ' + ('15.' if rank >= 9 else '10.'))
-    return dict(name=name, alias=title, variant='\n'.join([facts, *rules]))
+    if same_type:
+        reason = f'Обычная версия «{match[3]}» доступна с {match[4]}-го ранга.'
+    elif match:
+        reason = ('В справочнике это ритуал. Здесь приведено заклинание существа.' if match[1] == 13
+                  else 'В справочнике это заклинание. Здесь приведён ритуал существа.')
+    elif source:
+        reason = 'Для этой версии нет отдельной статьи в справочнике.'
+    else:
+        reason = 'Сюжетный ритуал без ссылки на общую статью.'
+    publication = system['publication']
+    edition = 'Remaster' if publication['remaster'] else 'До Remaster'
+    origin = ' · '.join(filter(None, (publication.get('title'), edition, publication['license'])))
+    return dict(name=name, alias=title, variant='\n'.join([facts, *rules]), reason=reason, origin=origin)
 
 
 casting_names = {
@@ -204,7 +220,7 @@ def spell_block(entry, mode, items, level, spells, traditions):
             details = list(notes)
             same_type = match and match[1] == (13 if mode == 'ritual' else 11)
             if not same_type or actual < match[4]:
-                record = spell_variant(item, source, title, actual, notes)
+                record = spell_variant(item, source, title, actual, notes, match, same_type)
                 details.append('особый ранг' if same_type else 'отдельный вариант')
             else:
                 key, _, canonical, _, _ = match

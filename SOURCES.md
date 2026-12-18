@@ -39,6 +39,169 @@
 
 Условия использования правил Paizo и авторы указаны в [ORC.md](ORC.md) и [OGL.md](OGL.md). Сводная библиография основана на [уведомлениях Archives of Nethys](https://2e.aonprd.com/Licenses.aspx). Для каждой опубликованной в атласе записи сохраняется исходная отметка ORC или OGL. Уведомления также доступны в приложении без сети. Обозначения продуктов и собственные имена принадлежат правообладателям.
 
+### Pathfinder 2e в версии 2.100.0
+
+Сверка от 18 декабря 2026 года выполнена на тех же закреплённых архивах. [Проверка названий](tools/audit-pf2-names.py) охватывает основные пакеты PF2R 2.2.3 и словари модулей PF2e Animal Companions и Kingmaker Tools в этом же ZIP. Профили сверяются по исходному пакету и английскому названию, записи Kingmaker Tools по категории и идентификатору. Учитываются только непустые названия с кириллицей. Личный словарь и его полные тексты в сборку не входят.
+
+- [Правила исключений](tools/pf2_names.py) отделяют варианты перевода в заголовке, написания только для поиска и ошибочные смысловые соответствия. Для Web (`db/9s5tqqXNzcoKamWx`) использованы книга Pathfinder Player Core 2 и явная отметка Remaster в пакете `spells-srd`. Сохранены идентификатор, ранг и прежний поисковый запрос.
+- Редакция берётся из поля `remaster` внутри `system.publication` или `system.details.publication` каждой записи. Одинаковые названия книг могут иметь разные отметки. У семи записей с противоречивыми данными в [аудите](PF2-AUDIT.md#названия-и-редакции-в-21000) указана причина. Пустое поле не приравнивается к Legacy.
+- Повторная сверка выполняется из корня проекта командами `python -B -X utf8 tools/audit-pf2-names.py` и `node --test tests/pf2-names.test.js`. Первая требует архив PF2R 2.2.3 и записывает локальный отчёт в `.work/pf2-name-review.tsv`. Вторая проверяет готовый справочник, данные конструктора и разметку без сети.
+
+### Pathfinder 2e в версии 2.99.0
+
+Срез ведущего от 18 декабря 2026 года использует те же архивы. Для [сопоставления рубрик](PF2-AUDIT.md#справочник-ведущего-в-2990) вручную просмотрено оглавление PF2.ru из снимка 14 декабря. Новые русские памятки подготовлены по открытым профилям. Тексты статей PF2.ru не переносились.
+
+- У отдельных версий магии в [таблице вариантов](tools/pf2_casting_variants.tsv) сверяются исходное название и идентификатор встроенного заклинания Foundry PF2e. Книга, лицензия и редакция берутся из его собственного поля `system.publication`. В 77 позициях название книги пустое. В двух записях Monstrous Bloom у Bloom Cultist и Darivan нет общего идентификатора. Ссылка на главу 5 и стр. 229 книги Kingmaker взята из их профилей.
+- У восьми катастроф из Pathfinder #221, Into the Apocalypse Archive, сверены поля описания и цикла в пакете `revenge-of-the-runelords-bestiary`. Для двух усиленных версий отдельно проверены СЛ и урон. [Проверки подготовки](tools/pf2_hazards.py) и [памятки по опасностям](tools/pf2_adventure_hazards.tsv) не задают за ведущего условия, которых нет в профиле. У разлома для Водоворота нет расшифровки переменных эффектов. Уточните их по книге.
+- В Kingmaker проверены записи Foundry PF2e и восемь групп Kingmaker Tools. Обычные и особые правила лагеря сведены в краткие памятки. Варианты V&K, авторские добавления и достижения культа из Kingmaker Tools не включены. Встроенные эффекты Foundry отдельно не публикуются.
+- Для повторения сверки с архивами выполните `python -B -X utf8 tools/build-pf2.py --audit-player --audit-gm`. [Проверка ведущего](tools/pf2_gm_audit.py) сопоставляет ключи, пакеты и исходные названия до записи атласа. Готовый справочник проверяет `node --test tests/pf2-gm-coverage.test.js tests/pf2-book.test.js`.
+
+### Pathfinder 2e в версии 2.98.0
+
+Срез от 18 декабря 2026 года использует те же четыре архива. Для сверки рубрик вручную просмотрено оглавление [PF2.ru](https://pf2.ru/) из локального снимка 14 декабря. Новые описания написаны для Кузницы по открытым записям. Статьи и переводы PF2.ru не переносились. [Границы сверки](PF2-AUDIT.md#справочник-игрока-в-2980) приведены по разделам.
+
+- У записи Daredevil из `ac-feats` модуля PF2e Animal Companions (`Pa0h9IoePPvnEvUn`) пустое название книги и отметка OGL. В карточке указан модуль, название книги не предполагалось. В [таблице игрока](tools/pf2_player.tsv) 16 081 уникальная запись. По тому же архиву сверены ограничения десяти манёвров и четыре требования к спутникам и последователям.
+- В Foundry PF2e сверены структурированные поля и отдельные правила из описаний. Среди них варианты Heal, Harm, Force Barrage, Concordant Choir, Grease, Fear, Infuse Vitality, черты Consult the Spirits и Numb to Death. Правила применения имеют приоритет при расхождении со служебным полем. У Homeward Bound два применения в неделю, у Anadi Venom дневной лимит равен уровню, Familiar of Bolstering Aid срабатывает при сотворении или поддержании сглаза.
+- Для повторной проверки с четырьмя архивами запустите `python -X utf8 tools/build-pf2.py --audit-player` из корня проекта. [Сверка с источниками](tools/pf2_player_audit.py) выполняется после пересборки атласа. Для проверки готового справочника и его связей с конструктором достаточно `node --test tests/pf2-player-coverage.test.js`.
+
+### Pathfinder 2e в версии 2.97.0
+
+18 декабря 2026 года сверены перечни дополнительных черт Beastmaster и Undead Master в [журналах Foundry PF2e](https://github.com/foundryvtt/pf2e/blob/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/journals/archetypes.json). У обоих «Крик компаньону» доступен с 6-го уровня. У следопыта сама черта имеет 4-й уровень. В том же снимке сверены черты Beast Lord, Reincarnated Companion, Gelid Shard, Splinter of Finality и Spectral Dagger.
+
+Для [данных спутников](tools/build-pf2-companions.py) использован архив PF2e Animal Companions из таблицы выше. Из описаний и признаков видов выделены нежить и ездовые спутники. Сверены первая специализация и шесть обычных вариантов из набора AC Feats. Дополнительные специализации со специальными условиями в этот перечень не входят.
+
+Для рунотворца использованы [правила класса](https://2e.aonprd.com/Classes.aspx?ID=76), Impossible Magic, стр. 44 и 55–61, локальные [44 карточки с адресами Archives of Nethys](pf2-runes.js) и черты Runic Tattoo, Diacritic Fluency, Words, Fly Free и Shades of Meaning из снимка Foundry. Русские подсказки написаны для Кузницы. Автоматический сбор с PF2.ru не проводился.
+
+### Pathfinder 2e в версии 2.96.0
+
+18 декабря 2026 года сверены [элементалист из Rage of Elements](https://2e.aonprd.com/Archetypes.aspx?ID=207), [стихийные списки Archives of Nethys](https://2e.aonprd.com/SpellLists.aspx?Tradition=5) и [расширение философии](https://2e.aonprd.com/Feats.aspx?ID=4345). В [сборщике таблиц](tools/build-pf2-play.py) перечислены 46 универсальных заклинаний с объединением прежних и обновлённых названий. Для остальных проверяются все шесть стихийных признаков из открытого пакета. Названия и признаки связываются с локальными идентификаторами при сборке.
+
+В Foundry PF2e на ревизии `3bfd356e9f11da449e47227d877a5dc84083beb0` использованы [гибкая подготовка](https://github.com/foundryvtt/pf2e/blob/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/class-features/flexible-spell-preparation.json), [магия истока](https://github.com/foundryvtt/pf2e/blob/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/class-features/wellspring-magic.json), [стихийная магия](https://github.com/foundryvtt/pf2e/blob/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/class-features/elemental-magic.json), [журнал архетипов](https://github.com/foundryvtt/pf2e/blob/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/journals/archetypes.json) и [благословение из Knights of Lastwall](https://github.com/foundryvtt/pf2e/blob/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/feats/archetype/knight-vigilant/vigilant-benediction.json). Сводки на русском написаны для Кузницы. Условия прежней редакции согласуются с ведущим.
+
+### Pathfinder 2e в версии 2.95.0
+
+Начальные показатели и ступени развития 29 классов взяты из разделов Initial Proficiencies и Class Features [Archives of Nethys](https://2e.aonprd.com/Classes.aspx). Идентификаторы страниц и уровни повышения сохранены отдельно от таблиц приложения в [проверках классов](tests/pf2-classes.test.js). Отдельно использованы [алхимик](https://2e.aonprd.com/Classes.aspx?ID=56), [кинетик](https://2e.aonprd.com/Classes.aspx?ID=23), [плут](https://2e.aonprd.com/Classes.aspx?ID=37) и [рунотворец](https://2e.aonprd.com/Classes.aspx?ID=76).
+
+В открытом пакете Foundry PF2e на ревизии `3bfd356e9f11da449e47227d877a5dc84083beb0` сверены [Ruffian](https://github.com/foundryvtt/pf2e/blob/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/class-features/ruffian.json), [Avenger](https://github.com/foundryvtt/pf2e/blob/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/class-features/avenger.json), [Hell’s Armaments](https://github.com/foundryvtt/pf2e/blob/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/feats/archetype/hellknight/level-12/hells-armaments.json), [Gate Junction](https://github.com/foundryvtt/pf2e/blob/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/class-features/gate-junction.json) и шесть записей стихий. Для [универсальной склянки](https://github.com/foundryvtt/pf2e/blob/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/equipment/versatile-vial.json), водной бомбы и бутылки с солнечным светом использованы поля и правила предметов. Краткие пояснения на русском составлены для Кузницы.
+
+### Pathfinder 2e в версии 2.94.0
+
+Проверены [черты Foundry PF2e](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/feats) и [описания архетипов](https://github.com/foundryvtt/pf2e/blob/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/journals/archetypes.json). Для Encouraging Words и Steel Your Resolve использован вариант Stamina из Gamemastery Guide. Для Speedrun Strats из первоапрельской публикации Paizo предусмотрено отдельное решение группы. Дополнительный цирковой трюк относится к Extinction Curse Player’s Guide. Исключение из правил посвящений для Scion of Domora приведено в Gatewalkers.
+
+Уровень [Perpetual Infusions](https://github.com/foundryvtt/pf2e/blob/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/class-features/perpetual-infusions.json) проверен по записи классового умения. В [поправках Paizo](https://paizo.com/pathfinder/faq) к странице 110 Core Rulebook уточнён текст Fiendsbane Oath. Соответствие конкретной замены в новой редакции подтверждает ведущий. У Vigilant Benediction из Knights of Lastwall отдельно сверены варианты дарующего божества и допустимость мировоззрения.
+
+В [Rivethun Adept](https://github.com/foundryvtt/pf2e/blob/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/feats/archetype/rivethun-emissary/rivethun-adept.json) из Divine Mysteries указано Rivethun Practitioner. В русском тексте требования встречается «Преданный Риветуна», так же называется Rivethun Devotion. В проверенном пакете нет отдельной черты с английским именем Rivethun Practitioner. В FAQ Paizo на 17 декабря 2026 года по имени Rivethun уточнения не найдено. Ведущий решает, подходит ли имеющаяся черта.
+
+Для Spectral Dagger из Shining Kingdoms использованы записи Archetype Artifacts и Splinter of Finality в журнале архетипов. Приобретение черт связано с инвестированием артефакта. Свободная рука и отсутствие в руке другого спектрального кинжала проверяются при призыве. Русские формулировки подготовлены для Кузницы с учётом словаря PF2R 2.2.3.
+
+### Pathfinder 2e в версии 2.93.0
+
+Требования семи карточек проверены по [чертам Foundry PF2e](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/feats). Для временного и постоянного контроля использованы [заклинания и ритуалы](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/spells) и правила из Book of the Dead. Для ритуала Create Undead учитываются выдающие его черты и ранг основного навыка. Состав участников, расход материалов и результат ритуала определяет группа.
+
+В [описаниях архетипов Foundry](https://github.com/foundryvtt/pf2e/blob/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/journals/archetypes.json) сверены Undead Master из Book of the Dead и две мифические судьбы из War of Immortals, Beast Lord и Heroic Scion. У повелителя нежити есть отдельный список доступных черт повелителя зверей. Для связи с необычным спутником у звериного владыки предусмотрено решение ведущего. В Кузнице это отдельная отметка для взрослого спутника-нежити. Специализацию конструкта также подтверждает группа. Для названий использован словарь PF2R 2.2.3. Пояснения и подсказки написаны для Кузницы.
+
+### Pathfinder 2e в версии 2.92.0
+
+Для [проверок особенностей и обучения](pf2-qualifications.js) использованы [исходные требования черт](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/feats), [народы](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/ancestries) и [родословные](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/heritages) Foundry PF2e. В Ascendant Blood прямо указаны дьявольский и эмпирейский драконы. Для другого предка игрок уточняет связь с планом. Перечень русских тем Знания в Кузнице служит для распознавания названий. Спорные темы решает ведущий.
+
+Для Golem Grafter Dedication из Pathfinder #153 исправлены опечатка в названии и союз в требовании. В английском источнике одному участнику нужны оба навыка, Arcana и Crafting. Старое написание из PF2R 2.2.3 сохранено в поиске.
+
+В [Archives of Nethys](https://2e.aonprd.com/HellknightOrders.aspx) 17 декабря 2026 года сверено оружие девяти орденов Адских Рыцарей. [Сборщик](tools/build-pf2-play.py) связывает эти списки с 13 записями оружия. В [описании архетипов Foundry](https://github.com/foundryvtt/pf2e/blob/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/journals/archetypes.json) для Глифа, Шрама и Стены указаны общие с другими орденами умения. В проверенных источниках отдельные списки оружия для этих трёх орденов не найдены. Выбор оружия для них оставлен за группой. Пояснения в интерфейсе написаны для Кузницы.
+
+### Pathfinder 2e в версии 2.91.0
+
+Для [истории стихий](pf2-gates.js) и [проверок развития](pf2-advance.js) использованы [черты](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/feats), [особенности классов](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/class-features) и [описания архетипов](https://github.com/foundryvtt/pf2e/blob/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/journals/archetypes.json) Foundry PF2e. В Rage of Elements сверены Kinetic Gate, Gate’s Threshold, Gate Junction, Elemental Overlap, Kineticist Dedication, Through the Gate, Advanced Element Control и Add Element. Уровни дополнительных черт для Dual-Weapon Warrior и Sentinel взяты из Player Core 2. Особый переход из Student of Perfection в Jalmeri Heavenseeker описан в Impossible Lands.
+
+В Archives of Nethys 17 декабря 2026 года отдельно сверены [Knight Vigilant](https://2e.aonprd.com/Archetypes.aspx?ID=27) и [Hellknight Signifer](https://2e.aonprd.com/Archetypes.aspx?ID=26). Для рыцаря Phalanx Formation из Knights of Lastwall, стр. 74, имеет 8-й уровень. Для защитника одноимённая черта Battlecry! доступна на 2-м. Посвящение сигнифера из Character Guide, стр. 85, относится к прежней редакции и доступно с 6-го уровня. У героя с таким посвящением можно записать его получение. Отдельная проверка условий самого старого посвящения в эту версию не входит. Пояснения в интерфейсе написаны для Кузницы.
+
+### Pathfinder 2e в версии 2.90.0
+
+Для [проверок магии](pf2-magic-conditions.js) использованы [черты](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/feats) и [особенности класса](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/class-features) Foundry PF2e. Flexible Spell Preparation, Wellspring Magic и Elemental Magic определяют требования к заклинательству основного класса и обязывают взять соответствующее посвящение на 2-м уровне. В этом наборе у Flexible Spellcaster одна черта, дополнительного условия о двух чертах у посвящения нет.
+
+Entreat with Forebears требует соответствия признаку, Bloodline Mutation — определённого вида существ. Для неоднозначных случаев сохранено решение ведущего. Перечень источников ритуалов в [генераторе требований](tools/pf2_requirements.py) включает 18 черт, прямо обучающих ритуалу. Бонус к проверке ритуала сам по себе такого знания не подтверждает.
+
+Hallowed Necromancer Dedication, Hallowed Initiate и Advanced Hallowed Spell определяют источник магии, начальные и продвинутые заклинания. Учтена возможность повторного выбора двух последних черт с другим заклинанием. Школа некромантии относится к прежней редакции. Для согласованных замен в Remaster используется отдельная отметка игрока.
+
+### Pathfinder 2e в версии 2.89.0
+
+Для [19 условий происхождения и языков](tools/pf2_requirements.py) использованы [черты](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/feats) и [народы](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/ancestries) Foundry PF2e. Ключи языков взяты из [списка PF2e](https://github.com/foundryvtt/pf2e/blob/3bfd356e9f11da449e47227d877a5dc84083beb0/src/module/actor/creature/values.ts), русские названия из словаря PF2R 2.2.3. Всеобщий добавлен отдельно. Для подсчёта разных языков принято соответствие всеобщего талданскому в Голарионе.
+
+В Shory Aeromancer указан Tian-Uae, в Shory Aerialist указан Tian-Yae. Эти варианты сохранены раздельно. Текст Bright Lion Dedication указывает предысторию Bright Lion в разделе Access. В Кузнице эта предыстория подтверждает доступ, в остальных случаях его можно согласовать с ведущим. Linguist Dedication повышает владение Обществом и дважды даёт Multilingual.
+
+[Выбор уровня и проверка знаний](pf2-origins.js), подсказки для старых записей и русские пояснения разработаны для Кузницы. Уровень изучения и доступ к редким языкам определяет группа.
+
+### Pathfinder 2e в версии 2.88.0
+
+Для [условий событий кампании](tools/pf2_requirements.py) использованы записи [Foundry PF2e](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/feats) той же ревизии. Взаимное исключение Aldori Swordlord и Swordlord Exile указано в разделе Special обеих черт. Восемь наблюдений Wild Mimic сохраняют альтернативные способы выполнить требование. Для Feral Mending и Terrifying Transformation используется общий факт получения проклятия оборотня.
+
+Русские подписи полей, способ записи уровня события и [проверка хронологии](pf2-membership.js) разработаны для Кузницы. Факты приключения устанавливаются за столом. Уровень до начала игры представлен значением 1. В пределах одного уровня порядок сцен определяет группа.
+
+### Pathfinder 2e в версии 2.87.0
+
+Для [таблицы требований](tools/pf2_requirements.py) и [параметров покровителей](tools/build-pf2-play.py) использованы [черты](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/feats), [божества и философии](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/deities) и [классовые умения](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/class-features) Foundry PF2e. Для любимого оружия учтены Deadly Simplicity, Deific Weapon, First Doctrine (Warpriest), Initial Creed, Lesser Creed и Major Creed.
+
+Группы покровителей-бесов и проводников психопомпов определены по разделам пакета и отдельным именам. Это перечень для проверок Кузницы. Возможность нечестивого освящения сама по себе не определяет природу покровителя. Для дрона-сюрикена Лао Шу По в данных нет обычного профиля оружия. Он учитывается отдельно без присвоения категории простого или воинского оружия. Особые атаки покровителей не пополняют инвентарь героя.
+
+Отметки мировоззрения и школы некромантии предназначены для согласования старых требований за игровым столом. Русские пояснения и порядок сохранения отметок разработаны для Кузницы.
+
+### Pathfinder 2e в версии 2.86.0
+
+Сведения об организациях, званиях, обучении в орденах и мифической судьбе Godling сверены по [пакету черт Foundry PF2e](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/feats). [Генератор](tools/build-pf2-play.py) извлекает из Hellknight Dedication пары малых и больших бонусов для 12 орденов. Некоторые ордены дают одинаковые бонусы. Доступ через обучение проверяется по Order Training, Advanced Order Training и Order Cross-Training.
+
+[Таблица требований](tools/pf2_requirements.py) отделяет членство в Ульфенской Гвардии от двух требований к навыкам. [Отметки игрока](pf2-membership.js) фиксируют согласованные за столом факты и уровни. Правила обработки пропущенных отметок и сохранения отложенных выборов относятся к интерфейсу Кузницы. Русские подсказки составлены для проекта.
+
+### Pathfinder 2e в версии 2.85.0
+
+Требования, уровни получения умений и замены у воина легенды и сенешаля сверены с данными Foundry PF2e по [чертам](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/feats), [умениям классов](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/class-features) и [заклинаниям](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/spells) той же ревизии. Для проверки знаков использованы названия и уровни из [справочника рун](pf2-runes.js).
+
+В [правилах проверки](tools/pf2_requirements.py) прежнее название Hatchling Flight сопоставлено с Winglet Flight, Embodiment of Balance — с Embodiment of the Balance. Для Living Hair требуется выбор «Живые волосы» в Witch’s Armaments. Неоднозначные требования прежних редакций оставлены для проверки за столом. Русские подсказки написаны для Кузницы.
+
+### Pathfinder 2e в версии 2.84.0
+
+Условия проверены по [чертам](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/feats), [народам](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/ancestries) и [родословным](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/heritages) Foundry PF2e той же ревизии. Для Endurance of the Rooted Tree прежнее название Wholeness of Body сопоставлено с Harmonize Self.
+
+[Генератор](tools/build-pf2-play.py) собирает источники безоружных атак и общения с животными. [Выборы героя](pf2-lineage.js) дополняют эти данные конкретной атакой, чувством, обликом и материалом тела. Ограничения на постоянные крылья, когти и замену конечностей в тлипите вынесены в подсказки для проверки за столом. Русские пояснения написаны для Кузницы.
+
+### Pathfinder 2e в версии 2.83.0
+
+Условия и варианты выбора сверены с [чертами Foundry PF2e](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/feats) той же ревизии. Для Werecreature Dedication учитывается звериная форма. Для Armiger’s Protection учитываются три отдельных предмета. Старая формулировка Eclectic Sword Training сопоставлена с Tengu Weapon Familiarity по ссылке из Eclectic Sword Mastery.
+
+[Генератор](tools/build-pf2-play.py) извлекает категорию, редкость и способ удержания из [снаряжения](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/equipment), а однозначные соответствия любимого оружия берёт из [записей божеств](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/deities). Для черт знакомства с оружием сохранены статические признаки и ссылки на предметы. Свойства Riding Dragonet, Riding Drake и Wyvern сверены по PF2e Animal Companions 1eb692f. Пояснения и подсказки для Кузницы написаны самостоятельно.
+
+### Pathfinder 2e в версии 2.82.0
+
+Для [проверки условий](tools/pf2_requirements.py) использованы [черты Foundry PF2e](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/feats) и признаки из [записей заклинаний](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/spells). Прежние имена в требованиях сверены со ссылками в описаниях черт. Например, для Agile Hand используется Telekinetic Hand, а для Toppling Tentacles сохранено отдельное заклинание Black Tentacles из прежней редакции.
+
+Выбор модификаций и исключение из счётчика посвящений сверены со Spell Trickster Dedication. Традиции, обучение, характеристика и число ячеек кровопийцы основаны на Bloodrager Dedication, Rising Blood Magic, Surging Blood Magic и Exultant Blood Magic. Состав двух философий взят из Elemental Magic в [умениях классов](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/class-features). Пояснения в интерфейсе написаны для Кузницы.
+
+### Pathfinder 2e в версии 2.81.0
+
+Источником требований, повторных выборов и восстановления фокуса служат [черты Foundry PF2e](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/feats). Для отдельных списков смотрителя и повелителя зверей сохранены разные ограничения. При проверке происхождения врождённого заклинания учитываются [родословные](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/heritages) и черта, выдавшая дар. В частности, Wellspring Gnome меняет традицию природных даров от черт гнома.
+
+Прогрессия мастерства монаха и следопыта, традиция поборника, начальные и продвинутые заклинания школ и семь вариантов рунической магии сверены с [умениями классов](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/class-features) той же ревизии. Для школы теневых завес использована пометка advanced в описании школы. [Генератор](tools/build-pf2-play.py) связывает варианты с локальными статьями. Русские подсказки для выбора написаны для Кузницы.
+
+### Pathfinder 2e в версии 2.80.0
+
+Проверки веры используют поля `sanctification`, `font` и `skill` из [данных божеств Foundry PF2e](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/deities). Условия освящения и признаки призваний сверены с Deity (Cleric), Deity (Champion), Cause и вариантами призвания в [умениях классов](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/class-features). Мировоззрение из прежней редакции по освящению не определяется.
+
+Источники спутников, ступени, условия посвящений и исключение для Familiar Sage и Familiar Master сверены с [чертами той же ревизии](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/feats). Для атак [генератор спутников](tools/build-pf2-companions.py) сохраняет исходное обозначение Strike из PF2e Animal Companions 1eb692f. В частности, claw и talon имеют одинаковую подпись «Коготь», но для Running Kick подходит только talon из этой пары. Заголовки и подсказки для интерфейса написаны для Кузницы.
+
+### Pathfinder 2e в версии 2.79.0
+
+Уровни, требования и выдачу магии сверили с [чертами](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/feats) и [заклинаниями Foundry PF2e](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/spells) той же ревизии. Для пяти дополнительных черт чемпиона и двух черт следопыта использованы списки и уровни со страниц Blessed One и Beastmaster в [журналах архетипов](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/journals). В Кузнице они открывают исходные классовые статьи. Русские подсказки составлены для проекта.
+
+Для правил фокусировки, чемпиона, благословлённого и повелителя зверей использованы Player Core и Player Core 2. Из Advanced Player’s Guide сохранены архетип Shadowdancer и черта Heal Animal. Оба заклинания лечения взяты из Player Core. Heal Animal восстанавливает 1к8 ПЗ за ранг, Heal Companion — 1к10 ПЗ за ранг. За два действия оба заклинания дополнительно восстанавливают 8 ПЗ за ранг. Для Time Mage и списка Future Spell Learning использован Dark Archive (Remastered).
+
+### Pathfinder 2e в версии 2.78.0
+
+Традиции, область дыхания, виды урона, испытания и передвижение 40 драконов взяты из структурированных данных Dragonblood в [родословных Foundry PF2e](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/heritages) и сверены с Draconic Connections в [журналах той же ревизии](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/journals), Lost Omens Draconic Codex, с. 206–207. Правила кобольда, драконорождённого, драконьего аколита и ученика дракона сверены с [чертами](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/feats). Десять дополнительных цветных и металлических драконов прежней редакции доступны только у ученика дракона. Их типы сопротивления указаны в Dragon Disciple Dedication.
+
+Для Dracomancer и Elite Dracomancer [сборщик](tools/pf2_innate.py) объединяет подготовленные заклинания вариантов «Заклинатель» из бестиария Кузницы для трёх возрастов каждого вида. Учитывается ранг, на котором заклинание подготовлено у дракона. Врождённые заклинания, заговоры и спонтанные списки исключены. Варианты вне таблицы согласуйте с ведущим. Русские памятки подготовлены для Кузницы.
+
+### Pathfinder 2e в версии 2.77.0
+
+Для [Fey Influence](https://2e.aonprd.com/Feats.aspx?ID=1239) и [Fey Ascension](https://2e.aonprd.com/Feats.aspx?ID=4048) из Lost Omens Impossible Lands сверены [черты](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/feats) и [заклинания Foundry PF2e](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/spells) той же ревизии. Обе записи отмечены OGL. Русские пояснения подготовлены для Кузницы. Для единорога учтён текст черты о повышении до эксперта в Медицине. Дальность атаки дриады в правиле не задана, поэтому в листе её предлагается согласовать с ведущим.
+
 ### Pathfinder 2e в версии 2.76.0
 
 По [происхождениям Foundry PF2e](https://github.com/foundryvtt/pf2e/tree/3bfd356e9f11da449e47227d877a5dc84083beb0/packs/pf2e/backgrounds) проверены Local Savior, Elementally Infused, Energy Scarred, Blessed и Seer of the Dead. Для пяти городов использованы русские названия Кузницы. Соответствие десяти заговоров городам и шести заговоров стихийным планам задано в [таблице правил](tools/pf2_innate.py).
@@ -547,6 +710,29 @@ This work includes material from the System Reference Document 5.2.1 (“SRD 5.2
 [Атлас 12 обложек](assets/pf2-reference.webp) создан встроенным OpenAI ImageGen.
 
 > Use case: stylized-concept. A single high quality fantasy tabletop RPG illustration sprite atlas for a Russian offline rulebook. One horizontal 4:3 canvas tiled edge-to-edge with a STRICT REGULAR GRID of 4 columns and 3 rows, 12 separate square paintings, each exactly 25% of width by one third of height. Hard cut between paintings, zero margins and absolutely no borders, glyphs, writing, captions, UI or watermark. Professional classic fantasy book cover illustrations, hand painted rich detailed dark jewel tones with cinematic warm highlights. Clear bold subjects in each square, centered horizontally at 35% height, art fills entire square, simple darker backgrounds near bottom. All characters are original adult adventurers. Top row left to right: 1 an embossed closed midnight-blue rulebook with brilliant golden faceted d20 hovering above it, golden sparks; 2 red scarf adventurer leaping between broken towers in a turquoise sky, dynamic action; 3 haunted face of fearful adventurer swirling in purple mist and green spirits; 4 gloved hands studying fine brass tools and golden mechanical clockwork mechanism. Middle row left to right: 5 close group portrait of a friendly green big-eared goblin, bright redheaded dwarf and pointed-ear elf; 6 bright golden tree with roots entwined in a circle, teal forest; 7 coastal town of merchants with bright market stalls and white sails, sunny harbor; 8 heroic portrait of dark-skinned woman knight in ornate shining armor next to hooded male mage, orange sunset. Bottom row left to right: 9 close up gilded winged medal with fiery red gem and ribbons; 10 young adult athletic woman with windblown dark hair and glowing eyes channeling golden swirling energy in the mountains; 11 rugged brown leather adventurer backpack closed with brass buckles, glass flask and lantern against emerald forest; 12 vivid magical cyan and violet galaxy orb floating above an open spellbook in an ancient library. Keep each subject separate. Exactly four equal columns and three equal rows.
+
+### Портреты Pathfinder 2.101.0
+
+Встроенный OpenAI ImageGen создал два набора по запросам ниже. В WebP сохранены [36 портретов народов](assets/pf2-folk-5.webp) и [16 портретов классов](assets/pf2-classes.webp). Раскладка по ячейкам задана в [pf2-play.js](pf2-play.js). Изображения служат художественной интерпретацией внешности.
+
+#### Народы
+
+> Create a square 6 by 6 perfectly regular contact sheet of 36 separate fantasy RPG portraits. Full bleed square sprites without gutters or margins, 6 equal-width columns, 6 equal-height rows, each tile square, no visible grid lines, no borders, no text or symbols. All 36 are individual fully clothed adult characters, detailed head and shoulder closeups, each face large, well-lit and centered in its own tile with eyes at middle height. Lavish painterly fantasy book-cover art, realistic oil brushwork, vivid luminous eyes and strong iconic silhouettes, rich colors against deep atmospheric midnight blue or charcoal background, soft golden rim lights. No overlaps.
+> Each row has exactly THREE PAIRS, each PAIR occupies TWO individual square tiles, masculine portrait first and feminine portrait second, different faces and outfits in each pair. The order is critical.
+> Row 1: blue aquatic humanoid with fin ears male, blue fin-eared woman, friendly fuzzy spider humanoid male with many eyes, fuzzy spider humanoid female with many eyes, human-faced android man with luminous cyan circuit tattoos, human-faced android woman with luminous cyan circuits.
+> Row 2: burly shaggy brown bugbear male, furry bugbear female, monkey warrior male, monkey woman, dark-skinned subtle scaled snake man with golden slit eyes, dark-skinned scaled snake woman with golden eyes.
+> Row 3: long white mask faced many-eyed horse humanoid male with dark mane, female of same white masked many-eyed species, green leaf-skinned floral humanoid man, green flower-haired plant woman, impish blue gremlin male with huge ears, impish purple gremlin female with huge ears.
+> Row 4: purple mutant man with asymmetric horns, pink mutant woman with extra eyes, gentle gray rhino man with one crystal horn, gray rhino woman with single violet crystal horn, living wooden branches holding a glowing cosmic blue orb, living woody branches holding a glowing violet starry orb.
+> Row 5: handsome nature nymph man with ivy crown, beautiful nature nymph woman with flower crown, dark winged humanoid man with black feathers and amber eyes, dark winged woman with black feathers, goat-horned faun man, goat-horned faun woman.
+> Row 6: pale grayscale shadow man with white eyes, grayscale shadow woman with white eyes, dark skinned man with porcupine quills for hair, dark skinned woman with bony quill hair, pug dog male adventurer, pug dog female adventurer.
+
+#### Классы
+
+> Create a perfect square 4 by 4 sprite atlas of 16 individual original adult fantasy adventurer portraits. 4 equal-width columns, 4 equal-height rows. Edge-to-edge even square cells, zero margins, no gutters, no border lines, no text, no writing. Each square is a single richly painted head and shoulder portrait with a large well-lit face in the center against a dark indigo or charcoal atmospheric background. High-end painterly tabletop RPG book cover art with detailed oil brushwork, warm rim lighting, luminous colors, iconic silhouettes and expressive realistic faces for tiny avatar use. Fantasy medieval attire and richly textured armor, no modern gear. Portraits must be entirely separate, no overlap between cells. Order from left to right:
+> Row 1: a shrewd older male investigator with silver monocle, hat and raised leather collar, a dark skinned female oracle in gauzy pearl head veil with glowing white eyes, a charming grinning swashbuckler man in a wide brim crimson feather hat with rapier, a woman animist with deer antler headdress and pale spectral wolf spirit.
+> Row 2: helmeted female guardian in massive steel plate with shield, inventive male dwarf with brass welding goggles and clockwork tools, a brown-skinned kineticist woman with short curly hair surrounded by flame and flowing blue water, a handsome half elf male magus in enchanted armor with a lightning wreathed sword.
+> Row 3: stern older woman commander in red cloak with gold laurel helm, gaunt necromancer man in dark hood with tiny skulls and green witchfire, a young adult female summoner with radiant forehead mark and ethereal violet dragon eidolon beside her, red-bearded dwarven runesmith holding luminous rune hammer.
+> Row 4: a female gunslinger in weathered broad brim hat holding antique flintlock upright, elegant dark haired male thaumaturge with many strange relics and an ornate occult lantern, a powerful heroic dark-skinned female exemplar in bronze armor with divine sunlight halo and gold eyes, androgynous psychic elf with floating violet crystal over their brow surrounded by purple psychic waves.
 
 ### Портреты народов Pathfinder 2.2.0
 

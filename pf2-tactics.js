@@ -23,6 +23,7 @@ const limit=(n,max,min=0)=>Number.isInteger(n)?Math.max(min,Math.min(max,n)):min
 export function tacticState(job,b={}){
   switch(job){
     case 'kineticist':return {aura:b.aura===true,melee:b.melee===true,gate:typeof b.gate==='string'&&Object.hasOwn(gates,b.gate)?b.gate:'',
+      ...(typeof b.activeGate==='string'&&Object.hasOwn(gates,b.activeGate)?{activeGate:b.activeGate}:{}),
       second:b.second===true&&typeof b.gate==='string'&&Object.hasOwn(gates,b.gate),attenuator:limit(b.attenuator,2),wood:b.wood===true,
       impulses:Array.isArray(b.impulses)?b.impulses.slice(0,2):[]}
     case 'inventor':return {drive:limit(b.drive,10),power:limit(b.power,3),lock:limit(b.lock,10),unstable:b.unstable===true,boost:b.boost===true}
@@ -34,11 +35,17 @@ export function tacticState(job,b={}){
 }
 export function editTactic(h,k,value){
   const b=h.battle
+  if(k==='activeGate'&&h.profession==='kineticist'){
+    if(typeof value!=='string'||!Object.hasOwn(gates,value))return
+    b.second=value===b.gate
+    b.activeGate=value
+    return
+  }
   if(!Object.hasOwn(b,k))return
   if(k==='aura'){b.aura=false;return}
   if(['gate','attenuator','enemy','weakness'].includes(k)){
     b[k]=tacticState(h.profession,{...b,[k]:value})[k]
-    if(k==='gate')b.second=false
+    if(k==='gate'){b.second=false;delete b.activeGate}
   }else if(['melee','second','other','empower','boost','spent'].includes(k))b[k]=!b[k]
 }
 export const craftRank=n=>1+Number(n>=3)+Number(n>=7)+Number(n>=15)
@@ -66,9 +73,10 @@ export function tacticAllowed(h,id){
 }
 export function blastInfo(h,d,two){
   const b=h.battle
-  const gate=b.second&&b.gate||d.c.primary
+  const gate=b.activeGate||b.second&&b.gate||d.c.primary
   const [name,base,type,effect]=gates[gate]
-  const junction=two&&!b.gate&&!h.log.some(x=>x.junction)
+  const hasJunction=!b.gate&&gate===d.c.primary||Object.values(h.study).includes('impulse:'+gate)
+  const junction=two&&hasJunction&&!h.log.some(x=>x.junction)
   return {gate,name,type,effect:junction?effect:'',range:base===6?60:30,
     die:base+2*Number(junction&&gate==='Fire Gate'),dice:1+Math.floor((h.level-1)/4),
     bonus:d.dc-10+b.attenuator-5*Math.min(2,d.attacks),add:(b.melee?d.mods[0]:0)+(two?d.mods[2]:0)}
