@@ -1,0 +1,25 @@
+@media screen{
+  .redReputation,.redHustle{margin-top:12px;border-top:1px solid var(--line);font-size:13px;overflow-wrap:anywhere;line-height:1.55}
+  :is(.redReputation,.redHustle) summary{min-height:44px;padding:8px 0;color:var(--gold);font-size:15px}
+  :is(.redReputation,.redHustle) small{display:block;color:var(--sub);margin-block:4px}
+  :is(.redReputation,.redHustle) .field{display:block;margin:10px 0;min-width:0}
+  :is(.redReputation,.redHustle) :is(input,select,button){min-height:40px}
+  :is(.redReputation,.redHustle) button{max-width:100%;white-space:normal;line-height:1.35}
+  :is(.redReputation,.redHustle) select{font-size:13px;padding-left:9px;text-overflow:ellipsis}
+  .redReputation h4{margin:14px 0 6px}
+  .redReputation p{margin:4px 0}
+  .redReputation strong,.redRepJournal b{color:var(--gold)}
+  .redRepRow{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin:8px 0}
+  .redRepRow .field{flex:1 1 152px;margin:0}
+  .redRepRow button{flex:auto}
+  .redRepTick{display:flex;align-items:center;gap:9px;min-height:36px;color:var(--sub);cursor:pointer;margin:8px 0}
+  .redRepTick input[type=checkbox]{width:17px;height:17px;min-height:17px;flex-shrink:0;margin:0}
+  .redRepJournal{margin:12px 0 0;padding:8px 12px;border-left:3px solid var(--red);background:var(--page)}
+  .redRepJournal ol{list-style:none;padding:0;max-height:13rem;overflow:auto;margin:0 0 8px;scrollbar-color:var(--edge) transparent}
+  .redRepJournal li{padding:5px 0}
+  .redRepJournal li+li{border-top:1px solid var(--line)}
+}
+@media print{
+  #paper .redReputation p{break-inside:avoid;overflow-wrap:anywhere;margin:3px 0}
+  #paper .redReputation small{display:block}
+}

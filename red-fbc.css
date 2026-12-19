@@ -1,0 +1,27 @@
+@media screen{
+  .redFbc{border-left:3px solid var(--red);margin:14px 0;padding:0 12px;background:#0d0f14;font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+  .redFbc:has(>strong){padding-top:12px}
+  .redFbc summary{min-height:44px;gap:6px;color:var(--gold);font-weight:700}
+  .redFbc strong{font-size:15px;line-height:1.4;display:block}
+  .redFbc small{display:block;color:var(--sub);margin:5px 0 10px}
+  .redFbc :is(select,button){font-size:13px;min-height:40px}
+  .redFbc .redDeflect{margin:8px 0}
+  .redFbc .select{width:100%;margin-bottom:13px}
+  .redFbc :is(.redBodyPicker,.redFbcParts){border-top:1px solid var(--line)}
+  .redFbc .redBodyPicker:first-child{border-top:0}
+  .redFbcPreview{padding:0 0 10px}
+  .redFbc p{margin-block:7px}
+  .redFbcParts>div,.redFbcBill,.redFbcActions,.redFbcStats{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .redFbcParts>div,.redFbcBill{justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)}
+  .redFbcBill b,.redFbcStats b{font:700 14px var(--mono);color:var(--gold)}
+  .redFbcStats,.redFbcBill{background:#171921;padding:10px}
+  .redFbcStats{justify-content:space-between}
+  .redFbcActions button{flex:auto;white-space:normal;line-height:1.35;margin-bottom:6px}
+  .redFbcActions{margin:8px 0}
+}
+@media print{
+  #paper .redFbc{break-inside:avoid;font-size:9pt;line-height:1.2}
+  #paper .redFbc p{margin:2px 0}
+  #paper .redSheet:has(.redFbc) :is(.redPart[data-part=implants],.redPart[data-part=gear],.redPart[data-part=trauma]){line-height:1.2}
+  #paper .redFbc small{display:block;margin:3px 0}
+}

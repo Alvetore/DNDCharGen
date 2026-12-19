@@ -1,0 +1,28 @@
+@media screen{
+  .redElf{margin-top:12px;border-top:1px solid var(--line);font-size:13px;overflow-wrap:anywhere;line-height:1.45}
+  .redElf details{border-top:1px solid var(--line);padding-bottom:4px}
+  .redElf summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:8px 0;color:var(--gold);font-size:15px;cursor:pointer}
+  .redElf details summary{font-size:14px}
+  .redElf small{display:block;color:var(--sub);margin-block:5px}
+  .redElf strong{display:block;color:var(--gold);margin-block:8px}
+  .redElf .field{display:block;min-width:0;margin:8px 0}
+  .redElf :is(select,input,button){min-height:40px}
+  .redElf :is(select,input,textarea){min-width:0;width:100%;font-size:14px}
+  .redElf select{padding-left:9px;text-overflow:ellipsis}
+  .redElf button{max-width:100%;white-space:normal;line-height:1.35}
+  .redElf ul,.redElf ol{padding:0;margin:8px 0;list-style:none}
+  .redElf li{padding:5px 0}
+  .redElf li+li{border-top:1px solid var(--line)}
+  .redElf .elfRow{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-block:8px}
+  .redElf .elfRow>.field,.redElf .elfRow>div{flex:1 1 98px;margin:0;min-width:0}
+  .redElf .elfRow>b{color:var(--gold);min-width:22px;text-align:right}
+  .redElf .elfRow>.field+button{align-self:end}
+  .redElf .elfStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:4px 8px}
+  .redElf .elfStats .field{margin:0}
+}
+@media print{
+  #paper .redElf{overflow-wrap:anywhere}
+  #paper .redElf p{margin:4px 0}
+  #paper .redElf h4{break-after:avoid}
+  #paper .redElf .elfNotes{white-space:pre-wrap}
+}

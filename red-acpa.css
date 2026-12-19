@@ -1,0 +1,24 @@
+.redAcpa{min-width:0;overflow-wrap:anywhere;line-height:1.55}
+.redAcpa small{display:block;margin-block:5px}
+@media screen{
+  details.redAcpa{margin-block:12px;padding:4px 12px 9px;border-left:3px solid var(--red);background:var(--page)}
+  .redAcpa summary{display:flex;align-items:center;justify-content:space-between;color:var(--gold);font-weight:750;min-height:42px;gap:8px}
+  .redAcpa :is(small,details summary){color:var(--sub)}
+  .redAcpa .redAlert{color:var(--red)}
+  .redAcpa :is(.field,.select){max-width:100%;min-width:0}
+  .redAcpa .field{margin-block:7px}
+  .redAcpa :is(input,select){min-width:0;font-size:13px;text-overflow:ellipsis}
+  .redAcpa h4{margin:12px 0 3px}
+  .redAcpa p{margin-block:6px}
+  .redAcpaRow,.redAcpaLine{display:flex;align-items:end;flex-wrap:wrap;gap:7px}
+  .redAcpaRow>.field{flex:1 1 152px}
+  .redAcpa button{min-height:40px;min-width:0;white-space:normal;line-height:1.35;margin-block:5px}
+  .redAcpaRow>button{flex:auto}
+  .redAcpaLine{justify-content:space-between;align-items:center;border-top:1px solid var(--edge)}
+  .redAcpaLine>span{flex:1 1 150px}
+  .redAcpaCard,[data-acpa-price],[data-acpa-preview]{padding-block:7px;border-top:1px solid var(--edge)}
+  .redAcpaCard[open]>summary,.redAcpa strong{color:var(--gold)}
+}
+@media print{
+  #paper .redAcpaCard{break-inside:avoid;border-top:1px solid #999;padding-top:3px;margin-top:3px}
+}

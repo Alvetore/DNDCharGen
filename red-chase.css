@@ -1,0 +1,29 @@
+.redChase{min-width:0;overflow-wrap:anywhere;line-height:1.5}
+.redChase small{display:block;margin-block:5px}
+.redChaseGrid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));border:1px solid currentColor;text-align:center;break-inside:avoid}
+.redChaseGrid>div+div{border-left:1px solid currentColor}
+.redChaseGrid small{margin:0;padding:2px 0;font:inherit;font-size:12px}
+.redChaseGrid b{display:block;margin:2px 1px;font-size:14px}
+@media screen{
+  details.redChase{margin:10px 0;padding:4px 11px 9px;border-left:3px solid var(--red);background:var(--page)}
+  .redChase summary{display:flex;align-items:center;justify-content:space-between;gap:7px;min-height:42px;font-weight:750;color:var(--gold)}
+  .redChase summary svg{flex:none}
+  .redChase details{border-top:1px solid var(--edge);margin-top:5px}
+  .redChase details:not([open])>summary,.redChase small{color:var(--sub)}
+  .redChase p,.redChase .field{margin:7px 0}
+  .redChase .redAlert{color:var(--red)}
+  .redChase .field,.redChase .select,.redChase input,.redChase select{min-width:0;max-width:100%;text-overflow:ellipsis}
+  .redChaseLine{display:flex;align-items:end;gap:6px;flex-wrap:wrap}
+  .redChaseLine>.field,.redChaseLine>[data-chase-obstacle]{flex:1 1 124px;min-width:0}
+  .redChaseLine>.field:has([data-chase-field="name"]){flex-basis:190px}
+  .redChase button{white-space:normal;line-height:1.3;min-height:39px;margin:4px 0;flex:auto;min-width:0}
+  .redChaseTick{display:flex;gap:8px;align-items:center;font-size:13px}
+  .redChaseTick input{width:auto;flex:none}
+  .redChaseGrid,.redChaseGrid>div+div{border-color:var(--edge)}
+  .redChaseGrid b{background:var(--edge);color:var(--text)}
+  .redChaseGrid .isHero{background:var(--red);color:var(--page)}
+  .redChase ol{padding-left:22px;font-size:13px}
+}
+@media print{
+  .redChaseItem,.redChase li{break-inside:avoid;border-top:1px solid #999;padding-block:4px}
+}

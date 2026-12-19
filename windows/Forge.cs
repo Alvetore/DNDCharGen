@@ -11,8 +11,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTitle("Кузница героев")]
 [assembly: AssemblyProduct("Кузница героев")]
 [assembly: AssemblyCompany("Alvetore")]
-[assembly: AssemblyVersion("3.0.0.0")]
-[assembly: AssemblyInformationalVersion("3.0.0")]
+[assembly: AssemblyVersion("3.1.0.0")]
+[assembly: AssemblyInformationalVersion("3.1.0")]
 
 internal sealed class Forge : Form
 {
@@ -43,7 +43,7 @@ internal sealed class Forge : Form
     internal Forge(string profileFolder)
     {
         profile = profileFolder;
-        Text = "Кузница героев 3.0.0";
+        Text = "Кузница героев 3.1.0";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(640, 480);
@@ -83,7 +83,7 @@ internal sealed class Forge : Form
                 if (e.IsUserInitiated) OpenExternal(e.Uri);
             };
             core.PermissionRequested += (sender, e) => e.State = CoreWebView2PermissionState.Deny;
-            core.DownloadStarting += SaveJson;
+            core.DownloadStarting += SaveDocument;
             core.Navigate(Home);
         }
         catch (WebView2RuntimeNotFoundException)
@@ -109,9 +109,22 @@ internal sealed class Forge : Form
         catch (System.ComponentModel.Win32Exception) { MessageBox.Show("Не удалось открыть браузер.", Text); }
     }
 
-    void SaveJson(object sender, CoreWebView2DownloadStartingEventArgs e)
+    static string DownloadExtension(string uri, string mime, string path)
     {
-        if (!e.DownloadOperation.Uri.StartsWith("blob:https://" + Host + "/", StringComparison.Ordinal))
+        if (String.IsNullOrEmpty(uri) || !uri.StartsWith("blob:https://" + Host + "/", StringComparison.Ordinal))
+            return null;
+        var extension = Path.GetExtension(path);
+        if (String.Equals(extension, ".pdf", StringComparison.OrdinalIgnoreCase) &&
+            String.Equals(mime, "application/pdf", StringComparison.OrdinalIgnoreCase)) return "pdf";
+        if (String.Equals(extension, ".json", StringComparison.OrdinalIgnoreCase) &&
+            String.Equals(mime, "application/json", StringComparison.OrdinalIgnoreCase)) return "json";
+        return null;
+    }
+
+    void SaveDocument(object sender, CoreWebView2DownloadStartingEventArgs e)
+    {
+        var extension = DownloadExtension(e.DownloadOperation.Uri, e.DownloadOperation.MimeType, e.ResultFilePath);
+        if (extension == null)
         {
             e.Cancel = true;
             return;
@@ -122,13 +135,26 @@ internal sealed class Forge : Form
             try
             {
                 using (var dialog = new SaveFileDialog {
-                    FileName = Path.GetFileName(e.ResultFilePath), DefaultExt = "json",
-                    Filter = "Персонаж (*.json)|*.json", OverwritePrompt = true
+                    FileName = Path.GetFileName(e.ResultFilePath), DefaultExt = extension,
+                    Filter = extension == "pdf" ? "Лист персонажа (*.pdf)|*.pdf" : "Персонаж (*.json)|*.json",
+                    OverwritePrompt = true
                 })
                 {
+                    dialog.FileOk += (picker, args) => {
+                        if (!String.Equals(Path.GetExtension(dialog.FileName), "." + extension, StringComparison.OrdinalIgnoreCase))
+                        {
+                            args.Cancel = true;
+                            MessageBox.Show(this, "Сохраните файл с расширением ." + extension, Text);
+                        }
+                    };
                     e.Cancel = dialog.ShowDialog(this) != DialogResult.OK;
                     if (!e.Cancel) e.ResultFilePath = dialog.FileName;
                 }
+            }
+            catch (Exception)
+            {
+                e.Cancel = true;
+                MessageBox.Show(this, "Не удалось сохранить файл. Выберите другую папку.", Text);
             }
             finally { deferral.Complete(); }
         }));

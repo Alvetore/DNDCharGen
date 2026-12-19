@@ -1,0 +1,17 @@
+@media screen{
+  .redHousing{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:18px 0;font-size:13px;overflow-wrap:anywhere}
+  .redHousing h4{margin:0 0 4px;border-left:3px solid var(--red);background:#252933;padding:6px 10px}
+  .redHousing strong:not(:first-of-type){border-top:1px solid var(--line);margin-top:5px;padding-top:10px}
+  .redHousing small:not(.redAlert){display:block;color:var(--sub);line-height:1.45}
+  .redHousing summary{min-height:38px;color:var(--gold)}
+  .redHousing select{font-size:13px;padding-left:9px;min-height:40px}
+  .redHousing details button{margin:6px 0}
+  .redHousingBill,.redHousingRow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  .redHousingBill{justify-content:space-between;padding:10px;background:#0d0f14;border-left:3px solid var(--red)}
+  .redHousingBill b{font:700 14px var(--mono);color:var(--gold)}
+  .redHousing button{flex:1 1 auto;min-height:40px;max-width:100%;white-space:normal}
+}
+@media print{
+  .redHousing{break-inside:avoid}
+  .redHousing small{display:block}
+}

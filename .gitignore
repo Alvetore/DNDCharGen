@@ -1,4 +1,5 @@
 .work/
+/output/pdf/Cyberpunk-RED-Rtut.pdf
 node_modules/
 *.log
 __pycache__/

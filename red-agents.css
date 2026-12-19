@@ -1,0 +1,29 @@
+@media screen{
+  .redAgent,.redAgentScene{font-size:13px;line-height:1.55;overflow-wrap:anywhere;min-width:0}
+  .redAgent{margin:14px 0;padding:4px 12px 8px;border:1px solid var(--edge);border-left:3px solid var(--red);background:var(--page)}
+  .redAgent summary{min-height:44px;gap:10px;font-weight:750;color:var(--gold)}
+  .redAgent>summary{font-size:15px;justify-content:flex-start}
+  .redAgent>summary>span{flex:1}
+  .redAgent>summary>svg:first-child{color:var(--red)}
+  .redAgent>summary small{font-weight:500;font-size:12px}
+  .redAgent small,.redAgentScene small{display:block;color:var(--sub);line-height:1.55;margin:4px 0}
+  .redAgent details{border-bottom:1px solid var(--line);margin:4px 0}
+  .redAgent .field,.redAgentScene .field{margin:7px 0;min-width:0;max-width:100%}
+  .redAgent :is(select,input,textarea),.redAgentScene select{font-size:13px;min-width:0}
+  .redAgent select,.redAgentScene select{padding-left:9px;text-overflow:ellipsis}
+  .redAgent p,.redAgentScene p{margin:8px 0}
+  .redAgentCheck{display:flex;align-items:center;gap:9px;min-height:36px;color:var(--sub);cursor:pointer}
+  .redAgentCheck input[type=checkbox]{width:17px;height:17px;flex-shrink:0;margin:0}
+  .redAgentRow{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin:9px 0}
+  .redAgentRow>.field{flex:1 1 124px}
+  .redAgentProfile>.field{flex-basis:172px;margin:0}
+  .redAgentRow button,.redAgentApp button{white-space:normal;line-height:1.35;min-height:38px;max-width:100%}
+  .redAgentStatus{border-top:1px solid var(--line);padding-top:4px}
+  .redAgentStatus strong,.redAgentApp b{color:var(--gold)}
+  .redAgentApp{padding:9px 11px;background:var(--panel);margin:6px 0;border-left:2px solid var(--edge)}
+  .redAgentApp button{margin:4px 0}
+}
+@media print{
+  #paper .redAgent{break-inside:avoid;overflow-wrap:anywhere}
+  #paper .redAgent p{margin:3px 0;white-space:pre-wrap}
+}

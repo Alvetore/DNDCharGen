@@ -36,6 +36,7 @@ import org.json.JSONObject;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -43,10 +44,12 @@ import java.util.concurrent.Executors;
 public final class MainActivity extends ComponentActivity {
     private static final String ORIGIN = "https://" + WebViewAssetLoader.DEFAULT_DOMAIN;
     private static final String HOME = ORIGIN + "/assets/index.html";
+    private static final int MAX_PDF_BYTES = 8 * 1024 * 1024;
     private final ExecutorService writer = Executors.newSingleThreadExecutor();
     private WebView web;
     private ValueCallback<Uri[]> selectedFile;
-    private String pendingJson;
+    private byte[] pendingJson;
+    private byte[] pendingPdf;
 
     private final ActivityResultLauncher<String[]> openDocument =
         registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
@@ -57,26 +60,53 @@ public final class MainActivity extends ComponentActivity {
             }
         });
 
-    private final ActivityResultLauncher<String> saveDocument =
+    private final ActivityResultLauncher<String> saveJson =
         registerForActivityResult(new ActivityResultContracts.CreateDocument("application/json"), uri -> {
-            String json = pendingJson;
+            byte[] json = pendingJson;
             pendingJson = null;
-            if (uri == null) return;
-            if (!isDocument(uri) || json == null) {
-                notifyUser("Не удалось сохранить файл. Повторите экспорт.");
+            writeDocument(uri, json, "JSON");
+        });
+
+    private final ActivityResultLauncher<String> savePdf =
+        registerForActivityResult(new ActivityResultContracts.CreateDocument("application/pdf"), uri -> {
+            byte[] pdf = pendingPdf;
+            pendingPdf = null;
+            writeDocument(uri, pdf, "PDF");
+        });
+
+    private void writeDocument(Uri uri, byte[] bytes, String format) {
+        if (uri == null) return;
+        if (!isDocument(uri) || bytes == null) {
+            notifyUser("Не удалось сохранить файл. Повторите экспорт.");
+            return;
+        }
+        writer.execute(() -> {
+            try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+                if (out == null) throw new IOException();
+                out.write(bytes);
+            } catch (IOException | RuntimeException error) {
+                notifyUser("Не удалось записать " + format + ". Выберите другую папку.");
                 return;
             }
-            writer.execute(() -> {
-                try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
-                    if (out == null) throw new IOException();
-                    out.write(json.getBytes(StandardCharsets.UTF_8));
-                } catch (IOException | RuntimeException error) {
-                    notifyUser("Не удалось записать JSON. Выберите другую папку.");
-                    return;
-                }
-                notifyUser("JSON сохранён");
-            });
+            notifyUser(format + " сохранён");
         });
+    }
+
+    private static byte[] decodePdf(String encoded) {
+        if (encoded.length() > 4 * ((MAX_PDF_BYTES + 2) / 3)) return null;
+        byte[] bytes;
+        try {
+            bytes = Base64.getDecoder().decode(encoded);
+        } catch (IllegalArgumentException invalidBase64) {
+            return null;
+        }
+        if (bytes.length < 8 || bytes.length > MAX_PDF_BYTES ||
+                bytes[0] != '%' || bytes[1] != 'P' || bytes[2] != 'D' || bytes[3] != 'F' || bytes[4] != '-' ||
+                (bytes[5] != '1' && bytes[5] != '2') || bytes[6] != '.' || bytes[7] < '0' || bytes[7] > '9') {
+            return null;
+        }
+        return bytes;
+    }
 
     private static boolean isDocument(Uri uri) {
         return uri != null && "content".equals(uri.getScheme());
@@ -140,14 +170,8 @@ public final class MainActivity extends ComponentActivity {
                                                         FileChooserParams params) {
                 if (selectedFile != null) selectedFile.onReceiveValue(null);
                 selectedFile = callback;
-                boolean image = false;
-                for (String type : params.getAcceptTypes()) {
-                    if (type.startsWith("image/")) image = true;
-                }
                 try {
-                    // Android document providers can report .json as text or binary.
-                    openDocument.launch(image ? new String[]{"image/jpeg","image/png","image/webp"}
-                        : new String[]{"*/*"});
+                    openDocument.launch(documentTypes(params.getAcceptTypes()));
                 } catch (ActivityNotFoundException missing) {
                     selectedFile = null;
                     callback.onReceiveValue(null);
@@ -178,8 +202,25 @@ public final class MainActivity extends ComponentActivity {
         web.loadUrl(HOME);
     }
 
+    private static String[] documentTypes(String[] accepted) {
+        boolean pdf = false;
+        for (String group : accepted) {
+            for (String part : group.split(",")) {
+                String type = part.trim();
+                if (type.startsWith("image/")) return new String[]{"image/jpeg","image/png","image/webp"};
+                if ("application/pdf".equalsIgnoreCase(type) || ".pdf".equalsIgnoreCase(type)) pdf = true;
+            }
+        }
+        // Android document providers can report .json as text or binary.
+        return pdf ? new String[]{"application/pdf"} : new String[]{"*/*"};
+    }
+
     private void handleCommand(String command) {
-        if (command == null || command.length() > 12_000_000) return;
+        if (command == null) return;
+        if (command.length() > 12_000_000) {
+            notifyUser("Слишком большой файл для экспорта.");
+            return;
+        }
         if ("print".equals(command)) {
             PrintManager manager = getSystemService(PrintManager.class);
             if (manager == null) {
@@ -192,20 +233,35 @@ public final class MainActivity extends ComponentActivity {
             manager.print(label, web.createPrintDocumentAdapter(label), null);
             return;
         }
-        if (pendingJson != null) return;
+        if (pendingJson != null || pendingPdf != null) return;
         try {
             JSONObject data = new JSONObject(command);
-            if (!"export".equals(data.getString("action"))) return;
+            String action = data.getString("action");
+            if (!"export".equals(action) && !"exportPdf".equals(action)) return;
             String name = data.getString("name").replaceAll("[/\\\\\\p{Cntrl}]", "-");
-            String json = data.getString("json");
-            if (!name.endsWith(".json") || name.length() > 150 || json.getBytes(StandardCharsets.UTF_8).length > 5_000_000) {
+            if ("exportPdf".equals(action)) {
+                if (!name.endsWith(".pdf") || name.length() > 150 || name.length() <= 4) {
+                    notifyUser("Не удалось создать PDF. Проверьте имя файла.");
+                    return;
+                }
+                pendingPdf = decodePdf(data.getString("base64"));
+                if (pendingPdf == null) {
+                    notifyUser("Некорректный PDF или размер больше 8 МБ.");
+                    return;
+                }
+                savePdf.launch(name);
+                return;
+            }
+            byte[] json = data.getString("json").getBytes(StandardCharsets.UTF_8);
+            if (!name.endsWith(".json") || name.length() > 150 || json.length > 5_000_000) {
                 notifyUser("Не удалось создать файл. Проверьте размер героя и имя.");
                 return;
             }
             pendingJson = json;
-            saveDocument.launch(name);
-        } catch (JSONException | ActivityNotFoundException error) {
+            saveJson.launch(name);
+        } catch (JSONException | ActivityNotFoundException | SecurityException error) {
             pendingJson = null;
+            pendingPdf = null;
             notifyUser("Не удалось начать экспорт.");
         }
     }

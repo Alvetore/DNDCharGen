@@ -1,0 +1,21 @@
+@media screen{
+  [data-red-career]{border-top:1px solid var(--line);margin-top:12px}
+  [data-red-career]>summary{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--gold)}
+  [data-red-career]>summary .icon:last-child{margin-left:auto}
+  .redCareer{border-top:1px solid var(--line);padding-top:12px}
+  .redForm{padding:10px;border-left:3px solid var(--red);background:#0d0f14;font-size:13px}
+  .redAdvancement{margin-top:12px;border-top:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}
+  .redAdvancement summary{min-height:44px;padding:8px 0;color:var(--gold);font-size:15px}
+  .redAdvancement small{display:block;color:var(--sub);margin:3px 0}
+  .redAdvancement select{font-size:13px;padding-left:9px}
+  .redAdvancement input,.redAdvancement select,.redAdvancement button{min-height:40px}
+  .redAdvanceRow{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:10px 0}
+  .redAdvanceRow>div,.redAdvanceRow .field{flex:1 1 124px;min-width:0}
+  .redAdvanceRow button{flex:1 0 auto;max-width:100%;white-space:normal}
+  .redAdvancePreview{border-bottom:1px solid var(--line)}
+  .redAdvanceLog{border-left:3px solid var(--red);margin-top:14px;padding:10px;background:#0d0f14}
+  .redAdvanceLog ol{list-style:none;padding:0;max-height:13rem;overflow:auto;margin:8px 0}
+  .redAdvanceLog li{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(4em,auto);gap:8px;border-top:1px solid var(--line);padding:5px 0}
+  .redAdvanceLog li b{font-family:var(--mono);color:var(--gold)}
+  .redAdvanceLog li span:last-child{text-align:right}
+}

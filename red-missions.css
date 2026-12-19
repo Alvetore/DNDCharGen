@@ -1,0 +1,22 @@
+@media screen{
+  .redMission{border-top:1px solid var(--line);margin-block:12px;line-height:1.55;overflow-wrap:anywhere;font-size:13px}
+  .redMission summary{color:var(--gold);font-size:15px;min-height:44px}
+  .redMission strong{display:block;color:var(--gold);margin-block:8px;font-size:15px}
+  .redMission small{display:block;color:var(--sub);margin-block:5px}
+  .redMission .field{display:block;min-width:0;margin-block:8px}
+  .redMission h4,.redMission p{margin-block:8px}
+  .redMission :is(input,select){min-width:0;text-overflow:ellipsis}
+  .redMission button{white-space:normal;line-height:1.25;min-height:40px}
+  .redMission button:not(.square){min-width:0;max-width:100%}
+  .redMission .redAlert:empty{display:none}
+  .redMission details{margin-top:8px;border-block-start:1px solid var(--line)}
+  .redMissionRow{display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin-block:10px}
+  .redMissionRow>.field,.redMissionRow>button{flex:1 1 124px;margin-block:0}
+  .redMissionEntry{display:grid;align-items:center;gap:8px;grid-template-columns:minmax(0,1fr) max-content auto;padding-block:4px;border-top:1px solid var(--line)}
+  .redMissionEntry b{color:var(--gold)}
+}
+@media print{
+  #paper .redMission{overflow-wrap:anywhere}
+  #paper .redMissionEntry{display:flex;justify-content:space-between;gap:5px;break-inside:avoid}
+  #paper .redMission small{display:block}
+}

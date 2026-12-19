@@ -1,0 +1,23 @@
+@media screen{
+  .redMartial{font-size:13px;border-block:1px solid var(--line);margin-block:12px;overflow-wrap:anywhere}
+  .redMartial summary{color:var(--gold);font-size:15px;min-height:44px;padding:8px 0;gap:8px}
+  .redMartial summary .icon{flex:none}
+  .redMartial small{display:block;color:var(--sub);margin-block:4px}
+  .redMartial select{font-size:13px;padding-left:9px}
+  .redMartial :is(select,button){min-height:40px}
+  .redMartial p{margin:8px 0;line-height:1.55}
+  .redMartialRow{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin:10px 0}
+  .redMartialRow:empty{display:none}
+  .redMartialRow>*{flex:1 1 124px;min-width:0}
+  .redMartial>.redMartialRow>.field{flex-basis:174px}
+  .redMartialRow .redMartialMoves{flex:2 1 292px}
+  .redMartialRow button{white-space:normal;flex:auto;max-width:100%}
+  .redMartialControls{background:#0d0f14;border-left:3px solid var(--red);margin-bottom:12px;padding:4px 10px}
+  .redMartialControls>b{display:block;color:var(--gold);margin-top:7px;line-height:1.45}
+  .redMartialControls .redDodge{flex-wrap:wrap}
+  .redMartial .redDeflect{min-height:34px}
+}
+@media print{
+  #paper .redMartial p{margin:3px 0;break-inside:avoid}
+  #paper .redMartial p:last-of-type{break-after:avoid}
+}

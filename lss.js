@@ -7,6 +7,7 @@ import {cards} from './lss-cards.js'
 import {backgroundFor,rewardDetails,languageChoices} from './rules.js'
 import {book,featKey} from './book.js'
 import {isPF,readPF} from './pf2.js'
+import {isRed,readRed} from './red.js'
 
 const skillKeys={
   'Атлетика':'athletics','Акробатика':'acrobatics','Ловкость рук':'sleight of hand','Скрытность':'stealth',
@@ -1007,6 +1008,7 @@ export function fromLss(file,resolved={}){
 }
 
 export function readNative(file){
+  if(isRed(file))return readRed(file)
   if(isPF(file))return readPF(file)
   if(file?.system&&file.system!=='dnd5e24')throw Error('Неизвестная игровая система.')
   return readHero(file)
@@ -1014,6 +1016,6 @@ export function readNative(file){
 
 export function importFile(raw,resolved){
   const file=JSON.parse(raw.replace(/^\uFEFF/,''))
-  if(isPF(file)||file?.version===1&&file.job!==undefined)return {hero:readNative(file),native:true}
+  if(isRed(file)||isPF(file)||file?.version===1&&file.job!==undefined)return {hero:readNative(file),native:true}
   return fromLss(file,resolved)
 }

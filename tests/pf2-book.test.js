@@ -753,7 +753,7 @@ test('all supported PF2e choices have guide entries and the sheet links to their
       for(const k of [h.ancestryFeat,h.heritage,h.classFeat,h.secondFeat,'class/'+job])assert.ok(html.includes('data-value="pf/'+k+'"'),k)
     }
   }
-  assert.match(systemSwitch(true),/data-action="switchSystem"/)
-  assert.match(systemSwitch(false,true),/data-action="refSystem"/)
+  assert.match(systemSwitch('pf2e'),/data-action="switchSystem"/)
+  assert.match(systemSwitch('dnd5e24',true),/data-action="refSystem"/)
   assert.match(emptySystem(true,pfGuide),/createPF.*import.*reference.*refType/s)
 })

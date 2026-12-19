@@ -1,0 +1,19 @@
+.redUpkeep{min-width:0;overflow-wrap:anywhere;line-height:1.55}
+.redUpkeep small{display:block;margin-block:5px}
+@media screen{
+  details.redUpkeep{margin-block:12px;padding:4px 12px 9px;border-left:3px solid var(--red);background:var(--page)}
+  .redUpkeep summary{display:flex;align-items:center;justify-content:space-between;color:var(--gold);font-weight:750;min-height:42px;gap:8px}
+  .redUpkeep :is(small,details summary){color:var(--sub)}
+  .redUpkeep :is(.field,.select){min-width:0;max-width:100%}
+  .redUpkeep .field{margin-block:7px}
+  .redUpkeep :is(input,select){min-width:0;font-size:13px;text-overflow:ellipsis}
+  .redUpkeepRow{display:flex;flex-wrap:wrap;gap:6px;align-items:end}
+  .redUpkeepRow:empty{display:none}
+  .redUpkeepRow>.field{flex:1 1 152px}
+  .redUpkeepRow>button{flex:auto;min-width:0;min-height:40px;line-height:1.35;white-space:normal;margin-block:4px}
+  .redUpkeepCard,.redUpkeepFault{padding-block:5px;border-top:1px solid var(--edge)}
+  .redUpkeep .redUpkeepCard[open]>summary,.redUpkeep strong{color:var(--gold)}
+}
+@media print{
+  #paper .redUpkeepCard{break-inside:avoid;border-top:1px solid #999;padding-top:3px;margin-top:3px}
+}

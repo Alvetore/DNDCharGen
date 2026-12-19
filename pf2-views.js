@@ -33,7 +33,7 @@ import {attributes,short,skills} from './pf2-data.js'
 import {senseChoices,heritageOptions,moves,canAct,check,degrees,recoveryDC,limit,pfConditions} from './pf2.js'
 import {talentOf,originLoreFields} from './pf2-training.js'
 import {pfGuide,foldPF as fold,pfSearchNames as searchNames} from './pf2-base.js'
-import {equipmentFacts,pinnedRules,esc,icon,button,ib,select,info,link,textField,editHero,nameOf,portrait,portraitChoices,standardPortrait,sprite,stepNav as nav,stateTracker} from './views.js'
+import {equipmentFacts,pinnedRules,esc,icon,button,ib,select,info,link,textField,editHero,nameOf,portrait,portraitChoices,standardPortrait,sprite,stepNav as nav,stateTracker,systemNames} from './views.js'
 import {sign} from './rules.js'
 
 const labels=['Народ','Происхождение','Класс','Характеристики','Навыки','Черты','Снаряжение','Личность','Лист персонажа','Магия']
@@ -1641,8 +1641,17 @@ export const notice=[orc,ogl].map(body=>{
   const [title,...paragraphs]=body.split('\n\n')
   return `<details><summary>Pathfinder · ${esc(title.slice(2))} ${icon('chevron-down')}</summary>${paragraphs.map(p=>`<p>${esc(p)}</p>`).join('')}</details>`
 }).join('')
-export const systems=()=>`<div class="pfSystems">
-  <button data-action="createDnd">${icon('swords',26)}<span><b>D&amp;D 5e24</b><small>Уровни 1–20 · 14 классов · Long Story Short</small></span>${icon('chevron-right')}</button>
-  <button data-action="createPF">${icon('stars',26)}<span><b>Pathfinder 2e · Remaster</b><small>Уровни 1–20 · ${folkOrder.length} народов · ${Object.keys(classes).length} классов</small></span>${icon('chevron-right')}</button>
-  <button data-action="createWow">${icon('sparkles',26)}<span><b>World of Warcraft</b><small>D&amp;D 5e24 · Азерот · 9 классов и 16 видов</small></span>${icon('chevron-right')}</button>
-  </div><p>Система закрепляется за новым героем. Все герои доступны в общей библиотеке.</p>`
+export function systems(current){
+  const row=(key,action,symbol,details)=>`<button data-action="${current?'switchSystem':action}" data-value="${key}" ${key===current?'aria-current="true"':''}>
+    ${icon(symbol,26)}<span><b>${esc(systemNames[key]??'World of Warcraft')}</b><small>${details}</small></span>${icon(key===current?'check':'chevron-right')}</button>`
+  return `<div class="pfSystems">
+    ${row('dnd5e24','createDnd','swords','Уровни 1–20 · 14 классов · Long Story Short')}
+    ${row('pf2e','createPF','stars',`Уровни 1–20 · ${folkOrder.length} народов · ${Object.keys(classes).length} классов`)}
+    ${current?row('red','createRed','zap','Найт-Сити · 10 ролей · 3 способа создания'):`<div class="redNew">
+      <b>${icon('zap',24)} Cyberpunk RED</b>
+      ${button('createRed','Идеал · с нуля','plus')}
+      ${button('redTemplate','Герой по шаблону','dices')}
+    </div>`}
+    ${current?'':row('wow','createWow','sparkles','D&amp;D 5e24 · Азерот · 9 классов и 16 видов')}
+    </div><p>${current?'Откроется последний герой выбранной системы.':'Система закрепляется за новым героем. Все герои доступны в общей библиотеке.'}</p>`
+}

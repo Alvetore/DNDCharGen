@@ -1,16 +1,16 @@
 <p align="center">
-  <a href="https://alvetore.github.io/DNDCharGen/"><img src="docs/forge.svg" width="100%" alt="Кузница героев • D&amp;D 5e24 и Pathfinder 2e Remaster"></a>
+  <a href="https://alvetore.github.io/DNDCharGen/"><img src="docs/forge.svg" width="100%" alt="Кузница героев • D&amp;D 5e24, Pathfinder 2e Remaster и Cyberpunk RED"></a>
 </p>
 
 <p align="center">
   <strong>Конструктор персонажей, интерактивный лист и справочник на русском языке</strong><br>
-  <a href="https://github.com/Alvetore/DNDCharGen/releases/tag/v3.0.0">Версия 3.0.0</a> · Без регистрации · Работает офлайн
+  <a href="https://github.com/Alvetore/DNDCharGen/releases/tag/v3.1.0">Версия 3.1.0</a> · Без регистрации · Работает офлайн
 </p>
 
 <p align="center">
   <a href="https://alvetore.github.io/DNDCharGen/"><img src="docs/web.svg" height="44" alt="Открыть в браузере"></a>
-  <a href="https://github.com/Alvetore/DNDCharGen/releases/download/v3.0.0/Kuznitsa-Geroev-3.0.0-Windows-x64.zip"><img src="docs/windows.svg" height="44" alt="Скачать ZIP для Windows x64"></a>
-  <a href="https://github.com/Alvetore/DNDCharGen/releases/download/v3.0.0/Kuznitsa-Geroev-3.0.0-Android.apk"><img src="docs/android.svg" height="44" alt="Скачать APK для Android"></a>
+  <a href="https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.0/Kuznitsa-Geroev-3.1.0-Windows-x64.zip"><img src="docs/windows.svg" height="44" alt="Скачать ZIP для Windows x64"></a>
+  <a href="https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.0/Kuznitsa-Geroev-3.1.0-Android.apk"><img src="docs/android.svg" height="44" alt="Скачать APK для Android"></a>
 </p>
 
 [![Выбор вида и портрета Элиры Вейл в конструкторе D&D](docs/builder.jpg)](https://alvetore.github.io/DNDCharGen/)
@@ -22,15 +22,23 @@
 
 ## Первая партия
 
-Откройте лист Элиры Вейл, чтобы попробовать броски, или нажмите **«Новый герой»** и выберите систему. Кнопка у логотипа переключает D&D и PF2e и возвращает к последнему герою каждой системы.
+Откройте лист Элиры Вейл, чтобы попробовать броски, или нажмите **«Новый герой»** и выберите систему. Кнопка у логотипа открывает список систем. Выберите D&D, Pathfinder или Cyberpunk RED, чтобы вернуться к последнему герою этой системы.
 
 | Где играть | Как запустить |
 | --- | --- |
 | [В браузере](https://alvetore.github.io/DNDCharGen/) | Перед игрой без сети дождитесь надписи «Доступно офлайн». |
-| [Windows 10 и 11 · x64](https://github.com/Alvetore/DNDCharGen/releases/download/v3.0.0/Kuznitsa-Geroev-3.0.0-Windows-x64.zip) | Распакуйте ZIP целиком и запустите `Kuznitsa-Geroev.exe`. Нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). У EXE нет подписи издателя, поэтому SmartScreen может показать предупреждение. |
-| [Android 8.0 и новее](https://github.com/Alvetore/DNDCharGen/releases/download/v3.0.0/Kuznitsa-Geroev-3.0.0-Android.apk) | Установите APK. При обновлении с 2.101.0 оставьте старое приложение установленным. Нужен актуальный Android System WebView. |
+| [Windows 10 и 11 · x64](https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.0/Kuznitsa-Geroev-3.1.0-Windows-x64.zip) | Распакуйте ZIP целиком и запустите `Kuznitsa-Geroev.exe`. Нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). У EXE нет подписи издателя, поэтому SmartScreen может показать предупреждение. |
+| [Android 8.0 и новее](https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.0/Kuznitsa-Geroev-3.1.0-Android.apk) | Установите APK поверх текущей версии, чтобы сохранить героев. Нужен актуальный Android System WebView. |
 
 **Сохранения остаются на устройстве.** У сайта, Windows и Android отдельные библиотеки. Перед обновлением или сменой устройства выберите **«Экспорт» → «JSON Кузницы героев»**. На другом устройстве откройте **«Мои герои» → «Импорт JSON»**.
+
+## Cyberpunk RED
+
+Нажмите **«Новый герой» → «Cyberpunk RED»**. Соберите персонажа с нуля или по шаблону, выберите одну из десяти ролей и пройдите жизненный путь. Когда вы откроете героя RED, оформление Кузницы сменится на Найт-Сити.
+
+На листе можно бросать кубики, отмечать ранения, устанавливать импланты и покупать снаряжение на Ночном рынке. Для команды есть штаб-квартира и погони. Чтобы заполнить редактируемый лист, выберите **«Экспорт» → «Заполнить оригинальный PDF»** и укажите свой бланк.
+
+[Как играть в Cyberpunk RED](GUIDE.md#cyberpunk-red) · [Что автоматизировано и что нужно учитывать вручную](RED-COVERAGE.md)
 
 ## За игровым столом
 
@@ -48,10 +56,10 @@
 | [![Выбор народа в Pathfinder](docs/folk.jpg)](docs/folk.jpg) | [![Выбор класса в Pathfinder](docs/class.jpg)](docs/class.jpg) |
 | Выбирайте из 54 народов и 357 родословных. После выбора карточка остаётся на месте. | Создайте героя одного из 29 классов и развивайте его с 1-го по 20-й уровень. |
 
-В D&D материалы **World of Warcraft** включаются отдельно для каждого героя. В обеих системах можно выбрать готовый портрет или загрузить свой и настроить кадрирование. Печатный лист можно сохранить в PDF.
+В D&D материалы **World of Warcraft** включаются отдельно для каждого героя. В D&D и Pathfinder можно выбрать готовый портрет или загрузить свой и настроить кадрирование. Печатный лист можно сохранить в PDF.
 
 ## Помощь и обратная связь
 
-- [Руководство](GUIDE.md) · [Что изменилось в 3.0.0](https://github.com/Alvetore/DNDCharGen/releases/tag/v3.0.0) · [Контрольные суммы файлов](https://github.com/Alvetore/DNDCharGen/releases/download/v3.0.0/SHA256SUMS.txt)
+- [Руководство](GUIDE.md) · [Что изменилось в 3.1.0](https://github.com/Alvetore/DNDCharGen/releases/tag/v3.1.0) · [Контрольные суммы файлов](https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.0/SHA256SUMS.txt)
 - [Проверки и ограничения PF2e](PF2-AUDIT.md) · [Источники и лицензии](SOURCES.md)
 - [Сообщить об ошибке или предложить идею в Telegram](https://t.me/AlvetorChat) · [Поддержать разработку на Boosty](https://boosty.to/alvetor)

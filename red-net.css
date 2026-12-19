@@ -1,0 +1,25 @@
+@media screen{
+  .redNet{margin-top:16px;border-top:2px solid var(--red);font-size:13px;overflow-wrap:anywhere}
+  .redNet .redNetLine,.redNet .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:9px 0}
+  .redNetLine{justify-content:space-between}
+  .redNet h4{font-size:16px;margin:0}
+  .redNet :is(.redNetLine strong,.redNetLine span){color:var(--gold);font:700 14px var(--mono)}
+  .redNet small{display:block;color:var(--sub);line-height:1.55;margin:5px 0}
+  .redNet .row>button{flex:auto}
+  .redNet .row>input{flex:1 1 74px;min-width:0}
+  .redNet summary{font-size:13px;cursor:pointer;min-height:36px}
+  .redNet :is(select,button){min-height:38px;font-size:13px}
+  .redNet>.field{margin-block:10px;display:grid;grid-template-columns:minmax(0,1fr)}
+  .redNetShop,.redNetHit,.redNetCard{margin-top:10px;padding:10px;background:#0b0d12;border:1px solid var(--line);min-width:0}
+  .redNetCard.running{border-left:3px solid var(--gold)}
+  .redNetCard .redNetLine{margin-top:0}
+  .redNetCard .row:last-child{margin-bottom:0}
+  .redNetPreview{margin-top:10px}
+  .redNetPreview strong{color:var(--gold)}
+}
+@media print{
+  #paper .redNet{margin-top:8px}
+  #paper .redNet small{display:block}
+  #paper .redNetCard{break-inside:avoid;border-bottom:1px solid #ccc;padding:4px 0}
+  #paper .redNetLine{display:flex;justify-content:space-between;align-items:center}
+}

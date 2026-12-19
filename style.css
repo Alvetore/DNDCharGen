@@ -278,7 +278,7 @@ select{appearance:none;padding-right:34px;text-overflow:ellipsis}
 details{border-top:1px solid var(--line);margin-top:14px}
 summary{padding:11px 0 2px;font:var(--title);font-size:18px}
 summary::-webkit-details-marker{display:none}
-details[open] summary svg{transform:rotate(180deg)}
+details[open]>summary svg{transform:rotate(180deg)}
 ul{padding-left:18px}
 li{margin:8px 0}
 li::marker{color:var(--gold)}

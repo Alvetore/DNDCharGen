@@ -25,7 +25,51 @@ import {selectSpell,refocus} from './pf2-magic.js'
 import {rollDailyGifts} from './pf2-innate.js'
 import {spellPicker,filterSpells,rankPreview} from './pf2-magic-views.js'
 import * as pfView from './pf2-views.js'
+import {isRed,roles,roleLabel,createRed,calculateRed} from './red.js'
+import {askRedCheck,spendLuck} from './red-check.js'
+import * as redView from './red-views.js'
+import {kitItem} from './red-market.js'
+import {changePurchase,takeHit,repairArmor,toggleGlove,toggleChair,writeOff} from './red-gear.js'
+import {shop,refreshShop,receipt} from './red-gear-views.js'
+import {changeFbc} from './red-fbc-views.js'
+import {clampReserve} from './red-fbc.js'
+import {changeTraining,toggleDrug,attackBase,roleCheck} from './red-abilities.js'
+import {rollInitiative,callBackup,publishStory} from './red-ability-views.js'
+import {netActions} from './red-role-tables.js'
+import {changeLife} from './red-lifepath-views.js'
+import {changeTeam} from './red-team.js'
+import {updateMember} from './red-team-views.js'
+import {changeFleet} from './red-fleet.js'
+import {syncTrauma} from './red-trauma.js'
+import {changeTrauma} from './red-trauma-views.js'
+import {changeTarot,tarotView} from './red-tarot-views.js'
+import {changePet} from './red-pet-views.js'
+import {changeAgent,saveProfile} from './red-agent-views.js'
+import {changeReputation} from './red-reputation-views.js'
+import {changeWorkshop} from './red-workshop-views.js'
+import {openTemplate} from './red-template-views.js'
+import {changeAcpa} from './red-acpa-views.js'
+import {missionPurchase} from './red-missions.js'
+import {changeMission,chargeCheck} from './red-mission-views.js'
+import {changeStreet} from './red-street-views.js'
+import {changeAdvancement} from './red-advancement-views.js'
+import {chooseMartialForm} from './red-advancement.js'
+import {changeHousing} from './red-housing-views.js'
+import {changeGun} from './red-gun-views.js'
+import {changeHQ} from './red-hq-views.js'
+import {changeChase} from './red-chase-views.js'
+import {changeUpkeep} from './red-upkeep-views.js'
+import {changeElf} from './red-elf-views.js'
+import {spentLimit} from './red-hq.js'
+import {changeTherapy} from './red-therapy-views.js'
+import {changeMartial} from './red-martial-views.js'
+import {changeMountRoll} from './red-mount-views.js'
+import {consumeShot,planShot,reload,selectGun,recoverArrows,combatWeapon} from './red-ammo.js'
+import {rollDamage as rollRedDamage,readDodge,readAim,readShotOptions,snagItem,shotResult} from './red-ammo-views.js'
+import {newNetTurn} from './red-net.js'
+import {changeNet,rollInterface} from './red-net-views.js'
 import {cropPortrait} from './portrait.js'
+import {redPdfExport} from './red-pdf-export.js'
 import {pfGuide} from './pf2-base.js'
 import {book,dndGuide,entryFor,guideFor, ALL, SAVED, findEntries} from './book.js'
 
@@ -114,7 +158,7 @@ document.addEventListener('keydown',e=>{
   if(e.key!=='/'||e.ctrlKey||e.altKey||e.metaKey||e.isComposing||e.target.matches('input,textarea,select,[contenteditable]')||modal.open||reader.open||crop.open)return
   e.preventDefault()
   if(!guide.open)$('nav').querySelector('[data-action=reference]').click()
-  $('refQuery').focus()
+  $(system==='red'?'redSearch':'refQuery')?.focus()
 })
 reader.addEventListener('close',()=>{
   trail.length=0
@@ -369,11 +413,18 @@ function save(){
   $('status').innerHTML=memoryOnly?icon('cloud-off',16)+'Не сохранено · скачайте JSON':icon('cloud-check',17)+(localApp?'Сохранено на устройстве':'Сохранено в браузере')
 }
 const lastHeroes=new Map(),positions=new Map()
-const systemOf=hero=>isPF(hero)?'pf2e':'dnd5e24'
+const systemOf=hero=>isRed(hero)?'red':isPF(hero)?'pf2e':'dnd5e24'
 const activeGuide=()=>system==='pf2e'?pfGuide:dndGuide
+const siteTitle=document.title
 function setSystem(key){
   system=key
-  $('system').innerHTML=view.systemSwitch(key==='pf2e')
+  const red=key==='red',mark=red?'./assets/red-mark.svg':'./assets/mark.svg'
+  document.documentElement.dataset.system=key
+  document.title=red?'Cyberpunk RED · Кузница героев':siteTitle
+  document.querySelector('meta[name=theme-color]').content=red?'#0a0b0e':'#0c1019'
+  document.querySelector('link[rel=icon]').href=mark
+  document.querySelector('.brand img').src=mark
+  $('system').innerHTML=view.systemSwitch(key)
 }
 function switchSystem(key){
   if(key==='pf2e'&&!shelves.has(pfGuide))return loadPathfinder(()=>switchSystem(key))
@@ -397,7 +448,7 @@ function switchSystem(key){
   $('nav').innerHTML=view.topNav()
   $('steps').replaceChildren()
   $('summary').replaceChildren()
-  $('editor').innerHTML=view.emptySystem(pf,activeGuide())
+  $('editor').innerHTML=key==='red'?redView.emptySystem():view.emptySystem(pf,activeGuide())
   window.scrollTo(0,0)
 }
 function start(){
@@ -409,11 +460,11 @@ function start(){
     }
     current=localStorage.getItem(prefix+'active')
     system=localStorage.getItem(prefix+'system')
-    for(const key of ['pf2e','dnd5e24'])lastHeroes.set(key,localStorage.getItem(prefix+'last.'+key))
+    for(const key of Object.keys(view.systemNames))lastHeroes.set(key,localStorage.getItem(prefix+'last.'+key))
   }catch{memoryOnly=true}
   $('nav').innerHTML=view.topNav()
   $('actions').innerHTML=view.topActions()
-  if(['pf2e','dnd5e24'].includes(system)&&(!heroes.has(current)||systemOf(heroes.get(current))!==system))return switchSystem(system)
+  if(Object.hasOwn(view.systemNames,system)&&(!heroes.has(current)||systemOf(heroes.get(current))!==system))return switchSystem(system)
   let resume=false
   try{resume=heroes.has(current)&&sessionStorage.getItem(prefix+'sheet')===current}catch{}
   use(heroes.has(current)?current:heroes.keys().next().value,null,resume?8:0)
@@ -425,12 +476,12 @@ function use(id,hero,step=0){
   setSystem(systemOf(h))
   lastHeroes.set(system,current)
   document.querySelector('main').classList.remove('noHero')
-  screenView=isPF(h)?pfView:view
+  screenView=isRed(h)?redView:isPF(h)?pfView:view
   ui.pfAssist=false
   if(isPF(h))try{ui.pfAssist=localStorage.getItem(prefix+'pfAssist.'+current)==='1'}catch{}
   ui.builderStep=0
   clearBackgroundFilters()
-  ui.filter=!isPF(h)&&raceCatalog(h)!==wowFolk&&h.race>=10?1:0
+  ui.filter=screenView===view&&raceCatalog(h)!==wowFolk&&h.race>=10?1:0
   go(step)
 }
 function renderSheetNav(keepView){
@@ -458,20 +509,51 @@ function renderSheetNav(keepView){
 function render(keepView=true){
   hidePreview()
   const search=keepView&&$('editor').querySelector('[data-search=folk]')
+  const roleOptions=keepView&&isRed(h)?[...$('editor').querySelectorAll('[data-red-option]')].map(el=>el.value):[]
+  const panelKeys=['data-red-career','data-agent-panel','data-red-hq-panel','data-red-gun-panel',
+    'data-red-elf-panel','data-red-chase-panel','data-red-upkeep-panel']
+  const redPanels=keepView&&isRed(h)?panelKeys.flatMap(attr=>
+    [...$('editor').querySelectorAll(`[${attr}][open]`)].map(el=>`[${attr}="${CSS.escape(el.getAttribute(attr))}"]`)):[]
+  const guns=keepView&&isRed(h)?[...$('editor').querySelectorAll('.redAmmo[open]')].map(el=>({
+    key:el.dataset.gun,band:el.querySelector('[data-red-band]').value,
+    aim:el.querySelector('[data-red-aim]')?.value,sp:el.querySelector('[data-red-aim-sp]')?.value,
+    supported:!!el.querySelector('[data-red-support]:checked'),copy:el.dataset.copy
+  })):[]
   const jump=keepView&&$('editor').querySelector('.jumpTarget')?.dataset.part
   const picker=keepView&&$('editor').querySelector('.statePicker[open] .statePanel')
   const panelScroll=picker?.scrollTop
   const folk=search&&{query:search.value,rarity:$('pfRarity').value,scroll:$('editor').querySelector('.pfGallery').scrollTop}
   const scroll=$('results')?.scrollTop||0
   const side=keepView?($('jumpLinks')||$('steps')).scrollLeft:0
-  d=isPF(h)?calculatePF(ui.pfAssist?h:sheetHero(h)):calculate(h)
+  d=isRed(h)?calculateRed(h):isPF(h)?calculatePF(ui.pfAssist?h:sheetHero(h)):calculate(h)
   if(h.coins&&d.coins!==h.coins)h.coins=null
   const playing=ui.step===8
   if(playing)renderSheetNav(keepView)
-  else $('steps').innerHTML=isPF(h)?pfView.stepNav(ui.step,d):view.stepNav(ui.step)
+  else $('steps').innerHTML=screenView===view?view.stepNav(ui.step):screenView.stepNav(ui.step,d)
   const strip=$('jumpLinks')||$('steps')
   strip.scrollLeft=side
   $('editor').innerHTML=screenView.editor(h,d,ui)
+  for(const selector of redPanels){
+    const panel=$('editor').querySelector(selector)
+    if(panel)panel.open=true
+  }
+  for(const {key,band,supported,copy,aim,sp} of guns){
+    const panel=$('editor').querySelector(`[data-gun="${key}"]`)
+    if(!panel)continue
+    panel.open=true
+    const select=panel.querySelector('[data-red-band]')
+    if(+band<select.options.length)select.value=band
+    const support=panel.querySelector('[data-red-support]')
+    if(support&&copy===panel.dataset.copy)support.checked=supported
+    const zone=panel.querySelector('[data-red-aim]')
+    if(zone&&copy===panel.dataset.copy&&[...zone.options].some(o=>o.value===aim)){
+      zone.value=aim
+      panel.querySelector('[data-red-aim-sp]').value=sp
+    }
+  }
+  if(roleOptions.length)$('editor').querySelectorAll('[data-red-option]').forEach((el,i)=>{
+    if([...el.options].some(option=>option.value===roleOptions[i]))el.value=roleOptions[i]
+  })
   if(jump)markPart(jump)
   if(picker){
     const details=$('editor').querySelector('.statePicker')
@@ -501,9 +583,11 @@ function go(step,group=''){
     else sessionStorage.removeItem(prefix+'sheet')
   }catch{}
   document.querySelector('main').classList.toggle('playing',playing)
-  document.querySelector('.intro h1').textContent=isPF(h)?(playing?'Лист · PF2e':'Создание · PF2e'):(playing?'Лист персонажа':'Создание персонажа')
+  const heading=document.querySelector('.intro h1')
+  if(isRed(h))heading.innerHTML='Cyberpunk <em>RED</em>'
+  else heading.textContent=isPF(h)?(playing?'Лист · PF2e':'Создание · PF2e'):(playing?'Лист персонажа':'Создание персонажа')
   $('steps').setAttribute('aria-label',playing?'Разделы листа':'Этапы создания')
-  $('tools').innerHTML=view.introActions(playing,isPF(h))
+  $('tools').innerHTML=isRed(h)?redView.introActions(playing):view.introActions(playing,isPF(h))
   for(const btn of $('nav').querySelectorAll('button')){
     const active=btn.dataset.action===(playing?'step':'builder')
     btn.classList.toggle('active',active)
@@ -652,19 +736,29 @@ function download(lss=false){
   const json=JSON.stringify(lss?toLss(h):h,null,2)
   const name=nameOf(h).replace(/[\\/:*?"<>|]/g,'-')+(lss?' — Long Story Short.json':'.json')
   if(android)return android.postMessage(JSON.stringify({action:'export',name,json}))
-  const blob=new Blob([json],{type:'application/json'})
+  saveBlob(name,new Blob([json],{type:'application/json'}))
+}
+function saveBlob(name,blob){
   const url=URL.createObjectURL(blob)
   const a=document.createElement('a')
   a.href=url
   a.download=name
   a.click()
-  setTimeout(()=>URL.revokeObjectURL(url),2000)
+  setTimeout(()=>URL.revokeObjectURL(url),60000)
+}
+function saveRedPdf(name,bytes){
+  if(!android)return saveBlob(name,new Blob([bytes],{type:'application/pdf'}))
+  if(bytes.length>8*1024*1024)throw Error('Размер PDF превышает 8 МБ. Уменьшите объём записей или скройте портрет.')
+  let binary=''
+  for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768))
+  android.postMessage(JSON.stringify({action:'exportPdf',name,base64:btoa(binary)}))
 }
 function showExport(){
-  if(isPF(h))return show('Экспорт · Pathfinder 2e',`<p>${esc(nameOf(h))} · ${d.c.name} · ${h.level} ур.</p>
+  if(isRed(h)||isPF(h))return show(isRed(h)?'Экспорт · Cyberpunk RED':'Экспорт · Pathfinder 2e',`<p>${esc(nameOf(h))} · ${isRed(h)?roleLabel(h):d.c.name+' · '+h.level+' ур.'}</p>
     <div class="exportGrid">${button('download','JSON Кузницы героев','download','primary')}
+    ${isRed(h)?button('redPdf','Заполнить оригинальный PDF','file-text'):''}
     ${button('print','Печать / Сохранить в PDF','printer')}${button('json','Посмотреть JSON','file-text')}</div>
-    <p>JSON сохраняет выборы, заметки, текущий ход${h.portrait?' и загруженное фото':''}. Импортируйте его в Кузницу на другом устройстве.</p>`)
+    <p>JSON сохраняет выборы, заметки${isPF(h)?', текущий ход':''}${h.portrait?' и загруженное фото':''}. Импортируйте его в Кузницу на другом устройстве.</p>`)
   show('Экспорт героя',`<p>${esc(nameOf(h))} · ${d.c.name} · ${h.level} ур.</p>
     <div class="exportGrid">${button('lss','JSON для LongStoryShort','download','primary')}
       ${button('download','JSON Кузницы героев','file-json')}
@@ -673,18 +767,38 @@ function showExport(){
     <p>В разделе <a href="https://longstoryshort.app/characters/list/" target="_blank" rel="noopener noreferrer">Мои персонажи ${icon('external-link',14)}</a> нажмите «.json» → «Загрузить .json» и выберите скачанный файл.</p>
     <p>Заклинания без карточек LSS попадут в лист текстом. Оба JSON содержат заметки${h.portrait?' и загруженное фото':''}.${h.portraitHidden?' Чтобы исключить фото из файла, нажмите «Удалить фото» в редакторе портрета.':''} Для резервной копии используйте JSON Кузницы.</p>`)
 }
-function askDice(label,groups,done){
+function askDice(label,groups,done,allowLuck=false){
   if(!groups.length)return done(dice)
   // Keep the initiating form or reference card intact on cancel.
   const dialog=document.createElement('dialog')
   dialog.id='diceChoice'
   dialog.setAttribute('aria-labelledby','diceTitle')
-  dialog.innerHTML=view.diceChoice(label,groups)
+  const lucky=allowLuck&&isRed(h)&&d.luck>0
+  dialog.innerHTML=view.diceChoice(label,groups,lucky?redView.luckChoice(d.luck):'')
   document.body.append(dialog)
   const close=()=>{dialog.close();dialog.remove()}
   dialog.oncancel=e=>{e.preventDefault();close()}
   dialog.querySelector('[data-cancel]').onclick=close
-  dialog.querySelector('[data-auto]').onclick=()=>{close();done(dice)}
+  const submit=(roll,faces)=>{
+    const points=lucky?Number(dialog.querySelector('[data-red-luck]').value):0
+    close()
+    // УДЧ фиксируется до броска, списывается только при завершении проверки.
+    if(!points)return done(roll,faces)
+    done(roll,faces,()=>{
+      const spent=spendLuck(h,points)
+      if(spent){
+        d=calculateRed(h)
+        const field=$('editor').querySelector('[data-red-number=spentLuck]')
+        if(field){
+          field.value=h.spentLuck
+          redView.refresh(h,d,field)
+        }else $('summary').innerHTML=redView.summary(h,d)
+        save()
+      }
+      return spent
+    })
+  }
+  dialog.querySelector('[data-auto]').onclick=()=>submit(dice)
   const form=dialog.querySelector('form')
   form.onsubmit=e=>{
     e.preventDefault()
@@ -700,11 +814,61 @@ function askDice(label,groups,done){
       }
       faces.push(values)
     }
-    close()
-    done(faceRoller(groups,faces),faces)
+    submit(faceRoller(groups,faces),faces)
   }
   dialog.showModal()
 }
+function rollRedSkill(name,weapon){
+  if(!isRed(h)||!Object.hasOwn(d.bases,name))return
+  const base=weapon?attackBase(d,name,weapon):d.bases[name]
+  return rollRedCheck({name,weapon,base,title:weapon?weapon.name+' · '+name:redView.skillTitle(h,name)})
+}
+function fireRed(weapon,target){
+  const mode=target.dataset.mode||'single'
+  const panel=target.closest('.redAmmo')
+  const distance=target.dataset.band??panel?.querySelector('[data-red-band]').value
+  const supported=target.dataset.supported==='yes'||!!panel?.querySelector('[data-red-support]:checked')
+  const shot=planShot(h,weapon,mode,distance===undefined?undefined:Number(distance),readDodge(panel),supported,readAim(target),readShotOptions(target))
+  if(shot.error){
+    if(modal.open)modal.close()
+    return toast(shot.error)
+  }
+  if(weapon.referee){
+    if(!shot.mag.manual){consumeShot(h,shot);render()}
+    return show(weapon.name,shotResult(shot))
+  }
+  const label=mode==='suppress'?'Подавляющий огонь':shot.skill
+  const base=attackBase(d,shot.skill,shot.weapon)+shot.bonus-shot.aimPenalty
+  return rollRedCheck({weapon:shot.weapon,shot,dc:shot.dc,base,title:weapon.name+' · '+(shot.aim?.label||label)})
+}
+function rollRedCheck(check){
+  const {base,title,weapon,attack,shot}=check,penalty=shot?.mode==='retry'?0:d.penalty
+  const recovery=(weapon||attack)&&d.training.active.recovery
+  askRedCheck(askDice,{title,base,penalty,recovery},result=>{
+    if(shot&&(!shot.mag?.manual||shot.broken)&&shot.mode!=='retry'){
+      consumeShot(h,shot)
+      render()
+    }
+    if(check.onResult)return check.onResult(result,penalty,recovery)
+    show(title,redView.result(check,result,penalty,recovery))
+  })
+}
+function refreshRed(target,message){
+  const {action,value}=target.dataset
+  if(!message&&(target.dataset.redElf?.startsWith('text:')||target.dataset.redGun==='name'))return save()
+  if(action==='redTarot'&&value==='draw'&&modal.open){
+    const panel=$('editor').querySelector('.redTarot')
+    if(panel)panel.outerHTML=tarotView(h)
+    return save()
+  }
+  const attr=['data-red-life','data-red-team','data-red-fleet','data-red-housing','data-red-deck','data-red-agent',
+    'data-red-gun','data-red-elf','data-red-chase','data-red-upkeep'].find(k=>target.hasAttribute(k))
+  const selector=attr?`[${attr}="${target.getAttribute(attr)}"]`:`[data-action="${action}"][data-value="${value}"]`
+  render()
+  $('editor').querySelector(selector)?.focus({preventScroll:true})
+  if(message)toast(message)
+}
+const redTools=target=>({askDice,show,rollRedCheck,done:message=>refreshRed(target,message)})
 function askTest(label,test,done){
   const groups=[]
   // d20Test is pure. Get the dice required by current conditions and buffs without rolling.
@@ -1165,7 +1329,11 @@ document.addEventListener('click',e=>{
       const previous=trail.pop()
       return readArticle(previous.key,previous)
     }
-    case 'switchSystem':return switchSystem(system==='pf2e'?'dnd5e24':'pf2e')
+    case 'switchSystem':
+      if(!v)return show('Игровая система',pfView.systems(system))
+      modal.close()
+      if(v!==system&&Object.hasOwn(view.systemNames,v))return switchSystem(v)
+      return
     case 'step':return go(i)
     case 'warlockCantrips':return go(5,d.c.id==='warlock'?'cantrip':'warlock_cantrip')
     case 'builder':return go(ui.builderStep)
@@ -1179,6 +1347,207 @@ document.addEventListener('click',e=>{
     case 'createWow':use(null,{...createHero(),wow:true,job:0,race:0,name:''});showEdit();return
     case 'createDnd':use(null,{...createHero(),name:''});showEdit();return
     case 'createPF':return use(null,createPF())
+    case 'createRed':return use(null,createRed())
+    case 'redTemplate':return openTemplate(isRed(h)?h.role:'rockerboy',show,askDice,hero=>use(null,hero))
+    case 'redRole':
+      if(!isRed(h)||h.creation||!Object.hasOwn(roles,v)||Object.keys(h.previousRoles).length)return
+      h.role=v
+      render()
+      $('editor').querySelector('[data-action=redRole][aria-pressed=true]').focus({preventScroll:true})
+      return
+    case 'redFocus':
+    case 'redFocusRemove':
+      if(isRed(h))redView.changeSkillName(h,target,redTools(target))
+      return
+    case 'redResetLuck':
+      if(isRed(h)&&h.spentLuck){
+        h.spentLuck=0
+        refreshRed(target,'Удача восстановлена · '+d.effective.УДЧ)
+      }
+      return
+    case 'redCheck':return rollRedSkill(v)
+    case 'redMore':
+    case 'redLess':
+      if(isRed(h))refreshRed(target,changeTraining(h,v,action==='redMore'?1:-1))
+      return
+    case 'redDrug':
+      if(isRed(h))refreshRed(target,toggleDrug(h,v))
+      return
+    case 'redLife':
+      if(!isRed(h))return
+      if(v==='reroll'&&!dialog&&Object.keys(h.life).length)return show('Перебросить становление?',
+        `<p>Общие ответы и ответы для всех освоенных ролей заменятся. Ручные записи сохранятся.</p>
+        <div class="row wrapRow">${button('redLife','Перебросить','dices','primary','reroll')}${button('close','Отмена')}</div>`)
+      if(dialog)modal.close()
+      return refreshRed(target,changeLife(h,target))
+    case 'redTeam':
+      if(isRed(h))changeTeam(h,target,askDice,msg=>refreshRed(target,msg))
+      return
+    case 'redFleet':
+      if(isRed(h))refreshRed(target,changeFleet(h,target))
+      return
+    case 'redTrauma':
+      if(isRed(h))changeTrauma(h,d,target,redTools(target))
+      return
+    case 'redStreet':
+      if(isRed(h))changeStreet(h,d,target,redTools(target))
+      return
+    case 'redAdvance':
+      if(isRed(h))changeAdvancement(h,d,target,redTools(target))
+      return
+    case 'redForm':
+      if(isRed(h))refreshRed(target,chooseMartialForm(h,target.closest('.redForm').querySelector('select').value))
+      return
+    case 'redFbc':
+      if(isRed(h))changeFbc(h,d,target,redTools(target))
+      return
+    case 'redHQ':
+      if(isRed(h))changeHQ(h,d,target,redTools(target))
+      return
+    case 'redChase':
+      if(isRed(h))changeChase(h,d,target,redTools(target))
+      return
+    case 'redUpkeep':
+      if(isRed(h))changeUpkeep(h,d,target,redTools(target))
+      return
+    case 'redElf':
+      if(isRed(h))changeElf(h,d,target,redTools(target))
+      return
+    case 'redGun':
+      if(isRed(h))changeGun(h,d,target,redTools(target))
+      return
+    case 'redHousing':
+      if(isRed(h))changeHousing(h,d,target,redTools(target))
+      return
+    case 'redTherapy':
+      if(isRed(h))changeTherapy(h,d,target,redTools(target))
+      return
+    case 'redMartial':
+      if(isRed(h))changeMartial(h,d,target,redTools(target))
+      return
+    case 'redMount':
+      if(isRed(h))changeMountRoll(h,d,target,kitItem,redTools(target))
+      return
+    case 'redGlove':
+      if(isRed(h))refreshRed(target,toggleGlove(h,v))
+      return
+    case 'redChair':
+      if(isRed(h))refreshRed(target,toggleChair(h,v))
+      return
+    case 'redDeck':
+      if(isRed(h))changeNet(h,d,target,redTools(target))
+      return
+    case 'redInitiative':
+      if(isRed(h))rollInitiative(d,v==='boost',askDice,show)
+      return
+    case 'redNet':
+      if(!isRed(h)||!d.ranks.netrunner)return
+      if(v==='spend'&&h.netSpent<netActions(d.ranks.netrunner))h.netSpent++
+      else if(v==='refund'&&h.netSpent>0)h.netSpent--
+      else if(v==='reset')newNetTurn(h)
+      return refreshRed(target)
+    case 'redAbility':{
+      if(!isRed(h))return
+      const panel=target.closest('.redAbilityControls'),option=panel.querySelector('select')?.value
+      if(v==='synthesis')return changeWorkshop(h,d,target,redTools(target))
+      if(v==='interface'&&h.net.online)return rollInterface(h,d,option,redTools(target))
+      if(v==='backup')return callBackup(h,+option,askDice,show)
+      if(v==='publish')return publishStory(h,+option,askDice,show,panel.querySelector('[data-red-live]')?.checked)
+      const check=roleCheck(h,d,v,option,panel.querySelector('[data-red-toolkit]')?.checked)
+      if(check)return rollRedCheck(check)
+      return
+    }
+    case 'redWorkshop':
+      if(isRed(h))changeWorkshop(h,d,target,redTools(target))
+      return
+    case 'redMission':
+      if(isRed(h))changeMission(h,target,redTools(target))
+      return
+    case 'redCharge':
+      if(isRed(h))chargeCheck(h,d,v,redTools(target))
+      return
+    case 'redChargeDamage':
+      if(!isRed(h)||![4,5,6,8].includes(i))return
+      return askDice('Бронебойный урон',[{count:i,sides:6}],roll=>{
+        const values=Array.from({length:i},()=>roll(6))
+        show('Бронебойный урон',`<div class="diceResult row"><b>${values.reduce((sum,n)=>sum+n,0)}</b><div>${values.join(' + ')}</div></div>
+          <p>При пробитии ОС уменьшается на 2.${values.filter(n=>n===6).length>=2?' Критическая травма · ещё 5 ПЗ.':''}</p>`)
+      })
+    case 'redAcpa':
+      if(isRed(h))changeAcpa(h,d,target,redTools(target))
+      return
+    case 'redReputation':
+      if(isRed(h))changeReputation(h,d,target,redTools(target))
+      return
+    case 'redAgent':
+      if(isRed(h))changeAgent(h,d,target,redTools(target))
+      return
+    case 'redPet':
+      if(isRed(h))changePet(h,d,target,redTools(target))
+      return
+    case 'redTarot':
+      if(isRed(h))changeTarot(h,target,redTools(target))
+      return
+    case 'redShop':{
+      if(!isRed(h))return
+      const temporary=v==='loanCyber'||v==='loanGear'
+      if(temporary&&!h.missions.active)return
+      show(temporary?'Выдача на миссию':v==='cyber'?'Киберимпланты':'Ночной рынок',shop(h,d,v==='cyber'||v==='loanCyber',temporary))
+      if(['devices','apps','pet','toggle','furniture','games'].includes(v)){
+        const section=modal.querySelector('[data-red-section]')
+        section.value=v
+        refreshShop(h,section.closest('.redShop'),section)
+      }
+      return
+    }
+    case 'redBuy':
+    case 'redRemove':{
+      if(!isRed(h)||!kitItem(v))return
+      const discarded=action==='redRemove'&&writeOff(h,kitItem(v))
+      const temporary=target.closest('.redShop')?.hasAttribute('data-mission')
+      const error=(temporary?missionPurchase:changePurchase)(h,v,action==='redBuy'?1:-1)
+      if(!error){
+        render()
+        const panel=$('editor').querySelector('.redMission')
+        if(temporary&&panel)panel.open=true
+      }
+      if(dialog)return receipt(h,d,target,error,discarded)
+      return toast(error||(discarded?'Списано без возврата eb · ':'Покупка отменена · ')+kitItem(v).name)
+    }
+    case 'redRepair':
+      if(!isRed(h)||v!=='fleshweave'&&(!Object.hasOwn(h.wear,v)||!h.wear[v]))return
+      repairArmor(h,v)
+      render()
+      if(document.querySelector('.redRepairs'))document.querySelector('.redRepairs').open=true
+      return
+    case 'redCollect':
+      if(!isRed(h))return
+      recoverArrows(h,v)
+      return render()
+    case 'redReload':
+    case 'redFire':
+    case 'redSmart':
+    case 'redAttack':
+    case 'redSnag':
+    case 'redDamage':{
+      if(!isRed(h))return
+      const weapon=combatWeapon(h,v)
+      if(!weapon?.skill)return
+      if(action==='redSnag')return snagItem(h,d,weapon,target,redTools(target))
+      if(action==='redDamage')return rollRedDamage(d,weapon,target,askDice,show)
+      if(action==='redReload'){
+        const key=target.closest('.redAmmo').querySelector('[data-red-ammo]')?.value
+        const error=reload(h,weapon,key)
+        return error?toast(error):refreshRed(target)
+      }
+      if(action==='redSmart'){
+        const round=kitItem(target.dataset.round),dodge=readDodge(modal)
+        const dc=dodge??Number(target.dataset.dc)
+        if((round?.ammoType||round?.id)!=='smart'||!Number.isInteger(dc))return toast('Проверьте результат Уклонения.')
+        return rollRedCheck({title:'Умные боеприпасы',base:10,dc,shot:{mode:'retry',aim:readAim(target),burst:target.dataset.burst==='yes',weapon,round,dc,opposed:dodge!==undefined}})
+      }
+      return weapon.caliber?fireRed(weapon,target):rollRedSkill(weapon.skill,weapon)
+    }
     case 'pfFolk':
       update('ancestry',v)
       $('editor').querySelector('[data-action=pfFolk][aria-pressed=true]').focus({preventScroll:true})
@@ -1375,7 +1744,7 @@ document.addEventListener('click',e=>{
     case 'buildHero':return use(v)
     case 'copy':{
       const hero=structuredClone(heroes.get(v))
-      hero.name=nameOf(hero)+' · копия'
+      hero.name=(isRed(hero)?nameOf(hero).slice(0,62):nameOf(hero))+' · копия'
       return use(null,hero)
     }
     case 'delete':return show('Удалить героя?',`<p>«${esc(nameOf(heroes.get(v)))}» будет удалён из библиотеки.</p><div class="row">${button('confirmDelete','Удалить','trash-2','danger',v)}${button('library','Отмена')}</div>`)
@@ -1706,6 +2075,7 @@ document.addEventListener('click',e=>{
       return show('Бросок костей',view.diceControls())
     case 'roll':return roll('Бросок костей',i,clamp($('mod').value,-99,99),clamp($('count').value,1,50))
     case 'export':return showExport()
+    case 'redPdf':if(isRed(h))return redPdfExport(h,modal,show,saveRedPdf);return
     case 'lss':download(true);return modal.close()
     case 'checkHero':if(!isPF(h))show('Проверить персонажа',view.ruleReport(h,d));return
     case 'allowRule':{
@@ -1740,7 +2110,11 @@ document.addEventListener('click',e=>{
     case 'confirmImport':
       if(pendingHero)acceptImport(pendingHero,8)
       return
-    case 'reference':return openGuide(activeGuide())
+    case 'reference':
+      if(system!=='red')return openGuide(activeGuide())
+      show('Справочник · Cyberpunk RED',redView.reference(v))
+      if(matchMedia('(pointer:fine)').matches)$('redSearch').focus()
+      return
     case 'refSystem':return openGuide(ref.catalog===pfGuide?dndGuide:pfGuide)
     case 'closeGuide':return guide.close()
     case 'refHome':return section(ALL,true)
@@ -1753,7 +2127,7 @@ document.addEventListener('click',e=>{
       return updateGuide()
     case 'bookmark':return toggleBookmark(v)
     case 'about':
-      return show('О проекте',`<p>Независимый конструктор персонажей для D&D 5e24 и Pathfinder 2e Remaster. Персонажи и портреты хранятся локально.</p><p>Памятки Pathfinder подготовлены по книгам Paizo. В расширенном справочнике использованы игровые данные PF2e для Foundry VTT и терминология <a href="https://gitlab.com/gnuraco/pf2r" target="_blank" rel="noopener">PF2R</a> от Doctor и сообщества. Часть карточек содержит только параметры. Русские названия народов и универсальных родословных сверены с <a href="https://pf2.ru/ancestries" target="_blank" rel="noopener">PF2.ru</a>. В D&D добавлены памятки Кузницы, параметры и фрагменты SRD на английском. Часть карточек содержит только параметры. Русский перевод полных описаний основной подборки D&D — команда <a href="https://next.dnd.su/" target="_blank" rel="noopener">DnD.su</a>. Названия навыков соответствуют листу Long Story Short (SRD). У каждой переведённой статьи есть ссылка на источник. Дополнительные материалы и варианты 5e14 согласуйте с мастером.</p><p>${localApp?'Справочник входит в приложение. Перед удалением приложения сохраните героев в JSON.':'Когда внизу страницы появится «Доступно офлайн», можно открыть этот же адрес без интернета в том же браузере.'} Внешним ссылкам нужна сеть.</p><p>Расчёты охватывают базовые правила одного класса. Особые условия черт и ситуативные эффекты проверяйте по описанию.</p><p>Includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd">dndbeyond.com/srd</a>. Licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><a href="https://github.com/Alvetore/DNDCharGen/blob/main/SOURCES.md">Все источники и лицензии</a>${pfView.notice}`)
+      return show('О проекте',`<p>Независимый конструктор персонажей для D&D 5e24, Pathfinder 2e Remaster и Cyberpunk RED. Персонажи и портреты хранятся локально.</p><p>Cyberpunk RED · R. Talsorian Games. Доступны «Уличная крыса», «Бегущий по грани» и «Идеал», Ночной рынок и становление. На листе есть ролевые действия, магазины оружия, травмы и лечение. Для Нетраннера доступна настройка кибердеки, для Кочевника — семейный автопарк. Мастерская учитывает стоимость материалов. В «Соло удачи 2045» можно вести контракты наёмника, получать снаряжение на миссию и пилотировать силовую броню ACPA. Ситуативные эффекты и изменения изготовленных предметов записывайте вручную. Полные тексты книг и дополнений в приложение не входят.</p><p>Памятки Pathfinder подготовлены по книгам Paizo. В расширенном справочнике использованы игровые данные PF2e для Foundry VTT и терминология <a href="https://gitlab.com/gnuraco/pf2r" target="_blank" rel="noopener">PF2R</a> от Doctor и сообщества. Часть карточек содержит только параметры. Русские названия народов и универсальных родословных сверены с <a href="https://pf2.ru/ancestries" target="_blank" rel="noopener">PF2.ru</a>. В D&D добавлены памятки Кузницы, параметры и фрагменты SRD на английском. Часть карточек содержит только параметры. Русский перевод полных описаний основной подборки D&D — команда <a href="https://next.dnd.su/" target="_blank" rel="noopener">DnD.su</a>. Названия навыков соответствуют листу Long Story Short (SRD). У каждой переведённой статьи есть ссылка на источник. Дополнительные материалы и варианты 5e14 согласуйте с мастером.</p><p>${localApp?'Справочник входит в приложение. Перед удалением приложения сохраните героев в JSON.':'Когда внизу страницы появится «Доступно офлайн», можно открыть этот же адрес без интернета в том же браузере.'} Внешним ссылкам нужна сеть.</p><p>Расчёты D&D охватывают базовые правила одного класса. Особые условия черт и ситуативные эффекты проверяйте по описанию.</p><p>Includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd">dndbeyond.com/srd</a>. Licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><a href="https://github.com/Alvetore/DNDCharGen/blob/main/SOURCES.md">Все источники и лицензии</a>${pfView.notice}`)
     default:return
   }
   render()
@@ -1764,6 +2138,11 @@ document.addEventListener('click',e=>{
   }
 })
 document.addEventListener('input',e=>{
+  if(e.target.hasAttribute('data-red-agent-note')&&isRed(h)){
+    saveProfile(h,d,e.target)
+    return save()
+  }
+  if(e.target.hasAttribute('data-team-name')&&isRed(h))return changeTeam(h,e.target,askDice,save)
   if(e.target.name==='spellSearch')return refreshGiftSpells(e.target.form)
   if(e.target.form?.id==='summonForm'&&e.target.name==='search'){
     const form=e.target.form,{key,spell}=form.elements
@@ -1771,6 +2150,9 @@ document.addEventListener('input',e=>{
     return chooseForm(form)
   }
   const {text,search,pfNumber,fort}=e.target.dataset
+  if(search==='redShop')return refreshShop(h,e.target.closest('.redShop'),e.target)
+  if(search==='red')return redView.filter(e.target)
+  if(e.target.hasAttribute('data-red-number'))return updateRedNumber(e.target,false)
   if(fort==='name'||fort==='notes'){
     h.bastion[fort]=e.target.value
     save()
@@ -1813,8 +2195,78 @@ document.addEventListener('input',e=>{
   if(search==='ref')updateGuide()
   if(search==='query'){ui.query=e.target.value;showResults()}
 })
+function updateRedNumber(input,commit){
+  if(!isRed(h))return
+  const {redNumber:key,group}=input.dataset
+  const data=group?h[group]:h
+  if(!input.value||!input.validity.valid){
+    if(!commit)return
+    input.value=input.value?clamp(input.value,+input.min,+input.max):data[key]
+  }
+  const previous=data[key]
+  // A change on blur often repeats the last input. Replacing the next
+  // button between pointerdown and click would swallow that click.
+  if(previous===Number(input.value))return
+  data[key]=Number(input.value)
+  d=calculateRed(h)
+  if(group==='stats'){
+    if(d.gear.problem){
+      toast(d.gear.problem)
+      input.value=data[key]=previous
+      d=calculateRed(h)
+      return
+    }
+    h.damage=Math.min(h.damage,d.hp)
+    if(key==='ВОЛЯ')clampReserve(h)
+    h.spentLuck=Math.min(h.spentLuck,spentLimit(h))
+  }
+  if(syncTrauma(h,d.hp))d=calculateRed(h)
+  redView.refresh(h,d,input)
+  if(ui.step!==8)$('summary').innerHTML=redView.summary(h,d)
+  save()
+}
 document.addEventListener('change',e=>{
   const el=e.target
+  if(el.hasAttribute('data-red-gun')&&isRed(h))return changeGun(h,d,el,redTools(el))
+  if(el.hasAttribute('data-red-chase')&&isRed(h))return changeChase(h,d,el,redTools(el))
+  if(el.hasAttribute('data-red-upkeep')&&isRed(h))return changeUpkeep(h,d,el,redTools(el))
+  if(el.hasAttribute('data-red-elf')&&isRed(h))return changeElf(h,d,el,redTools(el))
+  if(el.dataset.missionField==='tier'&&isRed(h))return changeMission(h,el,redTools(el))
+  if(el.hasAttribute('data-red-acpa')&&isRed(h))return changeAcpa(h,d,el,redTools(el))
+  if(el.hasAttribute('data-red-workshop')&&isRed(h))return changeWorkshop(h,d,el,redTools(el))
+  if(el.hasAttribute('data-red-life')&&isRed(h))return refreshRed(el,changeLife(h,el))
+  if(el.hasAttribute('data-red-agent')&&isRed(h))return changeAgent(h,d,el,redTools(el))
+  if(el.hasAttribute('data-red-advance')&&isRed(h))return changeAdvancement(h,d,el,redTools(el))
+  if(el.hasAttribute('data-red-housing')&&isRed(h))return changeHousing(h,d,el,redTools(el))
+  if(el.dataset.redConversion&&isRed(h))return changeFbc(h,d,el,redTools(el))
+  if(el.hasAttribute('data-red-therapy')&&isRed(h))return changeTherapy(h,d,el,redTools(el))
+  if(el.hasAttribute('data-red-martial')&&isRed(h))return changeMartial(h,d,el,redTools(el))
+  if(el.dataset.redCopy&&isRed(h)){
+    selectGun(h,kitItem(el.dataset.redCopy),Number(el.value))
+    return render()
+  }
+  if(el.hasAttribute('data-red-fleet')&&isRed(h))return refreshRed(el,changeFleet(h,el))
+  if(el.hasAttribute('data-red-deck')&&isRed(h))return changeNet(h,d,el,redTools(el))
+  if(el.hasAttribute('data-red-team')&&isRed(h)){
+    if(el.type==='number')return changeTeam(h,el,askDice,msg=>{
+      updateMember(h,el)
+      if(msg)toast(msg)
+      else save()
+    })
+    if(!el.hasAttribute('data-team-name'))changeTeam(h,el,askDice,msg=>refreshRed(el,msg))
+    return
+  }
+  if(el.form?.id==='redHit'&&el.name==='zone'){
+    el.form.elements.kind.disabled=el.value==='shield'
+    if(el.form.elements.deflect)el.form.elements.deflect.disabled=el.value==='shield'
+    return
+  }
+  if(el.hasAttribute('data-red-fbc')){
+    el.closest('.redPrice').querySelector('[data-action=redBuy]').disabled=!el.checked
+    return
+  }
+  if(el.matches('[data-red-section],[data-red-variant],[data-red-source]'))return refreshShop(h,el.closest('.redShop'),el)
+  if(el.hasAttribute('data-red-number'))return updateRedNumber(el,true)
   if(el.dataset.condition){
     const k=el.dataset.condition
     if(h.conditions.includes(k)&&!Object.hasOwn(Object.prototype,k)){
@@ -1971,6 +2423,21 @@ document.addEventListener('submit',e=>{
     const error=e.target.querySelector('[role=alert]')
     error.textContent=msg
     error.scrollIntoView({block:'nearest'})
+  }
+  if(e.target.id==='redHit'&&isRed(h)){
+    const zone=data.get('zone'),kind=zone==='shield'?'normal':data.get('kind')
+    const result=takeHit(h,zone,Number(data.get('amount')),kind,data.has('deflect')?d.training.active.deflection:0)
+    if(!result)return toast('Проверьте зону и величину урона.')
+    render()
+    const fields=$('redHit').elements
+    if(zone!=='shield'||d.gear.sp.shield){
+      fields.zone.value=zone
+      fields.kind.value=kind
+      fields.kind.disabled=zone==='shield'
+      if(fields.deflect)fields.deflect.disabled=zone==='shield'
+    }
+    return toast(zone==='shield'?'Удар принял щит · осталось '+d.gear.sp.shield+' ПЗ':
+      'Поглощено '+result.absorbed+(result.deflected?' · отражено '+result.deflected:'')+' · урон '+result.damage+(result.wear?' · ОС −'+result.wear:''))
   }
   if(e.target.id==='ownSpell'){
     const row=Object.fromEntries(data)
@@ -2199,6 +2666,10 @@ $('portrait').onchange=async e=>{
   }
 }
 function preparePaper(){
+  if(isRed(h)){
+    $('paper').innerHTML=redView.sheet(h,d,true)
+    return
+  }
   if(isPF(h)){
     const hero=sheetHero(h)
     $('paper').innerHTML=pfView.sheet(hero,calculatePF(hero),true)

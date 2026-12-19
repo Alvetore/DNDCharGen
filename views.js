@@ -18,6 +18,7 @@ import {backgroundFeats,abilities, short, skills, skillStat, skillLabel, sign, a
 import {proficiencyText} from './lss.js'
 import {peoples,classes as pfClasses,inventory as pfInventory} from './pf2-play.js'
 import {isPF} from './pf2.js'
+import {isRed,roles,roleLabel} from './red.js'
 import {magicPanel} from './pf2-magic-views.js'
 
 export const steps=['Вид','Класс','Предыстория','Характеристики','Владения','Заклинания','Снаряжение','Личность','Лист персонажа']
@@ -109,7 +110,8 @@ export function standardPortrait(i,style){
   }
   return sprite(i,portraitAtlas(i,style))
 }
-export const portrait=(h,style=portraitMode(h))=>style==='custom'?`<img src="${esc(h.portrait)}" alt="">`:standardPortrait(isPF(h)?peoples[h.ancestry].art:raceCatalog(h)[h.race].art??h.race,style)
+export const portrait=(h,style=portraitMode(h))=>style==='custom'?`<img src="${esc(h.portrait)}" alt="">`:
+  isRed(h)?icon(roles[h.role][2],28):standardPortrait(isPF(h)?peoples[h.ancestry].art:raceCatalog(h)[h.race].art??h.race,style)
 export function portraitChoices(h){
   const options=[['male','Мужской'],['female','Женский']]
   if(h.portrait)options.push(['custom','Свой'])
@@ -600,10 +602,10 @@ function heroConditions(h){
   return stateTracker(rows,button('playState','Раунды и опыт','settings-2','plain small'),
     'Нажмите на состояние, чтобы добавить или снять его. Срок в раундах можно указать в настройках.')
 }
-export function diceChoice(label,groups){
+export function diceChoice(label,groups,options=''){
   return `<div class="between modalBar"><h2 id="diceTitle">${esc(label)}</h2><button type="button" class="square" aria-label="Отмена" data-cancel>${icon('x')}</button></div>
     <div class="modalBody"><form class="stack">
-    <div class="between wrapRow"><b>${groups.map(g=>esc(formula(g))).join(' · ')}</b><button type="button" class="primary" data-auto>${icon('dices')} Бросить в приложении</button></div>
+    ${options}<div class="between wrapRow"><b>${groups.map(g=>esc(formula(g))).join(' · ')}</b><button type="button" class="primary" data-auto>${icon('dices')} Бросить в приложении</button></div>
     <h3>Реальные кубики</h3>
     <small>Введите выпавшие числа без модификаторов.${groups.some(g=>g.count>1)?' Несколько значений разделите пробелом или запятой.':''}</small>
     ${groups.map((g,i)=>playInput('die'+i,[g.label,formula(g)].filter(Boolean).map(esc).join(' · '),'',`required autocomplete="off" maxlength="${g.count*5}" ${g.count===1?'inputmode="numeric"':''} placeholder="От 1 до ${g.sides}"`)).join('')}
@@ -1193,8 +1195,9 @@ export function editor(h,d,ui){
   return pack+[raceStep,classStep,bgStep,statsStep,profStep,spellStep,gearStep,personalStep][i](h,d,ui)+
     `<div class="between bottom">${i?button('step','Назад','arrow-left','',i-1):button('import','Импорт JSON','upload','plain')}${button('step','Далее · '+steps[i+1],'arrow-right','primary next',i+1)}</div>`
 }
+export const systemNames={dnd5e24:'D&D 5e24',pf2e:'Pathfinder 2e · Remaster',red:'Cyberpunk RED'}
 export function library(heroes,current,android=false,filter=''){
-  const system=h=>isPF(h)?'PF2e':'D&D 5e24'
+  const system=h=>isRed(h)?systemNames.red:isPF(h)?'PF2e':systemNames.dnd5e24
   const systems=new Set(heroes.map(([,h])=>system(h)))
   const selected=systems.has(filter)?filter:''
   const list=heroes.filter(([,h])=>!selected||selected===system(h))
@@ -1203,13 +1206,14 @@ export function library(heroes,current,android=false,filter=''){
     <p>${android?'На устройстве':'В этом браузере'} · ${heroes.length}. Имя открывает лист, карандаш — конструктор.</p>
     ${systems.size>1?'<div class="tabs">'+['',...systems].map(s=>button('library',s||'Все','',s===selected?'picked':'',s,'aria-pressed="'+(s===selected)+'"')).join('')+'</div>':''}
     ${list.map(([id,h])=>`<div class="libraryItem">
-    <button class="plain" data-action="load" data-value="${id}"><div class="portrait">${portrait(h)}</div><span>${esc(nameOf(h))} ${id===current?icon('check'):''}<small>${esc(system(h))} · ${describe(h)} · ${h.level} ур.</small></span></button>
+    <button class="plain" data-action="load" data-value="${id}"><div class="portrait">${portrait(h)}</div><span>${esc(nameOf(h))} ${id===current?icon('check'):''}<small>${esc(system(h))} · ${isRed(h)?roleLabel(h):describe(h)+' · '+h.level+' ур.'}</small></span></button>
     ${ib('buildHero','pencil','Открыть в конструкторе',id)}${ib('copy','copy','Создать копию',id)}${ib('delete','trash-2','Удалить',id)}</div>`).join('')}`
 }
-export const systemSwitch=(pf,inGuide=false)=>{
+export const systemSwitch=(key,inGuide=false)=>{
+  const pf=key==='pf2e'
   const next=pf?'D&D 5e24':'Pathfinder 2e Remaster'
-  const title=(inGuide?'Открыть справочник · ':'Переключить систему · ')+next
-  return `<button type="button" class="systemSwitch ${pf?'pfActive':''}" data-action="${inGuide?'refSystem':'switchSystem'}" title="${esc(title)}" aria-label="${pf?'PF2e':'D&amp;D'} · ${esc(title)}"><span>${pf?'PF2e':'D&amp;D'}</span>${icon('chevrons-up-down',16)}</button>`
+  const title=inGuide?'Открыть справочник · '+next:'Переключить систему'
+  return `<button type="button" class="systemSwitch ${pf?'pfActive':''}" data-action="${inGuide?'refSystem':'switchSystem'}" title="${esc(title)}" aria-label="${esc(systemNames[key])} · ${esc(title)}" ${inGuide?'':'aria-haspopup="dialog"'}><span>${pf?'PF2e':key==='red'?'<span class="redLong">Cyberpunk </span>RED':'D&amp;D'}</span>${icon('chevrons-up-down',16)}</button>`
 }
 export function emptySystem(pf,catalog){
   return `<div class="systemHome"><div><h1>${pf?'Pathfinder 2e · Remaster':'D&amp;D 5e24'}</h1>
@@ -1220,7 +1224,7 @@ export function emptySystem(pf,catalog){
 export function reference(pf=false){
   return `<div class="row guideBar">
       <div id="guideTitle" class="row" tabindex="-1" autofocus></div>
-      ${systemSwitch(pf,true)}
+      ${systemSwitch(pf?'pf2e':'dnd5e24',true)}
       <div class="guideSearch row">${icon('search',19)}
         <input id="refQuery" type="search" data-search="ref" enterkeyhint="search" autocomplete="off" spellcheck="false">
         <small id="refCount" role="status"></small>

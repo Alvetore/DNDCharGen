@@ -2,6 +2,7 @@
 // The compressed ranges are calculated from that archive by tools/build-pf2.py.
 
 import {pfGuide} from './pf2-base.js'
+import {localFile,fileDigest} from './local-file.js'
 
 let links
 function inline(text,paragraph,refs){
@@ -29,26 +30,11 @@ function inline(text,paragraph,refs){
 }
 const digest='0e542323c3f6a5d58e9fec0e7179bafcdfb781b5d58e69706c60ecf0995fd8f8'
 export const download='https://gitlab.com/gnuraco/pf2r/-/releases/2.2.3/downloads/pf2e-ru.zip'
-function store(data){
-  return new Promise((resolve,reject)=>{
-    const req=indexedDB.open('forge24.pfDictionary',1)
-    req.onupgradeneeded=()=>req.result.createObjectStore('files')
-    req.onerror=()=>reject(req.error)
-    req.onsuccess=()=>{
-      const db=req.result
-      const tx=db.transaction('files',data===undefined?'readonly':'readwrite')
-      const table=tx.objectStore('files')
-      const task=data===undefined?table.get(digest):data?table.put(data,digest):table.delete(digest)
-      tx.oncomplete=()=>{db.close();resolve(task.result)}
-      tx.onabort=()=>{db.close();reject(tx.error)}
-    }
-  })
-}
+const store=data=>localFile('forge24.pfDictionary',digest,data)
 async function verified(data){
   if(data?.size!==18741073)throw Error('Нужен оригинальный ZIP модуля PF2R 2.2.3.')
   const bytes=await data.arrayBuffer()
-  const sha=await crypto.subtle.digest('SHA-256',bytes)
-  if(Array.from(new Uint8Array(sha),n=>n.toString(16).padStart(2,'0')).join('')!==digest)
+  if(await fileDigest(bytes)!==digest)
     throw Error('Контрольная сумма не совпадает. Скачайте исходный ZIP по ссылке выше.')
   return new Blob([bytes])
 }
