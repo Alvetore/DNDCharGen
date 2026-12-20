@@ -56,6 +56,7 @@
   [data-system=red] :is(div.portrait,.portrait img){border-radius:2px;border-color:var(--edge)}
   [data-system=red] div.portrait{display:grid;place-items:center;background:#101316;color:var(--gold);box-shadow:none}
   [data-system=red] footer{color:var(--muted);padding-block:22px}
+  [data-system=red] #footerLinks a{border-radius:2px}
   [data-system=red] #offline{color:var(--gold)}
   [data-system=red] #editor,[data-system=red] #steps,[data-system=red] #summary{
     background:var(--panel);border-top:2px solid var(--red)

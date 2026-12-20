@@ -2815,7 +2815,11 @@ async function prepareOffline(){
   }catch{status.textContent='Офлайн-версия недоступна'}
 }
 if(localApp)$('offline').innerHTML=icon('check',15)+'Работает без интернета'
-else prepareOffline()
+else{
+  $('footerLinks').insertAdjacentHTML('afterbegin',`<a class="downloadApp" href="https://github.com/Alvetore/DNDCharGen/releases/latest"
+    target="_blank" rel="noopener noreferrer" title="Открыть последний выпуск на GitHub">${icon('download',19)}Скачать (Windows/Android)</a>`)
+  prepareOffline()
+}
 if(android){
   window.forgeBack=()=>{
     if($('pfLoading').open)return true

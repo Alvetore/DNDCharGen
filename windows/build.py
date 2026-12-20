@@ -13,7 +13,7 @@ ROOT = HERE.parent
 BUILD = HERE / 'build'
 SDK = '1.0.4402.50'
 SDK_HASH = 'ce932a5fc2e49a050839434eec3d31f8ff0b7cb8e2ffcc79cb541b256f4b1f2b'
-VERSION = '3.1.3'
+VERSION = '3.1.4'
 APP = 'Kuznitsa-Geroev'
 
 

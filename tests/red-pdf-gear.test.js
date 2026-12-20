@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {calculateRed,createRed,readRed,roles} from '../red.js'
 import {items} from '../red-market.js'
+import {itemDescription} from '../red-descriptions.js'
 import {changePurchase} from '../red-gear.js'
 import {transfer} from '../red-fbc.js'
 import {buyAcpa,pilotAcpa} from '../red-acpa.js'
@@ -46,7 +47,8 @@ test('RED PDF uses remaining armor, both penalty types and the depleted shield',
   assert.equal(v.Штраф_Тело,'РЕФ−3 ЛВК/СКО−4')
   assert.equal(v.ОС_Щит,0)
   assert.equal(v.Текст132,'Подкожная броня')
-  assert.ok(Object.values(v).includes('Кевлар'))
+  assert.equal(v.Текст21,'Кевлар')
+  assert.equal(v.Текст41,'Голова · ОС 7 · '+itemDescription(items.get('kevlar.head')))
   h.wear.body=10
   const worn=fill(h).values
   assert.equal(worn['Броня Тела'],'Подкожная броня')
@@ -168,10 +170,12 @@ test('RED PDF uses all 18 equipment rows without spilling into unrelated fields'
   h.street.spent.boost=1
   const {values:v,extra}=fill(h)
   assert.equal(v.Текст21,'Агент')
+  assert.equal(v.Текст41,itemDescription(items.get('agent')))
+  assert.match(v.Текст41,/\+2 к Поиску информации/)
   assert.equal(v.Текст38,'Буст')
-  assert.equal(v.Текст58,'доз 0')
+  assert.equal(v.Текст58,'доз 0 · '+itemDescription(items.get('boost')))
   assert.equal(v.Текст39,undefined)
-  assert.match(extra,/Снаряжение · Фонарь/)
+  assert.equal(extra,'Снаряжение · Фонарь · '+itemDescription(items.get('torch')))
   assert.match(v.Стиль,/Generic Chic · Куртка ×2/)
   assert.match(v.Стиль,/700 eb/)
   for(const role of Object.keys(roles)){

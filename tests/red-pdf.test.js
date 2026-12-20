@@ -4,6 +4,8 @@ import {readFileSync} from 'node:fs'
 import {createRed,calculateRed,createFromTemplate,roles,readRed} from '../red.js'
 import {setLife} from '../red-lifepath.js'
 import {changePurchase} from '../red-gear.js'
+import {items} from '../red-market.js'
+import {itemDescription} from '../red-descriptions.js'
 import {improve,awardIP} from '../red-advancement.js'
 import {pdfValues,fieldTitle} from '../red-pdf-values.js'
 import {fillSheet,verifyForm} from '../red-pdf.js'
@@ -98,8 +100,9 @@ test('RED coffee and furnishings use inventory lines, while rifle rounds use the
   for(const key of ['koffPops','koffPops','fireSafe','rushUsed','basic.rifle'])assert.equal(changePurchase(h,key,1),'')
   const {values:v}=pdfValues(h)
   assert.match(v['Текст21'],/Koff Pops/)
-  assert.match(v['Текст41'],/20 шт/)
+  assert.equal(v['Текст41'],'в запасе 20 шт. · '+itemDescription(items.get('koffPops')))
   assert.match(v['Текст22'],/сейф/)
+  assert.match(v['Текст42'],/Огнестойкий корпус с 50 ПЗ/)
   assert.match(v['Текст23'],/RUSH/)
   assert.match(v['Боеприпасы'],/Винтовка/)
   assert.doesNotMatch(v['Боеприпасы'],/Koff/)
@@ -115,6 +118,20 @@ test('RED template identity is checked before parsing, portrait privacy survives
 
 {
   const file=new Blob([readFileSync(new URL('../assets/red-sheet.pdf',import.meta.url))])
+  test('RED PDF keeps full descriptions next to item variants and prints long notes on a continuation page',async()=>{
+    const h=createRed()
+    for(const key of ['deck.normal','terror','torch'])assert.equal(changePurchase(h,key,1),'')
+    const doc=await PDFDocument.load((await fillSheet(h,file)).bytes)
+    const form=doc.getForm(),deck=items.get('deck.normal')
+    assert.equal(form.getTextField('Текст41').getText(),deck.label+' · '+itemDescription(deck))
+    const note=form.getTextField('Текст42')
+    assert.ok(note.isMultiline())
+    assert.equal(note.getText(),'доз 1 · '+itemDescription(items.get('terror')))
+    assert.equal(form.getTextField('Текст43').getText(),itemDescription(items.get('torch')))
+    assert.equal(doc.getPageCount(),4)
+    const print=await fillSheet(h,file,{print:true})
+    assert.equal(print.pages,doc.getPageCount())
+  })
   test('RED print draws linked fields, checkbox states and continuation pages without interactive annotations',async()=>{
     const h=starter('solo')
     h.notes='Кириллица · '.repeat(400)

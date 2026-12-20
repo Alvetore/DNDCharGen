@@ -4,6 +4,7 @@ import {PDFDocument,PDFHexString,PDFString,PDFName,PDFCheckBox,PDFDropdown,PDFBu
   pushGraphicsState,popGraphicsState,concatTransformationMatrix,drawObject} from './assets/pdf-lib.js'
 import {codes,widths,digest,size} from './red-pdf-font.js'
 import {pdfValues,fieldTitle} from './red-pdf-values.js'
+import {gearNoteItems} from './red-pdf-gear.js'
 import {fileDigest} from './local-file.js'
 
 const name=PDFName.of
@@ -78,9 +79,12 @@ function ellipsis(line,limit){
   }
   return s.trimEnd()+'…'
 }
-function fit(text,w,h,multi){
+function fit(text,w,h,multi,compact){
   const max=Math.min(h*.78,multi?10:h>18?16:10)
-  const min=6.5
+  // Высота ячеек «Заметки» у снаряжения разная. Вмещаем две строки
+  // в границы самой ячейки, не занимая место следующего предмета.
+  const space=compact?Math.min(h,2*6.4):h-1
+  const min=compact?space/2:6.5
   if(!multi){
     const line=text.replace(/\n+/g,' '),pt=Math.min(max,w/(width(line)||1))
     return pt<min?{pt:min,lines:[ellipsis(line,w/min)],more:true}:{pt,lines:[line]}
@@ -88,19 +92,20 @@ function fit(text,w,h,multi){
   const longest=text.split(/\s+/).reduce((n,word)=>Math.max(n,width(word)),0)
   const start=Math.max(min,Math.min(max,w/(longest||1)))
   for(let pt=start;pt>=min;pt=Math.max(min,pt-.5)){
-    const lines=wrap(text,w/pt),n=Math.max(1,Math.floor((h-1)/(pt*1.12)))
-    if(lines.length<=n)return {pt,lines}
+    const advance=compact?pt:pt*1.12
+    const lines=wrap(text,w/pt),n=Math.max(1,Math.floor(space/advance))
+    if(lines.length<=n)return {pt,lines,advance}
     if(pt===min){
       lines.length=n
       lines[n-1]=ellipsis(lines[n-1]+'…',w/pt)
-      return {pt,lines,more:true}
+      return {pt,lines,advance,more:true}
     }
   }
 }
 function draw(text,x,y,pt){
   return `BT /RedText ${pt.toFixed(2)} Tf ${x.toFixed(2)} ${y.toFixed(2)} Td <${encode(text)}> Tj ET\n`
 }
-function setText(ctx,field,font,value,extra){
+function setText(ctx,field,font,value,extra,gearItem){
   const key=field.getName(),dict=field.acroField.dict
   const text=tidy(String(value))
   if(field instanceof PDFDropdown){
@@ -109,19 +114,19 @@ function setText(ctx,field,font,value,extra){
     dict.set(name('I'),ctx.obj([index]))
   }
   const widgets=field.acroField.getWidgets()
-  const multi=field.isMultiline?.()||widgets[0].getRectangle().height>=28||key==='Образ жизни'||key==='Жильё'
+  const multi=!!gearItem||field.isMultiline?.()||widgets[0].getRectangle().height>=28||key==='Образ жизни'||key==='Жильё'
   if(multi)field.enableMultiline()
   dict.set(name('V'),PDFHexString.fromText(String(value)))
   for(const w of widgets){
     const {width:W,height:H}=w.getRectangle()
-    const {lines,pt,more}=fit(text,W-3,H,multi)
-    if(more)extra.push(fieldTitle(key)+' · '+text)
+    const {lines,pt,advance=0,more}=fit(text,W-3,H,multi,!!gearItem)
+    if(more)extra.push((gearItem?'Снаряжение · '+gearItem:fieldTitle(key))+' · '+text)
     const align=w.dict.lookup(name('Q'))?.asNumber()??dict.lookup(name('Q'))?.asNumber()??0
-    const base=multi&&H>30?H-pt:(H+pt*1.12*(lines.length-1))/2-pt*.32
+    const base=multi&&H>30?H-pt:(H+advance*(lines.length-1))/2-pt*(gearItem ? .24 : .32)
     let stream='/Tx BMC\nq 0 g\n'
     lines.forEach((s,i)=>{
       const free=W-pt*width(s)
-      stream+=draw(s,align===1?free/2:align===2?free-1.5:1.5,base-i*pt*1.12,pt)
+      stream+=draw(s,align===1?free/2:align===2?free-1.5:1.5,base-i*advance,pt)
     })
     const ref=ctx.register(ctx.flateStream(stream+'Q\nEMC',{Type:'XObject',Subtype:'Form',BBox:[0,0,W,H],
       Resources:{Font:{RedText:font}}}))
@@ -216,6 +221,7 @@ export async function fillSheet(hero,file,{print=false}={}){
   const form=doc.getForm(),root=form.acroForm.dict
   const font=unicodeFont(doc.context,root)
   const {values,extra}=pdfValues(hero)
+  const gearNotes=gearNoteItems(values)
   // Стандартные скрипты исходника путают пять строк и не учитывают бонусы листа.
   // Сохраняем редактируемые поля с рассчитанными значениями, без автопересчёта.
   root.delete(name('CO'))
@@ -226,7 +232,7 @@ export async function fillSheet(hero,file,{print=false}={}){
     if(field instanceof PDFCheckBox){
       setCheck(doc.context,field,values[k])
     }else if(!(field instanceof PDFButton)){
-      if(Object.hasOwn(values,k))setText(doc.context,field,font,values[k],extra)
+      if(Object.hasOwn(values,k))setText(doc.context,field,font,values[k],extra,gearNotes.get(k))
       else if(k.startsWith('ОСН.'))setText(doc.context,field,font,'',extra)
     }
     delete values[k]

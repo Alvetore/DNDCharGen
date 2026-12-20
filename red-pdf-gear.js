@@ -1,4 +1,5 @@
 import {kitItem,locations,sections} from './red-market.js'
+import {itemDescription} from './red-descriptions.js'
 import {gunTitle,typeName} from './red-gun.js'
 import {combatWeapon,damageProfile,magazine,stock} from './red-ammo.js'
 import {capacity,mountedWeapon,mountOptions} from './red-mounts.js'
@@ -25,6 +26,11 @@ const implants={
   internal:[0,rows(118,7)],external:[0,rows(132,7)],fashion:[0,rows(146,7)],borg:[0,rows(160,7)]
 }
 const gearRows=Array.from({length:18},(_,i)=>[21+i,41+i])
+
+// Столбец «Заметки» на второй странице. Подпись нужна и на продолжении.
+export function gearNoteItems(values){
+  return new Map(gearRows.map(([item,note])=>['Текст'+note,values['Текст'+item]]))
+}
 
 // Подписи продолжений используют те же пары колонок, что и при заполнении.
 export function gearFieldTitle(n){
@@ -81,20 +87,20 @@ function protection(h,gear,suit,values,add){
   for(const [zone,key,label,name] of [['head','Head','Голова','Броня Головы'],['body','Body','Тело','Броня Тела']]){
     const layers=[]
     function layer(item,part,n=0,ref=n){
-      if(item)layers.push({name:item.name,os:durability[part]-h.wear[part],n,ref})
+      if(item)layers.push({item,os:durability[part]-h.wear[part],n,ref})
     }
     layer(worn[zone],zone,worn[zone]?.penalty,worn[zone]?.refPenalty)
     layer(skin,'skin'+key,skin?.id==='heavySkin'&&!gear.model&&gear.body<14?2:0)
     if(!h.platesOff)layer(plate,'plate'+key,plate?.plates)
     const best=layers.find(row=>row.os===sp[zone])
     if(!suit&&!best)continue
-    values[name]=suit?'ACPA · '+suit.name:best.name
+    values[name]=suit?'ACPA · '+suit.name:best.item.name
     values['ОС_'+label]=suit?suit.protection:sp[zone]
     // Изношенный слой всё ещё штрафует характеристики, даже когда его ОС уже ниже.
     const minus=suit?modifiers(suit.ref,suit.dex,suit.move):
       penalty(Math.max(...layers.map(row=>row.n)),Math.max(...layers.map(row=>row.ref)))
     if(minus)values['Штраф_'+label]=minus
-    for(const row of layers)if(suit||row!==best)add(row.name,join(label,'ОС '+row.os,penalty(row.n,row.ref)))
+    for(const row of layers)if(suit||row!==best)add(row.item.name,join(label,'ОС '+row.os,penalty(row.n,row.ref),itemDescription(row.item)))
   }
   if(worn.shield){
     values['Щит']=worn.shield.name
@@ -203,7 +209,7 @@ export function pdfGear(h,d,values,extra){
   const add=(name,data)=>write(gearRows[index++],'Снаряжение',name,data)
   suits(h,active,add,guns,extra)
   if(gear.model)add('ПКТ · '+gear.model.name,join('Биосистема · ПЧ '+h.fbc.bio,'ПКТ · ПЧ '+h.fbc.loss,
-    h.fbc.missed&&'пропуск питания ×'+h.fbc.missed))
+    h.fbc.missed&&'пропуск питания ×'+h.fbc.missed,gear.model.tip))
   protection(h,gear,active,values,add)
   personalWeapons(h,gear.lines,guns)
   weapons(guns,values,extra)
@@ -220,7 +226,8 @@ export function pdfGear(h,d,values,extra){
       style.get(item.name).push(amount(item.label,n))
     }else if(!item.cyber&&!item.zone&&(!item.skill||item.option||item.device)){
       add(amount(item.name,n),join(item.label,included&&'ПКТ',item.pack&&'в запасе '+stock(h,item.key).reserve+' шт.',item.street&&'доз '+doseCount(h.street,h.kit,item.id),
-        isGlove(item.id)&&(h.gloves.includes(item.parts[0])?'надета':'снята'),h.chair===item.id&&'в кресле'))
+        isGlove(item.id)&&(h.gloves.includes(item.parts[0])?'надета':'снята'),h.chair===item.id&&'в кресле',
+        itemDescription(item)))
     }
   }
   if(supply.length)values['Боеприпасы']=supply.join('; ')
