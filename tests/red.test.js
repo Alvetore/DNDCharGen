@@ -122,7 +122,11 @@ function blocked(h,key,delta=1){
 }
 test('RED market variants have unique keys and prices, and a useful search entry',()=>{
   assert.equal(items.size,market.flatMap(row=>row.choices).length)
-  const h=createRed(),d=calculateRed(h)
+  // Все варианты раздела приспособлений видны при наличии всех базовых моделей.
+  const h=createRed()
+  h.money=100000
+  for(const item of items.values())if(item.section==='weapon'&&item.caliber&&item.key.endsWith('.normal'))buy(h,item.key)
+  const d=calculateRed(h)
   const shops=[false,true].map(cyber=>{
     const home=shop(h,d,cyber)
     assert.doesNotMatch(home,/data-product=/)

@@ -329,6 +329,21 @@ export function changePurchase(h,key,delta,temporary=false,direct=false){
   return ''
 }
 
+// Повтор ключа добавляет ещё один экземпляр. Зачисляем только весь комплект.
+export function buyOutfit(h,keys,direct=false){
+  if(!Array.isArray(keys)||!keys.length)return 'Выберите хотя бы одну вещь.'
+  const style=items.get(keys[0])?.id
+  const next=structuredClone(h)
+  for(const key of keys){
+    const item=items.get(key)
+    if(item?.section!=='clothes'||item.id!==style)return 'Выберите одежду одного стиля.'
+    const error=changePurchase(next,key,1,false,direct)
+    if(error)return error
+  }
+  Object.assign(h,next)
+  return ''
+}
+
 function changeWorn(h,gloves,chair){
   const error=equipment({...h,gloves,chair}).problem||netProblem(h.net,h.kit,gloves,chair)
   if(error)return error

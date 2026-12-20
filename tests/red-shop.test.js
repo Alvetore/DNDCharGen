@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 import {calculateRed,createRed,readRed} from '../red.js'
 import {changePurchase} from '../red-gear.js'
 import {loadout,marketRows,shop} from '../red-gear-views.js'
+import {filterGearRows} from '../red-gear-filters.js'
+import {compatibleMounts} from '../red-mounts.js'
+import {missionPurchase,startMission,remaining} from '../red-missions.js'
 import {cyberMap,zoneInfo} from '../red-cyber-map.js'
 import {editor} from '../red-views.js'
 
@@ -38,6 +41,90 @@ test('RED armor has independent, directly accessible controls for each zone, sin
   assert.match(armor,/Голова · ОС 11.*Лёгкий арморджек/)
   assert.match(armor,/data-value="lightJack.head"[^>]*disabled/)
   assert.match(armor,/data-value="bodyweight"[^>]*>.*Тело и голова/)
+})
+
+test('RED equipment shop and Night Market share the live map, filters and highlighted combat values',()=>{
+  const h=createRed()
+  buy(h,'heavyPistol.normal')
+  const d=calculateRed(h),home=shop(h,d,false)
+  const slots=[...home.matchAll(/data-action="redBrowse" data-value="(kit:\w+)"/g)].map(m=>m[1])
+  assert.equal(slots.length,10)
+  assert.doesNotMatch(home,/aria-pressed="true"|data-red-filter=/)
+  for(const slot of slots){
+    const html=shop(h,d,false,false,slot)
+    assert.ok(html.includes('data-value="'+slot+'" aria-pressed="true"'))
+    assert.match(html,/redClinic[\s\S]+redGearMap[\s\S]+redCatalog[\s\S]+data-red-filter=/)
+    assert.match(html,/data-action="redClearFilters"/)
+    assert.match(html,/data-red-filter="maxPrice"/)
+  }
+  const weapons=shop(h,d,false,false,'kit:weapon')
+  assert.match(weapons,/redSlotOwned[\s\S]+?Урон <strong>3к6<\/strong>.*СКОР <strong>2<\/strong>.*Магазин <strong>8<\/strong>/)
+  for(const field of ['range','weight','distance','skill'])assert.ok(weapons.includes('data-red-filter="'+field+'"'))
+  assert.doesNotMatch(shop(h,d,true),/redGearMap|data-red-filter=/)
+})
+
+test('RED mount picker filters variants per weapon by default and can reveal the complete catalogue',()=>{
+  for(const section of ['kit:mount','mount']){
+    const h=createRed(),all=marketRows(false,section)
+    const empty=shop(h,calculateRed(h),false,false,section)
+    assert.match(empty,/data-red-incompatible>Показывать несовместимое/)
+    assert.match(empty,/Подходящих модулей не найдено/)
+    assert.doesNotMatch(empty,/data-product=/)
+    buy(h,'heavyPistol.normal')
+    const html=shop(h,calculateRed(h),false,false,section)
+    assert.match(html,/data-value="scope.heavyPistol"/)
+    assert.doesNotMatch(html,/scope\.assault/)
+    const allKeys=rows=>rows.flatMap(row=>row.choices.map(item=>item.key))
+    const compatible=compatibleMounts(h)
+    assert.deepEqual(allKeys(filterGearRows(h,all,section)),allKeys(all).filter(key=>compatible.has(key)))
+    assert.deepEqual(filterGearRows(h,all,section,{incompatible:true}),all)
+    assert.deepEqual(filterGearRows(h,marketRows(false,section,'винтовка'),section),[])
+  }
+})
+
+test('RED a module can still be returned after returning its last compatible weapon',()=>{
+  for(const mission of [false,true]){
+    const h=createRed()
+    if(mission)assert.equal(startMission(h,{title:'Закупка',tier:'easy',away:false,budget:2000,pay:500}),'')
+    const purchase=mission?missionPurchase:changePurchase
+    assert.equal(purchase(h,'assault.normal',1),'')
+    assert.equal(purchase(h,'scope.assault',1),'')
+    assert.equal(purchase(h,'assault.normal',-1),'')
+    for(const section of ['kit:mount','mount']){
+      const html=shop(h,calculateRed(h),false,mission,section)
+      assert.match(html,/redSlotOwned[\s\S]+data-action="redRemove"[^>]+data-value="scope.assault"/)
+      assert.doesNotMatch(html,/data-action="redBuy"/)
+      assert.match(html,/Сейчас не подходит/)
+      assert.ok(!marketRows(false,section).some(row=>row.choices.some(item=>item.returnOnly)))
+    }
+    assert.equal(purchase(h,'scope.assault',-1),'')
+    assert.equal(h.money,2550)
+    if(mission)assert.equal(remaining(h),2000)
+  }
+})
+
+test('RED filters intersect book, search, price and exact variant without hiding unrelated choices later',()=>{
+  const h=createRed(),all=marketRows(false,'kit:weapon','пистолет','core')
+  const filters={range:'ranged',weight:'heavy',maxPrice:'100'}
+  const rows=filterGearRows(h,all,'kit:weapon',filters)
+  assert.deepEqual(rows.flatMap(row=>row.choices.map(item=>item.key)).sort(),['heavyPistol.low','heavyPistol.normal'])
+  assert.ok(all.find(row=>row.id==='heavyPistol').choices.some(item=>item.key==='heavyPistol.high'))
+  assert.deepEqual(filterGearRows(h,all,'kit:weapon',{...filters,range:'melee'}),[])
+})
+
+test('RED clothing cards keep every garment available for a set, including previously bought copies',()=>{
+  const h=createRed()
+  buy(h,'leisure.g1')
+  for(const section of ['kit:clothes','clothes']){
+    const html=shop(h,calculateRed(h),false,false,section)
+    assert.doesNotMatch(html,/data-red-variant/)
+    assert.equal(html.match(/data-garment="leisure\.g\d"/g).length,9)
+    assert.match(html,/data-action="redBuyOutfit"[^>]+data-value="leisure" disabled/)
+    assert.match(html,/data-action="redRemove"[^>]+data-value="leisure.g1"/)
+  }
+  const mission=shop(h,calculateRed(h),false,true,'kit:clothes')
+  assert.doesNotMatch(mission,/redBuyOutfit/)
+  assert.match(mission,/Получить на миссию/)
 })
 
 test('RED cyberware map follows body sides, options, paired slots and extra sockets after reload',()=>{

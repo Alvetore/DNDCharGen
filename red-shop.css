@@ -16,6 +16,11 @@
   .redOffers{flex:1}
   .redCrumb:not(:empty){display:flex;align-items:center;gap:12px;padding:0 0 9px;border-bottom:1px solid var(--edge);font-size:15px}
   .redCrumb button{flex:none}
+  .redCrumb [data-action=redClearFilters]{margin-left:auto;color:var(--sub)}
+  .redGearFilters:not(:empty){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr));align-items:center;gap:6px;padding:8px 0;border-bottom:1px solid var(--edge)}
+  .redGearFilters select{padding:6px 27px 6px 8px;min-height:37px;font-size:13px}
+  .redGearFilters select:has(option:checked:not([value=""])){border-color:var(--gold);color:var(--gold)}
+  .redGearFilters .redRepTick{grid-column:1/-1;font-size:13px;margin:0;min-height:32px}
   .redDeptGroup h4{display:flex;gap:12px;align-items:center;margin:10px 0;color:#ff7f87;font:700 12px var(--mono);letter-spacing:1.6px;text-transform:uppercase}
   .redDeptGroup h4:after{content:'';flex:1;height:1px;background:var(--red-border)}
   .redDeptGroup>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:7px}
@@ -30,6 +35,25 @@
   .redOffer select{min-height:36px;font-size:13px;padding:5px 32px 5px 9px}
   .redPrice{display:grid;grid-template-columns:minmax(0,1fr) minmax(135px,26%);gap:12px;align-items:center}
   .redProductInfo p{font-size:14px;color:#dfe3eb;line-height:1.5;margin:0 0 6px}
+  .redShop[data-cyber=false] .redProductInfo p,.redOutfit p{font-size:13px;color:var(--sub);line-height:1.45;margin:5px 0 6px}
+  .redShopStats{display:flex;flex-wrap:wrap;gap:5px 16px;align-items:baseline;margin:3px 0 7px}
+  .redShopStats span{font-size:13px;font-weight:650;white-space:nowrap}
+  .redShopStats strong{font:700 18px var(--mono);color:var(--gold)}
+  .redGarments{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(265px,100%),1fr));gap:5px;margin:10px 0}
+  .redGarments [data-garment]{display:grid;grid-template-columns:1fr auto;align-items:center;padding:5px 7px 5px 10px;gap:4px 6px;border:1px solid var(--line);background:#10171e}
+  .redGarments [data-garment].picked{border-color:var(--gold);background:#0d252c}
+  .redGarments b{font-size:13px;line-height:1.25;display:block}
+  .redGarments small{display:block;color:var(--sub);font-size:12px;margin-top:3px}
+  .redGarments .row{gap:4px;flex-wrap:nowrap}
+  .redGarments strong{font:700 15px var(--mono);min-width:22px;text-align:center}
+  .redGarments .picked strong,.redOutfitTotal [aria-live]{color:var(--gold)}
+  .redGarmentReturn,.redOutfitTotal{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;font-weight:650}
+  .redGarmentReturn{grid-column:1/-1;color:var(--sub);font-size:12px}
+  .redOutfitTotal{justify-content:flex-end}
+  .redOutfitTotal [aria-live]{flex:1 1 110px}
+  .redOutfitTotal:has(button:enabled){position:sticky;bottom:0;padding:8px 0;background:var(--panel);border-top:1px solid var(--edge)}
+  .redGarments [data-garment]{scroll-margin-bottom:78px}
+  .redOutfitTotal button:not(:disabled){background:var(--red-deep);color:#ff979d;border-color:var(--red-border)}
   .redProductInfo small,.redStock small{display:block;color:var(--muted);font-size:12px;line-height:1.5}
   .redProductInfo>b{display:block;margin-top:8px}
   .redPurchase,.redStock{display:grid;justify-items:end;gap:6px;min-width:0}
@@ -80,6 +104,7 @@
   .redKitRow details[open] summary,.redKitRow summary .icon{color:var(--gold)}
   .redKitRow details small{display:block;color:var(--sub);font:500 13px/1.45 Manrope,Arial,sans-serif}
   .redKitRow summary small{font-size:12px}
+  .redKitRow summary small b{color:var(--gold);font:700 15px var(--mono);white-space:nowrap}
   .redWeaponInfo>summary,[data-red-inventory]>summary{padding:6px 0;min-height:44px;font:700 14px/1.3 Manrope,Arial,sans-serif}
   .redWeaponInfo>summary>b,[data-red-inventory]>summary>b{font:700 14px var(--mono);color:var(--gold)}
   [data-red-inventory]>summary>b{margin-left:auto;white-space:nowrap}
@@ -127,6 +152,12 @@
   .redWeaponInfo>summary>b{font-size:12px}
 }
 @container (max-width:520px){
+  .redGearFilters:not(:empty){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .redGearFilters .select:only-child{grid-column:1/-1}
+  .redGearFilters select{font-size:12px}
+  .redCrumb:not(:empty){gap:7px;font-size:14px}
+  .redCrumb button.small{padding:6px 8px;font-size:12px}
+  .redCrumb [data-action=redClearFilters] .icon{display:none}
   .redDeptGroup>div{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
   .redDeptGroup button{grid-template-columns:1fr auto;gap:5px;padding:9px;min-height:75px;font-size:12px}
   .redDeptGroup button span{grid-row:2;grid-column:1/-1}
@@ -146,7 +177,7 @@
   .redFigure{background-size:140% 100%}
 }
 @media screen and (max-width:840px){
-  .redShop[data-cyber=true][data-dept=""]:not(.searching) .redStore{display:block;overflow-y:auto;overscroll-behavior:contain}
+  .redShop[data-dept=""]:not(.searching) .redStore{display:block;overflow-y:auto;overscroll-behavior:contain}
   .redClinic{display:none}
   .redShop[data-dept=""]:not(.searching) .redClinic{display:block;width:auto;border:0;padding:0}
   .redShop[data-dept=""]:not(.searching) .redClinic+.redCatalog .redOffers{overflow:visible}
@@ -160,6 +191,12 @@
   .redOffers{padding-right:3px}
   .redReceipt{font-size:12px;line-height:1.3;gap:6px}
   .redReceipt span{max-height:65px;overflow:auto}
+}
+@media screen and (max-height:650px){
+  .redShop[data-cyber=false] .redCatalog{overflow-y:auto;scrollbar-color:var(--edge) transparent}
+  .redShop[data-cyber=false] .redCatalog .redOffers{overflow:visible}
+  .redCatalog .redCrumb{position:sticky;top:0;z-index:1;background:var(--panel)}
+  .redShop .redDirect[open]{max-height:27dvh;overflow-y:auto;flex-shrink:0}
 }
 @media screen and (max-height:465px){
   .redFilters{margin-block:3px}

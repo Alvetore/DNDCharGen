@@ -1,13 +1,13 @@
 // Bump the revision when publishing changed app files.
 const prefix='forge24:'+self.registration.scope+':'
-const version=prefix+'3.1.7-1'
+const version=prefix+'3.1.8-1'
 const root=new URL(self.registration.scope)
 const files=[
   'dnd-spells.js','dnd-dice.js','dnd-spirits.js','dnd-check.js',
   './','style.css','app.js','views.js','book.js','book-data.js','catalog.js',
   'red.js','red-views.js','red-sheet.js','red.css','assets/red-mark.svg','assets/red-city.webp',
   'local-file.js','assets/pdf-lib.js','assets/red-sheet.pdf','red-pdf.js','red-pdf-font.js','red-pdf-values.js','red-pdf-gear.js','red-pdf-export.js',
-  'red-skills.js','red-market.js','red-gear.js','red-gear-views.js',
+  'red-skills.js','red-market.js','red-gear.js','red-gear-filters.js','red-gear-views.js',
   'red-edgerunner.js','red-edgerunner-views.js','red-edgerunner-guide.js','red-edgerunner-life.js',
   'red-edgerunner-rules.js','red-scripts.js','red-script-views.js',
   'red-pdf-pages.js','red-edgerunner-weapons.js','red-edgerunner-cyber.js','red-edgerunner-chrome-views.js',

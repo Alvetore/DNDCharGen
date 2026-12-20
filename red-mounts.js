@@ -249,11 +249,35 @@ function available(h,type,id,included=stock(h.kit)){
 export const permanentMount=id=>!!parts.get(id)?.permanent
 const locked=(weapon,id)=>permanentMount(id)||weapon.id==='deathwind'&&id==='smartLink'
 export const mountCheck=id=>parts.get(id)?.check
-function instanceProblem(h,slot,id){
+function installProblem(h,slot,weapon,id){
+  const error=problem(weapon,h.mounts[slot]||[],id)
+  if(error)return error
   if(id==='grappleMount'&&h.guns?.names[slot]?.type==='bow')return 'Нужен арбалет.'
+  const limit=size(id,weapon.model)
+  if(limit&&h.ammo.mags[slot]?.qty>limit)return 'Сначала разрядите оружие.'
   if(!permanentMount(id))return ''
   const [key,num]=slot.split(':')
   return +num>h.kit[key]-(h.missions?.active?.loans[key]?.count||0)?'Нельзя установить несъёмный модуль на выданное оружие.':''
+}
+// Для покупки достаточно одного подходящего экземпляра. Наличие свободной
+// детали в инвентаре проверяем только при установке.
+export function compatibleMounts(h){
+  const keys=new Set()
+  for(const [key,n] of Object.entries(h.kit)){
+    const weapon=slotWeapon(key+':1',h.kit)
+    if(!weapon)continue
+    for(const {id,types} of parts.values()){
+      if(!types.includes(weapon.model))continue
+      const variant=mountKey(id,weapon.model)
+      if(keys.has(variant)||!catalog.get(variant)?.mount)continue
+      for(let i=1;i<=n;i++){
+        if(installProblem(h,key+':'+i,weapon,id))continue
+        keys.add(variant)
+        break
+      }
+    }
+  }
+  return keys
 }
 export function changeMount(h,target,kitItem){
   const [key,num,remove]=target.dataset.value.split(':'),slot=key+':'+num
@@ -283,11 +307,9 @@ export function changeMount(h,target,kitItem){
     return ''
   }
   const id=target.closest('.redLoad').querySelector('[data-red-mount]').value
-  const error=problem(weapon,list,id)||instanceProblem(h,slot,id)
+  const error=installProblem(h,slot,weapon,id)
   if(error)return error
   if(!available(h,type,id))return 'Нет свободного приспособления нужного типа.'
-  const loaded=h.ammo.mags[slot]
-  if(size(id,type)&&loaded?.qty>size(id,type))return 'Сначала разрядите оружие.'
   h.mounts[slot]=[...list,id]
   return ''
 }
@@ -301,7 +323,7 @@ export function mountOptions(h,weapon,slot,print){
     const {id,name}=part
     const key=mountKey(id,type)
     if(list.includes(id)||!h.kit[key]&&!included[key])continue
-    const blocked=problem(profile,list,id)||instanceProblem(h,slot,id)||(!available(h,type,id,included)?'Уже на другом оружии.':'')
+    const blocked=installProblem(h,slot,profile,id)||(!available(h,type,id,included)?'Уже на другом оружии.':'')
     choices.push({id,label:name+' · '+slotsText(slotCost(profile,part))+(part.check?' · СЛ17':'')+(part.permanent?' · навсегда':''),blocked})
   }
   if(weapon.exotic&&!list.length&&!choices.length)return

@@ -3,8 +3,11 @@ import assert from 'node:assert/strict'
 import {createRed,readRed} from '../red.js'
 import {items,kitItem,market} from '../red-market.js'
 import {changePurchase} from '../red-gear.js'
-import {capacity,changeMount,hasMount,readMounts} from '../red-mounts.js'
+import {capacity,changeMount,compatibleMounts,hasMount,mountOptions,readMounts} from '../red-mounts.js'
 import {mountView} from '../red-mount-views.js'
+import {reload} from '../red-ammo.js'
+import {buyGun} from '../red-gun.js'
+import {startMission,missionPurchase} from '../red-missions.js'
 
 const gun=items.get('assault.normal'),slot=gun.key+':1'
 function buy(...keys){
@@ -17,6 +20,72 @@ const install=(h,id,copy=slot)=>changeMount(h,{
   dataset:{value:copy},closest:()=>({querySelector:()=>({value:id})})
 },kitItem)
 const remove=(h,id,copy=slot)=>changeMount(h,{dataset:{value:copy+':'+id}},kitItem)
+
+test('RED every catalog mount variant agrees with actual installation on its standard weapon',()=>{
+  assert.deepEqual(compatibleMounts(buy('agent','scope.assault','blade.normal')),new Set())
+  for(const item of items.values())if(item.mount){
+    const type=item.mountType||item.key.split('.')[1],key=type+'.normal',h=buy(key)
+    const matches=compatibleMounts(h)
+    assert.equal(changePurchase(h,item.key,1),'')
+    const error=install(h,item.mountId||item.id,key+':1')
+    assert.equal(matches.has(item.key),!error,item.key+' · '+error)
+  }
+})
+
+test('RED shop checks each copy and keeps slotless modifications distinct from space and stock',()=>{
+  const h=buy(gun.key,'smartLink.assault','scope.assault','rangeMod.assault-carbine','smartRebuild.assault')
+  const fresh=compatibleMounts(h)
+  assert.ok(fresh.has('smartRebuild.assault')&&!fresh.has('scope.sniper'))
+  for(const id of ['smartLink','scope','range-carbine'])assert.equal(install(h,id),'')
+  const before=structuredClone(h)
+  assert.deepEqual(compatibleMounts(h),new Set(['ammoModule.assault']))
+  assert.deepEqual(h,before)
+  assert.equal(changePurchase(h,'smartRebuild.assault',-1),'')
+  assert.equal(changePurchase(h,gun.key,1),'')
+  assert.deepEqual(compatibleMounts(h),fresh)
+  const smg=buy('heavySmg.normal','smgCycle.heavySmg-smg')
+  assert.ok(compatibleMounts(smg).has('smgCycle.heavySmg-autoPistol'))
+  assert.equal(install(smg,'cycle-smg','heavySmg.normal:1'),'')
+  assert.ok(!compatibleMounts(smg).has('smgCycle.heavySmg-autoPistol'))
+})
+
+test('RED exotic rail, factory rebuild, fixed magazine and arm launcher respect their own profiles',()=>{
+  const h=buy('hellbringer','opticRail.veryHeavyPistol','scope.veryHeavyPistol')
+  assert.ok(compatibleMounts(h).has('opticRail.veryHeavyPistol'))
+  assert.ok(!compatibleMounts(h).has('scope.veryHeavyPistol'))
+  assert.equal(install(h,'opticRail','hellbringer:1'),'')
+  assert.ok(compatibleMounts(h).has('scope.veryHeavyPistol'))
+  assert.ok(!compatibleMounts(h).has('smartRebuild.veryHeavyPistol'))
+  assert.equal(install(h,'scope','hellbringer:1'),'')
+  assert.ok(!compatibleMounts(h).has('nightSight.veryHeavyPistol'))
+  const unity=buy('unity')
+  assert.ok(!compatibleMounts(unity).has('smartRebuild.heavyPistol'))
+  assert.equal(remove(unity,'powerRebuild','unity:1'),'')
+  assert.ok(compatibleMounts(unity).has('smartRebuild.heavyPistol'))
+  assert.ok(!compatibleMounts(buy('ocelot')).has('extended.shotgun'))
+  assert.deepEqual(compatibleMounts(buy('arm.armL','projectileSystem.armL')),new Set(['smartRebuild.launcher']))
+})
+
+test('RED shopping honors the individual bow, mission loan and loaded magazine restrictions',()=>{
+  const h=buy()
+  const draft={maker:21,type:'bow',grade:'normal',mod:'scope',pattern:0,name:'MK-12'}
+  assert.equal(buyGun(h,draft),'')
+  assert.ok(!compatibleMounts(h).has('grappleMount.bow'))
+  assert.equal(buyGun(h,{...draft,type:'crossbow'}),'')
+  assert.ok(compatibleMounts(h).has('grappleMount.bow'))
+  assert.equal(startMission(h,{title:'Контракт',tier:'easy',away:false,budget:2000,pay:2000}),'')
+  assert.equal(missionPurchase(h,'sniper.normal',1),'')
+  assert.ok(compatibleMounts(h).has('scope.sniper'))
+  assert.ok(!compatibleMounts(h).has('sniperCaliber.sniper'))
+  const mg=buy('victoria','extended.assault',...Array(4).fill('basic.rifle'))
+  const weapon=items.get('victoria')
+  assert.equal(reload(mg,weapon,'basic.rifle'),'')
+  assert.ok(compatibleMounts(mg).has('drumMag.assault'))
+  assert.ok(!compatibleMounts(mg).has('extended.assault'))
+  assert.match(mountOptions(mg,weapon,'victoria:1').choices.find(p=>p.id==='extended').blocked,/разрядите/)
+  assert.equal(reload(mg,weapon,''),'')
+  assert.ok(compatibleMounts(mg).has('extended.assault'))
+})
 
 test('RED all twelve attachments have type-specific variants, prices and magazine capacities',()=>{
   const rows=market.filter(row=>row.section==='mount'&&!row.choices[0].sources?.edge)

@@ -30,8 +30,8 @@ import {askRedCheck,spendLuck} from './red-check.js'
 import * as redView from './red-views.js'
 import {captureRedView,restoreRedView,selectRedPage,changeHitZone,sheetHit} from './red-sheet.js'
 import {kitItem} from './red-market.js'
-import {changePurchase,repairArmor,toggleGlove,toggleChair,writeOff} from './red-gear.js'
-import {shop,refreshShop,receipt,installedZone,gearSlotName} from './red-gear-views.js'
+import {changePurchase,buyOutfit,repairArmor,toggleGlove,toggleChair,writeOff} from './red-gear.js'
+import {shop,refreshShop,receipt,installedZone,stepOutfit,outfitKeys} from './red-gear-views.js'
 import {changeFbc} from './red-fbc-views.js'
 import {clampReserve} from './red-fbc.js'
 import {changeTraining,toggleDrug,attackBase,roleCheck} from './red-abilities.js'
@@ -1636,13 +1636,24 @@ document.addEventListener('click',e=>{
       if(temporary&&!h.missions.active)return
       const cyber=v==='cyber'||v==='loanCyber'||v.startsWith('zone:')
       const category=temporary||v==='cyber'||v==='gear'?'':v
-      const slot=gearSlotName(category)
-      show(temporary?'Выдача на миссию':cyber?'Киберимпланты':slot?'Снаряжение · '+slot:'Ночной рынок',shop(h,d,cyber,temporary,category))
+      show(temporary?'Выдача на миссию':cyber?'Киберимпланты':category?'Снаряжение':'Ночной рынок',shop(h,d,cyber,temporary,category))
       return
     }
     case 'redBrowse':
+    case 'redClearFilters':
       if(isRed(h)&&target.closest('.redShop'))refreshShop(h,d,target.closest('.redShop'),target)
       return
+    case 'redOutfitStep':
+      if(isRed(h)&&target.closest('.redOutfit'))stepOutfit(h,d,target)
+      return
+    case 'redBuyOutfit':{
+      const card=target.closest('.redOutfit')
+      if(!isRed(h)||!card||!card.closest('.redShop:not([data-mission])'))return
+      const keys=outfitKeys(card)
+      const error=buyOutfit(h,keys,card.closest('.redShop').querySelector('[data-red-direct]')?.checked)
+      if(!error)render()
+      return receipt(h,d,target,error,false,keys)
+    }
     case 'redBuy':
     case 'redRemove':{
       if(!isRed(h)||!kitItem(v))return
@@ -2402,7 +2413,7 @@ document.addEventListener('change',e=>{
     el.closest('.redPrice').querySelector('[data-action=redBuy]').disabled=!el.checked
     return
   }
-  if(el.matches('[data-red-variant],[data-red-source]'))return refreshShop(h,d,el.closest('.redShop'),el)
+  if(el.matches('[data-red-variant],[data-red-source],[data-red-filter],[data-red-incompatible],[data-red-direct]'))return refreshShop(h,d,el.closest('.redShop'),el)
   if(el.hasAttribute('data-red-number'))return updateRedNumber(el,true)
   if(el.dataset.condition){
     const k=el.dataset.condition
