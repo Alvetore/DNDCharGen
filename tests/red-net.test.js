@@ -4,7 +4,7 @@ import {createRed,calculateRed,readRed} from '../red.js'
 import {changePurchase,maxMoney} from '../red-gear.js'
 import {programs,deckInfo} from '../red-net-data.js'
 import {changeProgram,deckAction,netBonus,netHit,readNet,newNetTurn,destroyProgram,restorePrograms} from '../red-net.js'
-import {netView,rollInterface,changeNet} from '../red-net-views.js'
+import {netView,rollInterface,changeNet,restoreNetItem} from '../red-net-views.js'
 
 function runner(...keys){
   const h={...createRed(),role:'netrunner',money:20000}
@@ -58,6 +58,19 @@ test('RED deck catalogue, copies, slot limits and purchases retain the original 
   assert.equal(changeProgram(h,'see'),'')
   h.money=maxMoney
   denied(h,()=>changeProgram(h,null,0))
+})
+test('RED deck shows installed copies before the collapsed shop and restores its preview',()=>{
+  const h=ready('hammer','worm')
+  const html=netView(h,calculateRed(h))
+  assert.match(html,/1 · Банхаммер[\s\S]*2 · Червь[\s\S]*<details class="redNetShop" data-red-role-panel="netShop">/)
+  const picker={},preview={}
+  const editor={querySelector:s=>s==='[data-red-deck=item]'?picker:preview}
+  restoreNetItem(editor,'worm')
+  assert.equal(picker.value,'worm')
+  assert.match(preview.innerHTML,/Червь · 50 eb/)
+  assert.doesNotMatch(netView(h,calculateRed(h),true),/redNetShop/)
+  act(h,'enter')
+  assert.doesNotMatch(netView(h,calculateRed(h)),/redNetShop/)
 })
 test('RED Bodyweight carries one single-slot hardware item, arm deck adds one universal slot',()=>{
   const h=runner('link','plugs','arm.armL','armDeck.armL','bodyweight','deck.high')

@@ -10,7 +10,7 @@ import {housingBill,updateHousing} from '../red-housing.js'
 import {changeMount} from '../red-mounts.js'
 import {stock,reload,planShot,consumeShot} from '../red-ammo.js'
 import {missionView,chargeCheck} from '../red-mission-views.js'
-import {shop,loadout} from '../red-gear-views.js'
+import {shop,combatLoadout,loadout} from '../red-gear-views.js'
 
 const base={tier:'danger',title:'Второй шанс',away:true,budget:30000,pay:6000}
 const open=(h=createRed(),params=base)=>{
@@ -56,6 +56,8 @@ test('RED employer equipment does not consume cash or style and cannot be sold t
   assert.equal(d.gear.styleLeft,800)
   assert.ok(d.gear.loss>0)
   const neural=shop(h,d,true,false,'neural')
+  assert.match(loadout(h,d,true,'edit'),/data-value="loanCyber"/)
+  assert.match(loadout(h,d,false,'edit'),/data-value="loanGear"/)
   assert.match(neural,/Выдано на миссию · 2 из 2/)
   assert.doesNotMatch(neural,/data-action="redBuy"[^>]+data-value="plugs"/)
   assert.equal(h.money,0)
@@ -158,7 +160,7 @@ test('RED hybrid and heavy Metalgear have separate REF and DEX/MOVE penalties wi
   assert.equal(changePurchase(h,'heavyMetalgear.head',1),'')
   assert.deepEqual(read(),[2,1,1])
   assert.deepEqual(calculateRed(h).gear.sp,{body:17,head:19,shield:0})
-  assert.match(loadout(h,calculateRed(h),false,'play'),/−4 к РЕФ, −5 к ЛВК и СКО/)
+  assert.match(combatLoadout(h,calculateRed(h)),/−4 к РЕФ, −5 к ЛВК и СКО/)
   assert.deepEqual(copy(h),h)
 })
 

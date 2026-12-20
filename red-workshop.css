@@ -4,6 +4,9 @@
   :is(.redWorkshop,.redPharmacy) small{display:block;color:var(--sub);margin-block:5px}
   :is(.redWorkshop,.redPharmacy) .field{max-width:100%;margin-block:7px;min-width:0}
   .redWorkshop .field[hidden]{display:none}
+  .redWorkshop>h4{margin:8px 0;padding-top:12px;border-top:1px solid var(--edge)}
+  .redWorkshop>details>summary{font-size:14px;padding-block:5px}
+  .redWorkshop .redProject{overflow-wrap:anywhere}
   :is(.redWorkshop,.redPharmacy) :is(input,textarea,select){min-width:0;font-size:13px;text-overflow:ellipsis}
   .redWorkshopRow{display:flex;align-items:end;flex-wrap:wrap;gap:7px}
   .redWorkshopRow>.field{flex:1 1 152px}

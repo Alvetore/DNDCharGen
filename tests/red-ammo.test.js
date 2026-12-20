@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {createRed,calculateRed} from '../red.js'
 import {readNative} from '../lss.js'
 import {sheet} from '../red-views.js'
+import {combatLoadout,loadout as gearView} from '../red-gear-views.js'
 import {items} from '../red-market.js'
 import {changePurchase,takeHit,repairArmor} from '../red-gear.js'
 import {magazine,reload,stock,selectGun,planShot,consumeShot,recoverArrows,shotOutcome,damageProfile} from '../red-ammo.js'
@@ -21,6 +22,41 @@ const fire=(h,weapon,...args)=>{
   consumeShot(h,shot)
   return shot
 }
+
+test('RED combat owns the only live weapon, ammunition and armor controls, including armed implants',()=>{
+  const h=loadout(rifle.key,'basic.rifle','c9','knuckles.armR','lightJack.body','agent','spider','spiderPart.knuckles')
+  const d=calculateRed(h),battle=combatLoadout(h,d),gear=gearView(h,d,false,'play')
+  assert.match(battle,/data-red-weapon="assault.normal"/)
+  assert.match(battle,/data-action="redAttack"[^>]+data-value="knuckles.armR"/)
+  assert.match(battle,/data-action="redCharge"/)
+  assert.match(battle,/data-action="redHealHit"[^>]*disabled/)
+  const gun=battle.split('class="redMagazine"')[1].split('</details>')[1]
+  assert.match(gun,/data-red-dodge[\s\S]+data-red-band[\s\S]+data-action="redFire"[^>]+aria-label="Выстрел"/)
+  assert.match(battle,/Без СЛ и уклонения/)
+  assert.match(battle,/Прицельный · Автоогонь · Подавляющий/)
+  assert.match(gear,/Агент/)
+  assert.match(gear,/Занято слотов · 1\/4/)
+  assert.match(gear,/data-action="jump"[^>]*data-value="combat"/)
+  assert.doesNotMatch(gear,/redAttack|redFire|redHit|redCharge|Базовые боеприпасы|Лёгкий арморджек/)
+  const play=sheet(h,d)
+  assert.equal(play.match(/data-action="redAttack"/g).length,2)
+  assert.equal(play.match(/id="redHit"/g).length,1)
+  const print=sheet(h,d,true)
+  assert.match(print,/Штурмовая винтовка/)
+  assert.doesNotMatch(print,/redAttack|redHit|redHealHit|redFireModes/)
+})
+
+test('RED combat shows current protection and the original value after wear, including skin and shield',()=>{
+  const h=loadout('kevlar.body','subdermal','shield')
+  takeHit(h,'body',14,'normal')
+  takeHit(h,'shield',3,'normal')
+  const battle=combatLoadout(h,calculateRed(h))
+  assert.match(battle,/Тело <b>ОС 10 из 11<\/b>/)
+  assert.match(battle,/Голова <b>ОС 11<\/b>/)
+  assert.match(battle,/Щит <b>ПЗ 7 из 10<\/b>/)
+  assert.match(battle,/Кевлар · Подкожная броня/)
+  assert.doesNotMatch(battle,/data-action="redHealHit"[^>]*disabled/)
+})
 
 test('RED two guns share one reserve, never load the same bullets and refund only unspent packs',()=>{
   const h=loadout(pistol.key,pistol.key,'basic.heavy','basic.heavy','basic.medium')

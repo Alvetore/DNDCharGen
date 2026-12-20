@@ -22,15 +22,22 @@ function shop(h){
   const groups=Object.entries(classes).map(([kind,title])=>
     `<optgroup label="${title}">${[...programs.values()].filter(item=>item.kind===kind).map(item=>
       `<option value="${item.id}">${item.name} · ${item.price} eb</option>`).join('')}</optgroup>`).join('')
-  return `<div class="redNetShop">
+  return `<details class="redNetShop" data-red-role-panel="netShop">
+    <summary>Купить программы и железо ${icon('chevron-down',15)}</summary>
     ${select('item','Программы и железо',groups)}
     <div class="redNetPreview">${preview(programs.values().next().value)}</div>
     <div class="redNetLine">${btn('buy','Установить','plus',false,'primary small')}<span>${h.money.toLocaleString('ru-RU')} eb</span></div>
     <small>Установка или снятие · 1 час. Отмена покупки возвращает полную цену.</small>
-  </div>`
+  </details>`
 }
 function preview(item){
   return `<strong>${item.name} · ${item.price} eb · ${item.slots===1?'1 слот':'2 слота'}</strong>${info(item)}`
+}
+export function restoreNetItem(root,id){
+  const field=root.querySelector('[data-red-deck=item]')
+  if(!field||!programs.has(id))return
+  field.value=id
+  root.querySelector('.redNetPreview').innerHTML=preview(programs.get(id))
 }
 function card(h,row,i,print){
   const item=programs.get(row.id)
@@ -120,7 +127,7 @@ export function netView(h,d,print=false){
       <details><summary>Аварийный выход ${icon('chevron-down',15)}</summary>
         <p>${d.street.six?'С Шестистволкой выход безопасен, если его не вызвала программа. В остальных случаях учитывайте эффекты льда.':'Примените эффекты всего встреченного целостного вражеского чёрного льда. Запишите урон по мозгу до отключения.'}</p>
         ${btn('unsafe','Прервать соединение')}</details>`:
-      `${bootChoice(deck)}<div class="row wrapRow">${btn('enter','Войти в сеть','zap',!!deckProblem(h,'enter'),'primary small')}</div>${net.factory?'':shop(h)}`
+      `${bootChoice(deck)}<div class="row wrapRow">${btn('enter','Войти в сеть','zap',!!deckProblem(h,'enter'),'primary small')}</div>`
     controls=`${net.online?'':deckChoice(h,deck)}${labels.length?`<p class="redHint">${labels.join(' ')}</p>`:''}${entry}`
   }
   return `<section class="redNet">${setup}${controls}
@@ -128,6 +135,7 @@ export function netView(h,d,print=false){
       <small>Зарезервировано слотов · ${net.backup.length}. ${net.backup.map(p=>programs.get(p.id).name).join(', ')}</small>
       ${print?'':btn('restore','Восстановить · мясное действие')}</div>`:''}
     ${net.loadout.map((row,i)=>card(h,row,i,print)).join('')}
+    ${!print&&!net.online&&!net.factory?shop(h):''}
     ${net.online&&!print?damageControls(net):''}</section>`
 }
 
@@ -169,7 +177,7 @@ export function changeNet(h,d,el,tools){
   const {done,askDice,show}=tools,root=el.closest('.redNet')
   if(el.dataset.redDeck){
     if(el.dataset.redDeck==='deck')return done(selectDeck(h,el.value))
-    if(el.dataset.redDeck==='item'&&programs.has(el.value))root.querySelector('.redNetPreview').innerHTML=preview(programs.get(el.value))
+    if(el.dataset.redDeck==='item')restoreNetItem(root,el.value)
     return
   }
   const [action,param]=el.dataset.value.split(':'),i=Number(param)

@@ -13,6 +13,7 @@ import {bodies} from './red-fbc-data.js'
 import {activeAcpa} from './red-acpa.js'
 import {canIssue,remaining} from './red-missions.js'
 import {doseCount} from './red-street.js'
+import {isRedDead} from './red.js'
 
 const cash=n=>n.toLocaleString('ru-RU')+' eb'
 const armorCost=(penalty,ref=penalty)=>ref===penalty?'−'+penalty+' к РЕФ, ЛВК и СКО':'−'+ref+' к РЕФ, −'+penalty+' к ЛВК и СКО'
@@ -252,21 +253,21 @@ export function receipt(h,d,target,error,discarded){
     focus.focus({preventScroll:true})
   }
 }
-function owned(h,d,cyber,mode){
-  const rows=d.gear.lines.filter(({item,n,included})=>item.cyber===cyber&&(!cyber||n>included||item.skill||item.plates||item.id==='camouflage'))
+const ammunition=({item})=>item.pack&&!item.skill&&(item.caliber||item.id==='c9')
+const battleItem=row=>row.item.skill||row.item.zone||ammunition(row)
+function owned(h,d,rows,mode){
   if(!rows.length)return ''
   return `<div class="redOwned">${rows.map(({item,n,included,refitted})=>{
     let controls=''
     const issued=h.creation?.issued[item.key]||0
     const loan=h.missions.active?.loans[item.key]?.count||0
     if(mode==='edit'&&n>included)controls=`<div class="row"><small>${writeOff(h,item)?'Без возврата eb':returnsToStorage(h,item.key)?'Снять':cash(item.price*(n-included-refitted-issued))}</small>${removeButton(h,item)}</div>`
-    if(mode==='edit'&&loan)controls=button('redShop','Выдача','backpack','small',cyber?'loanCyber':'loanGear')
+    if(mode==='edit'&&loan)controls=button('redShop','Выдача','backpack','small',item.cyber?'loanCyber':'loanGear')
     if(item.plates&&mode==='play')controls=button('redFbc',h.platesOff?'Вернуть пластины':'Сбросить пластины','shield','small','plates')
     const weapon=item.skill&&combatWeapon(h,item.key)
     const models=weapon&&item.section==='weapon'?Object.entries(h.guns.names)
       .filter(([slot])=>slot.startsWith(item.key+':')).map(([slot,gun])=>
         `<small>№ ${slot.split(':')[1]} · ${esc(gunTitle(gun))}${item.id==='bow'?' · '+typeName(gun.type):''}</small>`).join(''):''
-    if(mode==='play'&&weapon)controls=weaponControls(h,d,weapon,n)
     if(mode==='play'&&['c9','miniC9'].includes(item.key))
       controls=button('redCharge','Взрывотехника · СЛ17','dices','small',item.key,stock(h,item.key).reserve?'':'disabled')
     if(isGlove(item.id)&&mode==='play'){
@@ -277,22 +278,51 @@ function owned(h,d,cyber,mode){
     if(chair&&mode==='play')controls=button('redChair',h.chair===item.id?'Встать':'Сесть','check','small',item.id)
     const details=info(item,n)
     const remaining=item.street?doseCount(h.street,h.kit,item.id):0
-    return `<div class="redItem"><div><strong>${item.name}${n>1?' ×'+n:''}</strong>
-      ${models}${sourceLine(item)}${details?`<small>${details}</small>`:''}
+    const name=item.name+(n>1?' ×'+n:'')
+    const description=`${models}${sourceLine(item)}${details?`<small>${details}</small>`:''}
       ${included?`<small>В комплекте ПКТ · ${included}</small>`:''}
       ${issued?`<small>Стартовый комплект · ${issued}</small>`:''}
       ${loan?`<small>На время миссии · ${loan}</small>`:''}
       ${refitted?`<small>Перенесено без оплаты · ${refitted}</small>`:''}
       ${item.plates?`<small>${h.platesOff?'Пластины сняты':'Пластины закреплены · штраф −'+item.plates}</small>`:''}
       ${item.id==='camouflage'?`<small>Для маскировки оставайтесь неподвижны ${n===1?'20 раундов':n===2?'10 раундов':'3 раунда'}.</small>`:''}
-      ${item.skill&&!weapon?'<small>Недоступно · проверьте перчатку или кресло.</small>':''}
+      ${item.skill&&!weapon&&mode!=='combat'?'<small>Недоступно · проверьте перчатку, кресло или ACPA.</small>':''}
       ${isGlove(item.id)?`<small>Слоты ${d.gear.used['glove.'+item.parts[0]]||0}/${item.id==='glove'?3:2} · ${h.gloves.includes(item.parts[0])?'надета':'снята'}</small>`:''}
-      ${item.deviceSlots?`<small>Занято слотов · ${rows.reduce((sum,row)=>sum+(row.item.device===item.key?row.item.slots*row.n:0),0)}/${item.deviceSlots}</small>`:''}
+      ${item.deviceSlots?`<small>Занято слотов · ${d.gear.lines.reduce((sum,row)=>sum+(row.item.device===item.key?row.item.slots*row.n:0),0)}/${item.deviceSlots}</small>`:''}
       ${item.id==='bicycle'?`<small>${bicycleSpeed(d.effective.ТЕЛО)}</small>`:''}
       ${chair&&h.chair===item.id?`<small>В кресле · СКО ${d.effective.СКО}</small>`:''}
       ${item.street?`<small>Осталось доз · ${remaining} из ${n}</small>`:''}
-      ${item.pack?supplyInfo(h,item,mode):''}${mode==='print'&&item.skill?printMagazine(h,item,n):''}</div>${controls}</div>`
+      ${item.pack?supplyInfo(h,item,mode):''}${mode==='print'&&item.skill?printMagazine(h,item,n):''}`
+    if(mode==='combat'){
+      const label=[item.label,weapon?.rof?'СКОР '+weapon.rof:''].filter(Boolean).join(' · ')
+      return `<div class="redItem" data-red-weapon="${esc(item.key)}">
+        <details class="redWeaponInfo"><summary><span><strong>${name}</strong>${label?`<small>${esc(label)}</small>`:''}</span>${icon('chevron-down',16)}</summary>
+          ${description}</details>
+        ${weapon?weaponControls(h,d,weapon,n):'<small class="redAlert">Оружие недоступно · проверьте перчатку, кресло или ACPA.</small>'}
+      </div>`
+    }
+    return `<div class="redItem"><div><strong>${name}</strong>${description}</div>${controls}</div>`
   }).join('')}</div>`
+}
+function combatArmor(h,gear,zoneList){
+  const {sp,worn,lines}=gear
+  const layers=lines.filter(({item})=>item.zone||item.skin&&(!item.plates||!h.platesOff))
+  const cards=zoneList.map(id=>{
+    const shield=id==='shield'
+    const active=layers.filter(({item})=>item===worn[id]||!shield&&item.skin)
+    const max=Math.max(0,...active.map(({item})=>item.sp||item.hp||item.skin))
+    const names=active.map(({item})=>item.name).join(' · ')
+    return `<span>${zones[id]} <b>${shield?'ПЗ':'ОС'} ${sp[id]}${sp[id]<max?' из '+max:''}</b>
+      <small>${esc(names)||'Нет брони'}</small></span>`
+  }).join('')
+  if(!layers.length)return `<div class="redProtection redArmorCards">${cards}</div>`
+  return `<details class="redDefense">
+    <summary class="redProtection redArmorCards">${cards}${icon('chevron-down',16)}</summary>
+    ${layers.map(({item})=>{
+      const issued=h.creation?.issued[item.key]?' · стартовый комплект':h.missions.active?.loans[item.key]?' · на время миссии':''
+      return `<p><b>${esc(nameOf(item))}${issued}</b> · ${esc(itemDescription(item))}${sourceLine(item)}</p>`
+    }).join('')}
+  </details>`
 }
 function protection(h,d,play){
   const {sp,armorPenalty,durability}=d.gear
@@ -303,24 +333,41 @@ function protection(h,d,play){
     button('redRepair',parts[id]+' +1 ('+(durability[id]-h.wear[id])+'/'+durability[id]+')','plus','small',id)).join('')+
     (restoreWeave?button('redRepair','FleshWeave · 10 минут отдыха','heart-pulse','small','fleshweave'):'')+
     ((h.kit.bodyweight||h.kit.esporma)&&(h.wear.head||h.wear.body)?'<small>Ремонт костюма восстанавливает обе зоны сразу.</small>':'')
-  return `<div class="redProtection">${zoneList.map(id=>`<span>${icon(id==='head'?'scan-face':'shield',16)}
-    ${zones[id]} <b>${id==='shield'?'ПЗ':'ОС'} ${sp[id]}</b></span>`).join('')}</div>
+  const armor=play?combatArmor(h,d.gear,zoneList):`<div class="redProtection">${zoneList.map(id=>`<span>${icon(id==='head'?'scan-face':'shield',16)}
+    ${zones[id]} <b>${id==='shield'?'ПЗ':'ОС'} ${sp[id]}</b></span>`).join('')}</div>`
+  return `${armor}
     ${armorPenalty?`<small class="redAlert">Штраф брони ${armorCost(armorPenalty,d.gear.refPenalty)} учтён</small>`:''}
     ${activeAcpa(h)?'<small>Внешний удар получает ACPA. Для боевых искусств используйте обычный урон. Прямой урон идёт пилоту.</small>':''}
     ${play?`<form id="redHit"><label class="select"><select name="zone" aria-label="Зона попадания">${zoneList.map(id=>
       `<option value="${id}" ${id==='shield'&&!sp.shield?'disabled':''}>${zones[id]}</option>`).join('')}</select>${icon('chevron-down',15)}</label>
       <label class="select"><select name="kind" aria-label="Тип урона"><option value="normal">Обычный</option><option value="melee">Половина ОС</option>
       <option value="piercing">Бронебойный</option><option value="direct">Прямой по ПЗ</option></select>${icon('chevron-down',15)}</label>
-      <input type="number" name="amount" inputmode="numeric" min="1" max="999" required placeholder="Урон" aria-label="Входящий урон">
-      <button>${icon('heart-pulse')}Применить</button>
+      <div class="hpChange">
+        <input type="number" name="amount" inputmode="numeric" min="1" max="999" required placeholder="Сумма" aria-label="Количество урона или лечения">
+        <button type="submit" class="harm">${icon('minus',16)}Урон</button>
+        ${button('redHealHit','Лечение','plus','heal','',!h.damage||isRedDead(h)?'disabled':'')}
+      </div>
       ${d.training.active.deflection?`<label class="redDeflect"><input type="checkbox" name="deflect"> Первый урон за раунд · −${d.training.active.deflection} ПЗ урона</label>`:''}</form>
       ${repair?`<details class="redRepairs"><summary>Ремонт и восстановление ${icon('chevron-down')}</summary><div class="row wrapRow">${repair}</div></details>`:''}`:''}`
 }
+export function combatLoadout(h,d){
+  const weapons=d.gear.lines.filter(({item})=>item.skill)
+  const supplies=d.gear.lines.filter(ammunition)
+  return protection(h,d,true)+
+    (weapons.length?'<h4>Оружие</h4>'+owned(h,d,weapons,'combat'):'')+
+    (supplies.length?'<h4>Боеприпасы и заряды</h4>'+owned(h,d,supplies,'play'):'')
+}
 export function loadout(h,d,cyber,mode){
+  const rows=d.gear.lines.filter(({item,n,included})=>item.cyber===cyber&&(!cyber||n>included||item.skill||item.plates||item.id==='camouflage'))
+  if(!cyber&&mode==='play'){
+    const other=rows.filter(row=>!battleItem(row))
+    const link=other.length<rows.length?button('jump','Оружие и броня · Бой','swords','small','combat'):''
+    return link+owned(h,d,other,mode)
+  }
   const intro=mode==='edit'?`<div class="redBalance">${balance(h,d)}</div>
     ${button('redShop',cyber?'Установить импланты':'Открыть Ночной рынок',cyber?'component':'hand-coins','primary wide',cyber?'cyber':'gear')}
     <p class="redHint">${h.creation?'Стартовый комплект выдан бесплатно. При списании деньги не возвращаются. Все новые покупки оплачиваются из кошелька.':cyber?'При создании ПЧ фиксирована. Сопряжённые опции оплачиваются сразу за пару.':'Из 800 eb на стиль сначала оплачиваются одежда и стилевые импланты. Остальное списывается из кошелька. Броня надевается сразу.'}</p>`:''
   const details=cyber?`<p>ПЧ от имплантов <b>${d.gear.loss-h.therapy.restored}</b> · предел после терапии <b>${h.stats.ЭМП*10-d.gear.limitLoss}</b></p>
-    ${mode==='print'?'':cyberMap(d.gear)}`:protection(h,d,mode==='play')
-  return intro+details+(cyber?fbcView(h,d,mode):'')+owned(h,d,cyber,mode)
+    ${mode==='print'?'':cyberMap(d.gear)}`:protection(h,d,false)
+  return intro+details+(cyber?fbcView(h,d,mode):'')+owned(h,d,rows,mode)
 }

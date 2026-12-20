@@ -217,9 +217,34 @@
   .redPart{padding:var(--pad);border:1px solid var(--line);background:var(--panel);min-width:0}
   .redPart h3{margin-bottom:15px}
   .redPart.jumpTarget{border-color:var(--gold)}
+  [data-system=red] .playing #steps{align-items:center}
+  [data-system=red] .playing #steps button{min-height:38px;white-space:nowrap}
+  [data-system=red] .playing #steps button[data-value=top] span{display:inline}
+  [data-system=red] .playing #steps .quickHp{padding-inline:0 6px}
+  [data-system=red] .playing #steps .quickHp button{min-width:36px;flex-shrink:0}
+  [data-system=red] .playing #steps .quickHp button.redQuickLuck{color:var(--gold);margin-left:5px;font:700 13px var(--mono)}
+  [data-system=red] .playing #steps .quickHp button.redQuickLuck svg{color:inherit;fill:none}
+  [data-system=red] #steps button[data-action=redSections]{background:#1d2630;color:var(--gold);border:1px solid #33505a;flex:none}
+  .redSectionMenu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .redSectionMenu+h3{margin:18px 0 10px;font-size:16px}
+  [data-system=red] .redSectionMenu button{border:1px solid var(--line);background:#191d24;min-height:48px;padding:8px;justify-content:flex-start;text-align:left;overflow-wrap:anywhere;font-size:14px}
+  .redSectionMenu button .icon{color:var(--gold)}
+  [data-system=red] .redSectionMenu button[aria-current]{background:var(--red-deep);border-color:var(--red-border);box-shadow:inset 3px 0 var(--red)}
+  [data-system=red] #modal:has(.redSectionMenu){width:min(510px,96vw)}
+  [data-system=red] .modalBody textarea[data-text=notes]{min-height:40dvh;font-size:16px;line-height:1.55}
+  .playing .redPart :is(.redWorkshop,.redNet,.redPharmacy,.redAcpa,.redMartial){scroll-margin-top:62px}
   .redSheet .redSkills{columns:2;column-gap:18px}
   .redSheet .redSkills section{break-inside:avoid}
-  .redSheet .redSkill{grid-template-columns:minmax(0,1fr) 30px 16px 56px}
+  .redSheet .redSkill{grid-template-columns:32px minmax(0,1fr) 30px 16px 56px;gap:5px}
+  .redSheet .redSkill[hidden]{display:none}
+  .redSkillFilters{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .redSkillFilters .search{flex:1 1 235px;min-width:0;margin:0}
+  .redSkillFilters [role=group]{display:flex;flex:1 1 265px;gap:5px}
+  .redSkillFilters button{flex:auto;min-height:40px;padding:5px;gap:4px;font-size:13px}
+  .redSkillFilters [role=status]:not(:empty){width:100%;color:var(--sub)}
+  .redSkillFilters [role=status]:empty{display:none}
+  .redSkill button[data-skill-pin]{min-height:34px;color:var(--muted)}
+  .redSkill button[data-skill-pin][aria-pressed=true] .icon{color:var(--gold);fill:currentColor}
   .redSkill button.small{padding:4px;gap:5px;color:var(--gold);font:700 15px var(--mono)}
   .redSheet .redStats{grid-template-columns:repeat(5,minmax(0,1fr));margin-top:10px}
   .redWallet{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -282,6 +307,36 @@
 @media screen and (max-height:465px){
   .redBalance{margin-block:3px}
 }
+@media screen and (max-width:1440px){
+  [data-system=red] .playing #steps #jumpLinks button{padding-inline:6px;gap:4px}
+}
+@media screen and (max-width:1300px){
+  [data-system=red] #jumpLinks .icon{display:none}
+}
+@media screen and (max-width:1110px){
+  [data-system=red] #jumpLinks :is([data-value=story],[data-value=implants],[data-value=gear]){display:none}
+}
+@media screen and (max-width:830px){
+  [data-system=red] #jumpLinks :is([data-value=trauma],[data-value=role]){display:none}
+}
+@media screen and (max-width:680px){
+  [data-system=red] .playing #steps{display:grid;grid-template-columns:1fr auto;padding:3px 5px}
+  [data-system=red] .playing #steps .quickHp{border:none;gap:3px;justify-content:space-between}
+  [data-system=red] .playing #steps .quickHp button{flex:none}
+  [data-system=red] .playing #steps .quickHp button.redQuickLuck{margin-left:auto}
+  [data-system=red] .playing #steps .quickHp button[data-value=top]{flex:auto}
+  [data-system=red] .playing #steps #jumpLinks{grid-column:1/-1;grid-row:2;border-top:1px solid var(--line);padding-top:2px}
+  [data-system=red] .playing #steps #jumpLinks button{font-size:13px;font-weight:700}
+  .playing :is(.redPart[data-part],.redWorkshop,.redNet,.redPharmacy,.redAcpa,.redMartial){scroll-margin-top:101px}
+  [data-system=red] .redSectionMenu button{font-size:13px;gap:5px;padding:7px}
+}
+@media screen and (max-width:380px){
+  [data-system=red] .playing #steps .quickHp button.plain svg{display:none}
+  [data-system=red] .playing #steps button[data-action=redSections]{padding-inline:4px;gap:3px}
+}
+@media screen and (max-width:350px){
+  [data-system=red] .playing #steps button[data-action=redSections] svg{display:none}
+}
 @media screen and (max-width:1340px){
   .redLong{display:none}
 }
@@ -298,6 +353,7 @@
   .redSheet{grid-template-columns:minmax(0,1fr)}
   .redColumn{display:contents}
   .redPart[data-part=skills]{grid-row:3}
+  .redPart[data-part=role]{grid-row:4}
   [data-system=red] .intro{padding:14px;min-height:128px}
   [data-system=red] .intro>div:first-child{max-width:69%;gap:5px}
   #redBudget{display:block;position:sticky;top:0;background:var(--panel);padding:8px 0;z-index:1}

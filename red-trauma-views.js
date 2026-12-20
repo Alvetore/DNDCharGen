@@ -3,9 +3,13 @@ import {askRedCheck} from './red-check.js'
 import {hasMaintenance} from './red-housing.js'
 import {injuries,traumaZones,addInjury,treatInjury,deathSave,stabilizationDC,stabilize,endDay,injuryScale,dailyRecovery} from './red-trauma.js'
 
-const action=(value,title,symbol='',disabled=false)=>button('redTrauma',title,symbol,'small',value,disabled?'disabled':'')
+const action=(value,title,symbol='',disabled=false,urgent=false)=>button('redTrauma',title,symbol,urgent?'small redUrgent':'small',value,disabled?'disabled':'')
 const controls=(...html)=>`<div class="redTraumaActions">${html.join('')}</div>`
 const zones=Object.entries(traumaZones)
+export function pendingTraumaLinks(h){
+  return zones.map(([zone,label])=>h.trauma.pending[zone]?
+    button('jump','Травмы · '+label+' · '+h.trauma.pending[zone],'heart-pulse','small redUrgent','trauma','data-injury-zone="'+zone+'"'):'').join('')
+}
 const choose=(field,title,options)=>`<label class="select"><select data-red-trauma="${field}" aria-label="${title}">
   ${options}</select>${icon('chevron-down',15)}</label>`
 const remaining=(h,zone)=>[...injuries.values()].filter(row=>zone===row.zone&&!Object.hasOwn(h.trauma.wounds,row.key))
@@ -45,7 +49,10 @@ function injuryPicker(h){
     `<optgroup label="${label}">${rows.map(row=>
       `<option value="${row.key}">${label} · ${row.total} · ${row.name}</option>`).join('')}</optgroup>`).join('')
   return `<p>Критическая травма · бросьте 2к6 или выберите травму. ${h.street.doses.berserker?'Берсеркер блокирует потерю 5 ПЗ.':h.fbc?'При иммунитете ПКТ травма и потеря 5 ПЗ отменяются без переброса.':'Герой теряет 5 ПЗ, даже если броня выдержала.'}</p>
-    ${controls(...groups.map(({zone,label,rows})=>action('roll:'+zone,label+' · 2к6','dices',!rows.length)))}
+    ${controls(...groups.map(({zone,label,rows})=>{
+      const count=h.trauma.pending[zone]
+      return action('roll:'+zone,label+' · 2к6'+(count?' · осталось '+count:''),'dices',!rows.length,count)
+    }))}
     ${controls(choose('injury','Выбрать травму вручную',choices),action('add','Добавить','plus',Object.keys(h.trauma.wounds).length===injuries.size))}
     <label class="redTraumaSkip"><input type="checkbox" data-red-trauma="skip">Потеря 5 ПЗ уже учтена</label>`
 }

@@ -7,7 +7,7 @@ import {endDay,stabilize} from '../red-trauma.js'
 import {updateHousing} from '../red-housing.js'
 import {sheet} from '../red-views.js'
 import {readWorkshop,quoteProject,planProject,recordProject,forgetProject,completed,planSynthesis,synthesize,changeStock,useMedicine} from '../red-workshop.js'
-import {changeWorkshop} from '../red-workshop-views.js'
+import {captureWorkshop,changeWorkshop,restoreWorkshop,workshopView} from '../red-workshop-views.js'
 
 function hero(){
   const h={...createRed(),role:'medtech',rank:4,previousRoles:{tech:4},money:50000}
@@ -111,6 +111,46 @@ test('RED retrying an earlier full repair after a field repair restores eligibil
   assert.equal(recordProject(h,project(h,{kind:'field'}),18).success,true)
   assert.deepEqual(h.workshop.projects.map(p=>p.kind),['field','repair','field'])
   roundtrip(h)
+})
+
+test('RED workshop prioritizes the latest entry while keeping earlier projects and their original indices',()=>{
+  const h=hero()
+  for(const name of ['Дрон','Агент'])recordProject(h,project(h,{name}),5)
+  const html=workshopView(h,calculateRed(h))
+  assert.match(html,/Агент[\s\S]*retry:1[\s\S]*Предыдущие проекты · 1[\s\S]*Дрон[\s\S]*retry:0[\s\S]*Новый проект/)
+  const paper=workshopView(h,calculateRed(h),true)
+  assert.match(paper,/Агент[\s\S]*Дрон/)
+  assert.doesNotMatch(paper,/details|Новый проект/)
+})
+
+test('RED workshop restores text, selections and checkbox states and resets only a recorded new draft',()=>{
+  const h=hero(),d=calculateRed(h)
+  const values={...sample,price:'100',notes:'Черновик',stock:'stim',toolkit:false,port:true}
+  const fields=Object.fromEntries(Object.entries(values).map(([key,v])=>[key,{dataset:{redWorkshop:key},
+    ...typeof v==='boolean'?{type:'checkbox',checked:v}:{value:v}}]))
+  fields.price.options=[{value:'100'}]
+  const panel={dataset:{},querySelectorAll:()=>Object.values(fields),querySelector:s=>{
+    if(s==='.redWorkshop')return panel
+    return fields[s.match(/data-red-workshop="(\w+)"/)?.[1]]||{}
+  }}
+  const snapshot=captureWorkshop(panel)
+  fields.name.value=fields.notes.value=fields.price.value=fields.stock.value=''
+  fields.port.checked=false
+  fields.toolkit.checked=true
+  restoreWorkshop(panel,snapshot)
+  assert.deepEqual(captureWorkshop(panel),snapshot)
+  const target={dataset:{value:'start'},closest:()=>panel}
+  changeWorkshop(h,d,target,{rollRedCheck(){}})
+  assert.equal(panel.dataset.projectRecorded,undefined)
+  const tools={rollRedCheck:check=>check.onResult({total:10,face:2,extra:0},0),done(){},show(){}}
+  changeWorkshop(h,d,target,tools)
+  assert.equal(h.workshop.projects[0].notes,'Черновик')
+  assert.equal(panel.dataset.projectRecorded,'1')
+  delete panel.dataset.projectRecorded
+  target.dataset.value='retry:0'
+  changeWorkshop(h,d,target,tools)
+  assert.equal(h.workshop.projects[0].attempts,2)
+  assert.equal(panel.dataset.projectRecorded,undefined)
 })
 
 test('RED Medtech synthesis uses learned formulas and combined levels, consumes 200 eb on a miss, never dips below zero',()=>{

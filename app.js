@@ -28,8 +28,9 @@ import * as pfView from './pf2-views.js'
 import {isRed,roles,roleLabel,createRed,calculateRed,changeRedHealth,changeRedHumanity} from './red.js'
 import {askRedCheck,spendLuck} from './red-check.js'
 import * as redView from './red-views.js'
+import {captureRedView,restoreRedView,changeHitZone,sheetHit} from './red-sheet.js'
 import {kitItem} from './red-market.js'
-import {changePurchase,takeHit,repairArmor,toggleGlove,toggleChair,writeOff} from './red-gear.js'
+import {changePurchase,repairArmor,toggleGlove,toggleChair,writeOff} from './red-gear.js'
 import {shop,refreshShop,receipt} from './red-gear-views.js'
 import {changeFbc} from './red-fbc-views.js'
 import {clampReserve} from './red-fbc.js'
@@ -41,7 +42,7 @@ import {changeTeam} from './red-team.js'
 import {updateMember} from './red-team-views.js'
 import {changeFleet} from './red-fleet.js'
 import {syncTrauma} from './red-trauma.js'
-import {changeTrauma} from './red-trauma-views.js'
+import {changeTrauma,pendingTraumaLinks} from './red-trauma-views.js'
 import {changeTarot,tarotView} from './red-tarot-views.js'
 import {changePet} from './red-pet-views.js'
 import {changeAgent,saveProfile} from './red-agent-views.js'
@@ -509,19 +510,10 @@ function renderSheetNav(keepView){
     }
   })
 }
-function render(keepView=true){
+function render(keepView=true,redSource){
   hidePreview()
   const search=keepView&&$('editor').querySelector('[data-search=folk]')
-  const roleOptions=keepView&&isRed(h)?[...$('editor').querySelectorAll('[data-red-option]')].map(el=>el.value):[]
-  const panelKeys=['data-red-career','data-agent-panel','data-red-hq-panel','data-red-gun-panel',
-    'data-red-elf-panel','data-red-chase-panel','data-red-upkeep-panel']
-  const redPanels=keepView&&isRed(h)?panelKeys.flatMap(attr=>
-    [...$('editor').querySelectorAll(`[${attr}][open]`)].map(el=>`[${attr}="${CSS.escape(el.getAttribute(attr))}"]`)):[]
-  const guns=keepView&&isRed(h)?[...$('editor').querySelectorAll('.redAmmo[open]')].map(el=>({
-    key:el.dataset.gun,band:el.querySelector('[data-red-band]').value,
-    aim:el.querySelector('[data-red-aim]')?.value,sp:el.querySelector('[data-red-aim-sp]')?.value,
-    supported:!!el.querySelector('[data-red-support]:checked'),copy:el.dataset.copy
-  })):[]
+  const redDraft=keepView&&isRed(h)&&captureRedView($('editor'),redSource)
   const jump=keepView&&$('editor').querySelector('.jumpTarget')?.dataset.part
   const picker=keepView&&$('editor').querySelector('.statePicker[open] .statePanel')
   const panelScroll=picker?.scrollTop
@@ -536,27 +528,8 @@ function render(keepView=true){
   const strip=$('jumpLinks')||$('steps')
   strip.scrollLeft=side
   $('editor').innerHTML=screenView.editor(h,d,ui)
-  for(const selector of redPanels){
-    const panel=$('editor').querySelector(selector)
-    if(panel)panel.open=true
-  }
-  for(const {key,band,supported,copy,aim,sp} of guns){
-    const panel=$('editor').querySelector(`[data-gun="${key}"]`)
-    if(!panel)continue
-    panel.open=true
-    const select=panel.querySelector('[data-red-band]')
-    if(+band<select.options.length)select.value=band
-    const support=panel.querySelector('[data-red-support]')
-    if(support&&copy===panel.dataset.copy)support.checked=supported
-    const zone=panel.querySelector('[data-red-aim]')
-    if(zone&&copy===panel.dataset.copy&&[...zone.options].some(o=>o.value===aim)){
-      zone.value=aim
-      panel.querySelector('[data-red-aim-sp]').value=sp
-    }
-  }
-  if(roleOptions.length)$('editor').querySelectorAll('[data-red-option]').forEach((el,i)=>{
-    if([...el.options].some(option=>option.value===roleOptions[i]))el.value=roleOptions[i]
-  })
+  if(playing&&isRed(h))redView.initSkillList($('editor'),prefix+'redSkills.'+current,keepView)
+  if(redDraft)restoreRedView($('editor'),redDraft,h,d)
   if(jump)markPart(jump)
   if(picker){
     const details=$('editor').querySelector('.statePicker')
@@ -625,6 +598,38 @@ function jumpToPart(key){
   part.focus({preventScroll:true})
   if(key==='top')window.scrollTo(0,0)
   else part.scrollIntoView({block:'start',inline:'nearest'})
+}
+// На узком листе разделы идут друг за другом. На широком видны две независимые колонки.
+const oneRedColumn=matchMedia('(max-width:800px)')
+let pendingSection=false
+function trackRedSection(){
+  if(pendingSection||!oneRedColumn.matches||system!=='red'||ui.step!==8)return
+  pendingSection=true
+  requestAnimationFrame(()=>{
+    pendingSection=false
+    if(!oneRedColumn.matches||system!=='red'||ui.step!==8)return
+    const edge=$('steps').getBoundingClientRect().bottom+36
+    const currentPart=[...$('editor').querySelectorAll('.redPart')].find(part=>{
+      const box=part.getBoundingClientRect()
+      return box.top<=edge&&box.bottom>edge
+    })
+    if(currentPart&&!currentPart.classList.contains('jumpTarget'))markPart(currentPart.dataset.part)
+  })
+}
+window.addEventListener('scroll',trackRedSection,{passive:true})
+window.addEventListener('resize',trackRedSection)
+function redShortcut(key){
+  const shortcut=redView.shortcuts[key]
+  if(!shortcut)return
+  const panel=$('editor').querySelector(shortcut[0])
+  if(!panel)return
+  const career=panel.closest('[data-red-career]')
+  if(career)career.open=true
+  if(panel.matches('details'))panel.open=true
+  markPart(panel.closest('[data-part]').dataset.part)
+  panel.tabIndex=-1
+  panel.focus({preventScroll:true})
+  panel.scrollIntoView({block:'start'})
 }
 function changeState(target){
   const {action,value:key}=target.dataset
@@ -864,7 +869,7 @@ function refreshRed(target,message){
   const attr=['data-red-life','data-red-team','data-red-fleet','data-red-housing','data-red-deck','data-red-agent',
     'data-red-gun','data-red-elf','data-red-chase','data-red-upkeep'].find(k=>target.hasAttribute(k))
   const selector=attr?`[${attr}="${target.getAttribute(attr)}"]`:`[data-action="${action}"][data-value="${value}"]`
-  render()
+  render(true,target)
   $('editor').querySelector(selector)?.focus({preventScroll:true})
   if(message)toast(message)
 }
@@ -1011,10 +1016,27 @@ function showResults(){
 }
 function showEdit(){show('Персонаж',view.editHero(h)+button('close','Готово','check','primary wide'))}
 // A correction belongs to this result only. Rendering a new sheet expires it.
-function healthFeedback(message,undo,style=''){
+function healthFeedback(message,undo,style='',combat=false){
   render()
   const result=$('hpResult')
+  if(typeof message==='function')message=message(d)
+  if(isRed(h)){
+    if(combat)$('redHit').after(result)
+    if(d.penalty)message+=' · Штраф −'+d.penalty
+  }
   result.innerHTML=`<span class="${style}">${esc(message)}</span><button type="button" class="plain">Отменить</button>`
+  if(isRed(h)){
+    result.insertAdjacentHTML('beforeend',pendingTraumaLinks(h))
+    const box=result.getBoundingClientRect()
+    if(combat)result.scrollIntoView({block:'nearest'})
+    else if(box.top<$('steps').getBoundingClientRect().bottom||box.bottom>innerHeight){
+      result.classList.add('redFloating')
+      result.insertAdjacentHTML('beforeend',ib('redDismiss','x','Скрыть уведомление'))
+      const dismiss=()=>result.classList.remove('redFloating')
+      result.lastElementChild.onclick=dismiss
+      setTimeout(dismiss,6000)
+    }
+  }
   result.querySelector('button').onclick=()=>{
     undo()
     render()
@@ -1027,19 +1049,20 @@ function positiveAmount(input){
   input.setCustomValidity(valid?'':'Введите целое число больше нуля.')
   return input.reportValidity()?amount:0
 }
-function applyRedHealth(delta){
+function applyRedHealth(delta,input){
+  const combat=input?.form?.id==='redHit'
   const {damage}=h,{stable,penalty}=h.trauma
   const amount=changeRedHealth(h,d,delta)
   if(!amount)return
-  healthFeedback('ПЗ '+sign(amount),()=>{
+  if(input)input.value=''
+  healthFeedback('ПЗ '+d.current+' → '+(d.current+amount)+' ('+sign(amount)+')',()=>{
     h.damage=damage
     Object.assign(h.trauma,{stable,penalty})
-  })
+  },'',combat)
 }
-function redVitalFeedback(message,undo,action){
-  const pending=$('hpAmount')?.value
+function redVitalFeedback(message,undo,action,quick=false){
   const result=healthFeedback(message,undo)
-  if(pending)$('hpAmount').value=pending
+  if(quick)return
   const control=$('redReadouts').querySelector('[data-action='+action+']')
   const focus=control.disabled?result.querySelector('button'):control
   focus.focus({preventScroll:true})
@@ -1371,7 +1394,31 @@ document.addEventListener('click',e=>{
     case 'step':return go(i)
     case 'warlockCantrips':return go(5,d.c.id==='warlock'?'cantrip':'warlock_cantrip')
     case 'builder':return go(ui.builderStep)
-    case 'jump':return jumpToPart(v)
+    case 'jump':
+      if(dialog&&isRed(h))modal.close()
+      jumpToPart(v)
+      if(v==='trauma'&&target.dataset.injuryZone){
+        const roll=$('editor').querySelector(`[data-action=redTrauma][data-value="roll:${target.dataset.injuryZone}"]`)
+        roll?.focus({preventScroll:true})
+        roll?.scrollIntoView({block:'nearest'})
+      }
+      return
+    case 'redSections':
+      if(isRed(h)){
+        show('Все разделы',redView.sectionMenu($('editor')))
+        const key=$('jumpLinks').querySelector('[aria-current]')?.dataset.value||'top'
+        modal.querySelector(`[data-action=jump][data-value="${key}"]`)?.setAttribute('aria-current','location')
+      }
+      return
+    case 'redShortcut':
+      if(!isRed(h))return
+      modal.close()
+      return redShortcut(v)
+    case 'redNotes':
+      if(!isRed(h))return
+      show('Заметки',view.textField(h,'notes','Заметки персонажа','Контакты, зацепки, планы…',true)+button('close','Готово','check','primary wide'))
+      modal.querySelector('[data-text=notes]').focus()
+      return
     case 'home':return go(0)
     case 'reloadSite':
       if(memoryOnly)return show('Сохраните героя','<p>Перед обновлением скачайте JSON. Изменения не сохранились в браузере.</p>'+button('download','Скачать JSON','download','primary wide'))
@@ -1393,6 +1440,28 @@ document.addEventListener('click',e=>{
     case 'redFocusRemove':
       if(isRed(h))redView.changeSkillName(h,target,redTools(target))
       return
+    case 'redArmorHit':{
+      if(!isRed(h))return
+      const fields=$('redHit').elements,amount=$('hpAmount')
+      if(amount.value&&!positiveAmount(amount))return
+      if(amount.value){
+        if(fields.amount.value&&fields.amount.value!==amount.value)toast('В «Бою» уже введена другая сумма. Оба значения сохранены.')
+        else{
+          fields.amount.value=amount.value
+          amount.value=''
+        }
+      }
+      if(fields.kind.value==='direct')fields.kind.value='normal'
+      jumpToPart('combat')
+      fields.amount.focus({preventScroll:true})
+      return
+    }
+    case 'redHealHit':{
+      if(!isRed(h)||!$('redHit').reportValidity())return
+      const field=$('redHit').elements.amount
+      applyRedHealth(field.valueAsNumber,field)
+      return
+    }
     case 'redQuickHp':
       if(isRed(h)&&ui.step===8&&Math.abs(i)===1)applyRedHealth(i)
       return
@@ -1416,7 +1485,7 @@ document.addEventListener('click',e=>{
         if(!spendLuck(h,1))return
       }else h.spentLuck=0
       redVitalFeedback(action==='redSpendLuck'?'Удача −1':'Удача восстановлена · '+d.effective.УДЧ,
-        ()=>{h.spentLuck=spentLuck},'redSpendLuck')
+        ()=>{h.spentLuck=spentLuck},'redSpendLuck',target.closest('#steps'))
       return
     }
     case 'redCheck':return rollRedSkill(v)
@@ -1805,6 +1874,7 @@ document.addEventListener('click',e=>{
     case 'confirmDelete':
       try{localStorage.removeItem(prefix+v)}catch{show('Ошибка','Не удалось удалить сохранение.');return}
       try{localStorage.removeItem(prefix+'pfAssist.'+v)}catch{}
+      try{localStorage.removeItem(prefix+'redSkills.'+v)}catch{}
       heroes.delete(v)
       positions.delete(v)
       if(v===current){current=null;switchSystem(system)}
@@ -2105,7 +2175,7 @@ document.addEventListener('click',e=>{
     case 'applyHp':{
       const amount=positiveAmount($('hpAmount'))
       if(!amount)return
-      if(isRed(h))return applyRedHealth(v==='damage'?-amount:amount)
+      if(isRed(h))return applyRedHealth(v==='damage'?-amount:amount,$('hpAmount'))
       return applyHealth(v==='damage'?-amount:amount,$('hpCritical')?.checked,$('damageType').value)
     }
     case 'spend':case 'restore':return changeResource(v,action==='spend'?1:-1)
@@ -2163,7 +2233,9 @@ document.addEventListener('click',e=>{
     case 'confirmImport':
       if(pendingHero)acceptImport(pendingHero,8)
       return
-    case 'reference':return openGuide(activeGuide(),system==='red'&&v?i:ALL)
+    case 'reference':
+      if(target.closest('.redSectionMenu'))modal.close()
+      return openGuide(activeGuide(),system==='red'&&v?i:ALL)
     case 'closeGuide':return guide.close()
     case 'refHome':return section(ALL,true)
     case 'refSaved':return section(SAVED,true)
@@ -2215,6 +2287,7 @@ document.addEventListener('input',e=>{
   }
   if(text){
     h[text]=e.target.value
+    if(text==='notes'&&isRed(h)&&modal.contains(e.target))$('editor').querySelector('[data-text=notes]').value=h.notes
     if(isPF(h)&&['originLore','originLore2','originLore3','originLore4','skillFocus','secondFocus','lore','loreOne','loreTwo'].includes(text))normalizePF(h)
     if(text==='custom'||text==='extra'){
       d=calculate(h)
@@ -2303,11 +2376,7 @@ document.addEventListener('change',e=>{
     if(!el.hasAttribute('data-team-name'))changeTeam(h,el,askDice,msg=>refreshRed(el,msg))
     return
   }
-  if(el.form?.id==='redHit'&&el.name==='zone'){
-    el.form.elements.kind.disabled=el.value==='shield'
-    if(el.form.elements.deflect)el.form.elements.deflect.disabled=el.value==='shield'
-    return
-  }
+  if(el.form?.id==='redHit'&&el.name==='zone')return changeHitZone(el.form)
   if(el.hasAttribute('data-red-fbc')){
     el.closest('.redPrice').querySelector('[data-action=redBuy]').disabled=!el.checked
     return
@@ -2474,18 +2543,11 @@ document.addEventListener('submit',e=>{
   }
   if(e.target.id==='redHit'&&isRed(h)){
     const zone=data.get('zone'),kind=zone==='shield'?'normal':data.get('kind')
-    const result=takeHit(h,zone,Number(data.get('amount')),kind,data.has('deflect')?d.training.active.deflection:0)
+    const result=sheetHit(h,d,zone,Number(data.get('amount')),kind,data.has('deflect'))
     if(!result)return toast('Проверьте зону и величину урона.')
-    render()
-    const fields=$('redHit').elements
-    if(zone!=='shield'||d.gear.sp.shield){
-      fields.zone.value=zone
-      fields.kind.value=kind
-      fields.kind.disabled=zone==='shield'
-      if(fields.deflect)fields.deflect.disabled=zone==='shield'
-    }
-    return toast(zone==='shield'?'Удар принял щит · осталось '+d.gear.sp.shield+' ПЗ':
-      'Поглощено '+result.absorbed+(result.deflected?' · отражено '+result.deflected:'')+' · урон '+result.damage+(result.wear?' · ОС −'+result.wear:''))
+    e.target.elements.amount.value=''
+    if(e.target.elements.deflect)e.target.elements.deflect.checked=false
+    return healthFeedback(result.message,result.undo,'',true)
   }
   if(e.target.id==='ownSpell'){
     const row=Object.fromEntries(data)

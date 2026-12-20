@@ -60,6 +60,23 @@ function refreshDraft(panel){
   for(const [key,show] of Object.entries(visible))panel.querySelector('[data-work-field="'+key+'"]').hidden=!show
   panel.querySelector('[data-work-preview]').innerHTML=preview(p)
 }
+// Состояние полей нужно только при перерисовке того же листа, отдельно от сохранения героя.
+export function captureWorkshop(editor){
+  const fields=editor.querySelectorAll('.redWorkshop:not([data-project-recorded]) [data-red-workshop],.redPharmacy [data-red-workshop]')
+  return new Map(Array.from(fields,field=>
+    [field.dataset.redWorkshop,field.type==='checkbox'?field.checked:field.value]))
+}
+export function restoreWorkshop(editor,snapshot){
+  if(!snapshot?.size)return
+  for(const field of editor.querySelectorAll('[data-red-workshop]')){
+    const key=field.dataset.redWorkshop,value=snapshot.get(key)
+    if(value===undefined)continue
+    if(field.type==='checkbox')field.checked=value
+    else if(!field.options||[...field.options].some(option=>option.value===value))field.value=value
+  }
+  const panel=editor.querySelector('.redWorkshop')
+  if(panel)refreshDraft(panel)
+}
 function projectForm(h,d){
   const kinds=Object.entries(projectKinds).filter(([id])=>id==='repair'||d.training.active[id])
   return `${row(select('kind','Работа',kinds),select('skill','Навык ремонта',techSkills.map(skill=>[skill,skill])))}
@@ -78,10 +95,14 @@ function projectForm(h,d){
 }
 export function workshopView(h,d,print=false){
   const list=h.workshop.projects
-  const projects=list.map((p,i)=>projectCard(p,i,print)).reverse().join('')
-  if(print)return list.length?'<h4>Проекты Техника</h4>'+projects:''
-  return `<details class="redWorkshop">${summary('Проекты Техника · '+list.length)}
-    ${projectForm(h,d)}${projects}</details>`
+  const projects=list.map((p,i)=>projectCard(p,i,print)).reverse()
+  if(print)return list.length?'<h4>Проекты Техника</h4>'+projects.join(''):''
+  const latest=projects.shift()||''
+  const earlier=projects.length?`<details data-red-role-panel="earlierProjects">
+    ${summary('Предыдущие проекты · '+projects.length)}${projects.join('')}</details>`:''
+  return `<details class="redWorkshop" data-red-role-panel="workshop">${summary('Проекты Техника · '+list.length)}
+    ${latest}${earlier}
+    ${latest?'<h4>Новый проект</h4>':''}${projectForm(h,d)}</details>`
 }
 
 export const medicineEffects={
@@ -104,7 +125,7 @@ export function pharmacyView(h,print=false){
       ${print?'':row(self?action('self:'+id,'Себе','heart-pulse'):'',action('spend:'+id,self?'Другой цели':'Списать дозу','minus'))}</div>`
   }).join('')
   if(print)return doses||status?`<h4>Запас препаратов</h4>${status}${doses}`:''
-  return `<details class="redPharmacy">${summary('Запас препаратов · '+Object.values(w.stock).reduce((a,b)=>a+b,0))}
+  return `<details class="redPharmacy" data-red-role-panel="pharmacy">${summary('Запас препаратов · '+Object.values(w.stock).reduce((a,b)=>a+b,0))}
     ${status?`<p>${status}</p>
       ${w.stim?row(action('expire','Закончить действие Стима','clock')):''}
       <small>Обновите сроки в конце дня в разделе «Травмы».</small>`:''}
@@ -122,6 +143,7 @@ function projectRoll(h,d,panel,raw,tools,done){
   tools.rollRedCheck({base,title,dc,onResult:(roll,penalty)=>{
     const {success,error}=recordProject(h,plan,roll.total)
     if(error)return done(error)
+    if(!plan.previous)panel.dataset.projectRecorded='1'
     const field=p.kind==='field'&&success
     done()
     tools.show(title,result(base,penalty,roll)+`<p>СЛ${dc} · ${success?outcome[p.kind]:'Провал. Повторите попытку в журнале.'} · ${duration(p,quote,success)}</p>

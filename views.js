@@ -516,10 +516,10 @@ function deathControls(h,d){
       ${button('deathSave','к20','dices','small','roll','title="Бросить спасбросок от смерти или ввести свой к20"')}</div>
     <small>1 — два провала · ${deathCritical(d)===18?'18–20':'20'} — восстановить 1 хит</small></div>`
 }
-export function hpChange(full,empty=false){
+export function hpChange(full,empty=false,damageLabel='Урон'){
   return `<div class="hpChange">
     <input id="hpAmount" inputmode="numeric" autocomplete="off" placeholder="Сумма" aria-label="Количество урона или лечения" required>
-    ${button('applyHp','Урон','minus','harm','damage',empty?'disabled':'')}
+    ${button('applyHp',damageLabel,'minus','harm','damage',empty?'disabled':'')}
     ${button('applyHp','Лечение','plus','heal','healing',full?'disabled':'')}
   </div>`
 }

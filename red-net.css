@@ -11,6 +11,10 @@
   .redNet :is(select,button){min-height:38px;font-size:13px}
   .redNet>.field{margin-block:10px;display:grid;grid-template-columns:minmax(0,1fr)}
   .redNetShop,.redNetHit,.redNetCard{margin-top:10px;padding:10px;background:#0b0d12;border:1px solid var(--line);min-width:0}
+  .redNetShop{padding-block:0}
+  .redNetShop>summary{min-height:44px;padding:6px 0;color:var(--gold);font-weight:750}
+  .redNetShop[open]{padding-bottom:8px}
+  .redNetShop>.field{display:grid;grid-template-columns:minmax(0,1fr)}
   .redNetCard.running{border-left:3px solid var(--gold)}
   .redNetCard .redNetLine{margin-top:0}
   .redNetCard .row:last-child{margin-bottom:0}

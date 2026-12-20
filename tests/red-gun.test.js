@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {createRed,readRed,calculateRed} from '../red.js'
 import {items,kitItem} from '../red-market.js'
 import {changePurchase} from '../red-gear.js'
-import {loadout} from '../red-gear-views.js'
+import {combatLoadout,loadout} from '../red-gear-views.js'
 import {changeMount,mountOptions} from '../red-mounts.js'
 import {magazine,reload,selectGun} from '../red-ammo.js'
 import {pdfGear} from '../red-pdf-gear.js'
@@ -140,8 +140,8 @@ test('RED Toggle copy names follow the selected magazine in print and PDF and di
   pdfGear(h,calculateRed(h),values,[])
   assert.match(values['Оружие 1'],/Militech Второй <тест> №2/)
   assert.match(values['Оружие 3'],/Militech MK-12 №1/)
-  for(const mode of ['edit','play','print']){
-    const html=loadout(h,calculateRed(h),false,mode)
+  const d=calculateRed(h)
+  for(const html of [loadout(h,d,false,'edit'),combatLoadout(h,d),loadout(h,d,false,'print')]){
     assert.match(html,/Militech Второй &lt;тест&gt;/)
     assert.doesNotMatch(html,/<тест>/)
   }

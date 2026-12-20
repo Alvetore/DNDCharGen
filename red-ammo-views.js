@@ -103,8 +103,8 @@ export function readAim(target){
   const sp=field&&!field.validity.valid?NaN:value?Number(value):undefined
   return {zone,label:shotZones[zone],sp}
 }
-function ammoTools(h,d,weapon,mag,n,quick){
-  const active=h.ammo.active[weapon.key]||1
+function ammoTools(h,d,weapon,mag,n){
+  const active=h.ammo.active[weapon.parent||weapon.key]||1
   const copy=n>1?picker('Экземпляр',`data-red-copy="${weapon.key}"`,
     Array.from({length:n},(_,i)=>{
       const gun=h.guns.names[weapon.key+':'+(i+1)]
@@ -129,35 +129,41 @@ function ammoTools(h,d,weapon,mag,n,quick){
   const both=auto&&!weapon.autoOnly
   const distance=picker(weapon.referee?'Дистанция':both?'Дистанция · СЛ одиночного / автоогня':'Дистанция и СЛ','data-red-band',
     ranges.map((dc,i)=>choice(i,rangeBands[i]+' м'+(weapon.referee?'':' · '+dc)+(both?' / '+(shot?13:auto[i]||'—'):''))).join(''))
-  const fire=weapon.autoOnly?button('redFire','Автоогонь · '+shotCost(weapon,'auto',mag),'target','small',weapon.key,'data-mode="auto"'):
-    button('redFire',weapon.thrown?'Бросить':weapon.referee?'Пуск · 2 ракеты':'Выстрел','target','small',weapon.key,'data-mode="single"')
+  const fire=weapon.autoOnly?button('redFire','Автоогонь · '+shotCost(weapon,'auto',mag),'target','small primary',weapon.key,'data-mode="auto"'):
+    button('redFire',weapon.thrown?'Бросить':weapon.referee?'Пуск · 2 ракеты':'Выстрел','target','small primary',weapon.key,'data-mode="single"')
   const amount=mode=>weapon.disposable?'весь магазин':shotCost(weapon,mode,mag)
   const burst=weapon.id==='microCutie'?'Hypurrburst · весь магазин':'Очередь · 3'
   const charge=weapon.id==='fisherKitty'?'Втянуть гарпуны':'Сменить блок или зарядить за час'
   const support=weapon.minBody>d.effective.ТЕЛО
   const supportText=weapon.id==='deathwind'?'Положение лёжа · ТЕЛО 12+':weapon.prone?'Оружие на креплении или стрельба лёжа':'Оружие на креплении'
-  return `<details class="redAmmo" data-gun="${weapon.key}" data-copy="${active}"><summary>${weapon.autoOnly?'Автоогонь · ':''}${loadedText(weapon,mag)} ${icon('chevron-down',16)}</summary>
-    ${weapon.thrown?'':copy+mountView(h,weapon,mag.slot)}
-    ${weapon.thrown?'':weapon.battery?button('redReload',charge,'rotate-ccw','small',weapon.key):
+  const loading=weapon.thrown?'':copy+mountView(h,weapon,mag.slot)+
+    (weapon.battery?button('redReload',charge,'rotate-ccw','small',weapon.key):
       mag.choices.length?`<div class="redLoad">${reload}${button('redReload',weapon.mix?'Применить':weapon.mag?'Перезарядить':'Выбрать','rotate-ccw','small',weapon.key)}</div>`:
-    weapon.prefilled?'<small>Одноразовый магазин. Перезарядка невозможна.</small>':
-      '<small>Купите подходящие боеприпасы на Ночном рынке для автоматического учёта.</small>'}
+      weapon.prefilled?'<small>Одноразовый магазин. Перезарядка невозможна.</small>':
+      '<small>Купите подходящие боеприпасы на Ночном рынке для автоматического учёта.</small>')
+  const loaded=(copy?'№ '+active+' · ':'')+loadedText(weapon,mag)
+  const aim=aimControls(h,weapon,round)
+  const modes={}
+  if(both)modes.Автоогонь=button('redFire','Автоогонь · '+amount('auto'),'target','small',weapon.key,'data-mode="auto"')
+  if(permitsSuppression(weapon))modes.Подавляющий=button('redFire','Подавляющий · '+amount('suppress'),'target','small',weapon.key,'data-mode="suppress"')
+  if(weapon.burst)modes.Очередь=button('redFire',burst,'target','small',weapon.key,'data-mode="burst"')
+  if(weapon.id==='electroMag'){
+    modes.Дробь=button('redFire','Дробь · СЛ13 до 6 м','target','small',weapon.key+':pellets','data-mode="single" data-band="0"')
+    if(weapon.slugAuto)modes.Дробь+=button('redFire','Дробь · 4 патрона, Автоогонь','target','small',weapon.key+':pellets','data-mode="auto" data-band="0"')
+  }
+  if(weapon.id==='fisherKitty'&&mag.qty<=2)modes.Разряд=discharge(weapon,2)+(mag.qty<=1?discharge(weapon,3):'')
+  const labels=Object.keys(modes)
+  const buttons=labels.length?`<div class="row wrapRow">${Object.values(modes).join('')}</div>`:''
+  if(aim)labels.unshift('Прицельный')
+  return `<div class="redAmmo" data-gun="${weapon.key}" data-copy="${active}">
+    ${loading?`<details class="redMagazine"><summary>${loaded} ${icon('chevron-down',16)}</summary>${loading}</details>`:`<b>${loaded}</b>`}
     ${effect&&effect!==weapon.tip?`<small>${effect}</small>`:''}
     ${support?`<label class="redTraumaSkip"><input type="checkbox" data-red-support>${supportText}</label>`:''}
     ${specialControls(h,weapon,round)}
     ${areaAttack(weapon,round)?'':dodgeInput}
     <div class="redLoad">${distance}${fire}</div>
-    ${aimControls(h,weapon,round)}
-    ${weapon.id==='electroMag'?button('redFire','Дробь · СЛ13 до 6 м','target','small',weapon.key+':pellets','data-mode="single" data-band="0"'):''}
-    ${weapon.id==='electroMag'&&weapon.slugAuto?button('redFire','Дробь · 4 патрона, Автоогонь','target','small',weapon.key+':pellets','data-mode="auto" data-band="0"'):''}
-    ${weapon.burst?button('redFire',burst,'target','small',weapon.key,'data-mode="burst"'):''}
-    ${weapon.id==='fisherKitty'&&mag.qty<=2?`<div class="row wrapRow">
-      ${discharge(weapon,2)}${mag.qty<=1?discharge(weapon,3):''}</div>`:''}
-    ${both||permitsSuppression(weapon)?`<div class="row wrapRow">
-      ${both?button('redFire','Автоогонь · '+amount('auto'),'target','small',weapon.key,'data-mode="auto"'):''}
-      ${permitsSuppression(weapon)?button('redFire','Подавляющий · '+amount('suppress'),'target','small',weapon.key,'data-mode="suppress"'):''}</div>`:''}
-    ${quick?'<small>«Атака» бросает без дистанции и Уклонения. Повторный бросок урона не расходует патроны.</small>':''}
-  </details>`
+    ${labels.length?`<details class="redFireModes"><summary>${labels.join(' · ')} ${icon('chevron-down',16)}</summary>${aim}${buttons}</details>`:''}
+  </div>`
 }
 const discharge=(weapon,count)=>button('redDamage','Разряд · '+count+'к6 по ПЗ','zap','small',
   weapon.key,'data-discharge="'+count+'"')
@@ -192,10 +198,11 @@ export function weaponControls(h,d,weapon,n){
     const other=combatWeapon(h,weapon.key+':'+part)
     return other?`<div class="redAccessory"><strong>${other.name}</strong>${weaponControls(h,d,other,1)}</div>`:''
   }).join('')
-  return `<div class="redGun">${quick?`<div class="row redAttack">
-    ${button('redAttack','Атака '+base,'target','small',weapon.key)}
+  // Быстрый бросок вне .redAmmo не читает ни дистанцию, ни уклонение.
+  return `<div class="redGun">${mag?ammoTools(h,d,weapon,mag,n):''}${quick?`<div class="row redAttack">
+    ${button('redAttack',(mag?'Без СЛ и уклонения · ':'Атака ')+base,'target','small',weapon.key)}
     ${damageButton(weapon,round)}
-    </div>`:''}${mag?ammoTools(h,d,weapon,mag,n,quick):''}${extra}
+    </div>`:''}${extra}
     ${weapon.id==='cuddlefish'?`<div class="redSnag redLoad">
       <label class="field"><span>Уклонение цели · до 10 м</span><input type="number" inputmode="numeric" data-red-dodge required></label>
       ${button('redSnag','Выхватить · −6','target','small',weapon.key)}
@@ -229,7 +236,7 @@ export function shotResult(shot,total){
     ${weapon.id==='rodeo'&&mode==='auto'&&total-shot.dc>2?
       '<p>Для ×3 пройдите проверку «Короткоствольное оружие» СЛ15.</p>'+damageButton(weapon,round,3,'При успехе СЛ15 · '):''}
     ${mode==='retry'||opposed||retry||shot.broken||shot.jam||weapon.referee||chooseAgain?button('close','Готово','check','wide'):
-      button('redFire',aim?'Следующий прицельный выстрел':'Следующая атака','target','wide',weapon.key,`data-mode="${mode}" ${shot.supported?'data-supported="yes"':''} ${band===undefined?'':'data-band="'+band+'"'} ${aimData(aim)}`)}`
+      button('redFire',aim?'Следующий прицельный выстрел':band===undefined?'Ещё без СЛ и уклонения':'Следующая атака','target','wide',weapon.key,`data-mode="${mode}" ${shot.supported?'data-supported="yes"':''} ${band===undefined?'':'data-band="'+band+'"'} ${aimData(aim)}`)}`
 }
 function aimedDamage(aim,weapon,round,total){
   const {zone,label,sp}=aim
