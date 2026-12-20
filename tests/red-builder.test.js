@@ -30,9 +30,32 @@ test('RED builder starts with all skills for point buy and selected ones for tem
     const body=page(h,2)
     assert.match(body,/data-search="redBuildSkills"/)
     assert.match(body,new RegExp('data-build-mode="'+(h.creation?'trained':'all')+'" aria-pressed="true"'))
-    assert.match(body,/class="redSkill" data-named>\s*<span>Наука \(Биология\)/)
+    assert.match(body,/class="redSkill" data-named>\s*<span>Наука<\/span>[^]*?aria-label="Наука \(Биология\)" data-red-number="Наука"/)
+    assert.match(body,/data-focus-name="Наука"[^>]+value="Биология"/)
+    assert.doesNotMatch(body,/data-focus-type|redFocusRow|Специализации навыков/)
     assert.doesNotMatch(sheet(h,calculateRed(h)),/redBuildSkills|data-build-mode/)
   }
+})
+
+test('RED builder puts specializations beside their own skills without replacing the native language',()=>{
+  const h=createRed()
+  for(const [type,name] of [['science','Биология'],['music','Скрипка'],['science','<Химия>'],['area','Кабуки'],['language','Японский'],['area','Хейвуд'],['music','Флейта']]){
+    assert.equal(nameSkill(h,type,name),'')
+  }
+  const html=page(h,2)
+  assert.equal((html.match(/data-add-skill=/g)||[]).length,4)
+  assert.equal((html.match(/data-remove-skill/g)||[]).length,4)
+  assert.doesNotMatch(html,/<h4>Специализации|<Химия>|data-focus-name="Язык \(/)
+  assert.match(html,/data-focus-name="science\.1"[^>]+value="&lt;Химия&gt;"/)
+  for(const [type,key] of [['science','Наука'],['music','Игра на инструменте'],['area','Знание района (твой дом)'],['language','Язык (культурные корни)']]){
+    const family=html.split('<div class="redSkillFamily">').find(part=>part.includes('data-add-skill="'+type+'"'))
+    const name=type+'.1'
+    assert.ok(family.startsWith('<div class="redSkill"'))
+    assert.ok(family.includes('data-red-number="'+key+'"'))
+    assert.equal(family.split('data-red-number="')[2].split('"')[0],name)
+    assert.equal(html.split('data-red-number="'+name+'"').length,2)
+  }
+  assert.match(sheet(h,calculateRed(h)),/data-focus-type/)
 })
 
 test('RED builder separates corrections from free text and keeps campaign controls on the sheet',()=>{

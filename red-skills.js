@@ -53,7 +53,7 @@ export const skillTypes={
   language:{title:'Язык',stat:'ИНТ'}
 }
 const firstKeys=new Map(Object.entries(skillTypes).filter(([,v])=>v.first).map(([id,v])=>[v.first,id]))
-function skillType(key){
+export function skillType(key){
   if(typeof key!=='string')return
   const [type,n]=key.split('.')
   if(Object.hasOwn(skillTypes,type)&&key===type+'.'+n&&/^[1-9]\d{0,3}$/.test(n))return type
@@ -91,18 +91,16 @@ export function readSkillNames(raw={},language){
   }
   return names
 }
+export function nextSkillKey(h,type){
+  const first=skillTypes[type].first
+  if(first&&!h.skillNames[first])return first
+  let n=1
+  while(Object.hasOwn(h.skills,type+'.'+n))n++
+  return type+'.'+n
+}
 export function nameSkill(h,id,name,language){
-  if(typeof id!=='string')return 'Выберите навык.'
-  let key=id
-  if(Object.hasOwn(skillTypes,id)){
-    const first=skillTypes[id].first
-    if(first&&!h.skillNames[first])key=first
-    else{
-      let n=1
-      while(Object.hasOwn(h.skills,id+'.'+n))n++
-      key=id+'.'+n
-    }
-  }else if(!Object.hasOwn(h.skillNames,key))return 'Выберите навык.'
+  if(typeof id!=='string'||!Object.hasOwn(skillTypes,id)&&!Object.hasOwn(h.skillNames,id))return 'Выберите навык.'
+  const key=Object.hasOwn(skillTypes,id)?nextSkillKey(h,id):id
   try{
     h.skillNames=readSkillNames({...h.skillNames,[key]:name},language)
   }catch{return 'Введите уникальное название до 60 символов. Родной язык и уличный сленг уже учтены.'}

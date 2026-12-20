@@ -30,7 +30,7 @@ export const pellets=(weapon,round)=>!!weapon.spray||weapon.caliber==='shot'||ro
 const explosive=weapon=>['launcher','rocket'].includes(type(weapon))
 export const areaAttack=(weapon,round)=>pellets(weapon,round)||explosive(weapon)
 const ammoType=round=>round?.ammoType||round?.id
-function match(weapon,round){
+export function matchesAmmo(weapon,round){
   if(!weapon?.caliber||weapon.battery||weapon.prefilled||!round?.pack||round.thrown)return false
   const shotgun=weapon.caliber==='slug'&&!weapon.slugOnly&&type(weapon)==='shotgun'
   if(weapon.caliber!==round.caliber&&!(shotgun&&round.caliber==='shot')&&!launchedRocket(weapon,round))return false
@@ -146,14 +146,14 @@ export function readAmmo(raw,kit,mounts={}){
     if(mag.mixed!==undefined){
       if(!weapon.mix||!Array.isArray(mag.mixed)||mag.mixed.length!==mag.qty||!mag.mixed.includes(mag.key))invalid()
       for(const key of mag.mixed){
-        if(typeof key!=='string'||!kit[key]||!match(weapon,items.get(key)))invalid()
+        if(typeof key!=='string'||!kit[key]||!matchesAmmo(weapon,items.get(key)))invalid()
         allocated[key]=(allocated[key]||0)+1
       }
       state.mags[slot]={key:mag.key,qty:mag.qty,mixed:[...mag.mixed]}
       continue
     }
     if(mag.key){
-      if(!kit[mag.key]||!match(weapon,items.get(mag.key)))invalid()
+      if(!kit[mag.key]||!matchesAmmo(weapon,items.get(mag.key)))invalid()
       allocated[mag.key]=(allocated[mag.key]||0)+mag.qty
     }else if(mag.qty&&!weapon.battery&&!weapon.prefilled)invalid()
     state.mags[slot]={key:mag.key,qty:mag.qty}
@@ -172,7 +172,7 @@ export function magazine(h,weapon,slot=slotFor(h,weapon)){
   if(loaded?.broken)return {slot,limit,qty:0,choices:[],manual:false,broken:true}
   if(weapon.prefilled)return {slot,limit,key:weapon.prefilled,qty:loaded?.qty??limit,choices:[],manual:false}
   if(weapon.battery)return {slot,limit,qty:loaded?.qty??limit,choices:[],manual:false}
-  const choices=Object.keys(h.kit).filter(k=>match(weapon,items.get(k)))
+  const choices=Object.keys(h.kit).filter(k=>matchesAmmo(weapon,items.get(k)))
   const first=choices.find(k=>stock(h,k).reserve>0)||choices[0]
   const manual=loaded===null||!first
   const key=loaded===undefined?first:loaded?.key
@@ -198,14 +198,14 @@ export function reload(h,weapon,key){
     old.key=next
   }else if(weapon.mix&&key?.startsWith('add:')){
     const next=key.slice(4)
-    if(!h.kit[next]||!match(weapon,items.get(next)))return 'Боеприпасы не подходят.'
+    if(!h.kit[next]||!matchesAmmo(weapon,items.get(next)))return 'Боеприпасы не подходят.'
     if(!stock(h,next).reserve)return 'Запас исчерпан.'
     if(old?.qty>=weapon.mag)return 'В оружии нет места.'
     const mixed=old?.mixed?.slice()||Array(old?.qty||0).fill(old?.key)
     mixed.push(next)
     h.ammo.mags[slot]={key:next,qty:mixed.length,mixed}
   }else{
-    if(!h.kit[key]||!match(weapon,items.get(key)))return 'Боеприпасы не подходят.'
+    if(!h.kit[key]||!matchesAmmo(weapon,items.get(key)))return 'Боеприпасы не подходят.'
     const available=stock(h,key).reserve+(old?.mixed?old.mixed.filter(k=>k===key).length:old?.key===key?old.qty:0)
     if(!available)return 'Запас исчерпан.'
     h.ammo.mags[slot]={key,qty:Math.min(available,capacity(weapon,h.mounts,slot))}

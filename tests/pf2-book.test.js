@@ -756,4 +756,7 @@ test('all supported PF2e choices have guide entries and the sheet links to their
   assert.match(systemSwitch('pf2e'),/data-action="switchSystem"/)
   assert.match(systemSwitch('dnd5e24',true),/data-action="refSystem"/)
   assert.match(emptySystem(true,pfGuide),/createPF.*import.*reference.*refType/s)
+  const home=emptySystem(true,pfGuide,createPF())
+  assert.match(home,/resumeHero.*createPF.*import.*reference.*refType/s)
+  assert.doesNotMatch(home,/пока нет героев/)
 })

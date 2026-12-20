@@ -88,6 +88,8 @@ test('system picker, creation, reference and library support RED alongside both 
   assert.doesNotMatch(systems('red'),/data-action="redTemplate"/)
   assert.match(systemSwitch('red'),/Cyberpunk RED/)
   assert.match(emptySystem(),/data-action="createRed"/)
+  assert.doesNotMatch(emptySystem(),/data-action="resumeHero"/)
+  assert.match(emptySystem(createRed()),/resumeHero.*createRed.*redTemplate.*import.*refType/s)
   assert.match(referenceRows([...prepareRedGuide().book.values()].filter(e=>e.type===0),new Set()),/Харизматическое влияние/)
   const all=[['red',createRed()],['pf',createPF()],['dnd',createHero()]]
   const html=library(all,'red')
@@ -102,7 +104,7 @@ test('RED code and art ship in the offline, Android and desktop asset lists',()=
   const manifest=read('sw.js').split('const files=[')[1].split(']')[0]
   const android=read('android/build.gradle')
   const modules=readdirSync(new URL('../',import.meta.url)).filter(file=>/^red(-.*)?\.(js|css)$/.test(file))
-  for(const file of [...modules,'local-file.js','assets/pdf-lib.js','assets/red-sheet.pdf','assets/red-mark.svg','assets/red-city.webp','assets/dnd-system.webp','assets/pf2-system.webp']){
+  for(const file of [...modules,'local-file.js','assets/pdf-lib.js','assets/red-sheet.pdf','assets/red-mark.svg','assets/red-body.svg','assets/red-loadout.svg','assets/red-city.webp','assets/dnd-system.webp','assets/pf2-system.webp']){
     assert.ok(manifest.includes("'"+file+"'"),file)
     const pattern=file.startsWith('assets/')?'assets/*':file.replace(/^red-.*\./,'red-*.')
     assert.ok(android.includes("'"+pattern+"'"),file)

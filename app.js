@@ -31,7 +31,7 @@ import * as redView from './red-views.js'
 import {captureRedView,restoreRedView,selectRedPage,changeHitZone,sheetHit} from './red-sheet.js'
 import {kitItem} from './red-market.js'
 import {changePurchase,repairArmor,toggleGlove,toggleChair,writeOff} from './red-gear.js'
-import {shop,refreshShop,receipt,installedZone} from './red-gear-views.js'
+import {shop,refreshShop,receipt,installedZone,gearSlotName} from './red-gear-views.js'
 import {changeFbc} from './red-fbc-views.js'
 import {clampReserve} from './red-fbc.js'
 import {changeTraining,toggleDrug,attackBase,roleCheck} from './red-abilities.js'
@@ -434,12 +434,16 @@ function setSystem(key){
   document.querySelector('.brand img').src=mark
   $('system').innerHTML=view.systemSwitch(key)
 }
-function switchSystem(key){
-  if(key==='pf2e'&&!shelves.has(pfGuide))return loadPathfinder(()=>switchSystem(key))
+function lastInSystem(key){
+  const id=lastHeroes.get(key)
+  if(heroes.has(id)&&systemOf(heroes.get(id))===key)return id
+  return [...heroes.keys()].find(k=>systemOf(heroes.get(k))===key)
+}
+function switchSystem(key,{home=false}={}){
+  if(key==='pf2e'&&!shelves.has(pfGuide))return loadPathfinder(()=>switchSystem(key,{home}))
   if(current&&h)positions.set(current,{step:ui.step,builder:ui.builderStep})
-  let id=lastHeroes.get(key)
-  if(!heroes.has(id)||systemOf(heroes.get(id))!==key)id=[...heroes.keys()].find(k=>systemOf(heroes.get(k))===key)
-  if(id){
+  const id=lastInSystem(key)
+  if(id&&!home){
     const pos=positions.get(id)
     use(id,null,pos?.step??(ui.step===8?8:0))
     if(pos)ui.builderStep=pos.builder
@@ -456,7 +460,8 @@ function switchSystem(key){
   $('nav').innerHTML=view.topNav()
   $('steps').replaceChildren()
   $('summary').replaceChildren()
-  $('editor').innerHTML=key==='red'?redView.emptySystem():view.emptySystem(pf,activeGuide())
+  const hero=heroes.get(id)
+  $('editor').innerHTML=key==='red'?redView.emptySystem(hero):view.emptySystem(pf,activeGuide(),hero)
   window.scrollTo(0,0)
 }
 function start(){
@@ -532,7 +537,7 @@ function render(keepView=true,redSource){
   const strip=$('jumpLinks')||$('steps')
   strip.scrollLeft=side
   $('editor').innerHTML=screenView.editor(h,d,ui)
-  if(isRed(h)&&ui.step===2)redView.initSkillEditor($('editor'),d,redDraft?.skillEditor)
+  if(isRed(h)&&ui.step===2)redView.initSkillEditor($('editor'),h,d,redDraft?.skillEditor,{save,render,key:prefix+'redSkills.'+current})
   if(playing&&isRed(h)){
     document.querySelector('.intro h1').innerHTML=redView.sheetTitle(h)
     redView.initSkillList($('editor'),prefix+'redSkills.'+current,keepView)
@@ -1423,7 +1428,8 @@ document.addEventListener('click',e=>{
       show('Заметки',view.textField(h,'notes','Заметки персонажа','Контакты, зацепки, планы…',true)+button('close','Готово','check','primary wide'))
       modal.querySelector('[data-text=notes]').focus()
       return
-    case 'home':return go(0)
+    case 'home':return switchSystem(system,{home:true})
+    case 'resumeHero':return switchSystem(system)
     case 'reloadSite':
       if(memoryOnly)return show('Сохраните героя','<p>Перед обновлением скачайте JSON. Изменения не сохранились в браузере.</p>'+button('download','Скачать JSON','download','primary wide'))
       return location.reload()
@@ -1630,7 +1636,8 @@ document.addEventListener('click',e=>{
       if(temporary&&!h.missions.active)return
       const cyber=v==='cyber'||v==='loanCyber'||v.startsWith('zone:')
       const category=temporary||v==='cyber'||v==='gear'?'':v
-      show(temporary?'Выдача на миссию':cyber?'Киберимпланты':'Ночной рынок',shop(h,d,cyber,temporary,category))
+      const slot=gearSlotName(category)
+      show(temporary?'Выдача на миссию':cyber?'Киберимпланты':slot?'Снаряжение · '+slot:'Ночной рынок',shop(h,d,cyber,temporary,category))
       return
     }
     case 'redBrowse':
@@ -1890,6 +1897,7 @@ document.addEventListener('click',e=>{
       heroes.delete(v)
       positions.delete(v)
       if(v===current){current=null;switchSystem(system)}
+      else if(!current)switchSystem(system,{home:true})
       return show('Мои герои',view.library([...heroes].reverse(),current,localApp))
     case 'edit':return showEdit()
     case 'toCasting':{
@@ -2856,6 +2864,7 @@ if(android){
       if(guide.classList.contains('home'))guide.close()
       else section(ALL,true)
     }else if(modal.open)dismissModal()
+    else if(!h&&lastInSystem(system))switchSystem(system)
     else if(ui.step!==0)go(ui.step===8?ui.builderStep:0)
     else return false
     return true

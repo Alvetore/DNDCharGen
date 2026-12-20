@@ -1,13 +1,13 @@
 import {itemDescription} from './red-descriptions.js'
 import {icon,button,ib,esc} from './views.js'
 import {gunTitle,typeName} from './red-gun.js'
-import {market,items,sections,marketBooks as books} from './red-market.js'
+import {market,items,kitItem,sections,marketBooks as books} from './red-market.js'
 import {availability} from './red-edgerunner.js'
 import {chromeUpgrades} from './red-edgerunner-chrome-views.js'
 import {zones,equipment,issuedOnly,writeOff,returnsToStorage,duplicateEnd} from './red-gear.js'
 import {cyberMap,forZone,zoneSummary,zoneName} from './red-cyber-map.js'
 import {weaponControls,weaponStats,supplyInfo,printMagazine} from './red-ammo-views.js'
-import {combatWeapon,magazine,stock} from './red-ammo.js'
+import {combatWeapon,magazine,matchesAmmo,stock} from './red-ammo.js'
 import {isGlove} from './red-exotics.js'
 import {chairs,bicycleSpeed} from './red-accessories.js'
 import {fbcView} from './red-fbc-views.js'
@@ -99,16 +99,65 @@ for(const [group,keys] of Object.entries({
 }))for(const key of keys.split(' '))gearDepartments.set(key,group)
 const department=row=>row.choices[0].upgradeFor?'upgrades':row.section==='gear'?gearDepartments.get(row.id)||'electronics':row.section
 const partOf=id=>id.startsWith('zone:')?id.slice(5):''
+// Схема и выбор для ячейки используют те же варианты, что и полный рынок.
+const gearSlots={
+  head:'Голова',devices:'Техника',body:'Тело',shield:'Щит',weapon:'Оружие',ammo:'Боеприпасы',
+  mount:'Модули',medical:'Медицина',clothes:'Одежда',gear:'Вещи'
+}
+const slotOf=id=>id.startsWith('kit:')&&Object.hasOwn(gearSlots,id.slice(4))?id.slice(4):''
+export const gearSlotName=id=>gearSlots[slotOf(id)]||''
+function fitsSlot(item,slot){
+  if(item.cyber)return false
+  if(item.zone)return item.zone===slot||item.zone==='both'&&(slot==='head'||slot==='body')
+  if(item.mount)return slot==='mount'
+  if(item.pack&&(item.caliber||item.id==='c9'))return slot==='ammo'
+  if(item.skill||item.section==='exotic')return slot==='weapon'
+  if(item.section==='clothes')return slot==='clothes'
+  const group=gearDepartments.get(item.id)
+  if(item.section==='street'||group==='medical')return slot==='medical'
+  if(item.section==='devices'||item.section==='apps'||item.section==='gear'&&!group&&!item.upgradeFor)return slot==='devices'
+  return slot==='gear'
+}
+function ammoLabel({name,label}){
+  if(!label)return name
+  const kind=name.replace(/^Боеприпасы /,'').replace(/ (боеприпасы|патроны)$/,'')
+  return label+' · '+(kind===name?name:kind.toLowerCase())
+}
+function gearMap(h,gear,rows){
+  const tiles=Object.entries(gearSlots).map(([slot,title])=>{
+    const held=rows.filter(({item})=>fitsSlot(item,slot))
+    const names=held.map(({item,n})=>{
+      if(item.zone)return item.name
+      return (item.key.endsWith('.normal')?item.name:nameOf(item))+(n>1?' ×'+n:'')
+    })
+    const label=names.join(' · ')||(Object.hasOwn(zones,slot)?'Не надето':'')
+    let caption=label
+    let status=held.length?held.reduce((sum,row)=>sum+row.n,0)+' шт.':'Добавить'
+    if(Object.hasOwn(zones,slot))status=(slot==='shield'?'ПЗ ':'ОС ')+gear.sp[slot]
+    if(slot==='ammo'&&held.length){
+      const supply=held.map(({item})=>stock(h,item.key))
+      const loaded=supply.reduce((sum,entry)=>sum+entry.loaded,0)
+      status='Запас '+supply.reduce((sum,entry)=>sum+entry.reserve,0)+(loaded?' · заряжено '+loaded:'')
+      caption=held.map(({item},i)=>ammoLabel(item)+(held.length>1?' ×'+supply[i].reserve:'')).join(' · ')
+    }
+    return `<button type="button" class="redZone${held.length?' installed':''}" data-action="redShop" data-value="kit:${slot}" aria-haspopup="dialog"
+      title="${esc([title,status,label].filter(Boolean).join(' · '))}"><b>${title}</b><span>${icon(held.length?'check':'plus',13)}${status}</span>
+      ${caption?`<small>${esc(caption)}</small>`:''}</button>`
+  })
+  return `<div class="redMap redGearMap" role="group" aria-label="Схема снаряжения">
+    <div class="redFigure" aria-hidden="true"></div>${tiles.join('')}</div>`
+}
 export function marketRows(cyber,category='',query='',source='',mission=false){
   const rows=[]
-  const part=partOf(category)
+  const part=partOf(category),slot=slotOf(category),term=normalize(query)
   for(const row of market){
-    if(row.choices[0].cyber!==cyber||category&&!part&&row.section!==category&&department(row)!==category)continue
+    if(row.choices[0].cyber!==cyber||category&&!part&&!slot&&row.section!==category&&department(row)!==category)continue
     // У щепок, опций перчаток и визора разные источники внутри одной карточки.
-    const available=row.choices.filter(item=>(!mission||canIssue(item))&&(!part||forZone(item,part)))
-    const choices=source?available.filter(item=>source==='core'?!item.sources:Object.hasOwn(item.sources||{},source)):available
+    const available=row.choices.filter(item=>(!mission||canIssue(item))&&(!part||forZone(item,part))&&(!slot||fitsSlot(item,slot)))
+    let choices=source?available.filter(item=>source==='core'?!item.sources:Object.hasOwn(item.sources||{},source)):available
+    if(slot&&term)choices=choices.filter(item=>normalize([item.name,item.label,sections[item.section]].join(' ')).includes(term))
     if(!choices.length)continue
-    if(query&&!normalize([row.name,sections[row.section],...choices.map(item=>item.label)].join(' ')).includes(normalize(query)))continue
+    if(!slot&&term&&!normalize([row.name,sections[row.section],...choices.map(item=>item.label)].join(' ')).includes(term))continue
     rows.push({...row,choices})
   }
   return rows
@@ -179,14 +228,46 @@ function armorSummary(gear){
     return `<div><b>${zones[part]} · ${part==='shield'?'ПЗ':'ОС'} ${gear.sp[part]}</b><span>${item?esc(item.name):'Не надето'}</span></div>`
   }).join('')}</div>`
 }
+function slotCatalog(h,d,rows,slot,query,selected){
+  const held=[],available=[],picked=new Map(selected)
+  const weapons=slot==='ammo'?d.gear.lines.filter(({item})=>item.skill)
+    .map(({item})=>combatWeapon(h,item.key)).filter(weapon=>weapon?.caliber):[]
+  // В одной карточке могут быть и уже купленные, и свободные варианты.
+  for(const row of rows){
+    const choices=[]
+    for(const item of row.choices){
+      if(h.kit[item.key])held.push(item)
+      else choices.push(item)
+    }
+    if(!choices.length)continue
+    const match=weapons.length&&choices.find(item=>weapons.some(weapon=>matchesAmmo(weapon,item)))
+    if(match&&!choices.some(item=>item.key===picked.get(row.id)))picked.set(row.id,match.key)
+    available.push({...row,choices,priority:(match?2:0)+(row.id==='basic'?1:0)})
+  }
+  if(slot==='ammo')available.sort((a,b)=>b.priority-a.priority)
+  // Старые раздельные части Bodyweight можно вернуть, хотя в продаже теперь только костюм.
+  const worn=d.gear.worn[slot]
+  if(worn&&!items.has(worn.key)&&rows.some(row=>row.id===worn.id))held.push(worn)
+  const current=held.length?`<section class="redSlotOwned"><h4>Уже есть</h4>${held.map(item=>{
+    const count=h.kit[item.key]
+    return `<div class="redPrice">
+      <div class="redProductInfo"><details><summary>${esc(nameOf(item))}${icon('chevron-down',15)}</summary>
+        <small>${info(item,count)}</small>${sourceLine(item)}</details>
+        ${item.pack?`<small>Запас ${stock(h,item.key).reserve}</small>`:''}<b>${cash(item.price)}</b>
+      </div>${stockControls(h,item,false)}</div>`
+  }).join('')}</section>`:''
+  return current+(available.length||!held.length?offers(h,d,available,query,false,picked):'')
+}
 function catalog(h,d,rows,category,query,mission,selected){
   if(!category&&!query)return departmentList(rows)
+  const slot=slotOf(category)
+  if(slot&&!mission)return slotCatalog(h,d,rows,slot,query,selected)
   const part=partOf(category)
   const summary=part?zoneSummary(d.gear,part):category==='armor'?armorSummary(d.gear):''
   return summary+offers(h,d,rows,query,mission,selected)
 }
 function breadcrumb(category,query,cyber){
-  if(!category&&!query)return ''
+  if(!category&&!query||slotOf(category))return ''
   const name=partOf(category)?zoneName(partOf(category)):titles[category]||'Поиск'
   return button('redBrowse',cyber?'Схема':'Разделы','arrow-left','small')+`<strong>${esc(name)}</strong>`
 }
@@ -210,7 +291,7 @@ export function shop(h,d,cyber,mission=false,category=''){
         <div class="redOffers">${catalog(h,d,rows,category,'',mission)}</div>
       </div>
     </div>
-    <div class="between redReceipt"><span role="status">${mission?'Временная выдача до конца миссии.':cyber?'Выберите зону на схеме или раздел. ПЧ при создании фиксирована.':'Выберите раздел или найдите товар по названию.'}</span>
+    <div class="between redReceipt"><span role="status">${mission?'Временная выдача до конца миссии.':cyber?'Выберите зону на схеме или раздел. ПЧ при создании фиксирована.':slotOf(category)?'Покупка сразу появится на схеме.':'Выберите раздел или найдите товар по названию.'}</span>
     ${button('close','Готово','check','primary')}</div>
   </div>`
 }
@@ -229,6 +310,10 @@ export function refreshShop(h,d,shop,input,purchased=false){
     const source=shop.querySelector('[data-red-source]').value
     const rows=marketRows(cyber,category,query,source,mission)
     const selected=purchased?new Map([...list.querySelectorAll('[data-red-variant]')].map(el=>[el.closest('.redOffer').dataset.product,el.value])):null
+    if(purchased&&slotOf(category)&&input.dataset.action==='redRemove'){
+      const item=kitItem(input.dataset.value)
+      selected.set(item.id,item.key)
+    }
     if(purchased&&cyber)shop.querySelector('.redClinic').innerHTML=cyberMap(d.gear,partOf(category),'redBrowse')
     if(browse){
       for(const tile of shop.querySelectorAll('.redZone'))tile.setAttribute('aria-pressed',tile.dataset.value===category)
@@ -245,7 +330,7 @@ export function refreshShop(h,d,shop,input,purchased=false){
   if(!purchased)shop.querySelector('[role=status]').textContent=''
 }
 export function receipt(h,d,target,error,discarded){
-  const shop=target.closest('.redShop'),item=items.get(target.dataset.value)
+  const shop=target.closest('.redShop'),item=kitItem(target.dataset.value)
   const mission=shop.hasAttribute('data-mission')
   const status=shop.querySelector('[role=status]')
   status.classList.toggle('redAlert',!!error)
@@ -392,7 +477,7 @@ function combatArmor(h,gear,zoneList){
     }).join('')}
   </details>`
 }
-function protection(h,d,play){
+function protection(h,d,play,map=''){
   const {sp,armorPenalty,durability}=d.gear
   const dead=isRedDead(h)
   const parts={...zones,skinHead:'Имплант · голова',skinBody:'Имплант · тело',plateHead:'Пластины · голова',plateBody:'Пластины · тело'}
@@ -402,7 +487,7 @@ function protection(h,d,play){
     button('redRepair',parts[id]+' +1 ('+(durability[id]-h.wear[id])+'/'+durability[id]+')','plus','small',id)).join('')+
     (restoreWeave?button('redRepair','FleshWeave · 10 минут отдыха','heart-pulse','small','fleshweave'):'')+
     ((h.kit.bodyweight||h.kit.esporma)&&(h.wear.head||h.wear.body)?'<small>Ремонт костюма восстанавливает обе зоны сразу.</small>':'')
-  const armor=play?combatArmor(h,d.gear,zoneList):`<div class="redProtection">${zoneList.map(id=>`<span>${icon(id==='head'?'scan-face':'shield',16)}
+  const armor=play?combatArmor(h,d.gear,zoneList):map||`<div class="redProtection">${zoneList.map(id=>`<span>${icon(id==='head'?'scan-face':'shield',16)}
     ${zones[id]} <b>${id==='shield'?'ПЗ':'ОС'} ${sp[id]}</b></span>`).join('')}</div>`
   return `${armor}
     ${armorPenalty?`<small class="redAlert">Штраф брони ${armorCost(armorPenalty,d.gear.refPenalty)} учтён</small>`:''}
@@ -438,7 +523,7 @@ export function loadout(h,d,cyber,mode,correction=''){
     ${button('redShop',cyber?'Установить импланты':'Открыть Ночной рынок',cyber?'component':'hand-coins','primary wide',cyber?'cyber':'gear')}
     <p class="redHint">${h.creation?'Стартовый комплект выдан бесплатно. При списании деньги не возвращаются. Все новые покупки оплачиваются из кошелька.':cyber?'При создании ПЧ фиксирована. Сопряжённые опции оплачиваются сразу за пару.':'Из 800 eb на стиль сначала оплачиваются одежда и стилевые импланты. Остальное списывается из кошелька. Броня надевается сразу.'}</p>`:''
   const details=cyber?`<p>ПЧ от имплантов <b>${d.gear.loss-h.therapy.restored}</b> · предел после терапии <b>${h.stats.ЭМП*10-d.gear.limitLoss}</b></p>${mode==='edit'?correction:''}
-    ${mode==='print'?'':cyberMap(d.gear,'',mode==='play'?'redZoneInfo':'redShop')}`:protection(h,d,false)
+    ${mode==='print'?'':cyberMap(d.gear,'',mode==='play'?'redZoneInfo':'redShop')}`:protection(h,d,false,mode==='edit'?gearMap(h,d.gear,rows):'')
   const list=cyber&&mode==='play'?rows.filter(({item})=>item.plates):rows
   return intro+details+(cyber&&mode!=='print'?chromeUpgrades(h):'')+(cyber?fbcView(h,d,mode):'')+owned(h,d,list,mode)
 }

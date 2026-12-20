@@ -4,13 +4,13 @@
 
 <p align="center">
   <strong>Конструктор персонажей, интерактивный лист и справочник на русском языке</strong><br>
-  <a href="https://github.com/Alvetore/DNDCharGen/releases/tag/v3.1.6">Версия 3.1.6</a> · Без регистрации · Работает офлайн
+  <a href="https://github.com/Alvetore/DNDCharGen/releases/tag/v3.1.7">Версия 3.1.7</a> · Без регистрации · Работает офлайн
 </p>
 
 <p align="center">
   <a href="https://alvetore.github.io/DNDCharGen/"><img src="docs/web.svg" height="44" alt="Открыть в браузере"></a>
-  <a href="https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.6/Kuznitsa-Geroev-3.1.6-Windows-x64.zip"><img src="docs/windows.svg" height="44" alt="Скачать ZIP для Windows x64"></a>
-  <a href="https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.6/Kuznitsa-Geroev-3.1.6-Android.apk"><img src="docs/android.svg" height="44" alt="Скачать APK для Android"></a>
+  <a href="https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.7/Kuznitsa-Geroev-3.1.7-Windows-x64.zip"><img src="docs/windows.svg" height="44" alt="Скачать ZIP для Windows x64"></a>
+  <a href="https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.7/Kuznitsa-Geroev-3.1.7-Android.apk"><img src="docs/android.svg" height="44" alt="Скачать APK для Android"></a>
 </p>
 
 [![Выбор вида и портрета Элиры Вейл в конструкторе D&D](docs/builder.jpg)](https://alvetore.github.io/DNDCharGen/)
@@ -24,17 +24,21 @@
 
 Откройте лист Элиры Вейл, чтобы попробовать броски, или нажмите **«Новый герой»** и выберите систему. Кнопка у логотипа открывает список систем. Выберите D&D, Pathfinder или Cyberpunk RED, чтобы вернуться к последнему герою этой системы.
 
+Нажмите **«Кузница героев»** или логотип на телефоне. На главной странице текущей системы можно открыть раздел справочника, создать героя или импортировать JSON. Кнопка **«Вернуться к герою»** откроет ваш лист или прежний шаг конструктора.
+
 | Где играть | Как запустить |
 | --- | --- |
 | [В браузере](https://alvetore.github.io/DNDCharGen/) | Перед игрой без сети дождитесь надписи «Доступно офлайн». |
-| [Windows 10 и 11 · x64](https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.6/Kuznitsa-Geroev-3.1.6-Windows-x64.zip) | Распакуйте ZIP целиком и запустите `Kuznitsa-Geroev.exe`. Нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). У EXE нет подписи издателя, поэтому SmartScreen может показать предупреждение. |
-| [Android 8.0 и новее](https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.6/Kuznitsa-Geroev-3.1.6-Android.apk) | Установите APK поверх текущей версии, чтобы сохранить героев. Нужен актуальный Android System WebView. |
+| [Windows 10 и 11 · x64](https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.7/Kuznitsa-Geroev-3.1.7-Windows-x64.zip) | Распакуйте ZIP целиком и запустите `Kuznitsa-Geroev.exe`. Нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). У EXE нет подписи издателя, поэтому SmartScreen может показать предупреждение. |
+| [Android 8.0 и новее](https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.7/Kuznitsa-Geroev-3.1.7-Android.apk) | Установите APK поверх текущей версии, чтобы сохранить героев. Нужен актуальный Android System WebView. |
 
 **Сохранения остаются на устройстве.** У сайта, Windows и Android отдельные библиотеки. Перед обновлением или сменой устройства выберите **«Экспорт» → «JSON Кузницы героев»**. На другом устройстве откройте **«Мои герои» → «Импорт JSON»**.
 
 ## Cyberpunk RED
 
-В конструкторе обе эпохи видны сразу. У героя по шаблону сначала показаны выбранные навыки. Чтобы добавить другой навык, введите его название или нажмите **«Все навыки»**.
+В конструкторе обе эпохи видны сразу. У героя по шаблону сначала показаны выбранные навыки. Чтобы найти другой навык, введите его название или нажмите **«Все навыки»**. Название науки, инструмента или района можно вписать прямо в списке. Дополнительные специализации и языки добавляются кнопкой **«+»**.
+
+На шаге **«Снаряжение»** нажмите на ячейку схемы, чтобы посмотреть свои вещи и подобрать новые. Для купленного оружия Кузница подскажет калибр боеприпасов. Через Ночной рынок можно искать по всему каталогу.
 
 В [Справочнике RED](GUIDE.md#справочник-red) теперь 15 разделов. В «Нетраннинге» можно найти программу или Чёрный ЛЁД, в «Транспорте» — сравнить машины и подобрать улучшения. Справочник доступен без создания героя.
 
@@ -72,6 +76,6 @@
 
 ## Помощь и обратная связь
 
-- [Руководство](GUIDE.md) · [Что изменилось в 3.1.6](https://github.com/Alvetore/DNDCharGen/releases/tag/v3.1.6) · [Контрольные суммы файлов](https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.6/SHA256SUMS.txt)
+- [Руководство](GUIDE.md) · [Что изменилось в 3.1.7](https://github.com/Alvetore/DNDCharGen/releases/tag/v3.1.7) · [Контрольные суммы файлов](https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.7/SHA256SUMS.txt)
 - [Проверки и ограничения PF2e](PF2-AUDIT.md) · [Источники и лицензии](SOURCES.md)
 - [Сообщить об ошибке или предложить идею в Telegram](https://t.me/AlvetorChat) · [Поддержать разработку на Boosty](https://boosty.to/alvetor)

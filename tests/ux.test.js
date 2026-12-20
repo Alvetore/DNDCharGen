@@ -1,9 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {book} from '../book.js'
+import {book,dndGuide} from '../book.js'
 import {classes} from '../catalog.js'
 import {calculate,createHero} from '../rules.js'
-import {editor,esc,library,previewArticle,referenceHome,sheet,sheetNav,statusEditor,diceControls,importSummary} from '../views.js'
+import {editor,emptySystem,esc,library,previewArticle,referenceHome,sheet,sheetNav,statusEditor,diceControls,importSummary} from '../views.js'
+
+test('system home keeps the inline guide and creation actions when returning from a hero',()=>{
+  const empty=emptySystem(false,dndGuide)
+  const home=emptySystem(false,dndGuide,{name:'Лира "Сон" <эльф>'})
+  assert.doesNotMatch(empty,/data-action="resumeHero"/)
+  assert.match(home,/data-action="resumeHero"[^>]+title="Лира &quot;Сон&quot; &lt;эльф&gt;"/)
+  assert.doesNotMatch(home,/пока нет героев|<эльф>/)
+  for(const html of [empty,home])assert.match(html,/createDnd.*import.*reference.*refType/s)
+})
 
 test('every sheet shortcut has a destination, including for non-casters',()=>{
   for(const id of ['wizard','fighter']){

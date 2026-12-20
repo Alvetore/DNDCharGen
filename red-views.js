@@ -1,6 +1,6 @@
 import {roles,roleLabel,stats,notes,ranges,isRedDead} from './red.js'
 import {recoverable} from './red-therapy.js'
-import {legacyMartial,martialForms,martialSkills,dlcGroup,skillTypes,skillLabel,extraSkill,nameSkill,removeSkillName} from './red-skills.js'
+import {legacyMartial,martialForms,martialSkills,dlcGroup,skillTypes,skillType,skillLabel,extraSkill,nextSkillKey,nameSkill,removeSkillName} from './red-skills.js'
 import {prepareRedGuide} from './red-guide.js'
 import {therapyView} from './red-therapy-views.js'
 import {housingSummary,housingView} from './red-housing-views.js'
@@ -10,7 +10,7 @@ import {chaseView} from './red-chase-views.js'
 import {upkeepView} from './red-upkeep-views.js'
 import {elfView} from './red-elf-views.js'
 import {martialView} from './red-martial-views.js'
-import {icon,button,ib,esc,nameOf,portrait,textField,stepNav as nav,guideCovers,searchBar,contains} from './views.js'
+import {icon,button,ib,esc,nameOf,portrait,textField,stepNav as nav,guideCovers,searchBar,contains,resumeHero} from './views.js'
 import {balance,loadout,combatLoadout} from './red-gear-views.js'
 import {edgeLife} from './red-edgerunner-life.js'
 import {eraPicker,edgePanel,edgeStatus,humanityRolls} from './red-edgerunner-views.js'
@@ -36,12 +36,12 @@ const symbols=['scan-face','chart-no-axes-column','list-checks','backpack','comp
 const tabs={top:['Лист','contact'],skills:['Навыки','dices'],gear:['Вещи','backpack'],extra:['Ещё','layers']}
 const fields=[['weapons','armor','gear'],['implants','injuries'],['roots','story','path','notes']]
 export const credit='Русский перевод Cyberpunk RED — <a href="https://cyberpunkred.online/" target="_blank" rel="noopener noreferrer">Kr45n1y (Красный)</a>.'
-export function emptySystem(){
+export function emptySystem(hero){
   return `<div class="redCover">
     <div class="redTag">Найт-Сити &nbsp; // &nbsp; 2045 · 2070-е</div>
     <h1>Cyberpunk <em>RED</em></h1>
     <p>Выбери роль и создай своего персонажа<br> или загрузи готовый лист.</p>
-    <div class="row wrapRow">${button('createRed','Идеал · с нуля','plus','primary')}${button('redTemplate','Герой по шаблону','dices')}${button('import','Импорт JSON','upload')}</div>
+    <div class="row wrapRow">${resumeHero(hero)}${button('createRed','Идеал · с нуля','plus','primary')}${button('redTemplate','Герой по шаблону','dices')}${button('import','Импорт JSON','upload')}</div>
     </div><div class="redIndex"><div class="between"><h2>Справочник</h2>${button('reference','Поиск','search','plain')}</div>
     ${guideCovers(prepareRedGuide())}<p class="redCredit">${credit}</p></div>`
 }
@@ -162,7 +162,7 @@ function editorFilters(template){
     <div class="redSkillLegend"><small role="status"></small><small>ХАР · ур. · основа</small></div>
   </div>`
 }
-export function initSkillEditor(editor,d,draft){
+export function initSkillEditor(editor,h,d,draft,tools){
   const search=editor.querySelector('[data-search=redBuildSkills]')
   const modes=editor.querySelectorAll('[data-build-mode]')
   const status=editor.querySelector('.redBuildFilters [role=status]')
@@ -170,8 +170,8 @@ export function initSkillEditor(editor,d,draft){
   const groups=list.querySelectorAll('section,details')
   const styles=list.querySelector('.redStyles')
   const rows=Array.from(list.querySelectorAll('.redSkill'),row=>{
-    const input=row.querySelector('input')
-    return {row,input,label:input.getAttribute('aria-label'),chip:d.gear.chips[input.dataset.redNumber]}
+    const input=row.querySelector('[data-group=skills]')
+    return {row,input,chip:d.gear.chips[input.dataset.redNumber]}
   })
   search.value=draft?.query||''
   search.dataset.mode=draft?.mode||editor.querySelector('[data-build-mode][aria-pressed=true]').dataset.buildMode
@@ -182,11 +182,12 @@ export function initSkillEditor(editor,d,draft){
     const mode=query?'search':search.dataset.mode
     for(const btn of modes)btn.setAttribute('aria-pressed',btn.dataset.buildMode===mode)
     let count=0
-    for(const {row,input,label,chip} of rows){
-      row.hidden=query?!skillMatches(label,terms):mode==='trained'&&!chip&&!input.valueAsNumber&&!row.hasAttribute('data-named')
+    for(const {row,input,chip} of rows){
+      row.hidden=query?!skillMatches(input.getAttribute('aria-label'),terms):mode==='trained'&&!chip&&!input.valueAsNumber&&!row.hasAttribute('data-named')
       if(!row.hidden)count++
     }
     for(const group of groups)group.hidden=!group.querySelector('.redSkill:not([hidden])')
+    list.classList.toggle('redOneGroup',!!query&&list.querySelectorAll('section:not([hidden])').length===1)
     if(query){
       styles.dataset.beforeSearch??=String(styles.open)
       styles.open=!styles.hidden
@@ -205,8 +206,9 @@ export function initSkillEditor(editor,d,draft){
   }
   // Не убираем строку, пока игрок вводит новый уровень.
   list.addEventListener('focusout',event=>{
-    if(event.target.matches('input:valid')&&!event.target.valueAsNumber&&!search.value.trim()&&search.dataset.mode==='trained')filter()
+    if(event.target.matches('[data-group=skills]:valid')&&!event.target.valueAsNumber&&!search.value.trim()&&search.dataset.mode==='trained')filter()
   })
+  initSpecializations(editor,h,list,search,tools)
   filter()
 }
 function skillFilters(d){
@@ -223,6 +225,19 @@ function skillFilters(d){
 }
 // Запрос живёт до выхода из листа. Закладки принадлежат конкретному герою на этом устройстве.
 let skillView
+function skillPins(key){
+  try{
+    const saved=JSON.parse(localStorage.getItem(key))
+    if(Array.isArray(saved))return new Set(saved)
+  }catch{}
+  return new Set()
+}
+function savePins(key,saved,status){
+  try{
+    if(saved.size)localStorage.setItem(key,JSON.stringify([...saved]))
+    else localStorage.removeItem(key)
+  }catch{status.textContent='Не удалось сохранить избранные навыки на устройстве.'}
+}
 export function initSkillList(editor,key,keepView){
   const panel=editor.querySelector('[data-part=skills]')
   const search=panel.querySelector('[data-search=redSkills]')
@@ -232,22 +247,13 @@ export function initSkillList(editor,key,keepView){
   const favorites=list.querySelector('.redSkillSaved')
   const groups=panel.querySelectorAll('.redSkills section')
   if(!keepView||skillView?.key!==key){
-    skillView={key,query:'',mode:'trained',saved:new Set()}
-    try{
-      const saved=JSON.parse(localStorage.getItem(key))
-      if(Array.isArray(saved))skillView.saved=new Set(saved)
-    }catch{}
+    skillView={key,query:'',mode:'trained',saved:skillPins(key)}
   }
   const state=skillView
   const rows=[...panel.querySelectorAll('.redSkill')].map(row=>({
     row,group:row.parentElement,pin:row.querySelector('[data-skill-pin]'),label:row.querySelector('[data-skill-label]').textContent
   }))
-  const save=()=>{
-    try{
-      if(state.saved.size)localStorage.setItem(key,JSON.stringify([...state.saved]))
-      else localStorage.removeItem(key)
-    }catch{status.textContent='Не удалось сохранить избранные навыки на устройстве.'}
-  }
+  const save=()=>savePins(key,state.saved,status)
   // После удаления специализации её ключ может получить другая специализация.
   const pinned=state.saved.size
   if(pinned){
@@ -313,9 +319,9 @@ export function initSkillList(editor,key,keepView){
   order()
   filter()
 }
-export function skillNames(h,edit){
+export function skillNames(h){
   return `<details class="redFocus"><summary>Специализации навыков ${icon('chevron-down',16)}</summary>
-    <small>Первое название уточняет уже записанную науку, инструмент или домашний район. Дополнительные навыки начинают с нуля. ${edit?'Уровень укажите в списке навыков.':'Изменить уровень можно в «Развитии». Свои специализации видны в списке «Изученные» даже с нулевым уровнем.'}</small>
+    <small>Первое название уточняет уже записанную науку, инструмент или домашний район. Дополнительные навыки начинают с нуля. Изменить уровень можно в «Развитии». Свои специализации видны в списке «Изученные» даже с нулевым уровнем.</small>
     <div class="redFocusRow">
       <label class="select"><select data-focus-type aria-label="Вид навыка">
         ${Object.entries(skillTypes).map(([id,t])=>`<option value="${id}">${t.title}</option>`).join('')}
@@ -344,8 +350,6 @@ export function changeSkillName(h,target,tools){
   }
   if(value==='add'){
     input.value=''
-    const search=panel.parentElement.querySelector('[data-search=redBuildSkills]')
-    if(search)search.value=''
     if(skillView&&panel.closest('.redSheet')){
       skillView.query=''
       if(skillView.mode==='saved')skillView.mode='trained'
@@ -356,6 +360,102 @@ export function changeSkillName(h,target,tools){
   next.open=true
   next.querySelector('[data-focus-type]').value=type
   if(value==='add')next.querySelector('[data-focus-name]').focus({preventScroll:true})
+}
+const specialtyFields={
+  science:{example:'Биология',add:'Ещё наука'},
+  area:{example:'Кабуки',add:'Ещё район'},
+  music:{example:'Гитара',add:'Инструмент'},
+  language:{add:'Новый язык'}
+}
+function specialtyInput(h,key,type){
+  const extra=extraSkill(key)
+  const label=extra?skillTitle(h,key):key
+  return `<div class="redSpecialty">
+    <input data-focus-name="${esc(key)}" maxlength="60" aria-label="${esc(label)} · название"
+      placeholder="${extra?'Название':specialtyFields[type].example}" value="${esc(h.skillNames[key]||'')}" autocomplete="off">
+    ${extra?`<button type="button" class="plain" data-remove-skill aria-label="Удалить · ${esc(skillTitle(h,key))}">${icon('minus',16)}</button>`:''}
+    <small role="alert"></small>
+  </div>`
+}
+function skillFamily(type,content){
+  const label=specialtyFields[type].add
+  return `<div class="redSkillFamily">${content}
+    <form class="redSpecialty" data-add-skill="${type}">
+      <input data-focus-name="new-${type}" maxlength="60" placeholder="${label}" aria-label="${label}" autocomplete="off">
+      <button type="submit" class="plain" aria-label="Добавить · ${skillTypes[type].title}">${icon('plus',18)}</button>
+      <small role="alert"></small>
+    </form></div>`
+}
+function initSpecializations(editor,h,list,search,{save,render,key}){
+  const language=homeLanguage(h.life)
+  function report(input,error){
+    input.parentElement.querySelector('[role=alert]').textContent=error
+    input.setAttribute('aria-invalid',String(!!error))
+  }
+  list.addEventListener('input',e=>{
+    if(e.target.matches('[data-focus-name][aria-invalid=true]'))report(e.target,'')
+  })
+  // Переименование не заменяет DOM между нажатием и кликом по соседнему уровню.
+  for(const input of list.querySelectorAll('.redSkill [data-focus-name]')){
+    const id=input.dataset.focusName
+    const row=input.closest('.redSkill'),level=row.querySelector('[data-group=skills]')
+    const remove=row.querySelector('[data-remove-skill]')
+    function commit(){
+      const value=input.value.trim()
+      if(value===input.defaultValue){
+        input.value=value
+        report(input,'')
+        return true
+      }
+      const error=!value&&!remove?removeSkillName(h,id):nameSkill(h,h.skillNames[id]?id:skillType(id),value,language)
+      report(input,error)
+      if(error)return false
+      input.defaultValue=input.value=value
+      row.toggleAttribute('data-named',!!value)
+      const title=skillTitle(h,id)
+      level.setAttribute('aria-label',title)
+      if(remove){
+        input.setAttribute('aria-label',title+' · название')
+        remove.setAttribute('aria-label','Удалить · '+title)
+      }
+      save()
+      return true
+    }
+    input.onchange=commit
+    input.onkeydown=e=>{
+      if(e.isComposing)return
+      if(e.key==='Escape'){
+        input.value=input.defaultValue
+        report(input,'')
+      }
+      if(e.key==='Enter'&&commit())level.focus()
+    }
+    if(remove)remove.onclick=()=>{
+      const error=removeSkillName(h,id)
+      if(error)return report(input,error)
+      const pins=skillPins(key)
+      render()
+      if(pins.delete(id))savePins(key,pins,editor.querySelector('.redBuildFilters [role=status]'))
+    }
+  }
+  for(const form of list.querySelectorAll('[data-add-skill]')){
+    const type=form.dataset.addSkill,input=form.querySelector('input')
+    form.onsubmit=e=>{
+      e.preventDefault()
+      e.stopPropagation()
+      const id=nextSkillKey(h,type)
+      const error=nameSkill(h,type,input.value,language)
+      if(error){
+        report(input,error)
+        input.focus()
+        return
+      }
+      input.value=''
+      if(search.value&&!skillMatches(skillTitle(h,id),search.value.trim().split(/\s+/)))search.value=''
+      render()
+      editor.querySelector('[data-red-number="'+CSS.escape(id)+'"]').focus()
+    }
+  }
 }
 function skillList(h,d,edit,print=false){
   const play=!edit&&!print
@@ -381,16 +481,25 @@ function skillList(h,d,edit,print=false){
             ${info}<b>${icon('dices',15)}${d.bases[name]}</b></button>`}
       </div>`
     }
+    const type=edit&&skillType(name)
+    const title=type?skillTypes[type].first===name?name:skillTypes[type].title:label
     return `<div class="redSkill"${edit&&h.skillNames[name]?' data-named':''}>
-      <span>${esc(label)}${cost?' ×2':''}</span><small>${key}</small>
+      <span>${esc(title)}${cost?' ×2':''}</span><small>${key}</small>
       ${edit?number(h,name,label,[min,10],'skills'):`<span>${d.levels[name]}</span>`}
       ${!edit&&blocked?'<b title="Навык недоступен">—</b>':`<b>${d.bases[name]}</b>`}
+      ${type?specialtyInput(h,name,type):''}
     </div>`
   }
-  const grouped=Object.entries(d.groups)
+  const extras=d.groups['Специализации']||[]
+  function editRow(skill){
+    const type=skill[0]==='Язык (культурные корни)'?'language':skillType(skill[0])
+    if(!type)return row(skill)
+    return skillFamily(type,row(skill)+extras.filter(([key])=>skillType(key)===type).map(row).join(''))
+  }
+  const grouped=Object.entries(d.groups).filter(([group])=>!edit||group!=='Специализации')
   // Раскрываемая группа занимает всю ширину после двух колонок базовых навыков.
   if(edit)grouped.sort(([a],[b])=>Number(a===dlcGroup)-Number(b===dlcGroup))
-  return transfer+(play?skillFilters(d):edit?skillNames(h,true)+editorFilters(!!h.creation):'')+`<div class="redSkills${edit?' redSkillEditor':''}">
+  return transfer+(play?skillFilters(d):edit?editorFilters(!!h.creation):'')+`<div class="redSkills${edit?' redSkillEditor':''}">
     ${play?'<section class="redSkillSaved" hidden><h4>Избранные</h4></section>':''}
     ${grouped.map(([group,list])=>{
     if(group===dlcGroup){
@@ -402,7 +511,7 @@ function skillList(h,d,edit,print=false){
       if(!studied.length)return ''
       list=studied
     }
-    return `<section><h4>${group}</h4>${list.map(row).join('')}</section>`
+    return `<section><h4>${group}</h4>${list.map(edit?editRow:row).join('')}</section>`
   }).join('')}</div>`
 }
 function excerpt(key,value){
@@ -530,7 +639,7 @@ function extra(h,d){
   return `<div class="redExtras">
     ${group('Досье',fold('story','Становление и биография',(h.edge.enabled?edgeLife(h):'')+lifeSheet(h)+records(['roots','story','path']))+
       fold('notes','Заметки и ручные записи',records(['notes',...fields[0],...fields[1]]))+
-      wallet(h)+reputationView(h,d)+advancementView(h,d)+skillNames(h,false))}
+      wallet(h)+reputationView(h,d)+advancementView(h,d)+skillNames(h))}
     ${group('Между играми',fold('housing','Образ жизни и жильё',housingView(h,d))+hustle(h,d)+
       fold('therapy','Терапия и человечность',therapyView(h,d))+upkeepView(h,d)+
       fold('pets','Питомцы и наноматрица',petView(h,d))+

@@ -1222,10 +1222,11 @@ export const systemSwitch=(key,inGuide=false)=>{
     </select></label>`
   return `<button type="button" class="systemSwitch ${pf?'pfActive':''}" data-action="switchSystem" title="Переключить систему" aria-label="${esc(systemNames[key])} · Переключить систему" aria-haspopup="dialog">${body}</button>`
 }
-export function emptySystem(pf,catalog){
+export const resumeHero=hero=>hero?button('resumeHero','Вернуться к герою','arrow-left','','','title="'+esc(nameOf(hero))+'"'):''
+export function emptySystem(pf,catalog,hero){
   return `<div class="systemHome"><div><h1>${pf?'Pathfinder 2e · Remaster':'D&amp;D 5e24'}</h1>
-    <p>У вас пока нет героев этой системы. Справочник уже доступен.</p></div>
-    <div class="row wrapRow">${button(pf?'createPF':'createDnd','Создать героя','plus','primary')}${button('import','Импорт JSON','upload')}</div></div>
+    ${hero?'':'<p>У вас пока нет героев этой системы. Справочник уже доступен.</p>'}</div>
+    <div class="row wrapRow">${resumeHero(hero)}${button(pf?'createPF':'createDnd','Создать героя','plus','primary')}${button('import','Импорт JSON','upload')}</div></div>
     <div class="between"><h2>Справочник</h2>${button('reference','Поиск','search','small')}</div>${guideCovers(catalog)}`
 }
 export function reference(system='dnd5e24'){

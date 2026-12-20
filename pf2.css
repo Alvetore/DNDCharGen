@@ -354,6 +354,8 @@
   .sectionGrid button{min-width:0;font-size:clamp(14px,4vw,18px)}
   .systemHome h1{font-size:22px}
   .systemHome button{font-size:12px;padding-inline:9px}
+  .systemHome .row{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+  .systemHome [data-action=resumeHero]{grid-column:1/-1}
 }
 @media(max-width:530px){
   .brand span{display:none}
