@@ -65,6 +65,7 @@ test('RED Edgerunners preview is separate from the core lifepath, only add appen
   const h=hero(),before=structuredClone(h)
   assert.equal(edgeLife(createRed()),'')
   assert.match(edgeLife(h),/data-action="redEdgeLife"/)
+  assert.match(edgeLife(h),/Добавить историю 2070-х/)
   const ui=panel()
   let html,saves=0
   const tools={show:(_,text)=>{html=text},done:()=>saves++}

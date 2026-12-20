@@ -6,7 +6,7 @@
 .redIndex .redSections{--gutter:var(--gap);margin-top:12px}
 .redSections .redBookArt,.thumb .redBookArt{
   background-image:url(assets/red-guide.svg);
-  background-size:400% 300%;background-position:var(--x) var(--y)
+  background-size:400% 400%;background-position:var(--x) var(--y)
 }
 .thumb .redBookArt{inset:0 -28% 0 -60%}
 .redBookArt[data-edge-cover]{background:linear-gradient(115deg,#10021abb,transparent 58%),url(assets/red-city.webp) 70% 30%/cover}
@@ -35,6 +35,14 @@
 .redBook button[data-action=bookmark][aria-pressed=true],#reader[data-key^="red/"] [data-action=bookmark][aria-pressed=true]{color:#ff6267}
 .redBook #guideTitle h2,#reader[data-key^="red/"] #articleName{font-family:Manrope,Arial,sans-serif;font-weight:800}
 #reader[data-key^="red/"] .readerBar{background:linear-gradient(110deg,#3b161d,var(--panel) 70%)}
+#reader[data-key^="red/"] .expanded h4{color:#ff979d}
+#reader[data-key^="red/"] .tableScroll .readLink{padding:0;min-height:0;overflow-wrap:normal}
+#reader[data-key^="red/"] .readerFoot small{display:block;min-width:0;overflow-wrap:anywhere}
+#reader[data-key^="red/"] .readerFoot button{flex:none}
+@media(max-width:680px){
+  #reader[data-key^="red/"] .readerFoot button+small{text-align:right;font-size:11px;line-height:1.35}
+  #reader[data-key^="red/"] .tableScroll :is(th,td){padding:6px;min-width:32px}
+}
 #reader[data-key^="red/"] .readerFoot{background:#0b0d12;overflow-wrap:anywhere}
 @media(max-width:980px){
   #guide .redSections button,.noHero .redSections button{height:clamp(102px,14vw,135px);padding:9px;font-size:15px}

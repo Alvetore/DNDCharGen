@@ -1262,7 +1262,7 @@ const plurals=new Intl.PluralRules('ru')
 export const articleCount=n=>n.toLocaleString('ru')+' '+({one:'статья',few:'статьи',many:'статей'})[plurals.select(n)]
 function cover(type,guide=dndGuide){
   if(guide===redGuide&&type===12)return '<span class="cover redBookArt" aria-hidden="true" data-edge-cover></span>'
-  if(guide===redGuide)return `<span class="cover redBookArt" aria-hidden="true" style="--x:${type%4*100/3}%;--y:${Math.floor(type/4)*50}%"></span>`
+  if(guide===redGuide)return `<span class="cover redBookArt" aria-hidden="true" style="--x:${type%4*100/3}%;--y:${Math.floor(type/4)*100/3}%"></span>`
   if(guide===dndGuide&&type>=8){
     const pos=[8,6,9,10,11,7][type-8]
     return `<span class="cover pfCover" aria-hidden="true" style="--x:${pos%4*100/3}%;--y:${Math.floor(pos/4)*50}%"></span>`
@@ -1792,6 +1792,8 @@ export function article(key,back=false,saved=false,level,pinned,carried=false,d,
   if(e.local&&e.background)fields.push(['Навыки',e.background.skills.map(skillLabel).join(', ')])
   const source=e.pf?e.source:e.source&&('https://next.dnd.su/'+e.source+(/^(spells|feats|equipment|backgrounds|items|bestiary)\//.test(e.source)?'/':''))
   const lines=e.full.split('\n')
+  const fold=e.foldHeading?lines.indexOf(e.foldHeading):-1
+  const extra=fold<0?'':lines.splice(fold).slice(1).join('\n')
   if(e.grantLinks&&lines[0]==='Упоминаются в правиле'){
     lines.shift()
     while(lines[0]?.startsWith('• '))lines.shift()
@@ -1815,12 +1817,13 @@ export function article(key,back=false,saved=false,level,pinned,carried=false,d,
   const pfDetail=spellSource?e.detail.replace(/^(\d+) ранг/,'Базовый ранг $1'):e.detail
   const conflict=e.edition==='Требует сверки'
   const edition=conflict?'Редакция требует сверки':e.edition==='Без отметки'||e.name.includes('[Legacy]')?'':e.edition
-  const detail=e.pf?['PF2e',edition,pfDetail,e.en,e.otherName&&'PF2R · '+e.otherName].filter(Boolean).join(' · '):e.type===5?'Предыстория':e.category&&lines.length>1&&lines[0].length<70?lines.shift():e.detail
+  const detail=e.red?e.detail:e.pf?['PF2e',edition,pfDetail,e.en,e.otherName&&'PF2R · '+e.otherName].filter(Boolean).join(' · '):e.type===5?'Предыстория':e.category&&lines.length>1&&lines[0].length<70?lines.shift():e.detail
   // Only fold exact duplicates into the summary. Keep different units and qualifiers.
   if(lines[0]===e.brief)lines.shift()
   const repeated=new Set(fields.map(([k,v])=>(k==='Цена'?'Стоимость':k)+': '+v))
   const text=lines.filter(line=>!repeated.has(line)).join('\n')
   const feat=!e.pf&&e.type===5&&e.fields['Черта']
+  const cellHtml=e.cellLinks?s=>e.cellLinks.has(s)?link(e.cellLinks.get(s),s):esc(s):esc
   const listHtml=e.actionLinks?(text,i)=>creatureLine(text,e.actionLinks[i]):!e.pf&&e.cr?monsterLine:labeledRule
   const inlineLinks=new Set([e.wayfinder,...(e.skillActions||[]),...(e.interventions||[]),...Object.values(e.linkedFields||{}).flat(),
     ...Object.values(e.senseLinks||{}),...Object.values(e.actionLinks||{}),
@@ -1863,9 +1866,10 @@ export function article(key,back=false,saved=false,level,pinned,carried=false,d,
           `<div><dt>${spellSource&&name==='Ранг'?'Базовый ранг':esc(name)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`:''}
         ${sidebar?'':related}
         ${text?`<details class="expanded" open><summary><span>${actionTitle||(!e.pf&&e.cr?'Характеристики и действия':e.shortText?'Подробнее':e.pf&&e.type===8&&e.group==='Народ'||e.indexCard?'Подробности и источник':'Полное описание')}</span>${icon('chevron-down')}</summary>
-          ${paragraphs(text,level,listHtml)}
+          ${paragraphs(text,level,listHtml,cellHtml)}
           ${e.spell?info('Классы',e.spell.classes.join(', ')):''}
         </details>`:''}
+        ${extra?details(e.foldHeading,paragraphs(extra,level)):''}
         ${casting}
         ${rulesFirst?local:''}
         ${e.srdText?`<details class="expanded"><summary><span>Описание · SRD 5.2 (EN)</span>${icon('chevron-down')}</summary>${paragraphs(e.srdText,level)}</details>`:''}
@@ -1873,7 +1877,7 @@ export function article(key,back=false,saved=false,level,pinned,carried=false,d,
       ${sidebar?related:''}
     </div>
     <div class="readerFoot">
-      ${sidebar?button('readRelated',!e.pf&&(e.type===3||e.type===6)?'Умения':'К списку','list-checks','plain'):''}
+      ${sidebar?button('readRelated',e.red?'Связанные статьи':!e.pf&&(e.type===3||e.type===6)?'Умения':'К списку','list-checks','plain'):''}
       ${e.red?`<small>Cyberpunk RED · ${esc(e.publication)}</small>`:
       e.pf?`<small>${esc(e.publication||'Кузница · Pathfinder 2e')}</small><div class="row"><a target="_blank" rel="noopener noreferrer" href="${esc(e.original)}" title="Archives of Nethys">${e.original.includes('Search.aspx')?'Поиск AoN':'Оригинал'} ${icon('external-link',14)}</a><a target="_blank" rel="noopener noreferrer" href="${esc(source)}" title="Открыть на PF2.ru">PF2.ru ${icon('external-link',14)}</a></div>`:source?`<small>${e.local?(e.srd?'Кузница · DnD.su · SRD 5.2 (CC BY 4.0)':'Кузница · данные DnD.su'):'Перевод — команда DnD.su'}</small><a target="_blank" rel="noopener noreferrer" href="${esc(source)}"><span>На next.dnd.su</span>${icon('external-link',15)}</a>`:'<small>Кузница героев · адаптация 5e14</small>'}
     </div>`

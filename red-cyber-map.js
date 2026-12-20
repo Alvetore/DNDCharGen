@@ -23,7 +23,7 @@ export function forZone(item,part){
 export function zoneInfo(gear,part){
   const members=gear.lines.filter(({item})=>forZone(item,part))
   const used=gear.used[part]||0
-  const capacity=gear.capacity[part]??(used&&members.some(({item})=>item.flesh)?1:null)
+  const capacity=gear.capacity[part]??(members.some(({item})=>item.flesh)?1:null)
   const names=members.sort((a,b)=>Number(b.item.base!==undefined)-Number(a.item.base!==undefined))
     .map(({item,n})=>item.name+(n>1?' ×'+n:''))
   const status=capacity!==null?capacity?used+'/'+capacity:'Без слотов':

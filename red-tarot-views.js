@@ -17,8 +17,13 @@ const label=card=>card.number+' · '+card.name
 
 export function tarotReference(subject){
   return subject('Таро Найт-Сити',`<p>${rules}</p><p>${cycle}</p><p>${wounds}</p>
-    <p>Если в вашей колоде Сила и Справедливость поменялись номерами, выбирайте их по названию. Interface · стр. 13–16.</p>`)+
-    arcana.map(card=>subject(label(card),`<p>${card.effect}</p><small>Interface · стр. ${card.page}</small>`)).join('')
+    <p>Если в вашей колоде Сила и Справедливость поменялись номерами, выбирайте их по названию. Interface · стр. 13–16.</p>`,
+    {related:['red/5/Критическая травма']})+
+    arcana.map(card=>subject(label(card),`<p>${card.effect}</p><small>Interface · стр. ${card.page}</small>`,{
+      fields:{'Колода':'Старшие арканы','Условие':'Три и более шестёрки урона по одной цели'},
+      full:[injuryDamage(card),card.roll&&card.roll+' · 3к6.',cycle].filter(Boolean).join('\n'),
+      related:['red/2/Таро Найт-Сити','red/5/Критическая травма']
+    })).join('')
 }
 
 // Знак аркана внутри линз и печатных дорожек терминала.

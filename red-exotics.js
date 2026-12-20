@@ -61,7 +61,7 @@ export function gloveOffers(offer,items,arms){
   for(const item of items.values()){
     if(!['arm','limb'].includes(item.section)||item.base!==undefined||item.parts[0]!=='armL')continue
     for(const {code,label} of arms)options.push({code:item.id+'-'+code,price:item.price,
-      label:item.name+' · '+label,hand:code,option:item.id,slots:item.slots,
+      label:item.name+' · '+label,hand:code,option:item.id,slots:item.externalSlots??item.slots,
       ...optionWeapon(item),tip:item.tip,sources:item.sources})
   }
   offer('gear','glovePart','Опции перчатки',0,{},options)

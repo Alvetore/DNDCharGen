@@ -1,103 +1,28 @@
 import {redGuide} from './book.js'
-import {roles,stats} from './red.js'
-import {groups,dlcGroup} from './red-skills.js'
-import {roleFacts,rolePages} from './red-role-tables.js'
-import {dlcMoves} from './red-martial-dlc.js'
+import {addSkills} from './red-guide-skills.js'
+import {addRoles,addLifepaths} from './red-guide-roles.js'
+import {addRules} from './red-guide-rules.js'
+import {addCatalogs} from './red-guide-catalogs.js'
+import {equipment} from './red-guide-market.js'
 import {agentReference} from './red-agent-views.js'
 import {tarotReference} from './red-tarot-views.js'
-import {market,marketBooks as books,sections as departments} from './red-market.js'
-import {itemDescription} from './red-descriptions.js'
-import {info} from './red-gear-views.js'
+import {market,marketBooks as books} from './red-market.js'
 import {edgeGuide} from './red-edgerunner-guide.js'
 import {edgeRules} from './red-edgerunner-rules.js'
 import {humanityEvents} from './red-edgerunner.js'
 import {scripts} from './red-scripts.js'
 
 const sections=['Роли','Создание','Таро Найт-Сити','Всё об Агентах','Навыки','Проверки и бой',
-  'Соло удачи 2045','Штаб и снаряжение',dlcGroup,'Оружие','Снаряжение','Киберимпланты','Бегущие по Грани']
-const sectionOrder=[0,1,4,5,9,10,11,12,8,2,3,6,7]
-const rules={
-  1:[
-    ['Уличная крыса','Выбери «Герой по шаблону». Один к10 задаёт все десять ХАР. Роль определяет навыки и экипировку. Выбери варианты комплекта и сохрани оставшиеся 500 eb. Стр. 73–76, 86–87, 98–99, 103, 117.'],
-    ['Бегущий по грани','Брось по к10 на каждую ХАР. Распредели 86 очков между 20 навыками роли, от 2 до 6 уровней на каждый. Стартовый комплект такой же, как у «Уличной крысы». Стр. 77, 88–89.'],
-    ['Роль и становление','Выбери роль и запиши её навык с рангом 4. Определи культурные корни, личные цели, друзей и врагов.'],
-    ['Идеал · характеристики','Распредели 62 очка между десятью ХАР. Стартовые значения от 2 до 8.'],
-    ['Навыки','Распредели 86 очков. На старте предел навыка равен 6. Обязательные навыки уже получили по 2 уровня. Язык культурных корней получает 4 уровня бесплатно.'],
-    ['Идеал · экипировка','На оружие, броню, снаряжение и киберимпланты выделено 2 550 eb. На одежду и стилевые киберимпланты есть ещё 800 eb. Открой Ночной рынок в конструкторе или на вкладке «Вещи». Покупки сразу меняют остаток денег.'],
-    ['Пункты здоровья','Сложи ТЕЛО и ВОЛЮ, раздели пополам и округли вверх. Умножь результат на 5 и прибавь 10. Нажми на ПЗ для урона и лечения. Кнопки «−» и «+» меняют здоровье на единицу.'],
-    ['Человечность','Начальная ЧЕЛ равна ЭМП × 10. Вычти потери человечности. Десятки оставшейся ЧЕЛ определяют текущую ЭМП. Чтобы изменить человечность вручную, нажми «ЧЕЛ» на верхней панели.'],
-    ['Развитие после сессии','Открой «Ещё» → «Развитие» и начисли награду рефери. Умножь новый уровень навыка на 20 для обычного навыка или на 40 для сложного. Для ролевого навыка умножь новый ранг на 60. Повышай на один шаг за раз.'],
-    ['Мультикласс','С 4-го ранга текущей роли можно освоить ещё одну за 60 О.Р. Новая роль начинает с ранга 1. В «Развитии» можно повышать любую из освоенных ролей. Стр. 143.'],
-    ['Образ жизни и жильё','Первый месяц уже оплачен. На вкладке «Ещё» открой «Образ жизни и жильё», чтобы выбрать и оплатить следующий месяц или отметить сон. Стр. 380–383.']
-  ],
-  5:[
-    ['Проверка навыка','На вкладке «Навыки» нажми на основу. Она равна ХАР плюс уровень навыка. Прибавь 1к10 и модификаторы. Итог должен превысить СЛ. При равенстве во встречной проверке выигрывает защищающийся.'],
-    ['Удача','Перед проверкой выбери, сколько УДЧ потратить. Каждое очко добавляет +1 к итогу. Для ручной траты одного очка нажми «УДЧ». В начале сессии открой «Ещё» → «Восстановить удачу». Стр. 130.'],
-    ['Критический успех и провал','На 10 прибавь ещё 1к10, на 1 вычти ещё 1к10. Дополнительный кубик бросается один раз.'],
-    ['Инициатива','Брось 1к10 и прибавь РЕФ. Первым действует участник с наибольшим результатом.'],
-    ['Дистанция и Уклонение','На вкладке «Лист» раскрой оружие и выбери дистанцию. Цель с РЕФ 8 или выше либо с со-процессором рефлексов может уклониться. Введи итог её проверки вместо СЛ дистанции. При равенстве цель выигрывает.'],
-    ['Автоогонь','Очередь расходует 10 патронов. При попадании умножь 2к6 на разницу результата и СЛ. Предел множителя для ПП равен 3, для штурмовой винтовки — 4.'],
-    ['Прицельный выстрел','В строке оружия раскрой режимы огня и выбери голову, ногу, предмет или слабое место транспорта. Штраф −8. Если известна ОС цели, укажи её для расчёта урона. Стр. 170, 191.'],
-    ['Репутация','В разделе «Ещё» → «Репутация и разборки» можно записать событие, проверить узнавание и провести разборку. При первой встрече узнают, если к10 меньше репутации. Стр. 193–194.'],
-    ['Подработка','После семи свободных дней подряд выбери освоенную роль в разделе «Ещё» → «Подработка» и брось к6. Заработок поступит в кошелёк. Стр. 384–388.'],
-    ['Приспособления','Обычное дальнобойное оружие имеет 3 слота. На рынке выбери тип оружия, на листе раскрой магазин и установи приспособление на нужный экземпляр. У подствольного оружия свой магазин.'],
-    ['Экзотическое оружие','Особые правила боеприпасов и режимов огня указаны на карточках. Для Helix из основной книги требуется 20 патронов за очередь, множитель достигает ×5.'],
-    ['Броня','Вычти ОС брони в зоне попадания из обычного урона. Если урон прошёл, уменьши ОС в этой зоне на 1.'],
-    ['Боевые искусства','Каждая форма изучается отдельно за двойную стоимость. Удары используют половину ОС с округлением вверх. Спецприёмы доступны в разделе «Лист» → «Рукопашный бой». Стр. 178–180.'],
-    ['Терапия человечности','В разделе «Ещё» → «Терапия и человечность» можно пройти недельный курс и вернуть 2к6 или 4к6 ЧЕЛ. Установленные импланты ограничивают восстановление. Стр. 229–232.'],
-    ['Критическая травма','Если при броске урона выпало как минимум две шестёрки, брось 2к6 по таблице головы или тела. Цель теряет ещё 5 ПЗ даже при непробитой броне. Повторную травму перебрось.'],
-    ['Стабилизация','Для остановки кровотечения нужна Первая помощь или Парамедицина. СЛ при лёгком ранении равна 10, при тяжёлом — 13, при смертельном — 15. После стабилизации за сутки отдыха восстанови ПЗ в размере ТЕЛО.'],
-    ['Зависимости','В разделе «Ещё» → «Уличные наркотики и зависимости» можно записать прежнюю зависимость или отметить приём уличного наркотика. Когда закончится его действие, нажми «Завершить» для проверки побочного эффекта. После терапии год сохраняется риск срыва.'],
-    ['Тяжёлое ранение','Если ПЗ ниже половины максимума с округлением вверх, получаешь −2 ко всем действиям.'],
-    ['Смертельное ранение','При 0 ПЗ штраф к действиям равен −4, СКО падает на 6 до минимума 1. В начале хода нужен спасбросок от смерти.']
-  ],
-  6:[
-    ['Соло удачи 2045 · миссии наёмника','В разделе «Ещё» → «Миссии наёмника» укажи бюджет и гонорар на одного человека. Получай снаряжение и импланты через контракт. На выезде работодатель оплачивает жильё, образ жизни остаётся за тобой. Стр. 188–189.'],
-    ['Закрытие контракта','Сними личные приспособления с выданного оружия. Укажи выплату и подтверди возврат. Работодатель заберёт выданные вещи и остаток бюджета. Очки развития за миссию добавь в «Развитии». Стр. 188–189.'],
-    ['Оружие и приспособления','На Ночном рынке выбери «Соло удачи · оружие». Для установки открой магазин нужного экземпляра на листе. Усиленная тетива, перекалибровка и модуль совместимости боеприпасов остаются на оружии навсегда. Стр. 192–196.'],
-    ['Автоогонь и особые режимы','Victoria тратит 20 патронов на автоогонь или подавление. Helix (Citrus Edition) стреляет только очередями, по 10 патронов. Перед броском отметь перегрев Deathwind или прошлый режим огня Scatter Ratter. Стр. 197–200.'],
-    ['Мультигипо и боевая химия','Загрузи препараты в разделе «Ещё» → «Уличные наркотики и зависимости». В каждом из четырёх отсеков помещается до четырёх доз одного вида. За действие вводится по одной дозе из каждого заполненного отсека. Действие на другого персонажа отметь на его листе. Стр. 207–210.'],
-    ['Силовая броня ACPA','В разделе «Ещё» → «Силовая броня · ACPA» выбери готовый костюм или собери свой. Для пилотирования нужны нейролинк и два свободных интерфейсных разъёма. Отключись от сети и встань с киберкресла. Стр. 214–223.'],
-    ['ACPA в бою','Внешний удар принимает костюм. При критической травме поставь отметку в «Ударе по корпусу» для расчёта обратной связи. Боезапас бортового оружия учитывай вручную. Отмечай время пилотирования для расчёта усталости и расхода кислорода. Стр. 214–216.']
-  ],
-  7:[
-    ['Штаб-квартира','В разделе «Ещё» → «Штаб-квартира» внесите групповые очки один раз за миссию. Улучшение или модернизация стоит 40 ОУ ШК. Тренировка завершается при следующей групповой награде. Стр. 34–40.'],
-    ['Храм Тоггла · генератор','На вкладке «Ещё» в генераторе Храма Тоггла создайте модель или выберите строки таблиц вручную. В цену входят оружие и установленный модуль. До покупки черновик можно переименовать. Стр. 174–179.'],
-    ['Обслуживание и поломки','Откройте «Ещё» → «Обслуживание и поломки» и добавьте экземпляр из покупок или вручную. Обслуживание учитывает оплаченный образ жизни. Состояние вещи, её опций и износ брони ведутся отдельно. Стр. 17–26.'],
-    ['Погоня · Hot Pursuit','В разделе «Ещё» → «Погоня» расставьте транспорт, укажите инициативу и выберите манёвры. При позиционировании все машины двигаются одновременно. ПСП и баллоны NOS отслеживаются в сцене. Стр. 27–32.'],
-    ['Elflines Online','В разделе «Ещё» → «Elflines Online» создайте эльфа за 50 очков ХАР и 60 очков навыков. Для старта можно взять пример лучника. У эльфа свои ПЗ и золото. Стр. 305–310.']
-  ]
-}
-const weapons=new Set(['weapon','soloWeapon','dlcWeapon','toggle','mount','ammo','exotic'])
-const money=n=>n.toLocaleString('ru-RU')+' eb'
+  'Соло удачи 2045','Штаб и снаряжение','Стили боевых искусств','Оружие','Снаряжение','Киберимпланты','Бегущие по Грани','Нетраннинг','Транспорт']
+const sectionOrder=[0,1,4,5,9,10,11,13,14,12,8,2,3,6,7]
 const unique=values=>[...new Set(values.filter(Boolean))]
-function equipment(row){
-  const first=row.choices[0],choices=row.choices
-  const type=first.cyber?11:weapons.has(row.section)?9:10
-  const group=first.upgradeFor?'Улучшения киберимплантов':departments[row.section]
-  const prices=choices.map(item=>item.price)
-  const min=Math.min(...prices),max=Math.max(...prices)
-  const fields={'Цена':min===max?money(min):money(min)+' – '+money(max)}
-  const sources=unique(choices.flatMap(item=>item.sources?Object.entries(item.sources).map(([k,p])=>books[k]+' · стр. '+p):[books.core]))
-  const facts=unique(choices.map(item=>info(item)))
-  const descriptions=unique(choices.map(itemDescription))
-  const brief=descriptions.length===1?descriptions[0]:facts.length===1?facts[0]:group+' · '+fields.Цена
-  if(facts.length===1&&brief!==facts[0])fields['Параметры']=facts[0]
-  const variants=choices.length>1?choices.map(item=>{
-    const params=[item.label,min!==max&&money(item.price),facts.length>1&&info(item),descriptions.length>1&&itemDescription(item)]
-    return params.filter(Boolean).join(' · ')
-  }):[]
-  const full=variants.length?'Варианты\n'+variants.map(text=>'• '+text).join('\n'):''
-  const source=unique(choices.flatMap(item=>item.sources?Object.keys(item.sources).map(id=>books[id]):[books.core]))
-  return {type,name:row.name,detail:group,brief,fields,group,full,source,publication:sources.join(' / ')}
-}
 
 const rulesTitle='Бегущие по Грани · Книга правил',guideTitle='Руководство Бегущего по Грани'
 function supplement(add,book){
   const from=source=>(id,name,brief,full,group,page,related=[])=>add(12,name,brief,
     {group,detail:group,full,source,publication:source+' · стр. '+page,related},id)
   const rule=from(rulesTitle),group='RED в 2070-х'
-  rule('era','Как играть в 2070-х','В конструкторе откройте «Эпоха» или перейдите в «Ещё» → «Бегущие по Грани».',
+  rule('era','Как играть в 2070-х','Выберите «2070-е» на шаге «Роль» в конструкторе или на листе в «Ещё» → «Бегущие по Грани».',
     'Для полноценной кампании используйте лист RED с поправками этой главы. Для коротких миссий смотрите категорию «Набор для миссий». Метод создания «Бегущий по грани» сам по себе эпоху не меняет. В 2045 году обсудите с ГМ возможность изобретения будущего снаряжения Техником.',group,'25–26',['red/12/port','red/12/access','red/12/connect'])
   rule('port','Нейропорт при создании','Стартовая установка бесплатна, без ПЧ и снижения максимума ЧЕЛ.',
     'В 2070-х Нейропорт нужен перед установкой любых немедицинских имплантов. Вы можете начать без него и купить позднее за полную цену с обычной ПЧ. Нейролинк уже входит в Нейропорт вместе с двумя разъёмами щепок, Личным портом, голофоном, биомонитором, Виртуальностью и Хироном.',group,'25, 35–36',['red/11/neuroport','red/11/deckPort','red/11/megaDisk','red/11/intraIce'])
@@ -123,6 +48,32 @@ function supplement(add,book){
   }
   edgeRules(rule)
   edgeGuide(from(guideTitle))
+  // Keep the mission kit's checks and injury tables together, distinct from full RED.
+  for(const ids of [
+    ['kitStats','kitSkills','kitWeaponNames','kitSheet'],['kitRoll','kitDV','kitRetry','kitLuck','kitCool'],
+    ['kitFace','kitTurn','kitMovement','kitHold'],['kitNetTurn','kitConnect','kitRepel','kitInterface','kitBarriers','kitLocal'],
+    ['kitRate','kitRange','kitAuto','kitHead','kitGunCard'],['kitPower','kitSmart','kitTech','kitArmCard'],
+    ['kitPellets','kitBlast','kitThrown','kitCover','kitBreach'],['kitFists','kitGrab','kitChoke','kitThrow','kitAmbush'],
+    ['kitArmor','kitCrit','kitBodyChart','kitHeadChart','kitWounds'],['kitBodyChart','kitBodyAid','kitTreatment'],
+    ['kitHeadChart','kitHeadAid','kitTreatment'],['kitWounds','kitDeath','kitStabilize','kitTreatment'],
+    ['kitOrigin','kitStyle','kitValues','kitCrisis','kitContacts','kitRomance'],
+    ['guideNet','guideBlackwall','guideSlWall','guideSlICE'],['guidePort','port','guideSlPort','guideSlPlug'],
+    ['guideChrome','guideSenses','guideLimbs','guidePsycho','guideBorg'],['guideBD','guideSlBD','guideSlVirtu','guideSlWreath'],
+    ['guideAV','guideSlAV','guideTransit'],['guideFirearms','armory9'],['guideArasaka','guideMilitech','guideFourthWar','guideBomb'],
+    ['guideDavid','guideLucy','guideSmasher','guideArasaka'],['guideMaine','guideDorio','guidePilar','guideRebecca'],
+    ['guideKiwi','guideLucy','guideMaine','guideFalco'],['guideSlEddies','guideSlEnny','guideShopping','access']
+  ]){
+    const keys=ids.map(id=>'red/12/'+id)
+    for(const key of keys){
+      const e=book.get(key)
+      e.related=unique([...e.related,...keys.filter(k=>k!==key)])
+    }
+  }
+  for(const [role,id] of Object.entries({rockerboy:'Rocker',netrunner:'Net',medtech:'Med',solo:'Solo',nomad:'Nomad',tech:'Tech',fixer:'Fixer'})){
+    const entry=book.get('red/12/guideRole'+id)
+    entry.related.push('red/0/'+role,'red/12/guideEdge')
+    book.get('red/0/'+role).related.push(entry.key)
+  }
 }
 
 // Both the illustrated landing page and the dialog share the same index.
@@ -136,47 +87,40 @@ export function prepareRedGuide(){
     book.set(key,{key,name,type,red:true,local:true,detail:sections[type],brief,full:'',fields:{},related:[],publication,...props})
     sectionCounts[type]++
   }
-  for(const [role,[name,ability,,text]] of Object.entries(roles)){
-    const full=roleFacts(role,4).map(([label,description])=>label+': '+description).join('\n')
-    add(0,name,text,{detail:ability,full,fields:{'Ролевой навык':ability,'Стартовый ранг':'4'},publication:books.core+' · стр. '+rolePages[role]},role)
-  }
-  add(1,'Интерактивный лист','На вкладке «Лист» раскрой ролевую способность или оружие. В «Навыках» ищи проверки, во «Вещах» открывай Ночной рынок и схему имплантов. На вкладке «Ещё» собраны досье, дела между играми, команда и дополнительные правила. Заметки открываются в шапке.',{publication:'Кузница героев'})
-  for(const [type,entries] of Object.entries(rules)){
-    for(const [name,text] of entries)add(Number(type),name,text)
-  }
-  // These two views already own the card texts. Index their static paragraphs
-  // as plain text so both previews and the reader use the shared escaping path.
+  addRoles(add)
+  add(1,'Интерактивный лист','На вкладке «Лист» раскройте ролевую способность или оружие. В «Навыках» доступны проверки, во «Вещах» — Ночной рынок и схема имплантов.',{
+    group:'Создание персонажа',publication:'Кузница героев',full:'Нажмите на ПЗ для урона или лечения, на ЧЕЛ для изменения Человечности. УДЧ расходуется перед броском. В «Ещё» собраны досье, дела между играми, команда и дополнительные правила. Заметки открываются в шапке.',
+    related:['red/1/Пункты здоровья','red/1/Человечность','red/5/Удача']
+  })
+  addRules(add)
+  addLifepaths(add)
+  // The sheet also uses these passages. Keep the page in the footer, separate from the rule.
   for(const [type,render] of [[2,tarotReference],[3,agentReference]]){
-    render((name,html)=>{
-      const [brief,...lines]=html.replace(/<\/(?:p|small)>/g,'\n').replace(/<(?:p|small)>/g,'').trim().split(/\n\s*/)
-      add(type,name,brief,{full:lines.join('\n')})
+    render((name,html,props={})=>{
+      const text=html.replace(/<\/(?:p|small)>/g,'\n').replace(/<(?:p|small)>/g,'').trim()
+      const [body,pages]=text.split(/\s*Interface · стр\. /)
+      const [brief,...lines]=body.trim().split(/\n\s*/)
+      const publication=books.interface+(pages?' · стр. '+pages.replace(/\.$/,''):'')
+      add(type,name,brief,{full:lines.join('\n'),publication,...props})
       return ''
     })
   }
-  for(const [group,list] of Object.entries(groups)){
-    for(const [name,stat,minimum,cost=1] of list){
-      const fields={'Группа':group,'ХАР':stats[stat]+' ('+stat+')','Стоимость уровня':cost===2?'2 очка':'1 очко'}
-      if(minimum)fields['На старте']=minimum===4?'4 уровня бесплатно':'Минимум '+minimum
-      const brief='Основа · '+stat+' + уровень навыка. '+(cost===2?'Сложный навык ×2. ':'')+(fields['На старте']||'')
-      const related=group===dlcGroup?['red/8/'+name.slice(name.indexOf('(')+1,-1)]:[]
-      add(4,name,brief.trim(),{detail:stat,group,stat,fields,related,publication:group===dlcGroup?books.interface:books.core})
-    }
-  }
-  for(const [name,moves] of Object.entries(dlcMoves)){
-    const full=moves.map(move=>move.title+' · стр. '+move.page+'\n'+move.condition+' '+move.effect).join('\n')
-    add(8,name,moves.map(move=>move.title).join(' · '),{full,related:['red/4/Боевые искусства ('+name+')']})
-  }
+  addSkills(add)
   for(const row of market){
     const entry=equipment(row)
     add(entry.type,entry.name,entry.brief,entry,row.id)
   }
+  addCatalogs(add)
   supplement(add,book)
-  for(const type of [4,9,10,11,12]){
+  for(const type of sectionOrder){
     const entries=[...book.values()].filter(e=>e.type===type)
     const groups=unique(entries.map(e=>e.group))
-    filters[type]=[['group',type===4?'Все группы':'Все категории',groups]]
-    if(type!==4)filters[type].push(['source','Все книги',unique(entries.flatMap(e=>e.source))])
+    const sources=unique(entries.flatMap(e=>e.source))
+    const choices=[]
+    if(groups.length>1&&type!==8)choices.push(['group',type===4?'Все группы':'Все категории',groups])
+    if(type===4)choices.push(['stat','Все ХАР',unique(entries.map(e=>e.stat))])
+    if(sources.length>1)choices.push(['source','Все книги',sources])
+    if(choices.length)filters[type]=choices
   }
-  filters[4].push(['stat','Все ХАР',unique(Object.values(groups).flat().map(([,stat])=>stat))])
   return Object.assign(redGuide,{book,sections,sectionOrder,sectionCounts,filters})
 }

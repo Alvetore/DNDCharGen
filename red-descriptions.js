@@ -248,7 +248,7 @@ function installation(item){
   return hospital.has(item.id)?'Больница.':'Клиника.'
 }
 
-function requires(item){
+export function implantRequirement(item){
   if(item.section==='chip')return 'Нужен разъём для щепок.'
   if(item.base!==undefined)return ''
   if(['intraIce','deckPort','megaDisk'].includes(item.id))return ''
@@ -256,18 +256,24 @@ function requires(item){
   if(item.section==='audio')return 'Нужен набор кибераудио.'
   if(item.section==='eye')return item.parts.includes('mono')?'В MonoVision достаточно одной установки.':
     item.pair?'Нужны два сопряжённых киберглаза.':'Нужен киберглаз.'
-  if(item.flesh)return ['foot','hand'].includes(item.id)?'':'В живой конечности может быть единственной опцией.'
+  if(item.flesh)return item.slots?'В живой конечности занимает единственное место для опции.':
+    'Не занимает слот киберконечности и не учитывается в лимите опций живой конечности.'
   if(item.section==='arm')return 'Нужна киберрука.'
   if(item.section==='leg')return item.pair?'Нужны две киберноги.':'Нужна кибернога.'
   if(item.section==='limb')return 'Нужна киберрука или кибернога.'
   return ''
 }
 
+export function implantEffect(item){
+  return [installation(item),implants[item.id]||item.tip].filter(Boolean).join(' ')
+}
+
 export function itemDescription(item){
   const id=item.option||item.partId||item.id
-  if(item.cyber)return [installation(item),implants[id]||item.tip,requires(item)].filter(Boolean).join(' ')
+  if(item.cyber)return [implantEffect(item),implantRequirement(item)].filter(Boolean).join(' ')
   if(item.option||item.partId)return implants[id]||item.tip.replace(/^(ТЦ|Клиника|Больница|Госпиталь)\. /,'')
   if(item.section==='ammo')return ammunition(item)
+  if(id==='rangeMod')return item.tip+' '+item.ranges.map((dc,i)=>rangeBands[i]+' м — СЛ '+dc).join(' · ')
   if(item.section==='toggle'){
     const dc=rangesFor(item),best=Math.min(...dc)
     const distances=dc.flatMap((value,i)=>value===best?[rangeBands[i]+' м']:[])

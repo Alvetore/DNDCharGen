@@ -62,6 +62,8 @@ export function selectRedPage(sheet,links,tab,bag=sheet.dataset.bag,scroll=skill
 }
 export function captureRedView(editor,source){
   const sheet=editor.querySelector('.redSheet')
+  const search=editor.querySelector('[data-search=redBuildSkills]')
+  const styles=search&&editor.querySelector('.redStyles')
   const panels=panelKeys.flatMap(attr=>Array.from(editor.querySelectorAll('['+attr+'][open]'),el=>selector(attr,el.getAttribute(attr))))
   for(const name of singlePanels)if(editor.querySelector(name+'[open]'))panels.push(name)
   for(const info of editor.querySelectorAll('.redWeaponInfo[open]')){
@@ -82,6 +84,8 @@ export function captureRedView(editor,source){
     field.name?selector('name',field.name):selector('data-red-martial',field.dataset.redMartial),valueOf(field)
   ])
   return {panels,guns,martial,drafts:otherDrafts(editor,source),workshop:captureWorkshop(editor),
+    skillEditor:search&&{query:search.value,mode:search.dataset.mode,
+      expanded:styles.dataset.beforeSearch===undefined?styles.open:styles.dataset.beforeSearch==='true'},
     focus:editor.querySelector('[data-focus-type]')?.value,
     names:Array.from(editor.querySelectorAll('[data-focus-name]')).filter(el=>el.value!==el.defaultValue)
       .map(el=>[el.dataset.focusName,el.value]),

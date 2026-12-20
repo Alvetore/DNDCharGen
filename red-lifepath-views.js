@@ -21,13 +21,15 @@ function entry({key,label,options},value){
   </div>`
 }
 export function lifeEditor(h){
+  const sections=groups(h)
+  const answered=sections.some(({rows})=>rows.some(({key})=>h.life?.[key]!==undefined))
   return `<div class="redLife">
     <div class="row wrapRow">
       ${button('redLife','Заполнить пустые','dices','primary','fill')}
-      ${button('redLife','Перебросить всё','dices','','reroll')}
+      ${answered?button('redLife','Перебросить всё','dices','','reroll'):''}
     </div>
-    <p class="redHint">Кубик меняет один ответ. «Перебросить всё» заменит ответы на общие вопросы и вопросы всех освоенных ролей. Ваши записи ниже сохранятся.</p>
-    ${groups(h).map(({title,rows})=>`<section class="redLifeGroup"><h4>${esc(title)}</h4>
+    ${answered?'<p class="redHint">Кубик меняет один ответ. «Перебросить всё» заменит общие ответы и ответы всех освоенных ролей. Ваши записи сохранятся.</p>':''}
+    ${sections.map(({title,rows})=>`<section class="redLifeGroup"><h4>${esc(title)}</h4>
       <div class="redLifeGrid">${rows.map(row=>entry(row,h.life?.[row.key])).join('')}</div>
     </section>`).join('')}
   </div>`

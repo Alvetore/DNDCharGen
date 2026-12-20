@@ -7,9 +7,9 @@ import {armorHit} from './red-gear.js'
 // результат цели. Только удары считаются атаками для штрафов и Боевого чутья.
 export const targets={body:'Тело',head:'Голова',item:'Предмет в руках',leg:'Нога'}
 const strike={id:'strike',title:'Удар',attack:true,aim:Object.keys(targets),condition:'СКОР 2 · до 2 м. Прицельный удар занимает всё действие.'}
-const recover={id:'recover',title:'Восстановление',dc:13,condition:'При попытке встать.',effect:'Встаньте без траты действия.'}
+export const recoveryMove={id:'recover',title:'Восстановление',dc:13,condition:'При попытке встать.',effect:'Встаньте без траты действия.'}
 const throwing='Цель падает, захват прекращается.'
-const special={
+export const martialMoves={
   ...dlcMoves,
   Драка:[
     {id:'grab',title:'Захват',condition:'Потратьте действие. Для начала захвата нужна свободная рука.',
@@ -48,10 +48,10 @@ export function unarmedDice(d,body=d.effective.ТЕЛО){
   return body>=11?4:body>=7?3:body>=5||d.gear.count.arm?2:1
 }
 export function fightingStyles(d){
-  const styles=[{name:'Драка',skill:'Драка',moves:[strike,...special.Драка]}]
+  const styles=[{name:'Драка',skill:'Драка',moves:[strike,...martialMoves.Драка]}]
   martialForms.forEach((name,i)=>{
     const skill=martialSkills[i]
-    if(d.levels[skill]>0)styles.push({name,skill,moves:[strike,recover,...special[name]]})
+    if(d.levels[skill]>0)styles.push({name,skill,moves:[strike,recoveryMove,...martialMoves[name]]})
   })
   return styles
 }

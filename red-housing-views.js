@@ -73,16 +73,28 @@ function sleep(h,d){
     <small>За каждый день без 6 часов сна подряд добавьте −2. После полноценного сна нажмите «Выспаться». Стр. 105, 153, 165, 380–383.</small>`
 }
 
+function housingInfo(month,{paidHome,paidLife,settled,home,lifestyle}){
+  const status=month===1?'Стартовый месяц оплачен':settled?'Оплачено':'Ожидает оплаты'
+  const terms=`${homes[paidHome||home][0]}${!paidHome?' (план)':''} · ${lifestyles[paidLife||lifestyle][0]}${!paidLife?' (план)':''}`
+  return {status,terms}
+}
+
+export function housingSummary(h,d){
+  const {month}=h.housing
+  const {status,terms}=housingInfo(month,housingBill(h,d))
+  return `${month===1?'':'Месяц '+month+' · '}${status} · ${terms}`
+}
+
 export function housingView(h,d,print=false){
-  const s=h.housing,bill=housingBill(h,d),{paidHome,paidLife,settled,home,lifestyle,total}=bill
+  const s=h.housing,bill=housingBill(h,d),{settled,home,lifestyle,total}=bill
   const penalty=sleepPenalty(h)
   const pets=petBill(h)
-  const status=s.month===1?'Стартовый месяц оплачен':settled?'Оплачено':'Ожидает оплаты'
+  const {status,terms}=housingInfo(s.month,bill)
   const summary=`<h4>Образ жизни и жильё</h4>
     <strong>Месяц ${s.month} · ${status}</strong>
     ${pets.due?`<small>Отдельно за питомцев · ${eb(pets.due)}. Оплата в карточках Cyberpet® на листе.</small>`:''}
     ${h.agent.paidMonth&&h.agent.paidMonth<s.month?'<small>Вдохновитель · продление на Агенте за 50 eb.</small>':''}
-    <small>${homes[paidHome||home][0]}${!paidHome?' (план)':''} · ${lifestyles[paidLife||lifestyle][0]}${!paidLife?' (план)':''}</small>
+    <small>${terms}</small>
     ${s.owned.length?`<small>В собственности · ${s.owned.map(id=>homes[id][0]).join(', ')}</small>`:''}`
   const rest=penalty?`<p class="redAlert">Дней недосыпа · ${s.short}${s.tired?' · Измотанность':''} · −${penalty} ко всем действиям</p>`:''
   if(print)return `<div class="redHousing">${summary}

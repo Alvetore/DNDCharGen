@@ -101,7 +101,7 @@ export function edgeLifeText(answers){
 }
 export function edgeLife(h){
   if(!h.edge?.enabled)return ''
-  return `<div class="row wrapRow">${button('redEdgeLife','Становление 2070-х','dices','','open')}
+  return `<div class="row wrapRow">${button('redEdgeLife','Добавить историю 2070-х','dices','','open')}
     <small>Бегущие по Грани · стр. 19–24</small></div>`
 }
 function field({key,label,options,die},answers,title){
@@ -119,7 +119,7 @@ function preview(h,answers){
   const over=story.length-6000
   return {story,html:`<label class="field"><span>Предпросмотр</span>
       <textarea readonly rows="10">${esc(text)}</textarea></label>
-    <small>Запись добавится в конец поля «Становление». Прежние ответы и заметки сохранятся.</small>
+    <small>История добавится в конец поля «Становление». Ответы в анкете и заметки останутся без изменений.</small>
     ${over>0?`<p class="redAlert" role="alert">В поле «Становление» не хватает места. Освободите ещё ${over} зн.</p>`:''}`}
 }
 function dialog(h,answers){

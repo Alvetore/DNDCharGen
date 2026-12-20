@@ -148,7 +148,7 @@ export function equipment(h){
       if(base!==undefined)continue
       if(capacity[part]===0)problem='У Дугомёта нет слотов для опций.'
       if(parts&&!capacity[part]&&!(flesh&&/[LR]$/.test(part)))problem||='Нужен основной имплант · '+locations[part]
-      if(!slots){
+      if(!slots&&section==='limb'){
         coating[part]=(coating[part]||0)+n
         if(coating[part]>1)problem='На конечности уже есть покрытие.'
       }
@@ -258,10 +258,16 @@ export function returnsToStorage(h,key){
   const n=h.fbc?.refitted?.[key]
   return !!n&&h.kit[key]===n+(bodies[h.fbc.model].kit[key]||0)
 }
+// Раньше в киберконечности могли числиться несколько купленных кистей
+// или стоп. Даем загрузить и исправить старый лист, но не добавлять дубликаты.
+export const duplicateEnd=(h,item)=>item.flesh&&!item.slots&&h.kit[item.key]?
+  'На этой конечности уже есть '+item.name.toLowerCase()+'.':''
 // Покупка в конструкторе обратима. Льготные 800 eb всегда покрывают стиль
 // первыми, так что отмена покупки одежды не превращает их в наличные.
 export function changePurchase(h,key,delta,temporary=false,direct=false){
   if(!kitItem(key)||![-1,1].includes(delta)||delta===1&&!items.has(key))return 'Неизвестная покупка.'
+  const duplicate=delta>0&&duplicateEnd(h,kitItem(key))
+  if(duplicate)return duplicate
   if(direct&&(!h.edge.enabled||temporary||delta<0||kitItem(key).id==='davidSandy'))return 'Прямая покупка недоступна.'
   const mission=h.missions?.active
   if(temporary&&(!mission||delta<0&&!mission.loans[key]))return 'Нет такой выдачи.'

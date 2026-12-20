@@ -4,7 +4,7 @@ import {gunTitle,typeName} from './red-gun.js'
 import {market,items,sections,marketBooks as books} from './red-market.js'
 import {availability} from './red-edgerunner.js'
 import {chromeUpgrades} from './red-edgerunner-chrome-views.js'
-import {zones,equipment,issuedOnly,writeOff,returnsToStorage} from './red-gear.js'
+import {zones,equipment,issuedOnly,writeOff,returnsToStorage,duplicateEnd} from './red-gear.js'
 import {cyberMap,forZone,zoneSummary,zoneName} from './red-cyber-map.js'
 import {weaponControls,weaponStats,supplyInfo,printMagazine} from './red-ammo-views.js'
 import {combatWeapon,magazine,stock} from './red-ammo.js'
@@ -24,6 +24,15 @@ function sourceLine(item){
   if(!item.sources)return ''
   return `<span class="redSource">${Object.entries(item.sources).map(([id,page])=>`<span>${books[id]} · стр. ${page}</span>`).join(' ')}</span>`
 }
+// ПЧ в каталоге фиксирована за всю покупку. В игре броски за две
+// сопряжённые опции независимы, в том числе при округлении половины к6.
+const humanityRoll={2:'1к6 / 2 с округлением вверх',3:'1к6',7:'2к6',14:'4к6',28:'8к6'}
+function humanityCost({loss,pair,id}){
+  if(!loss)return 'ПЧ 0'
+  const roll=humanityRoll[pair?loss/2:loss]
+  const start='ПЧ '+loss+(id==='neuroport'?' по таблице · бесплатно при создании в 2070-х без ПЧ':' при создании')
+  return start+' · в игре '+(pair?'дважды по ':'')+roll
+}
 export function info(item,owned=0){
   const line=[]
   if(owned&&item.label)line.push(item.label)
@@ -33,7 +42,7 @@ export function info(item,owned=0){
     if(item.pair)line.push('за пару')
     if(item.flesh)line.push('можно без киберконечности')
     if(item.skin)line.push('ОС '+item.skin+' · обе зоны')
-    line.push('ПЧ '+item.loss)
+    line.push(humanityCost(item))
   }
   if(item.skill){
     if(item.hands){
@@ -47,7 +56,7 @@ export function info(item,owned=0){
     if(item.round&&item.round!==item.name)line.push('боеприпасы «'+item.round+'»')
     if(item.bonus)line.push('атака +1')
     if(item.key.endsWith('.low')||item.low)line.push('клин на 1')
-    if(item.mountSlots)line.push(!owned&&item.freeSlots!==undefined?'Свободно слотов '+item.freeSlots:'Слотов '+item.mountSlots)
+    if(item.mountSlots)line.push(!owned&&item.freeSlots!==undefined?'Свободно слотов '+item.freeSlots:'Слотов приспособлений '+item.mountSlots)
   }
   if(item.pack)line.push(owned>1?item.pack*owned+' шт. всего':item.pack+' шт.')
   if(item.sp)line.push('ОС '+item.sp,item.penalty?armorCost(item.penalty,item.refPenalty):'без штрафа')
@@ -115,7 +124,7 @@ function stockControls(h,item,mission){
   if(!mission&&loan)return `<small>Выдано на миссию · ${loan} из ${n}. Для покупок и возврата сначала верните выданные экземпляры в разделе «Ещё» → «Миссии наёмника».</small>`
   if(!mission&&writeOff(h,item)&&item.unrepairable)return `<small>ОС ${item.sp-h.wear[item.zone]} из ${item.sp} · списание без возврата eb</small>${removeButton(h,item)}`
   const fbc=item.id==='integratedConductor'&&!h.fbc&&!mission
-  const reason=item.cyber&&!fbc?equipment({...h,kit:{...h.kit,[item.key]:n+1}}).problem:''
+  const reason=item.cyber&&!fbc?duplicateEnd(h,item)||equipment({...h,kit:{...h.kit,[item.key]:n+1}}).problem:''
   const label=item.zone==='both'?'Тело и голова':zones[item.zone]
   const verb=mission?'Получить на миссию':item.cyber?'Установить':'Купить'
   const title=verb+' · '+nameOf(item)
@@ -282,16 +291,39 @@ function wardrobe(h,rows){
       contents+`<small>${esc(itemDescription(item))}</small>`+sourceLine(item))
   }).join('')
 }
+function kitRow(h,{item,n,included,refitted},issued,loan,description){
+  const paid=n-included-refitted-issued-loan
+  const origin=(label,count)=>count>0?label+(count<n?' ×'+count:''):''
+  const facts=[
+    origin('Стартовый комплект',issued),origin('На время миссии',loan),
+    origin('В комплекте ПКТ',included),origin('Перенесено',refitted),origin('Куплено',paid),
+    paid&&item.style&&!h.creation&&'Стиль',
+    item.dice&&item.dice+'к6',item.rof&&'СКОР '+item.rof,
+    item.pack&&'Запас '+stock(h,item.key).reserve,
+    item.sp&&'ОС '+item.sp,item.hp&&item.hp+' ПЗ',
+    item.cyber&&!h.fbc&&'ПЧ '+(item.id==='neuroport'&&h.edge.freePort?0:item.loss*n)
+  ].filter(Boolean).join(' · ')
+  let controls=''
+  if(loan)controls=button('redShop','Выдача','backpack','small',item.cyber?'loanCyber':'loanGear')
+  else if(n>included){
+    const cost=writeOff(h,item)?'Без возврата eb':returnsToStorage(h,item.key)?'Снять':cash(item.price*paid)
+    controls=`<div class="row"><small>${cost}</small>${removeButton(h,item)}</div>`
+  }
+  return `<div class="redItem redKitRow">
+    <details data-red-panel="kit-${esc(item.key)}">
+      <summary><span><strong>${esc(nameOf(item))} ×${n}</strong><small>${facts}</small></span>${icon('chevron-down',16)}</summary>
+      ${description}
+    </details>${controls}</div>`
+}
 function owned(h,d,rows,mode){
   if(!rows.length)return ''
-  return `<div class="redOwned">${rows.map(({item,n,included,refitted})=>{
+  return `<div class="redOwned">${rows.map(row=>{
+    const {item,n,included,refitted}=row
     if(mode==='play'&&item.section==='clothes')return ''
     let controls=''
     const starter=item.id==='neuroport'&&h.edge.freePort
     const issued=starter?1:h.creation?.issued[item.key]||0
     const loan=h.missions.active?.loans[item.key]?.count||0
-    if(mode==='edit'&&n>included)controls=`<div class="row"><small>${writeOff(h,item)?'Без возврата eb':returnsToStorage(h,item.key)?'Снять':cash(item.price*(n-included-refitted-issued))}</small>${removeButton(h,item)}</div>`
-    if(mode==='edit'&&loan)controls=button('redShop','Выдача','backpack','small',item.cyber?'loanCyber':'loanGear')
     if(item.plates&&mode==='play')controls=button('redFbc',h.platesOff?'Вернуть пластины':'Сбросить пластины','shield','small','plates')
     const weapon=item.skill&&combatWeapon(h,item.key)
     const models=weapon&&item.section==='weapon'?Object.entries(h.guns.names)
@@ -322,6 +354,7 @@ function owned(h,d,rows,mode){
       ${chair&&h.chair===item.id?`<small>В кресле · СКО ${d.effective.СКО}</small>`:''}
       ${item.street?`<small>Осталось доз · ${remaining} из ${n}</small>`:''}
       ${item.pack?supplyInfo(h,item,mode):''}${mode==='print'&&item.skill?printMagazine(h,item,n):''}`
+    if(mode==='edit')return kitRow(h,row,issued,loan,description)
     if(mode==='combat'){
       const mag=weapon?.caliber?magazine(h,weapon):null
       const gun=mag&&h.guns.names[mag.slot]
@@ -394,17 +427,17 @@ export function combatLoadout(h,d,actions=''){
     (weapons.length?'<div class="redWeaponList"><div class="redWeaponHead"><h4>Оружие</h4><span>Урон</span><span>Заряд</span><span>СКОР</span></div>'+owned(h,d,weapons,'combat')+'</div>':'')+
     (supplies.length?'<div class="redSupplyHead"><h4>Боеприпасы и заряды</h4><span>Запас</span></div>'+owned(h,d,supplies,'play'):'')
 }
-export function loadout(h,d,cyber,mode){
+export function loadout(h,d,cyber,mode,correction=''){
   const rows=d.gear.lines.filter(({item,n,included})=>item.cyber===cyber&&(!cyber||n>included||item.skill||item.plates||item.id==='camouflage'))
   if(!cyber&&mode==='play'){
     const other=rows.filter(row=>!battleItem(row))
     const link=other.length<rows.length?button('jump','Оружие и броня','swords','small','combat'):''
     return link+owned(h,d,other,mode)
   }
-  const intro=mode==='edit'?`<div class="redBalance">${balance(h,d)}</div>
+  const intro=mode==='edit'?`<div class="redBalance">${balance(h,d)}</div>${cyber?'':correction}
     ${button('redShop',cyber?'Установить импланты':'Открыть Ночной рынок',cyber?'component':'hand-coins','primary wide',cyber?'cyber':'gear')}
     <p class="redHint">${h.creation?'Стартовый комплект выдан бесплатно. При списании деньги не возвращаются. Все новые покупки оплачиваются из кошелька.':cyber?'При создании ПЧ фиксирована. Сопряжённые опции оплачиваются сразу за пару.':'Из 800 eb на стиль сначала оплачиваются одежда и стилевые импланты. Остальное списывается из кошелька. Броня надевается сразу.'}</p>`:''
-  const details=cyber?`<p>ПЧ от имплантов <b>${d.gear.loss-h.therapy.restored}</b> · предел после терапии <b>${h.stats.ЭМП*10-d.gear.limitLoss}</b></p>
+  const details=cyber?`<p>ПЧ от имплантов <b>${d.gear.loss-h.therapy.restored}</b> · предел после терапии <b>${h.stats.ЭМП*10-d.gear.limitLoss}</b></p>${mode==='edit'?correction:''}
     ${mode==='print'?'':cyberMap(d.gear,'',mode==='play'?'redZoneInfo':'redShop')}`:protection(h,d,false)
   const list=cyber&&mode==='play'?rows.filter(({item})=>item.plates):rows
   return intro+details+(cyber&&mode!=='print'?chromeUpgrades(h):'')+(cyber?fbcView(h,d,mode):'')+owned(h,d,list,mode)

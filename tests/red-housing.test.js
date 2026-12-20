@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {createRed,calculateRed,readRed} from '../red.js'
 import {improve} from '../red-advancement.js'
 import {homes,lifestyles,housingBill,readHousing,rentFor,sleepPenalty,updateHousing} from '../red-housing.js'
-import {housingView,changeHousing} from '../red-housing-views.js'
+import {housingSummary,housingView,changeHousing} from '../red-housing-views.js'
 
 function setup(role='solo',rank=4,previousRoles={}){
   const h={...createRed(),role,rank,previousRoles}
@@ -16,6 +16,19 @@ function setup(role='solo',rank=4,previousRoles={}){
   }
   return {h,d,change,reject,bill:()=>housingBill(h,d)}
 }
+
+test('RED builder shows current housing and marks only unpaid items as planned',()=>{
+  const {h,d,change}=setup()
+  change('home','studio')
+  assert.equal(housingSummary(h,d),'Стартовый месяц оплачен · Грузовой контейнер · На киббле')
+  change('next')
+  change('food')
+  assert.equal(housingSummary(h,d),'Месяц 2 · Ожидает оплаты · Квартира-студия (план) · На киббле')
+  change('rent')
+  assert.equal(housingSummary(h,d),'Месяц 2 · Оплачено · Квартира-студия · На киббле')
+  const manager=setup('exec')
+  assert.equal(housingSummary(manager.h,manager.d),'Стартовый месяц оплачен · Корпоративный конапт · На хороших полуфабрикатах')
+})
 
 test('RED first month is prepaid and later costs come from the selected plan exactly once',()=>{
   const {h,bill,change,reject}=setup()

@@ -19,7 +19,7 @@ export function accessoryOffers(offer,items){
       seen.add(item.id)
       for(const [side,label] of sides||[['','']]){
         const parent=id+(side?'.'+side:'')
-        const cost=item.slots*(item.pair?2:1)
+        const cost=(item.externalSlots??item.slots)*(item.pair?2:1)
         if(cost>slots)continue
         choices.push({code:item.id+(side?'-'+side:''),label:item.name+(side?' · '+label:''),
           price:item.price,device:parent,partId:item.id,slots:cost,

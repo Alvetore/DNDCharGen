@@ -8,6 +8,20 @@ const first=()=>1,last=sides=>sides
 const choose=(h,key,value)=>changeLife(h,{dataset:{redLife:key},value:String(value)})
 const roll=(h,key,die=first)=>assert.equal(setLife(h,key,undefined,die),'')
 
+test('RED lifepath only offers a full reroll for visible answers',()=>{
+  const h={...createRed(),story:'Своя история'}
+  const empty=lifeEditor(h)
+  assert.match(empty,/data-value="fill"/)
+  assert.match(empty,/data-value="region"/)
+  assert.doesNotMatch(empty,/data-value="reroll"|redHint/)
+  assert.equal(choose(h,'region',0),'')
+  assert.match(lifeEditor(h),/data-value="reroll"/)
+  assert.equal(choose(h,'language0',0),'')
+  assert.equal(choose(h,'region',''),'')
+  assert.equal(h.life.language0,0)
+  assert.doesNotMatch(lifeEditor(h),/data-value="reroll"|redHint/)
+})
+
 test('RED lifepath has independent questions for all ten roles, and generates in dependency order',()=>{
   const keys=new Set(lifeGroups('solo').slice(0,-1).flatMap(group=>group.rows.map(q=>q.key)))
   for(const role of Object.keys(roles)){

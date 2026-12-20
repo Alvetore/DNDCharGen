@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createRed,createFromTemplate,calculateRed,readRed,roles,changeRedHealth,changeRedHumanity} from '../red.js'
 import {availability,edgeEffect,edgeStatusLines,setEra} from '../red-edgerunner.js'
+import {changeEdge,eraPicker} from '../red-edgerunner-views.js'
 import {templateSkills} from '../red-template-skills.js'
 import {changePurchase,equipment,maxMoney,writeOff} from '../red-gear.js'
 import {items} from '../red-market.js'
@@ -49,6 +50,28 @@ function blocked(h,action){
 }
 const effect=(h,action,roll)=>edgeEffect(h,calculateRed(h),action,roll)
 const direct=(h,key,delta=1)=>changePurchase(h,key,delta,false,true)
+
+test('RED era buttons stay visible and reflect the selection with and without a Neuroport',()=>{
+  const h=createRed()
+  function check(era,port){
+    const html=eraPicker(h)
+    assert.doesNotMatch(html,/<details|<select/)
+    for(const value of ['red','edge']){
+      assert.match(html,new RegExp(`data-value="${value}"[^>]*aria-pressed="${value===era}"`))
+    }
+    assert.equal(html.includes('data-value="starter"'),!port)
+  }
+  const choose=value=>changeEdge(h,calculateRed(h),{dataset:{value}},{done:error=>assert.equal(error,'')})
+  check('red',false)
+  choose('edge')
+  check('edge',false)
+  choose('starter')
+  check('edge',true)
+  choose('red')
+  check('red',true)
+  choose('edge')
+  check('edge',true)
+})
 
 test('RED 2070s starting port is optional, free and removable without a refund',()=>{
   const h=createRed(),money=h.money

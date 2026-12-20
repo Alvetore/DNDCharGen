@@ -6,18 +6,22 @@ import {edgeEffect,edgeStatusLines,humanityEvents,setEra} from './red-edgerunner
 const btn=(value,title,symbol='',disabled=false)=>button('redEdge',title,symbol,'small',value,disabled?'disabled':'')
 export function eraPicker(h){
   const {enabled,freePort}=h.edge
+  const era=(value,year,active)=>button('redEdge',year,active?'check':'','',value,`aria-pressed="${active}"`)
   const swap=h.kit.link&&!h.fbc?(h.creation?.issued.link?' Заменит выданный Нейролинк.':' Заменит Нейролинк с возвратом 500 eb.'):''
-  return `<details class="redEra" data-red-panel="era">
-    <summary>Эпоха · ${enabled?'Бегущие по Грани, 2070-е':'Cyberpunk RED, 2045'}</summary>
-    <p class="redHint">${h.kit.neuroport?'Нейропорт установлен'+(freePort?' при создании без ПЧ':'')+'. При смене эпохи снаряжение сохраняется.':
-      'В 2070-х для немедицинских имплантов нужен Нейропорт. При создании он бесплатный и не снижает ЧЕЛ.'+swap}</p>
-    <div class="row wrapRow">
-      ${enabled?btn('red','Вернуться в 2045'):''}
-      ${!h.kit.neuroport?btn('starter',enabled?'Установить стартовый Нейропорт':'2070-е · с Нейропортом','component'):''}
-      ${!enabled?btn('edge',h.kit.neuroport?'Перейти в 2070-е':'2070-е · без имплантов'):''}
+  return `<div class="redEraPicker">
+    <div class="between">
+      <strong>Эпоха<small>${enabled?'Бегущие по Грани':'Cyberpunk RED'}</small></strong>
+      <div class="row" role="group" aria-label="Эпоха">
+        ${era('red','2045',!enabled)}${era('edge','2070-е',enabled)}
+      </div>
     </div>
-    ${enabled?'<p class="redHint">Становление доступно в биографии, события и эффекты среды — по нажатию на ЧЕЛ.</p>':''}
-  </details>`
+    ${h.kit.neuroport?`<small>Нейропорт установлен${freePort?' без потери ЧЕЛ':''}. При смене эпохи снаряжение сохраняется.</small>`:
+      `<div class="row wrapRow">
+        ${btn('starter',enabled?'Установить Нейропорт':'В 2070-е с Нейропортом','component')}
+        <small>При создании бесплатно, без потери ЧЕЛ.${swap}${enabled?' Нужен для немедицинских имплантов.':''}</small>
+      </div>`}
+    ${enabled?'<small>Становление — в биографии. Для событий и эффектов среды нажмите ЧЕЛ на листе.</small>':''}
+  </div>`
 }
 
 export function edgeStatus(h,d){
@@ -55,6 +59,7 @@ export function edgePanel(h,d){
 }
 export function changeEdge(h,d,target,{done,askDice,show}){
   const [action,index,count]=target.dataset.value.split(':')
+  if(action===(h.edge.enabled?'edge':'red'))return
   if(['red','edge','starter'].includes(action))return done(setEra(h,action))
   const result=(title,body)=>{
     done()

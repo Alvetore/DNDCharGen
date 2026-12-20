@@ -20,10 +20,22 @@ const course=h=>'Вдохновитель · к10 ('+h.agent.therapyRoll+') · �
 
 export function agentReference(subject){
   return subject('Агент и САИИ',`<p>${connection} У внутренних моделей звук доступен сразу, для видео подключите Хирон или внешний экран. У Neuron есть своя проекция.</p>
-    <p>Шаблон личности САИИ стоит 10–100 eb. Имя, голос и характер можно записать в разделе «Ещё» → «Заметки и ручные записи». Interface · стр. 131–133.</p>`)+
-    subject('Проверки Агента',`<p>${electronics} · прямая проверка СЛ${accessDC.direct.join(' / ')}, удалённая СЛ${accessDC.remote.join(' / ')} для плохого, стандартного и отличного качества. С подходящими сведениями +2. ${reset} Interface · стр. 134–135.</p>`)+
-    Object.values(devices).filter(m=>m.price).map(m=>subject(m.name,`<p>${m.internal?'Кибераудио · ПЧ 3':'Внешний Агент'} · ${qualities[m.quality]} качество · ${m.price} eb. ${m.tip||''} Interface · стр. 137.</p>`)).join('')+
-    Object.values(apps).map(a=>subject(a.name,`<p>${a.price?a.price+' eb':'Бесплатно'} · ${a.tip} Interface · стр. ${a.page}.</p>`)).join('')
+    <p>Шаблон личности САИИ стоит 10–100 eb. Имя, голос и характер можно записать в разделе «Ещё» → «Заметки и ручные записи». Interface · стр. 131–133.</p>`,
+    {group:'Правила',related:['red/3/Проверки Агента','red/4/Поиск информации','red/10/agent','red/11/internalAgent']})+
+    subject('Проверки Агента',`<p>${electronics} · проверка занимает минуту. С подходящими сведениями +2. Для удалённой проверки нужен Взломщик и видимый внешний Агент в пределах 20 м. Interface · стр. 134–135.</p>`,{
+      group:'Правила',related:['red/4/'+electronics,'red/10/agentTool','red/3/Агент и САИИ'],
+      full:['Качество\tПрямая СЛ\tУдалённая СЛ',...qualities.map((q,i)=>[q,accessDC.direct[i],accessDC.remote[i]].join('\t')),
+        'Успех позволяет выполнить одну функцию. Базовая занимает ещё 3 секунды, основная — 1 минуту, защитная — 5 минут.',reset].join('\n')
+    })+
+    Object.entries(devices).filter(([,m])=>m.price).map(([id,m])=>subject(m.name,
+      `<p>Поиск информации +2. ${m.tip||(m.internal?'Для видео нужен Хирон или внешний экран.':'')} Interface · стр. 137.</p>`,{
+        group:'Модели',fields:{'Тип':m.internal?'Кибераудио · ПЧ 3':'Внешний Агент','Качество':qualities[m.quality],'Цена':m.price+' eb'},
+        related:['red/3/Агент и САИИ','red/3/Проверки Агента','red/'+(m.internal?11:10)+'/'+id]
+      })).join('')+
+    Object.entries(apps).map(([id,a])=>subject(a.name,`<p>${a.tip} Interface · стр. ${a.page}.</p>`,{
+      group:'Приложения',fields:{'Цена':a.price?a.price+' eb':'Бесплатно'},
+      related:['red/3/Агент и САИИ',...a.price?['red/10/'+id]:[]]
+    })).join('')
 }
 function profileForm(p){
   const field=(id,title)=>`<label class="field"><span>${title}</span><input data-red-agent-note="${id}" value="${esc(p[id]||'')}" maxlength="${profileFields[id]}"></label>`

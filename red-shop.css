@@ -66,6 +66,12 @@
   :is(.redWeaponHead,.redSupplyHead)+.redOwned{margin-top:3px}
   .redItem[data-red-weapon],.redItem.redInventoryRow{grid-template-columns:minmax(0,1fr);gap:0;padding:0}
   .redInventoryRow>button{justify-self:start;margin-bottom:8px}
+  .redItem.redKitRow{padding-block:4px}
+  .redKitRow details{margin:0;border:0}
+  .redKitRow summary{padding:5px 0;gap:6px;min-height:44px;font:700 14px/1.35 Manrope,Arial,sans-serif}
+  .redKitRow details[open] summary,.redKitRow summary .icon{color:var(--gold)}
+  .redKitRow details small{display:block;color:var(--sub);font:500 13px/1.45 Manrope,Arial,sans-serif}
+  .redKitRow summary small{font-size:12px}
   .redWeaponInfo>summary,[data-red-inventory]>summary{padding:6px 0;min-height:44px;font:700 14px/1.3 Manrope,Arial,sans-serif}
   .redWeaponInfo>summary>b,[data-red-inventory]>summary>b{font:700 14px var(--mono);color:var(--gold)}
   [data-red-inventory]>summary>b{margin-left:auto;white-space:nowrap}

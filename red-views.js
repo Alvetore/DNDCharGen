@@ -3,7 +3,7 @@ import {recoverable} from './red-therapy.js'
 import {legacyMartial,martialForms,martialSkills,dlcGroup,skillTypes,skillLabel,extraSkill,nameSkill,removeSkillName} from './red-skills.js'
 import {prepareRedGuide} from './red-guide.js'
 import {therapyView} from './red-therapy-views.js'
-import {housingView} from './red-housing-views.js'
+import {housingSummary,housingView} from './red-housing-views.js'
 import {gunView} from './red-gun-views.js'
 import {hqView} from './red-hq-views.js'
 import {chaseView} from './red-chase-views.js'
@@ -117,28 +117,98 @@ export function summary(h,d){
     <div class="redBudget">${budget(h,d)}</div>
     ${button('step','Открыть лист','file-text','wide',8)}</div>`
 }
+function adjustment(key,title,body){
+  return `<details class="redAdjustment" data-red-panel="${key}">
+    <summary>${title}${icon('chevron-down',16)}</summary>${body}</details>`
+}
 function roleEditor(h,d){
   const multi=Object.keys(h.previousRoles).length>0
   return `<div class="redTemplateBar"><small>Метод · ${h.creation?methods[h.creation.method]:'Идеал'}</small>
-      ${button('redTemplate','Герой по шаблону','dices','small')}</div>
+      ${button('redTemplate','Новый герой по шаблону','dices','small')}</div>
     ${eraPicker(h)}
     <div class="redName">${textField(h,'name','Прозвище','Без имени')}
     ${button('portrait',h.portrait?'Заменить фото':'Портрет','image-plus')}${h.portrait?ib('resetPortrait','trash-2','Удалить фото'):''}</div>
     ${multi||h.creation?`<h3>${roleLabel(h)}</h3>
       ${h.creation?`<p class="redHint">Стартовый комплект · ${roles[h.creation.role][0]}. Для другой стартовой роли создайте нового героя по шаблону.</p>`:''}
       <p class="redHint">Роли и ранги меняются на листе в разделе «Ещё» → «Развитие».</p>`:`
-    <div class="between"><h3>Роль</h3><label class="row">Ранг ${number(h,'rank','Ранг ролевого навыка')}</label></div>
+    <div class="between"><h3>Роль</h3>
+      ${adjustment('rank',`Ранг <b data-red-current="rank">${h.rank}</b> · Изменить`,number(h,'rank','Ранг ролевого навыка'))}</div>
     <div class="redRoles">${Object.entries(roles).map(([id,[role,ability,symbol]])=>
       `<button data-action="redRole" data-value="${id}" aria-pressed="${h.role===id}">
       ${icon(symbol,22)}<span>${role}<small>${ability}</small></span>${h.role===id?icon('check'):''}</button>`).join('')}</div>`}
     <p class="redHint">${roles[h.role][3]}</p><div id="redRoleEditor">${ability(h,d,'edit')}</div>`
 }
-function statList(h,d,edit){
-  return `<div class="redStats ${edit?'redEdit':''}">${Object.entries(stats).map(([key,title])=>edit?
-    `<label><b>${key}</b><small>${title}</small>${number(h,key,title,[2,8],'stats')}</label>`:
-    fact(key,d.effective[key])).join('')}</div>`
+function statList(values){
+  return `<div class="redStats">${Object.keys(stats).map(key=>fact(key,values[key])).join('')}</div>`
+}
+function statEditor(h){
+  const form=`<div class="redStats redEdit">${Object.entries(stats).map(([key,title])=>
+    `<label><b>${key}</b><small>${title}</small>${number(h,key,title,[2,8],'stats')}</label>`).join('')}</div>`
+  if(!h.creation)return '<p>Распредели 62 очка. Каждая характеристика от 2 до 8.</p>'+form
+  return `<div class="redTemplateStats">
+    ${adjustment('base-stats','Изменить вручную','<p class="redHint">Изменения характеристик шаблона согласуйте с рефери.</p>'+form)}
+    <div data-red-base-stats>${statList(h.stats)}</div>
+  </div>`
 }
 export const skillTitle=(h,key)=>skillLabel(h,key,homeLanguage(h.life))
+const skillMatches=(label,terms)=>terms.every(term=>contains(label,term))
+function editorFilters(template){
+  return `<div class="redSkillFilters redBuildFilters">
+    ${searchBar('Поиск по всем навыкам',[],'','','redBuildSkills')}
+    <div role="group" aria-label="Показать навыки">
+      <button type="button" data-build-mode="all" aria-pressed="${!template}">Все навыки</button>
+      <button type="button" data-build-mode="trained" aria-pressed="${template}">Выбранные</button>
+    </div>
+    <div class="redSkillLegend"><small role="status"></small><small>ХАР · ур. · основа</small></div>
+  </div>`
+}
+export function initSkillEditor(editor,d,draft){
+  const search=editor.querySelector('[data-search=redBuildSkills]')
+  const modes=editor.querySelectorAll('[data-build-mode]')
+  const status=editor.querySelector('.redBuildFilters [role=status]')
+  const list=editor.querySelector('.redSkillEditor')
+  const groups=list.querySelectorAll('section,details')
+  const styles=list.querySelector('.redStyles')
+  const rows=Array.from(list.querySelectorAll('.redSkill'),row=>{
+    const input=row.querySelector('input')
+    return {row,input,label:input.getAttribute('aria-label'),chip:d.gear.chips[input.dataset.redNumber]}
+  })
+  search.value=draft?.query||''
+  search.dataset.mode=draft?.mode||editor.querySelector('[data-build-mode][aria-pressed=true]').dataset.buildMode
+  if(draft)styles.open=draft.expanded
+  function filter(){
+    const query=search.value.trim()
+    const terms=query.split(/\s+/)
+    const mode=query?'search':search.dataset.mode
+    for(const btn of modes)btn.setAttribute('aria-pressed',btn.dataset.buildMode===mode)
+    let count=0
+    for(const {row,input,label,chip} of rows){
+      row.hidden=query?!skillMatches(label,terms):mode==='trained'&&!chip&&!input.valueAsNumber&&!row.hasAttribute('data-named')
+      if(!row.hidden)count++
+    }
+    for(const group of groups)group.hidden=!group.querySelector('.redSkill:not([hidden])')
+    if(query){
+      styles.dataset.beforeSearch??=String(styles.open)
+      styles.open=!styles.hidden
+    }else if(styles.dataset.beforeSearch!==undefined){
+      styles.open=styles.dataset.beforeSearch==='true'
+      delete styles.dataset.beforeSearch
+    }
+    if(mode==='trained'&&!styles.hidden)styles.open=true
+    status.textContent=count?(query?'Найдено ':mode==='trained'?'Выбрано ':'Всего ')+count:'Нет подходящих навыков.'
+  }
+  search.oninput=filter
+  for(const btn of modes)btn.onclick=()=>{
+    search.dataset.mode=btn.dataset.buildMode
+    search.value=''
+    filter()
+  }
+  // Не убираем строку, пока игрок вводит новый уровень.
+  list.addEventListener('focusout',event=>{
+    if(event.target.matches('input:valid')&&!event.target.valueAsNumber&&!search.value.trim()&&search.dataset.mode==='trained')filter()
+  })
+  filter()
+}
 function skillFilters(d){
   return `<div class="redSkillFilters">
     ${searchBar('Поиск по всем навыкам',[],'','','redSkills')}
@@ -207,7 +277,7 @@ export function initSkillList(editor,key,keepView){
       const saved=state.saved.has(pin.dataset.skillPin)
       pin.setAttribute('aria-pressed',saved)
       pin.title=saved?'Убрать из избранного':'Добавить в избранное'
-      row.hidden=mode==='search'?!terms.every(term=>contains(label,term)):
+      row.hidden=mode==='search'?!skillMatches(label,terms):
         !saved&&(mode==='saved'||mode==='trained'&&!row.hasAttribute('data-trained')&&!row.hasAttribute('data-named'))
       if(!row.hidden)count++
     }
@@ -274,6 +344,8 @@ export function changeSkillName(h,target,tools){
   }
   if(value==='add'){
     input.value=''
+    const search=panel.parentElement.querySelector('[data-search=redBuildSkills]')
+    if(search)search.value=''
     if(skillView&&panel.closest('.redSheet')){
       skillView.query=''
       if(skillView.mode==='saved')skillView.mode='trained'
@@ -309,7 +381,7 @@ function skillList(h,d,edit,print=false){
             ${info}<b>${icon('dices',15)}${d.bases[name]}</b></button>`}
       </div>`
     }
-    return `<div class="redSkill">
+    return `<div class="redSkill"${edit&&h.skillNames[name]?' data-named':''}>
       <span>${esc(label)}${cost?' ×2':''}</span><small>${key}</small>
       ${edit?number(h,name,label,[min,10],'skills'):`<span>${d.levels[name]}</span>`}
       ${!edit&&blocked?'<b title="Навык недоступен">—</b>':`<b>${d.bases[name]}</b>`}
@@ -318,7 +390,7 @@ function skillList(h,d,edit,print=false){
   const grouped=Object.entries(d.groups)
   // Раскрываемая группа занимает всю ширину после двух колонок базовых навыков.
   if(edit)grouped.sort(([a],[b])=>Number(a===dlcGroup)-Number(b===dlcGroup))
-  return transfer+(play?skillFilters(d):edit?skillNames(h,true):'')+`<div class="redSkills${edit?' redSkillEditor':''}">
+  return transfer+(play?skillFilters(d):edit?skillNames(h,true)+editorFilters(!!h.creation):'')+`<div class="redSkills${edit?' redSkillEditor':''}">
     ${play?'<section class="redSkillSaved" hidden><h4>Избранные</h4></section>':''}
     ${grouped.map(([group,list])=>{
     if(group===dlcGroup){
@@ -333,18 +405,47 @@ function skillList(h,d,edit,print=false){
     return `<section><h4>${group}</h4>${list.map(row).join('')}</section>`
   }).join('')}</div>`
 }
+function excerpt(key,value){
+  const text=value.trim().replace(/\s+/g,' ')
+  return text?notes[key]+' · '+(text.length>90?text.slice(0,89)+'…':text):''
+}
+export function refreshRecord(input){
+  const key=input.dataset.text
+  const preview=input.closest('.redRecords')?.querySelector(`[data-preview="${key}"]`)
+  if(preview)preview.textContent=excerpt(key,input.value)
+}
+function recordsEditor(h,step){
+  const keys=fields[step-3]
+  return `<details class="redRecords" data-red-panel="records-${step}">
+    <summary><span>${step===5?'Свои дополнения':'Ручные записи'}
+      ${keys.map(key=>`<small data-preview="${key}">${esc(excerpt(key,h[key]))}</small>`).join('')}
+      </span>${icon('chevron-down',16)}</summary>
+    ${step===5?'':'<p class="redHint">Эти записи не меняют расчёты. Не учитывайте одну покупку или потерю человечности дважды.</p>'}
+    ${keys.map(key=>textField(h,key,notes[key],'',true)).join('')}
+  </details>`
+}
+function gearEditor(h,d,cyber){
+  const correction=cyber?
+    adjustment('loss',`Другие потери ЧЕЛ <b data-red-current="loss">${h.loss||''}</b>`,field(h,'loss','Дополнительная потеря человечности')):
+    adjustment('money','Изменить остаток',field(h,'money','Остаток денег, eb'))
+  return loadout(h,d,cyber,'edit',correction)+(cyber?'':gunView(h))
+}
+function storyEditor(h,d){
+  const progress=`<span>Очки улучшений <b data-red-current="ip">${h.ip}</b> · Репутация <b data-red-current="reputation">${h.reputation}</b></span>`
+  return `${edgeLife(h)}${lifeEditor(h)}${recordsEditor(h,5)}
+    <div class="redHousingSummary">${icon('house')}<small>${esc(housingSummary(h,d))}</small>
+      ${button('jump','Жильё на листе','file-text','small','housing')}</div>
+    ${adjustment('progress',progress,`<div class="fields">${field(h,'ip','Очки улучшений')}${field(h,'reputation','Репутация')}</div>`)}`
+}
 export function editor(h,d,{step}){
   if(step===8)return sheet(h,d)
   const next=step===labels.length-1?8:step+1
   let body
   if(step===0)body=roleEditor(h,d)
-  else if(step<3)body=`<div id="redBudget">${budget(h,d,step)}</div>`+(step===1?
-    (h.creation?'<p>Характеристики уже взяты из таблицы роли. Ручные правки согласуйте с рефери.</p>':'<p>Распредели 62 очка. Каждая характеристика от 2 до 8.</p>')+statList(h,d,true):
-    '<p>На старте до 6 уровней в каждом навыке. ×2 означает двойную стоимость. Четыре уровня языка культурных корней бесплатны.</p><small>Навык · ХАР · уровень · основа</small>'+skillList(h,d,true))
-  else body=(step===3?gunView(h)+loadout(h,d,false,'edit')+field(h,'money','Остаток денег, eb'):
-    step===4?loadout(h,d,true,'edit')+field(h,'loss','Дополнительная потеря человечности'):`<div class="fields">${field(h,'ip','Очки улучшений')}${field(h,'reputation','Репутация')}</div>`)+
-    (step===5?housingView(h,d)+(h.edge.enabled?edgeLife(h):'')+lifeEditor(h):'<p class="redHint">Ручные записи не меняют расчёты. Не учитывайте одну покупку или потерю человечности дважды.</p>')+
-    fields[step-3].map(key=>textField(h,key,notes[key],'',true)).join('')
+  else if(step<3)body=`<div id="redBudget">${budget(h,d,step)}</div>`+(step===1?statEditor(h):
+    '<p>На старте до 6 уровней в каждом навыке. ×2 означает двойную стоимость. Четыре уровня языка культурных корней бесплатны.</p>'+skillList(h,d,true))
+  else if(step===5)body=storyEditor(h,d)
+  else body=gearEditor(h,d,step===4)+recordsEditor(h,step)
   return `<div class="redStep"><span>0${step+1} / 06</span><h2>${step===0?'Создание персонажа':labels[step]}</h2></div>
     ${body}<div class="between bottom">${step?button('step','Назад','arrow-left','',step-1):button('reference','Создание','book-open','plain',1)}
     ${button('step',next===8?'Открыть лист':'Далее · '+labels[next],'arrow-right','primary',next)}</div>`
@@ -359,6 +460,10 @@ export function refreshLuck(h,d){
 }
 export function refresh(h,d,input){
   const points=document.getElementById('redBudget')
+  const key=input.dataset.redNumber
+  const current=input.closest('.redAdjustment')?.querySelector(`[data-red-current="${key}"]`)
+  if(current)current.textContent=key==='loss'&&!h.loss?'':h[key]
+  if(input.dataset.group==='stats'&&h.creation)document.querySelector('[data-red-base-stats]').innerHTML=statList(h.stats)
   if(input.dataset.redNumber==='rank')document.getElementById('redRoleEditor').innerHTML=ability(h,d,'edit')
   if(points)points.innerHTML=budget(h,d,input.dataset.group==='stats'?1:2)
   const funds=document.querySelector('#editor .redBalance')
@@ -372,7 +477,7 @@ function printSheet(h,d){
   const part=(key,title,body)=>`<section class="redPart" data-part="${key}"><h3>${title}</h3>${body}</section>`
   const records=keys=>keys.filter(key=>h[key]).map(key=>`<h4>${notes[key]}</h4><p>${esc(h[key])}</p>`).join('')
   return `<div class="redSheet">
-    ${part('top','Обзор',identity(h)+vitals(h,d)+statList(h,d,false)+wallet(h)+
+    ${part('top','Обзор',identity(h)+vitals(h,d)+statList(d.effective)+wallet(h)+
       reputationView(h,d,true)+missionView(h,true)+advancementView(h,d,true))}
     ${part('skills','Навыки','<p>Навык · ХАР · уровень · основа.</p>'+skillList(h,d,false,true))}
     ${part('role','Роль',ability(h,d,'print'))}
@@ -401,7 +506,7 @@ function activeTools(h,d){
 function playSheet(h,d){
   const actions=`<div class="redQuickActions">${initiativeTools(d)}
     ${d.trauma.evade?button('redCheck','Уклонение · '+d.bases.Уклонение,'shield','small','Уклонение'):''}</div>`
-  return `${statList(h,d,false)}${alerts(h,d)}${edgeStatus(h,d)}${activeTools(h,d)}
+  return `${statList(d.effective)}${alerts(h,d)}${edgeStatus(h,d)}${activeTools(h,d)}
     <div data-part="role">${ability(h,d,'play')}</div>
     <div data-part="combat">${combatLoadout(h,d,traumaSummary(h,d)+actions)}
       <div id="redMartial">${martialView(h,d)}</div>

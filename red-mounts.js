@@ -59,7 +59,7 @@ for(const [id,name,price,page,types,tip,extra] of soloParts)
 for(const [types,...rows] of rangeGroups)for(const [range,name] of rows){
   const id='range-'+range
   parts.set(id,{id,types,name:'Дальность · '+name,slots:0,range,price:100,page:193,
-    tip:'СЛ по дистанции · '+soloRanges[range].join(' / ')})
+    tip:'Заменяет СЛ одиночного выстрела.'})
 }
 for(const [cycle,name] of [['smg','ПП ×4'],['autoPistol','Автоматический пистолет ×4']]){
   const id='cycle-'+cycle
@@ -74,7 +74,8 @@ export function soloMountOffers(offer,items){
     const {page,price}=options[0]
     offer('soloWeapon',id,name,price,{mount:true,sources:{interface:page}},options.flatMap(part=>
       part.types.map(type=>({code:mountKey(part.id,type).split('.')[1],mountType:type,mountId:part.id,
-        label:items.get(type+'.normal').name+(part.id===id?'':' · '+part.name),tip:mountDescription(part)}))))
+        label:items.get(type+'.normal').name+(part.id===id?'':' · '+part.name),tip:mountDescription(part),
+        ranges:soloRanges[part.range]}))))
   }
   for(const [id,name] of soloParts)group(id,name,[parts.get(id)])
   group('rangeMod','Модификация таблицы дальности',[...parts.values()].filter(p=>p.range))

@@ -25,6 +25,7 @@ const launchedRocket=(weapon,round)=>weapon.id==='projectileSystem'&&round?.cali
 export const rangesFor=(weapon,mode='single',round)=>mode==='auto'?
   (weapon.id==='railgun'?undefined:auto[weapon.autoType||type(weapon)]):launchedRocket(weapon,round)?single.rocket:weapon.ranges||single[type(weapon)]
 export const permitsSuppression=weapon=>weapon.suppress??(!weapon.autoOnly&&!!rangesFor(weapon,'auto'))
+export const autoLimit=weapon=>weapon.autoMax||(weapon.autoOnly?5:type(weapon)==='smg'?3:4)
 export const pellets=(weapon,round)=>!!weapon.spray||weapon.caliber==='shot'||round?.caliber==='shot'
 const explosive=weapon=>['launcher','rocket'].includes(type(weapon))
 export const areaAttack=(weapon,round)=>pellets(weapon,round)||explosive(weapon)
@@ -371,7 +372,7 @@ export function shotOutcome({weapon,mode,round,dc,burst,retryAuto},total){
   const retry=missed&&(ammoType(round)==='enhancedSmart'?mode!=='retry'&&dc-total<=5:
     (mode==='single'||mode==='burst')&&ammoType(round)==='smart'&&dc-total<=4)
   const scatter=missed&&!retry&&explosive(weapon)
-  const max=weapon.autoMax||(weapon.autoOnly?5:type(weapon)==='smg'?3:4)
+  const max=autoLimit(weapon)
   const limit=round?.id==='junk'?Math.min(max,Math.max(3,max-1)):max
   const multiplier=(mode==='auto'||retryAuto)&&!missed&&!pellets(weapon,round)?Math.min(limit,total-dc):0
   return {...profile,scatter,retry,multiplier,dice:missed&&!scatter?0:multiplier?2:profile.dice}

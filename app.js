@@ -532,6 +532,7 @@ function render(keepView=true,redSource){
   const strip=$('jumpLinks')||$('steps')
   strip.scrollLeft=side
   $('editor').innerHTML=screenView.editor(h,d,ui)
+  if(isRed(h)&&ui.step===2)redView.initSkillEditor($('editor'),d,redDraft?.skillEditor)
   if(playing&&isRed(h)){
     document.querySelector('.intro h1').innerHTML=redView.sheetTitle(h)
     redView.initSkillList($('editor'),prefix+'redSkills.'+current,keepView)
@@ -610,6 +611,7 @@ function jumpToPart(key){
   else part.scrollIntoView({block:'start',inline:'nearest'})
 }
 function openRedPart(key){
+  if(ui.step!==8)go(8)
   const sheet=$('editor').querySelector('.redSheet')
   const part=sheet?.querySelector('[data-part="'+CSS.escape(key)+'"]')
   if(!part)return
@@ -2296,6 +2298,7 @@ document.addEventListener('input',e=>{
   }
   if(text){
     h[text]=e.target.value
+    if(isRed(h)&&ui.step>=3&&ui.step<=5)redView.refreshRecord(e.target)
     if(text==='notes'&&isRed(h)&&modal.contains(e.target))$('editor').querySelector('[data-text=notes]').value=h.notes
     if(isPF(h)&&['originLore','originLore2','originLore3','originLore4','skillFocus','secondFocus','lore','loreOne','loreTwo'].includes(text))normalizePF(h)
     if(text==='custom'||text==='extra'){
