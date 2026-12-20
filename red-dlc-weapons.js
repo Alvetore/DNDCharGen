@@ -31,9 +31,9 @@ export function dlcWeapons(offer,items){
     {sources:{interface:84},caliber:'needle',pack:10,tip:'При попадании броня теряет 4 ОС.'})
   // Это действительно два разных типа боеприпасов в русских изданиях.
   add('crusherSlug','Militech Crusher · жаканы',500,'veryHeavyPistol',{interface:84},
-    'Версия Interface. Только базовые жаканы.',{mag:6,caliber:'slug',round:'Жакан'})
+    'Версия Interface. Очень тяжёлый пистолет под базовые жаканы. Каждый выстрел поражает одну цель.',{mag:6,caliber:'slug',round:'Жакан'})
   add('crusherShot','Militech Crusher · дробь',500,'veryHeavyPistol',{danger:144},
-    'Версия Danger Gal. Только дробь.',{mag:6,dice:3,caliber:'shot',round:'Дробь'})
+    'Версия Danger Gal. Очень тяжёлый пистолет под дробь. Поражает все видимые цели впереди в пределах 6 м. Прицельный выстрел невозможен.',{mag:6,dice:3,caliber:'shot',round:'Дробь'})
   add('mustangArs','Пистолет-пулемёт Mustang Arms ARS-5',1000,'heavySmg',{interface:85},
     smart+' Встроены ИК и снайперский прицелы.',{...link,scope:true})
   add('nomadBolt','Пневмогвоздомёт Кочевников',500,'sniper',both(85,145),
@@ -53,7 +53,7 @@ export function dlcWeapons(offer,items){
   add('thermalBlade','Термальный клинок Centurion Essentials',1000,'blade',{interface:104},
     'Скрываемый. При касании цель сильно горит и теряет 4 ПЗ в конце хода до тушения.',high)
   add('nat','Длинноствольный пистолет Нэт',500,'veryHeavyPistol',{interface:105},
-    'Уникальная таблица дальности, до 400 м.',{...high,mountSlots:3,ranges:[14,13,14,20,25,28,30]})
+    'Уникальная таблица дальности до 400 м. Самый точный выстрел с 7–12 м (СЛ 13). В упор и с 13–25 м СЛ равна 14.',{...high,mountSlots:3,ranges:[14,13,14,20,25,28,30]})
   add('rapidResponder','Pursuit Security E-TACK Rapid Responder',500,'pistol',{interface:105},
     'Низкое качество. Несъёмный электроштык. В очереди из 3 патронов базовые пули становятся бронебойными.',
     {mag:18,mountSlots:1,fixedMagazine:true,low:true,burst:3})

@@ -1,0 +1,31 @@
+@media screen{
+  .redVitals button.redVital{
+    display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:1fr auto;
+    gap:4px 2px;padding:8px 7px;text-align:left;align-items:end;overflow-wrap:anywhere;
+    color:var(--gold);background:#101b21;border:1px solid #275054
+  }
+  .redVitals .redVital small{grid-column:1/-1;align-self:start;font-weight:600}
+  .redVitals .redVital strong{font-size:17px}
+  .redVitals .redVital span{
+    display:grid;place-items:center;min-width:24px;min-height:23px;padding:0 2px;
+    font:700 14px/1 var(--mono);background:#163238;border:1px solid #397580
+  }
+  .redVitals button.redVital:hover:not(:disabled),.redVitals button.redVital:focus-visible{
+    border-color:var(--gold);background:#193238;color:var(--gold)
+  }
+  [data-system=red] #modal:has(.redHumanity){width:min(440px,96vw)}
+  .redHumanity strong{color:var(--gold);font:700 21px/1.2 var(--mono)}
+  .redHumanity small{display:block;color:var(--muted);line-height:1.55}
+  .redHumanity .field{font-size:13px;color:var(--sub)}
+  .redQuickActions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .redQuickActions .redAbilityControls{display:contents}
+  .redQuickActions button{flex:1 1 auto;min-height:40px}
+  [data-system=red] #hpAmount:placeholder-shown:not(:user-invalid){border-color:var(--edge)}
+  [data-system=red] .hpChange button.harm{color:#ffaaa6;border-color:#884c53;background:#ef73731a}
+  [data-system=red] .hpChange button.heal{color:#91dec0;border-color:#397666;background:#62c49c18}
+  [data-system=red] .hpChange button.harm:hover:not(:disabled){background:#ef73732b;border-color:#ed928b}
+  [data-system=red] .hpChange button.heal:hover:not(:disabled){background:#62c49c2b;border-color:#78cdb0}
+}
+@media screen and (max-width:400px){
+  [data-system=red] .hpChange button{font-size:12px;padding-inline:2px;gap:2px}
+}

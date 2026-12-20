@@ -56,7 +56,7 @@ function benefits(h,d){
   const options=hqChecks(h,d)
   const training=drills.map(k=>[k,k])
   return (rank?`<div class="redHqBlock"><b>Моральный буст · ${rank}/10</b>
-    <small>${rank>=9?'Лучший из двух к6':rank>=4?'1к6':'Половина 1к6'} ЧЕЛ в начале месяца · доступно к восстановлению <span data-hq-restore>${recoverable(h,d.gear)}</span></small>
+    <small>${rank>=9?'Лучший из двух к6':rank>=4?'1к6':'Половина 1к6'} ЧЕЛ в начале месяца · доступно к восстановлению ${recoverable(h,d.gear)}</small>
     ${h.hq.recovered===h.housing.month?'<small>В этом месяце уже использовано.</small>':act('recover','Восстановить ЧЕЛ','heart-pulse',!recoverable(h,d.gear))}</div>`:'')+
     (level(h,'training')?`<div class="redHqBlock"><b>Тренировка · неделя</b>
       ${skills.length?`<small>+1 · ${skills.join(', ')}</small>`:''}
@@ -68,15 +68,6 @@ function benefits(h,d){
       ${act('check','Проверка','dices')}
       ${d.ranks.rockerboy&&level(h,'studio')===2?`<small>Студия · недель на проекте ${h.hq.weeks}. После провала можно добавить неделю. На единице проект пропадёт.</small>
       <div class="redRepRow">${act('week','Неделя в студии','plus',h.hq.weeks>=999)}${act('finish','Завершить проект','check',!h.hq.weeks)}</div>`:''}</div>`:'')
-}
-export function refreshHQ(h,d,root){
-  if(!root)return
-  const amount=recoverable(h,d.gear)
-  const label=root.querySelector('[data-hq-restore]'),button=root.querySelector('[data-value=recover]')
-  if(label)label.textContent=amount
-  if(button)button.disabled=!amount
-  const select=root.querySelector('[data-hq=check]')
-  if(select)hqChecks(h,d).forEach(({title,base},i)=>select.options[i].textContent=title+' · '+base)
 }
 function upgrade(h,id){
   const s=h.hq,n=s.rooms[id]||0,max=roomLimit(s,id),[label,first,second]=rooms[id]

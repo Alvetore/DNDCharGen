@@ -100,25 +100,14 @@
   .redIndex{margin:clamp(24px,3vw,42px) 0}
   .redIndex .plain{color:var(--gold)}
   .redIndex h2:before,.redPart h3:before{content:"";display:inline-block;width:6px;height:.8em;margin-right:10px;background:var(--red);transform:skew(-14deg)}
-  .redTopics,.redRoles,.redStats,.redVitals,.redWallet{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
-  .redTopics{grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gap);margin-top:16px}
-  .redTopics button,.redRoles button{text-align:left;justify-content:flex-start;gap:14px;font-size:16px;font-weight:800;line-height:1.25}
-  .redTopics button{min-height:96px;padding:18px}
-  .redTopics span,.redRoles span{flex:1}
-  :is(.redTopics,.redRoles) small,.redID small{display:block;color:var(--sub);font-size:13px;margin-top:5px;font-weight:500}
-  :is(.redTopics,.redRoles) svg:first-child{color:var(--red)}
-  .redTopics button svg:last-child{color:var(--muted)}
+  .redRoles,.redStats,.redVitals,.redWallet{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .redRoles button{text-align:left;justify-content:flex-start;gap:14px;font-size:16px;font-weight:800;line-height:1.25}
+  .redRoles span{flex:1}
+  .redRoles small,.redID small{display:block;color:var(--sub);font-size:13px;margin-top:5px;font-weight:500}
+  .redRoles svg:first-child{color:var(--red)}
   .redPdf [role=status]{color:var(--gold);font-weight:700;overflow-wrap:anywhere;margin:16px 0 10px}
   .redPdf p{overflow-wrap:anywhere}
   .redPdf .exportGrid:empty{display:none}
-  #redSearch{position:sticky;top:0;z-index:1}
-  .redGuide details{border-bottom:1px solid var(--line);margin-top:8px;padding:6px 0}
-  .redGuide summary{justify-content:flex-start;gap:12px;color:var(--gold);font-weight:750;min-height:38px}
-  .redGuide summary svg:last-child{margin-left:auto}
-  .redSubject{border-left:2px solid var(--red-border);margin:12px 0;padding-left:14px}
-  .redSubject h3{margin-bottom:5px}
-  .redSubject b,.redSubject .between{color:var(--sub)}
-  .redSubject .between b{color:var(--gold);font-family:var(--mono)}
   .redStep,.redName,.redID{display:flex;align-items:center;gap:12px}
   .redStep{margin-bottom:18px}
   .redStep>span{font:700 13px var(--mono);white-space:nowrap;color:var(--gold)}
@@ -214,6 +203,15 @@
   .redSkill b,.redSkill small,.redSkill span+span,.redSkill input{text-align:center;font-family:var(--mono)}
   .redSkill b{color:var(--gold);font-size:16px}
   .redSkill input{min-height:36px}
+  .redSkillEditor,.redStyleRanks{columns:2;column-gap:20px;column-rule:1px solid var(--line)}
+  .redSkillEditor{container-type:inline-size}
+  .redSkillEditor section{padding-top:12px}
+  .redSkillEditor h4{margin-top:0}
+  .redSkillEditor section,.redSkillEditor .redSkill{break-inside:avoid}
+  .redSkillEditor .redStyles{column-span:all}
+  .redSkillEditor .redSkill{grid-template-columns:minmax(0,1fr) 32px 48px 25px;gap:4px;line-height:1.35}
+  .redSkillEditor .redSkill small{font-size:11px}
+  [data-system=red] .redSkillEditor input[type=number]{padding-inline:3px;font-size:16px}
   .redSheet{margin-block:var(--gap);display:grid;grid-template-columns:2fr 3fr;gap:var(--gap);align-items:start}
   .redColumn{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap)}
   .redPart{padding:var(--pad);border:1px solid var(--line);background:var(--panel);min-width:0}
@@ -228,9 +226,6 @@
   #redReadouts{margin-block:14px}
   .redSheet .redVitals{grid-template-columns:repeat(3,minmax(0,1fr))}
   .redSheet .redVitals div,.redSheet .redWallet div{min-width:0;overflow-wrap:anywhere}
-  [data-system=red] #modal:has(.redShop){width:min(780px,97vw)}
-  .modalBody:has(.redShop){overflow:hidden;padding-block:0}
-  .redShop{display:flex;flex-direction:column;height:min(75dvh,740px);max-height:calc(94dvh - 68px)}
   .redBalance,.redProtection,.redSlots{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin-block:12px}
   .redBalance{justify-content:space-between;font-size:13px;font-weight:650}
   .redBalance b,.redSlots b,.redProtection b,.redPrice b{color:var(--gold);font:700 15px var(--mono);white-space:nowrap}
@@ -240,29 +235,11 @@
   .redSlots b{font-size:12px}
   .redProtection span{flex:auto;justify-content:center;min-height:36px}
   .redProtection .icon{color:var(--red)}
-  .redFilters,#redHit{display:grid;grid-template-columns:1.2fr 1fr;gap:8px;margin-bottom:12px}
-  .redFilters{grid-template-columns:minmax(0,1.3fr) repeat(2,minmax(0,1fr))}
-  .redFilters select{font-size:13px;padding-left:9px}
-  .redSearchBox{position:relative;min-width:0}
-  .redSearchBox input{padding-right:52px}
-  [data-red-count]{position:absolute;top:50%;right:12px;transform:translateY(-50%);pointer-events:none;color:var(--gold);font:700 13px var(--mono)}
+  #redHit{display:grid;grid-template-columns:1.2fr 1fr;gap:8px;margin-bottom:12px}
   .redSource{display:block;color:var(--gold);font-size:11px;font-weight:650;line-height:1.45;margin:3px 0}
   .redSource>span{display:inline-block;margin-right:6px}
-  .redOffers{overflow-y:auto;overscroll-behavior:contain;scrollbar-color:var(--edge) transparent;flex:1;padding-right:6px}
-  .redOffer,.redPrice,.redItem{display:grid;gap:12px;align-items:center}
-  .redOffer,.redItem{border-top:1px solid var(--line);padding-block:12px;overflow-wrap:anywhere}
-  .redOffer{grid-template-columns:minmax(0,4fr) minmax(0,5fr);gap:22px}
-  .redPrice,.redItem{grid-template-columns:minmax(0,1fr) auto}
-  .redOffer h4{font-size:15px;line-height:1.4;margin:2px 0}
-  .redOffer>div>small{font:700 11px var(--mono);color:#ff7378;text-transform:uppercase;letter-spacing:1px}
-  .redOffer .select{margin-top:7px}
-  .redOffer select{min-height:35px;font-size:13px;padding:5px 32px 5px 9px}
-  .redProductInfo small,.redItem>div>small{display:block;color:var(--sub)}
-  .redPrice .row{gap:5px}
-  .redPrice strong{min-width:24px;text-align:center;font-family:var(--mono)}
-  .redOffer .redPrice [data-action=redBuy]{background:var(--red-deep);color:#ff8a92;border-color:var(--red-border)}
-  .redReceipt{padding-block:10px;border-top:1px solid var(--edge);font-size:13px;min-height:62px}
-  .redReceipt button{flex:none}
+  .redItem{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;border-top:1px solid var(--line);padding-block:12px;overflow-wrap:anywhere}
+  .redItem>div>small{display:block;color:var(--sub)}
   .redOwned{margin:12px 0;border-bottom:1px solid var(--line)}
   .redItem .row{gap:6px;white-space:nowrap}
   .redItem .redAttack{flex-wrap:wrap;justify-content:flex-end;white-space:normal}
@@ -290,39 +267,29 @@
   .redRepairs summary{font-size:13px;color:var(--gold);min-height:36px}
   .redRepairs .row{margin-block:8px}
 }
+@container (max-width:515px){
+  .redSkillEditor .redSkill{grid-template-columns:1fr 44px 1fr;gap:3px;line-height:1.28;padding-block:6px;font-size:12px}
+  .redSkillEditor .redSkill>span{grid-column:1/-1}
+  .redSkillEditor h4{padding-inline:6px;font-size:12px;overflow-wrap:anywhere}
+}
 @media screen and (max-width:620px){
-  [data-system=red] #modal:has(.redShop){width:100vw}
-  .redShop{height:calc(100dvh - 58px);max-height:none}
+  .redSkillEditor,.redStyleRanks{column-gap:12px}
   .redBalance{gap:5px 8px;font-size:12px;margin-block:10px}
   .redBalance b{font-size:13px;margin-left:1px}
-  .redFilters{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px}
-  .redSearchBox{grid-column:1/-1}
-  .redFilters :is(input,select){font-size:12px;padding-left:7px}
-  .redOffer{grid-template-columns:1fr;gap:8px}
-  .redOffer>div{min-width:0}
-  .redOffers{padding-right:3px}
-  .redReceipt{font-size:12px;line-height:1.3}
-  .redPrice .row button{width:42px;min-height:42px}
   .redItem{font-size:13px;gap:6px}
   .redItem>.row:not(.redAttack){flex-direction:column}
 }
 @media screen and (max-height:465px){
-  .redShop{height:calc(100dvh - 68px)}
-  .redBalance,.redFilters{margin-block:3px}
-  .redReceipt{min-height:40px;padding-block:2px}
+  .redBalance{margin-block:3px}
 }
 @media screen and (max-width:1340px){
   .redLong{display:none}
 }
 @media screen and (max-width:1250px){
-  .redTopics button{font-size:14px;padding:12px;gap:9px}
-  .redTopics button svg:last-child{display:none}
   .redSheet{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .redSheet .redSkills{columns:1}
 }
 @media screen and (max-width:970px){
-  .redTopics{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .redTopics button{min-height:74px}
   .redRoles button{padding:9px;gap:6px}
   .redEdit.redStats{grid-template-columns:repeat(3,minmax(0,1fr))}
   .redSheet .redVitals{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -355,10 +322,6 @@
   .redCover .row{gap:7px}
   .redCover button{padding-inline:7px;flex:1;font-size:12px;gap:4px}
   .redTag{font-size:11px}
-  .redTopics{gap:8px}
-  .redTopics button{display:block;text-align:left;padding:12px;font-size:14px}
-  .redTopics small{font-size:11px}
-  .redTopics button svg:first-child{display:block;margin-bottom:10px;width:22px;height:22px}
   .redStep{gap:9px}
   .redStep h2{font-size:18px}
   .redName{gap:7px}

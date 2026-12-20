@@ -9,7 +9,7 @@ export {missing} from './dnd-check.js'
 import {buffNames,buffScopes,buffValues,choiceLists,spellEffects,targetEffects,timedSpell,extraDamage} from './dnd-session.js'
 import {summonForms,summonSpells,summonStats,summoner,summonPreset,spiritPreset,splitSpell,familiarEnergy,familiarPower} from './dnd-summons.js'
 import {spirits} from './dnd-spirits.js'
-import {book, dndGuide, guideFor, entryFor, categories, gearCategory, ALL, SAVED, speciesKey, featKey, featLabel} from './book.js'
+import {book, dndGuide, redGuide, guideFor, entryFor, categories, gearCategory, ALL, SAVED, speciesKey, featKey, featLabel} from './book.js'
 import {species,originalPortraitStyle} from './species.js'
 import {capacity,facilities,budget,xpTotal,encounterPF,pfEnemy} from './dnd-table.js'
 import {damageTypes,wardLabels,durations} from './dnd-effects.js'
@@ -516,6 +516,13 @@ function deathControls(h,d){
       ${button('deathSave','к20','dices','small','roll','title="Бросить спасбросок от смерти или ввести свой к20"')}</div>
     <small>1 — два провала · ${deathCritical(d)===18?'18–20':'20'} — восстановить 1 хит</small></div>`
 }
+export function hpChange(full,empty=false){
+  return `<div class="hpChange">
+    <input id="hpAmount" inputmode="numeric" autocomplete="off" placeholder="Сумма" aria-label="Количество урона или лечения" required>
+    ${button('applyHp','Урон','minus','harm','damage',empty?'disabled':'')}
+    ${button('applyHp','Лечение','plus','heal','healing',full?'disabled':'')}
+  </div>`
+}
 function hitPoints(h,d,paper){
   const hp=d.hp-h.damage,dead=isDead(h,d)
   const state=dead?(h.massiveDamage?'Мгновенная смерть от урона':'Смерть'):
@@ -526,11 +533,7 @@ function hitPoints(h,d,paper){
     <label class="field"><span>Временные хиты</span><input type="number" data-key="temp" data-number value="${h.temp}" min="0" max="9999"></label>`)+
     (needsDeathSave(h,d)?deathControls(h,d):state?`<div class="hpState">${state}${dead?' · Лечение недоступно':''}</div>`:'')+
     '<div id="hpResult" role="status"></div>'+
-    (dead?'':`<div class="hpChange">
-      <input id="hpAmount" inputmode="numeric" autocomplete="off" placeholder="Сумма" aria-label="Количество урона или лечения" required>
-      ${button('applyHp','Урон','minus','harm','damage')}
-      ${button('applyHp','Лечение','plus','heal','healing',hp===d.hp?'disabled':'')}
-    </div><label class="field damageType"><span>Тип урона</span><select id="damageType" aria-label="Тип урона"><option value="">Итоговый урон</option>${damageTypes.map(t=>option(t,t+(d.wards.immune.includes(t)?' · иммунитет':(d.wards.resist.includes(t)?' · ½':'')+(d.wards.weak.includes(t)?' · ×2':'')))).join('')}</select></label>${hp?'':'<label class="hpCritical"><input id="hpCritical" type="checkbox">Критическое попадание · 2 провала</label>'}`)
+    (dead?'':hpChange(hp===d.hp)+`<label class="field damageType"><span>Тип урона</span><select id="damageType" aria-label="Тип урона"><option value="">Итоговый урон</option>${damageTypes.map(t=>option(t,t+(d.wards.immune.includes(t)?' · иммунитет':(d.wards.resist.includes(t)?' · ½':'')+(d.wards.weak.includes(t)?' · ×2':'')))).join('')}</select></label>${hp?'':'<label class="hpCritical"><input id="hpCritical" type="checkbox">Критическое попадание · 2 провала</label>'}`)
 }
 function counters(h,d,paper){
   const {sorcery:recover,options}=restOptions(d)
@@ -1211,9 +1214,13 @@ export function library(heroes,current,android=false,filter=''){
 }
 export const systemSwitch=(key,inGuide=false)=>{
   const pf=key==='pf2e'
-  const next=pf?'D&D 5e24':'Pathfinder 2e Remaster'
-  const title=inGuide?'Открыть справочник · '+next:'Переключить систему'
-  return `<button type="button" class="systemSwitch ${pf?'pfActive':''}" data-action="${inGuide?'refSystem':'switchSystem'}" title="${esc(title)}" aria-label="${esc(systemNames[key])} · ${esc(title)}" ${inGuide?'':'aria-haspopup="dialog"'}><span>${pf?'PF2e':key==='red'?'<span class="redLong">Cyberpunk </span>RED':'D&amp;D'}</span>${icon('chevrons-up-down',16)}</button>`
+  const label=pf?'PF2e':key==='red'?(inGuide?'RED':'<span class="redLong">Cyberpunk </span>RED'):'D&amp;D'
+  const body=`<span>${label}</span>${icon('chevrons-up-down',16)}`
+  if(inGuide)return `<label class="systemSwitch row ${pf?'pfActive':''}">${body}
+    <select id="refSystem" data-action="refSystem" aria-label="Система справочника">
+      ${Object.entries(systemNames).map(([id,name])=>option(id,name,key)).join('')}
+    </select></label>`
+  return `<button type="button" class="systemSwitch ${pf?'pfActive':''}" data-action="switchSystem" title="Переключить систему" aria-label="${esc(systemNames[key])} · Переключить систему" aria-haspopup="dialog">${body}</button>`
 }
 export function emptySystem(pf,catalog){
   return `<div class="systemHome"><div><h1>${pf?'Pathfinder 2e · Remaster':'D&amp;D 5e24'}</h1>
@@ -1221,10 +1228,10 @@ export function emptySystem(pf,catalog){
     <div class="row wrapRow">${button(pf?'createPF':'createDnd','Создать героя','plus','primary')}${button('import','Импорт JSON','upload')}</div></div>
     <div class="between"><h2>Справочник</h2>${button('reference','Поиск','search','small')}</div>${guideCovers(catalog)}`
 }
-export function reference(pf=false){
+export function reference(system='dnd5e24'){
   return `<div class="row guideBar">
       <div id="guideTitle" class="row" tabindex="-1" autofocus></div>
-      ${systemSwitch(pf?'pf2e':'dnd5e24',true)}
+      ${systemSwitch(system,true)}
       <div class="guideSearch row">${icon('search',19)}
         <input id="refQuery" type="search" data-search="ref" enterkeyhint="search" autocomplete="off" spellcheck="false">
         <small id="refCount" role="status"></small>
@@ -1254,6 +1261,7 @@ export function referenceFilters(type,catalog=dndGuide,group=''){
 const plurals=new Intl.PluralRules('ru')
 export const articleCount=n=>n.toLocaleString('ru')+' '+({one:'статья',few:'статьи',many:'статей'})[plurals.select(n)]
 function cover(type,guide=dndGuide){
+  if(guide===redGuide)return `<span class="cover redBookArt" aria-hidden="true" style="--x:${type%4*100/3}%;--y:${Math.floor(type/4)*50}%"></span>`
   if(guide===dndGuide&&type>=8){
     const pos=[8,6,9,10,11,7][type-8]
     return `<span class="cover pfCover" aria-hidden="true" style="--x:${pos%4*100/3}%;--y:${Math.floor(pos/4)*50}%"></span>`
@@ -1268,9 +1276,10 @@ function cover(type,guide=dndGuide){
 }
 export function guideCovers(guide,scope){
   const {sections,sectionOrder,sectionCounts}=guide
-  const grid=order=>`<div class="sectionGrid pfSections">${order.map(i=>`<button data-action="refType" data-value="${i}">
+  const grid=order=>`<div class="sectionGrid ${guide===redGuide?'redSections':'pfSections'}">${order.map(i=>`<button data-action="refType" data-value="${i}">
     ${cover(i,guide)}<span>${sections[i]}<small>${articleCount(sectionCounts[i])}</small></span>${icon('chevron-right')}
   </button>`).join('')}</div>`
+  if(guide===redGuide)return grid(sectionOrder)
   if(!guide.player)return grid(sectionOrder.slice(0,11))+'<h3>Ведущему и дополнения</h3>'+grid(sectionOrder.slice(11))
   if(!scope)return grid(guide.player)+`<h3>Ведущему</h3>`+grid(guide.gm)
   return scopeButtons(scope)+(scope==='gm'?button('pfEncounter','Боевая сцена','swords','small'):'')+grid(guide[scope])
@@ -1292,6 +1301,7 @@ const schoolIcons={
 }
 const gearIcons={weapon:'swords',armor:'shield',tool:'hammer',item_pack:'backpack',equipment:'package-open',spellcasting_focus:'wand-sparkles',ammunition:'bow-arrow'}
 function thumb(e){
+  if(e.red)return `<span class="thumb">${cover(e.type,redGuide)}</span>`
   if(e.pf){
     const art=e.art!=null?standardPortrait(e.art,'male'):e.classArt!=null?sprite(e.classArt,'classes'):cover(e.type,guideFor(e.key))
     return `<span class="thumb">${art}</span>`
@@ -1863,6 +1873,7 @@ export function article(key,back=false,saved=false,level,pinned,carried=false,d,
     </div>
     <div class="readerFoot">
       ${sidebar?button('readRelated',!e.pf&&(e.type===3||e.type===6)?'Умения':'К списку','list-checks','plain'):''}
-      ${e.pf?`<small>${esc(e.publication||'Кузница · Pathfinder 2e')}</small><div class="row"><a target="_blank" rel="noopener noreferrer" href="${esc(e.original)}" title="Archives of Nethys">${e.original.includes('Search.aspx')?'Поиск AoN':'Оригинал'} ${icon('external-link',14)}</a><a target="_blank" rel="noopener noreferrer" href="${esc(source)}" title="Открыть на PF2.ru">PF2.ru ${icon('external-link',14)}</a></div>`:source?`<small>${e.local?(e.srd?'Кузница · DnD.su · SRD 5.2 (CC BY 4.0)':'Кузница · данные DnD.su'):'Перевод — команда DnD.su'}</small><a target="_blank" rel="noopener noreferrer" href="${esc(source)}"><span>На next.dnd.su</span>${icon('external-link',15)}</a>`:'<small>Кузница героев · адаптация 5e14</small>'}
+      ${e.red?`<small>Cyberpunk RED · ${esc(e.publication)}</small>`:
+      e.pf?`<small>${esc(e.publication||'Кузница · Pathfinder 2e')}</small><div class="row"><a target="_blank" rel="noopener noreferrer" href="${esc(e.original)}" title="Archives of Nethys">${e.original.includes('Search.aspx')?'Поиск AoN':'Оригинал'} ${icon('external-link',14)}</a><a target="_blank" rel="noopener noreferrer" href="${esc(source)}" title="Открыть на PF2.ru">PF2.ru ${icon('external-link',14)}</a></div>`:source?`<small>${e.local?(e.srd?'Кузница · DnD.su · SRD 5.2 (CC BY 4.0)':'Кузница · данные DnD.su'):'Перевод — команда DnD.su'}</small><a target="_blank" rel="noopener noreferrer" href="${esc(source)}"><span>На next.dnd.su</span>${icon('external-link',15)}</a>`:'<small>Кузница героев · адаптация 5e14</small>'}
     </div>`
 }

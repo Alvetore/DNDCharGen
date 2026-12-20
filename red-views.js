@@ -1,23 +1,24 @@
-import {roles,roleLabel,stats,groups,notes,ranges} from './red.js'
-import {legacyMartial,martialForms,martialSkills,dlcGroup,dlcStyles,skillTypes,skillLabel,extraSkill,nameSkill,removeSkillName} from './red-skills.js'
-import {dlcMoves} from './red-martial-dlc.js'
+import {roles,roleLabel,stats,notes,ranges,isRedDead} from './red.js'
+import {recoverable} from './red-therapy.js'
+import {legacyMartial,martialForms,martialSkills,dlcGroup,skillTypes,skillLabel,extraSkill,nameSkill,removeSkillName} from './red-skills.js'
+import {prepareRedGuide} from './red-guide.js'
 import {therapyView} from './red-therapy-views.js'
 import {housingView} from './red-housing-views.js'
 import {gunView} from './red-gun-views.js'
-import {hqView,refreshHQ} from './red-hq-views.js'
+import {hqView} from './red-hq-views.js'
 import {chaseView} from './red-chase-views.js'
 import {upkeepView} from './red-upkeep-views.js'
 import {elfView} from './red-elf-views.js'
 import {martialView} from './red-martial-views.js'
-import {icon,button,ib,esc,nameOf,portrait,textField,stepNav as nav} from './views.js'
+import {icon,button,ib,esc,nameOf,portrait,textField,stepNav as nav,hpChange,guideCovers} from './views.js'
 import {balance,loadout} from './red-gear-views.js'
 import {lifeEditor,lifeSheet} from './red-lifepath-views.js'
 import {ability,initiativeTools} from './red-ability-views.js'
 import {homeLanguage} from './red-lifepath.js'
 import {traumaView} from './red-trauma-views.js'
-import {tarotView,tarotReference} from './red-tarot-views.js'
+import {tarotView} from './red-tarot-views.js'
 import {petView} from './red-pet-views.js'
-import {agentView,agentReference} from './red-agent-views.js'
+import {agentView} from './red-agent-views.js'
 import {checkFormula} from './red-check.js'
 import {methods,templateChanges} from './red-templates.js'
 import {activeAcpa} from './red-acpa.js'
@@ -35,67 +36,6 @@ const sections=[
   ['trauma','Травмы','heart-pulse'],['implants','Киберимпланты','component'],['story','Становление','book-user']
 ]
 const fields=[['weapons','armor','gear'],['implants','injuries'],['roots','story','path','notes']]
-const subject=(name,body)=>`<div class="redSubject"><h3>${name}</h3>${body}</div>`
-const topics=[
-  ['Роли','scan-face','10 ролевых навыков',()=>Object.values(roles).map(([name,ability,,text])=>
-    subject(name,`<b>${ability}</b><p>${text}</p>`)).join('')],
-  ['Создание','chart-column','Три способа создания',()=>[
-    ['Уличная крыса','Выбери «Герой по шаблону». Один к10 задаёт все десять ХАР. Роль определяет навыки и экипировку. Выбери варианты комплекта и сохрани оставшиеся 500 eb. Стр. 73–76, 86–87, 98–99, 103, 117.'],
-    ['Бегущий по грани','Брось по к10 на каждую ХАР. Распредели 86 очков между 20 навыками роли, от 2 до 6 уровней на каждый. Стартовый комплект такой же, как у «Уличной крысы». Стр. 77, 88–89.'],
-    ['Роль и становление','Выбери роль и запиши её навык с рангом 4. Определи культурные корни, личные цели, друзей и врагов.'],
-    ['Идеал · характеристики','Распредели 62 очка между десятью ХАР. Стартовые значения от 2 до 8.'],
-    ['Навыки','Распредели 86 очков. На старте предел навыка равен 6. Обязательные навыки уже получили по 2 уровня. Язык культурных корней получает 4 уровня бесплатно.'],
-    ['Идеал · экипировка','На оружие, броню, снаряжение и киберимпланты выделено 2 550 eb. На одежду и стилевые киберимпланты есть ещё 800 eb. В конструкторе открой Ночной рынок. Покупки сразу меняют остаток денег.'],
-    ['Пункты здоровья','Сложи ТЕЛО и ВОЛЮ, раздели пополам и округли вверх. Умножь результат на 5 и прибавь 10.'],
-    ['Человечность','Начальная ЧЕЛ равна ЭМП × 10. Вычти потери человечности. Десятки оставшейся ЧЕЛ определяют текущую ЭМП.'],
-    ['Развитие после сессии','В обзоре открой «Развитие» и начисли награду рефери. Умножь новый уровень навыка на 20 для обычного навыка или на 40 для сложного. Для ролевого навыка умножь новый ранг на 60. Повышай на один шаг за раз.'],
-    ['Мультикласс','С 4-го ранга текущей роли можно освоить ещё одну за 60 О.Р. Новая роль начинает с ранга 1. В «Развитии» можно повышать любую из освоенных ролей. Стр. 143.'],
-    ['Образ жизни и жильё','Первый месяц уже оплачен. Планы и оплату следующего месяца, жильё и сон можно вести в «Становлении». Стр. 380–383.']
-  ].map(([title,text])=>subject(title,`<p>${text}</p>`)).join('')],
-  ['Таро Найт-Сити','layers','Interface · 22 аркана',()=>tarotReference(subject)],
-  ['Всё об Агентах','binary','Связь и приложения',()=>agentReference(subject)],
-  ['Навыки','list-checks','ХАР и стоимость',()=>Object.entries(groups).map(([group,list])=>subject(group,list.map(([name,key,min,cost])=>
-    `<div class="between"><span>${name}${cost?' ×2':''}</span><b>${key}</b></div>`).join(''))).join('')],
-  ['Проверки и бой','target','Броски и ранения',()=>[
-    ['Проверка навыка','Основа равна ХАР плюс уровень навыка. Прибавь 1к10 и модификаторы. Итог должен превысить СЛ. При равенстве во встречной проверке выигрывает защищающийся.'],
-    ['Удача','Перед проверкой выберите, сколько УДЧ потратить. Каждое очко добавляет +1 к итогу. В начале сессии восстановите запас в «Обзоре». Стр. 130.'],
-    ['Критический успех и провал','На 10 прибавь ещё 1к10, на 1 вычти ещё 1к10. Дополнительный кубик бросается один раз.'],
-    ['Инициатива','Брось 1к10 и прибавь РЕФ. Первым действует участник с наибольшим результатом.'],
-    ['Дистанция и Уклонение','Раскрой магазин оружия и выбери дистанцию. Цель с РЕФ 8 или выше либо с со-процессором рефлексов может уклониться. Введи итог её проверки вместо СЛ дистанции. При равенстве цель выигрывает.'],
-    ['Автоогонь','Очередь расходует 10 патронов. При попадании умножь 2к6 на разницу результата и СЛ. Предел множителя для ПП равен 3, для штурмовой винтовки — 4.'],
-    ['Прицельный выстрел','В магазине оружия выбери голову, ногу, предмет или слабое место транспорта. Штраф −8. Если известна ОС цели, укажи её для расчёта урона. Стр. 170, 191.'],
-    ['Репутация','В обзоре можно записать событие, проверить узнавание и провести разборку. При первой встрече узнают, если к10 меньше репутации. Стр. 193–194.'],
-    ['Подработка','После семи свободных дней подряд выбери освоенную роль в разделе «Обзор» и брось к6. Заработок поступит в кошелёк. Стр. 384–388.'],
-    ['Приспособления','Обычное дальнобойное оружие имеет 3 слота. На рынке выбери тип оружия, на листе раскрой магазин и установи приспособление на нужный экземпляр. У подствольного оружия свой магазин.'],
-    ['Экзотическое оружие','Особые правила боеприпасов и режимов огня указаны на карточках. Для Helix из основной книги требуется 20 патронов за очередь, множитель достигает ×5.'],
-    ['Броня','Вычти ОС брони в зоне попадания из обычного урона. Если урон прошёл, уменьши ОС в этой зоне на 1.'],
-    ['Боевые искусства','Каждая форма изучается отдельно за двойную стоимость. Удары используют половину ОС с округлением вверх. Спецприёмы доступны в разделе «Снаряжение» на листе. Стр. 178–180.'],
-    ['Терапия человечности','В «Киберимплантах» можно пройти недельный курс и вернуть 2к6 или 4к6 ЧЕЛ. Установленные импланты ограничивают восстановление. Стр. 229–232.'],
-    ['Критическая травма','Если при броске урона выпало как минимум две шестёрки, брось 2к6 по таблице головы или тела. Цель теряет ещё 5 ПЗ даже при непробитой броне. Повторную травму перебрось.'],
-    ['Стабилизация','Для остановки кровотечения нужна Первая помощь или Парамедицина. СЛ при лёгком ранении равна 10, при тяжёлом — 13, при смертельном — 15. После стабилизации за сутки отдыха восстанови ПЗ в размере ТЕЛО.'],
-    ['Зависимости','В разделе «Травмы» можно записать прежнюю зависимость или отметить приём уличного наркотика. Когда закончится его действие, нажми «Завершить» для проверки побочного эффекта. После терапии год сохраняется риск срыва.'],
-    ['Тяжёлое ранение','Если ПЗ ниже половины максимума с округлением вверх, получаешь −2 ко всем действиям.'],
-    ['Смертельное ранение','При 0 ПЗ штраф к действиям равен −4, СКО падает на 6 до минимума 1. В начале хода нужен спасбросок от смерти.']
-  ].map(([title,text])=>subject(title,`<p>${text}</p>`)).join('')],
-  ['Соло удачи 2045','shield','Миссии, оружие и ACPA',()=>[
-    ['Соло удачи 2045 · миссии наёмника','В «Обзоре» укажи бюджет и гонорар на одного человека. Получай снаряжение и импланты через контракт. На выезде работодатель оплачивает жильё, образ жизни остаётся за тобой. Стр. 188–189.'],
-    ['Закрытие контракта','Сними личные приспособления с выданного оружия. Укажи выплату и подтверди возврат. Работодатель заберёт выданные вещи и остаток бюджета. Очки развития за миссию добавь в «Развитии». Стр. 188–189.'],
-    ['Оружие и приспособления','На Ночном рынке выбери «Соло удачи · оружие». Для установки открой магазин нужного экземпляра на листе. Усиленная тетива, перекалибровка и модуль совместимости боеприпасов остаются на оружии навсегда. Стр. 192–196.'],
-    ['Автоогонь и особые режимы','Victoria тратит 20 патронов на автоогонь или подавление. Helix (Citrus Edition) стреляет только очередями, по 10 патронов. Перед броском отметь перегрев Deathwind или прошлый режим огня Scatter Ratter. Стр. 197–200.'],
-    ['Мультигипо и боевая химия','Загрузи препараты в разделе «Травмы». В каждом из четырёх отсеков помещается до четырёх доз одного вида. За действие вводится по одной дозе из каждого заполненного отсека. Действие на другого персонажа отметь на его листе. Стр. 207–210.'],
-    ['Силовая броня ACPA','В «Снаряжении» выбери готовый костюм или собери свой. Для пилотирования нужны нейролинк и два свободных интерфейсных разъёма. Отключись от сети и встань с киберкресла. Стр. 214–223.'],
-    ['ACPA в бою','Внешний удар принимает костюм. При критической травме поставь отметку в «Ударе по корпусу» для расчёта обратной связи. Боезапас бортового оружия учитывай вручную. Отмечай время пилотирования для расчёта усталости и расхода кислорода. Стр. 214–216.']
-  ].map(([title,text])=>subject(title,`<p>${text}</p>`)).join('')],
-  ['Штаб и снаряжение','settings-2','Погони, поломки и Elflines',()=>[
-    ['Штаб-квартира','В «Становлении» внесите групповые очки один раз за миссию. Улучшение или модернизация стоит 40 ОУ ШК. Тренировка завершается при следующей групповой награде. Стр. 34–40.'],
-    ['Храм Тоггла · генератор','В «Снаряжении» создайте модель или выберите строки таблиц вручную. В цену входят оружие и установленный модуль. До покупки черновик можно переименовать. Стр. 174–179.'],
-    ['Обслуживание и поломки','Откройте «Снаряжение» и добавьте экземпляр из покупок или вручную. Обслуживание учитывает оплаченный образ жизни. Состояние вещи, её опций и износ брони ведутся отдельно. Стр. 17–26.'],
-    ['Погоня · Hot Pursuit','В «Снаряжении» расставьте транспорт, укажите инициативу и выберите манёвры. При позиционировании все машины двигаются одновременно. ПСП и баллоны NOS отслеживаются в сцене. Стр. 27–32.'],
-    ['Elflines Online','В «Снаряжении» создайте эльфа за 50 очков ХАР и 60 очков навыков. Для старта можно взять пример лучника. У эльфа свои ПЗ и золото. Стр. 305–310.']
-  ].map(([title,text])=>subject(title,`<p>${text}</p>`)).join('')],
-  [dlcGroup,'target','Interface · '+dlcStyles.size+' стиля',()=>Object.entries(dlcMoves).map(([name,moves])=>
-    subject(name,moves.map(move=>`<p><b>${move.title}</b> · стр. ${move.page}<br>${move.condition} ${move.effect}</p>`).join(''))).join('')]
-]
 export function emptySystem(){
   return `<div class="redCover">
     <div class="redTag">Найт-Сити &nbsp; // &nbsp; 2045</div>
@@ -103,31 +43,18 @@ export function emptySystem(){
     <p>Выбери роль и создай своего персонажа<br> или загрузи готовый лист.</p>
     <div class="row wrapRow">${button('createRed','Идеал · с нуля','plus','primary')}${button('redTemplate','Герой по шаблону','dices')}${button('import','Импорт JSON','upload')}</div>
     </div><div class="redIndex"><div class="between"><h2>Справочник</h2>${button('reference','Поиск','search','plain')}</div>
-    <div class="redTopics">${topics.map(([title,symbol,sub],i)=>
-      `<button data-action="reference" data-value="${i}">${icon(symbol,28)}<span>${title}<small>${sub}</small></span>${icon('chevron-right')}</button>`).join('')}</div></div>`
-}
-export function reference(value){
-  const first=Number(value)||0
-  return `<input type="search" id="redSearch" data-search="red" placeholder="Поиск по справочнику" aria-label="Поиск по справочнику">
-    <div class="redGuide">${topics.map(([title,symbol,,body],i)=>`<details ${i===first?'open':''}>
-      <summary>${icon(symbol)}${title}${icon('chevron-down')}</summary>${body()}</details>`).join('')}</div>
-    <p id="redEmpty" hidden>Ничего не найдено</p>`
-}
-export function filter(input){
-  const query=input.value.toLowerCase().replaceAll('ё','е').trim()
-  const guide=input.nextElementSibling
-  for(const section of guide.children){
-    for(const entry of section.querySelectorAll('.redSubject')){
-      entry.hidden=!entry.textContent.toLowerCase().replaceAll('ё','е').includes(query)
-    }
-    section.hidden=!section.querySelector('.redSubject:not([hidden])')
-    section.open=query?!section.hidden:section===guide.firstElementChild
-  }
-  guide.nextElementSibling.hidden=!!guide.querySelector('details:not([hidden])')
+    ${guideCovers(prepareRedGuide())}</div>`
 }
 export const introActions=playing=>(playing?button('print','Печать / PDF','printer','glass'):button('import','Импорт JSON','upload','glass'))+button('export','Экспорт','download','glass')
 export const stepNav=active=>nav(active,{...labels,8:'Лист персонажа'},{...symbols,8:'file-text'})
-export const sheetNav=()=>`<div id="jumpLinks">${sections.map(([key,label,symbol])=>button('jump',label,symbol,'plain',key)).join('')}</div>`
+export function sheetNav(h,d){
+  const dead=isRedDead(h)
+  return `<div class="quickHp">
+    ${ib('redQuickHp','minus','Потерять 1 ПЗ','-1',dead||!d.current?'disabled':'')}
+    ${button('jump',d.current+'/'+d.hp,'heart','plain','top','title="Урон и лечение" aria-description="Перейти к пунктам здоровья"')}
+    ${ib('redQuickHp','plus','Восстановить 1 ПЗ','+1',dead||!h.damage?'disabled':'')}
+  </div><div id="jumpLinks">${sections.map(([key,label,symbol])=>button('jump',label,symbol,'plain',key)).join('')}</div>`
+}
 const number=(h,key,label,range=ranges[key],group='')=>`<input type="number" inputmode="numeric" min="${range[0]}" max="${range[1]}" aria-label="${esc(label)}" data-red-number="${key}" data-group="${group}" value="${group?h[group][key]:h[key]}">`
 const field=(h,key,label,range)=>`<label class="field"><span>${label}</span>${number(h,key,label,range)}</label>`
 const points=(title,used,max)=>`<div class="redPoints ${used>max?'over':''}"><div class="between">${title}<b>${used} / ${max}</b></div><progress aria-label="${title}" value="${used}" max="${max}"></progress></div>`
@@ -139,11 +66,32 @@ function budget(h,d,step){
       Object.values(d.starting).some(v=>v>6)?'<small>Есть навыки выше стартового предела 6.</small>':'')
 }
 const fact=(label,value)=>`<div><small>${label}</small><strong>${value}</strong></div>`
-function vitals(h,d){
+export function humanityDialog(h,d){
+  const available=recoverable(h,d.gear),temporary=d.street.loss-h.street.loss
+  return `<div class="redHumanity">
+    <div class="between"><strong>${d.humanity} / ${h.stats.ЭМП*10} ЧЕЛ</strong><span>ЭМП ${d.effective.ЭМП}</span></div>
+    <p>Можно вернуть ${available} ЧЕЛ.${d.gear.limitLoss?' Импланты снижают предел на '+d.gear.limitLoss+'.':''}${temporary?' Временная потеря ЧЕЛ · '+temporary+'. До конца действия препарата вернуть её нельзя.':''}</p>
+    <label class="field" for="redHumanityAmount">Сколько ЧЕЛ изменить</label>
+    <div class="hpChange">
+      <input id="redHumanityAmount" inputmode="numeric" autocomplete="off" value="1" required>
+      ${button('redChangeHumanity','Снизить','minus','harm','loss',h.loss===ranges.loss[1]?'disabled':'')}
+      ${button('redChangeHumanity','Повысить','plus','heal','gain',available?'':'disabled')}
+    </div>
+    <small>Ручная запись не расходует деньги. Для курса терапии откройте «Киберимпланты».</small>
+  </div>`
+}
+function vitals(h,d,play=false){
+  const humanity=d.humanity+' / '+h.stats.ЭМП*10,luck=d.luck+' / '+d.effective.УДЧ
   return `<div class="redVitals">
-    ${fact('Пункты здоровья',d.current+' / '+d.hp)}${fact('Человечность',d.humanity+' / '+h.stats.ЭМП*10)}
+    ${fact('Пункты здоровья',d.current+' / '+d.hp)}
+    ${play?`<button class="plain redVital" data-action="redHumanity" aria-haspopup="dialog" title="Изменить человечность">
+      <small>Человечность</small><strong>${humanity}</strong><span aria-hidden="true">±</span>
+    </button>`:fact('Человечность',humanity)}
     ${fact('Тяжёлое ранение','&lt; '+d.threshold)}${fact('Спасбросок от смерти',d.gear.body+(d.trauma.death?' − '+d.trauma.death:''))}
-    ${fact('Удача',d.luck+' / '+d.effective.УДЧ)}${fact('Эмпатия',d.effective.ЭМП)}
+    ${play?`<button class="plain redVital" data-action="redSpendLuck" title="Потратить 1 очко удачи" ${d.luck?'':'disabled'}>
+      <small>Удача</small><strong>${luck}</strong><span>−1</span>
+    </button>`:fact('Удача',luck)}
+    ${fact('Эмпатия',d.effective.ЭМП)}
   </div>${h.trauma.failed?'<p class="redAlert">Спасбросок провален · персонаж погиб</p>':
     d.woundPenalty?`<p class="redAlert">${d.street.mortal&&d.current?'Смертный · эффект смертельного ранения':(d.current?'Тяжёлое':'Смертельное')+' ранение'} · −${d.woundPenalty} ко всем действиям</p>`:d.current<d.threshold?`<p>${d.current?'Тяжёлое':'Смертельное'} ранение · ${h.fbc?'ПКТ без штрафов':d.street.pain?(h.street.doses.blackLace?'Чёрное кружево':'Белое кружево'):h.workshop.stim?'Стим':'подавитель боли'}</p>`:''}
     ${h.fbc?.missed?`<p class="redAlert">${h.fbc.missed===2?'Биосистема разрушена · персонаж погиб':'Нужен раствор для мозга · −2 ко всем действиям'}</p>`:''}
@@ -238,13 +186,16 @@ function skillList(h,d,edit,print=false){
       ${!edit&&blocked?'<b title="Навык недоступен">—</b>':edit||print?`<b>${d.bases[name]}</b>`:`<button data-action="redCheck" class="small" data-value="${name}" aria-label="Проверка · ${esc(label)} · ${d.bases[name]}">${icon('dices')}<span>${d.bases[name]}</span></button>`}
     </div>`
   }
-  return transfer+(print?'':skillNames(h,edit))+`<div class="redSkills">${Object.entries(d.groups).map(([group,list])=>{
+  const grouped=Object.entries(d.groups)
+  // Раскрываемая группа занимает всю ширину после двух колонок базовых навыков.
+  if(edit)grouped.sort(([a],[b])=>Number(a===dlcGroup)-Number(b===dlcGroup))
+  return transfer+(print?'':skillNames(h,edit))+`<div class="redSkills${edit?' redSkillEditor':''}">${grouped.map(([group,list])=>{
     if(group===dlcGroup){
       const studied=list.filter(([name])=>d.levels[name])
       if(edit)return `<details class="redStyles" ${studied.length?'open':''}>
         <summary>${group} · Interface ${icon('chevron-down',16)}</summary>
         <small>${list.length} стиля из дополнения. Приёмы и условия есть в справочнике. На листе видны изученные формы и щепки.</small>
-        ${list.map(row).join('')}</details>`
+        <div class="redStyleRanks">${list.map(row).join('')}</div></details>`
       if(!studied.length)return ''
       list=studied
     }
@@ -267,42 +218,36 @@ export function editor(h,d,{step}){
     ${body}<div class="between bottom">${step?button('step','Назад','arrow-left','',step-1):button('reference','Создание','book-open','plain',1)}
     ${button('step',next===8?'Открыть лист':'Далее · '+labels[next],'arrow-right','primary',next)}</div>`
 }
-function readouts(h,d){
-  return vitals(h,d)+statList(h,d,false)
+export function refreshLuck(h,d){
+  const control=document.querySelector('#redReadouts [data-action=redSpendLuck]')
+  control.disabled=!d.luck
+  control.querySelector('strong').textContent=d.luck+' / '+d.effective.УДЧ
+  document.querySelector('#editor [data-action=redResetLuck]').disabled=!h.spentLuck
+  document.getElementById('hpResult').replaceChildren()
 }
 export function refresh(h,d,input){
-  const status=document.getElementById('redReadouts'),points=document.getElementById('redBudget')
+  const points=document.getElementById('redBudget')
   if(input.dataset.redNumber==='rank')document.getElementById('redRoleEditor').innerHTML=ability(h,d,'edit')
-  if(status)status.innerHTML=readouts(h,d)
-  if(status&&input.dataset.redNumber==='spentLuck')document.querySelector('#editor [data-action=redResetLuck]').disabled=!h.spentLuck
-  if(status&&input.dataset.redNumber==='damage'){
-    document.getElementById('redCare').innerHTML=traumaView(h,d)
-    document.getElementById('redMartial').innerHTML=martialView(h,d)
-  }
   if(points)points.innerHTML=budget(h,d,input.dataset.group==='stats'?1:2)
   const funds=document.querySelector('#editor .redBalance')
   if(funds)funds.innerHTML=balance(h,d)
   const wallet=document.querySelector('#editor [data-gun-wallet]')
   if(wallet)wallet.textContent=h.money
   if(input.dataset.group==='skills')input.nextElementSibling.textContent=d.bases[input.dataset.redNumber]
-  if(status&&input.dataset.redNumber==='loss'){
-    refreshHQ(h,d,document.querySelector('#editor .redHq'))
-    document.querySelector('#editor [data-red-therapy-panel]').outerHTML=therapyView(h,d)
-    for(const btn of document.querySelectorAll('.redSkill [data-action=redCheck]')){
-      const base=d.bases[btn.dataset.value]
-      btn.querySelector('span').textContent=base
-      btn.setAttribute('aria-label','Проверка · '+skillTitle(h,btn.dataset.value)+' · '+base)
-    }
-  }
 }
 export function sheet(h,d,print=false){
   const part=(i,body)=>`<section class="redPart" data-part="${sections[i][0]}"><h3>${sections[i][1]}</h3>${body}</section>`
   const role=part(1,ability(h,d,print?'print':'play'))
   const notesFor=keys=>keys.filter(key=>!print||h[key]).map(key=>print?`<h4>${notes[key]}</h4><p>${esc(h[key])}</p>`:textField(h,key,notes[key],'',true)).join('')
-  const overview=part(0,identity(h)+(print?readouts(h,d):`<div id="redReadouts">${readouts(h,d)}</div>`)+
-      (print?'':`<div class="fields">${field(h,'damage','Полученный урон',[0,d.hp])}${field(h,'spentLuck','Потрачено удачи',[0,Math.max(h.spentLuck,d.effective.УДЧ)])}${field(h,'loss','Прочая потеря ЧЕЛ')}</div>`)+
+  const overview=part(0,identity(h)+(print?vitals(h,d):`<div id="redReadouts">${vitals(h,d,true)}
+      <div id="hpResult" role="status"></div>
+      ${isRedDead(h)?'':hpChange(!h.damage,!d.current)}
+      ${!d.current?button('jump','Травмы и спасбросок','heart-pulse','small','trauma'):''}
+      <div class="redQuickActions">${initiativeTools(d)}
+        ${button('redResetLuck','Восстановить удачу','rotate-ccw','small','',h.spentLuck?'':'disabled')}
+      </div></div>`)+statList(h,d,false)+
       `<div class="redWallet">${fact('Деньги',h.money+' eb')}${fact('Очки улучшений',h.ip)}${fact('Репутация',h.reputation)}</div>`+
-      reputationView(h,d,print)+missionView(h,print)+advancementView(h,d,print)+(print?'':initiativeTools(d)+button('redResetLuck','Восстановить удачу','rotate-ccw','small','',h.spentLuck?'':'disabled')))
+      reputationView(h,d,print)+missionView(h,print)+advancementView(h,d,print))
   const abilities=part(2,`<p>Навык · ХАР · уровень · основа. ${print?'':'Нажми на основу для проверки. Общие штрафы учитываются при броске.'}</p>`+skillList(h,d,false,print))
   const martial=print?martialView(h,d,true):`<div id="redMartial">${martialView(h,d)}</div>`
   const gear=part(3,(print?'':gunView(h))+acpaView(h,d,print)+loadout(h,d,false,print?'print':'play')+

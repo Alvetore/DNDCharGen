@@ -31,9 +31,10 @@ export function restoreHumanity(h,gear,roll,cost=0){
   }
   return amount
 }
-export function recoverHumanity(h,gear,roll){
-  if(!Number.isInteger(roll)||roll<1||roll>24)return 0
-  const amount=Math.min(roll,recoverable(h,gear))
+// Ограничение 4к6 относится к броску за курс терапии, а не к ручной записи.
+export function recoverHumanity(h,gear,points){
+  if(!Number.isSafeInteger(points)||points<1)return 0
+  const amount=Math.min(points,recoverable(h,gear))
   if(amount<=0)return 0
   const other=Math.min(amount,h.loss)
   const street=Math.min(amount-other,h.street.loss)

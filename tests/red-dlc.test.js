@@ -5,7 +5,9 @@ import {dlcStyles} from '../red-skills.js'
 import {dlcMoves} from '../red-martial-dlc.js'
 import {items,market} from '../red-market.js'
 import {marketRows,loadout} from '../red-gear-views.js'
-import {reference,sheet} from '../red-views.js'
+import {sheet} from '../red-views.js'
+import {prepareRedGuide} from '../red-guide.js'
+import {article} from '../views.js'
 import {changePurchase,takeHit,repairArmor,toggleGlove,toggleChair} from '../red-gear.js'
 import {aimBonus,combatWeapon} from '../red-ammo.js'
 import {changeProgram,deckAction} from '../red-net.js'
@@ -67,7 +69,7 @@ test('RED sheets with four forms migrate without changing training or chips and 
   const damaged=structuredClone(h)
   delete damaged.skills['Боевые искусства (Кунг-фу)']
   assert.throws(()=>readRed(damaged))
-  const guide=reference()
+  const guide=[...prepareRedGuide().book.values()].filter(e=>e.type===8).map(e=>article(e.key)).join('')
   for(const move of Object.values(dlcMoves).flat())assert.ok(guide.includes(move.title))
   assert.doesNotMatch(guide,/undefined|NaN/)
 })

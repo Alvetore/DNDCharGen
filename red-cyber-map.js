@@ -1,0 +1,54 @@
+import {locations,sections} from './red-market.js'
+import {esc,icon} from './views.js'
+
+const labels={neural:'Нейролинк',audio:'Кибераудио',...locations}
+export const zoneName=part=>labels[part]||sections[part]
+function bodyParts({count}){
+  const parts=['audio','neural',...(count.monoVision?['mono','chip']:['eyeR','eyeL']),
+    'armR','armL','internal','external','legR','legL','fashion','borg']
+  if(!count.monoVision)parts.push('chip')
+  parts.push('limb')
+  if(count.shoulder)parts.push('arm3','arm4')
+  if(count.face)parts.push('eye1','eye2','eye3','eye4','eye5')
+  return parts
+}
+
+// Опции пары видны в обеих зонах. Особые основы и покрытия доступны и в своём разделе.
+export function forZone(item,part){
+  if(!item.cyber)return false
+  if(item.section===part||item.parts?.includes(part))return true
+  if(part==='audio')return item.id==='array'
+  return (part==='eyeR'||part==='eyeL')&&item.id==='monoVision'
+}
+export function zoneInfo(gear,part){
+  const members=gear.lines.filter(({item})=>forZone(item,part))
+  const used=gear.used[part]||0
+  const capacity=gear.capacity[part]??(used&&members.some(({item})=>item.flesh)?1:null)
+  const names=members.sort((a,b)=>Number(b.item.base!==undefined)-Number(a.item.base!==undefined))
+    .map(({item,n})=>item.name+(n>1?' ×'+n:''))
+  const status=capacity!==null?capacity?used+'/'+capacity:'Без слотов':
+    part==='chip'?'Нет разъёма':part==='borg'||part==='limb'?(names.length?'Установлено':'Нет имплантов'):'Нет основы'
+  return {names,status,capacity,used}
+}
+function zoneTile(gear,part,selected,action){
+  const {names,status,capacity,used}=zoneInfo(gear,part)
+  const title=zoneName(part)
+  const text=names.join(' · ')
+  const meter=capacity?`<span class="redCapacity" aria-hidden="true">${Array.from({length:capacity},(_,i)=>`<i${i<used?' class="used"':''}></i>`).join('')}</span>`:''
+  return `<button type="button" class="redZone${names.length?' installed':''}" data-action="${action}" data-value="zone:${part}"
+    aria-pressed="${selected===part}" title="${esc([title,status,text].filter(Boolean).join(' · '))}">
+    <b>${title}</b><span>${names.length?icon('check',13):icon('plus',13)}${status}</span>
+    ${meter}${text?`<small>${esc(text)}</small>`:''}
+  </button>`
+}
+export function cyberMap(gear,selected='',action='redShop'){
+  return `<div class="redMap" role="group" aria-label="Схема киберимплантов">
+    <div class="redFigure" aria-hidden="true"></div>
+    ${bodyParts(gear).map(part=>zoneTile(gear,part,selected,action)).join('')}
+  </div>`
+}
+export function zoneSummary(gear,part){
+  const {names,status,capacity}=zoneInfo(gear,part)
+  return `<div class="redZoneSummary"><b>${zoneName(part)}</b> · ${capacity?'Занято слотов ':''}${status}
+    ${names.length?`<small>${names.map(esc).join(' · ')}</small>`:''}</div>`
+}

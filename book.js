@@ -105,7 +105,9 @@ export const filters={
 }
 const normalize=s=>s.toLowerCase().replaceAll('ё','е').replace(/[-_./\s]+/g,' ').trim()
 export const dndGuide={book,sections,sectionOrder,sectionCounts,filters}
-export const guideFor=key=>key.startsWith('pf/')?pfGuide:dndGuide
+// RED builds its index from the character and market tables on first use.
+export const redGuide={book:new Map()}
+export const guideFor=key=>key.startsWith('pf/')?pfGuide:key.startsWith('red/')?redGuide:dndGuide
 export const entryFor=key=>guideFor(key).book.get(key)
 const indexes=new WeakMap()
 function index(e){

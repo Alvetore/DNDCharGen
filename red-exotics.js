@@ -9,8 +9,8 @@ export function exoticOffers(offer,items){
   const battery={battery:true,round:'Аккумулятор',caliber:'battery',mag:8}
   const large={minBody:11}
   const piercing='Игнорирует броню с ОС ниже 11.'
-  add('cowboy','Гранатомёт Militech Cowboy U-56',5000,'launcher','Все виды гранат.',{...large,mag:4,rof:2})
-  add('dartgun','Дротикомёт',100,'veryHeavyPistol','Только небазовые стрелы.',{caliber:'arrow',round:'Стрела'})
+  add('cowboy','Гранатомёт Militech Cowboy U-56',5000,'launcher','Позволяет выпустить две гранаты за действие атаки. Принимает все виды гранат.',{...large,mag:4,rof:2})
+  add('dartgun','Дротикомёт',100,'veryHeavyPistol','Только небазовые стрелы. В отличие от лука, перезаряжается магазином как очень тяжёлый пистолет.',{caliber:'arrow',round:'Стрела'})
   add('stunBaton','Дубинка-шокер',100,'blade',stun,{noCrit:true})
   add('shrieker','Визгун',500,'veryHeavyPistol',
     'Сопротивление пыткам/наркотикам СЛ15. При провале цель получает повреждение уха. Без защиты слуха стрелок тоже получает эту травму при каждом выстреле.',
@@ -25,7 +25,7 @@ export function exoticOffers(offer,items){
   add('airPistol','Пневматический пистолет',100,'pistol',
     'Шарики с краской не наносят урона. Кислота снимает 1 ОС в зоне попадания.',
     {dice:0,round:'Пейнтбольные шарики',caliber:'paintball'})
-  add('hurricane','Штурмовое оружие Constitution Arms Hurricane',5000,'shotgun','Без прицельного огня.',
+  add('hurricane','Штурмовое оружие Constitution Arms Hurricane',5000,'shotgun','Экзотический дробовик с барабаном. Можно выстрелить дважды за действие атаки, но нельзя вести прицельный огонь.',
     {...large,mag:16,rof:2})
   add('monoThree','Kendachi Mono-Three',5000,'greatBlade',
     'С верным биометрическим ключом игнорирует броню с ОС ниже 11. Требует обеих рук.',{bonus:1})

@@ -8,7 +8,7 @@ import {readGuns} from './red-gun.js'
 import {readChase} from './red-chase.js'
 import {readElf} from './red-elf.js'
 import {readUpkeep} from './red-upkeep.js'
-import {readTherapy} from './red-therapy.js'
+import {readTherapy,recoverHumanity} from './red-therapy.js'
 import {emptyWear,equipment,maxHealth,readGear,maxMoney} from './red-gear.js'
 import {roleTraining,readTraining} from './red-abilities.js'
 import {readWorkshop} from './red-workshop.js'
@@ -108,6 +108,25 @@ export function calculateRed(h){
   return {hp,current,threshold,humanity,luck:Math.max(0,УДЧ-h.spentLuck),penalty,woundPenalty,sleep,fatigue,trauma,street,effective,levels,bases,statPoints,skillPoints,starting,gear,ranks,training,tarot:h.tarot,groups}
 }
 export const ranges={rank:[1,10],money:[0,maxMoney],ip:[0,maxIP],reputation:[0,10],loss:[0,999]}
+
+export const isRedDead=h=>h.trauma.failed||h.fbc?.missed===2
+
+// С листа вводится итоговая потеря ПЗ. Попадания с износом брони ведёт takeHit.
+export function changeRedHealth(h,d,delta){
+  if(!Number.isSafeInteger(delta)||!delta||isRedDead(h))return 0
+  const amount=Math.max(-d.current,Math.min(delta,h.damage))
+  if(!amount)return 0
+  h.damage-=amount
+  syncTrauma(h,d.hp)
+  return amount
+}
+export function changeRedHumanity(h,d,delta){
+  if(!Number.isSafeInteger(delta)||!delta)return 0
+  if(delta>0)return recoverHumanity(h,d.gear,delta)
+  const amount=Math.max(delta,h.loss-ranges.loss[1])
+  h.loss-=amount
+  return amount
+}
 export function readRed(file){
   const invalid=()=>{throw Error('Некорректный лист Cyberpunk RED.')}
   if(!isRed(file)||file.version!==1||!Object.hasOwn(roles,file.role)||typeof file.role!=='string')invalid()

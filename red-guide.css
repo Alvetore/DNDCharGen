@@ -1,0 +1,51 @@
+/* Keep the guide selector separate from the character's current system. */
+#guide .systemSwitch{position:relative;flex:none;border-radius:8px;cursor:pointer}
+#guide .systemSwitch:focus-within{outline:2px solid var(--gold);outline-offset:3px}
+#refSystem{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:16px}
+
+.redIndex .redSections{--gutter:var(--gap);margin-top:12px}
+.redSections .redBookArt,.thumb .redBookArt{
+  background-image:url(assets/red-guide.svg);
+  background-size:400% 300%;background-position:var(--x) var(--y)
+}
+.thumb .redBookArt{inset:0 -28% 0 -60%}
+.redSections .redBookArt{aspect-ratio:300 / 160;inset:50% auto auto 50%;translate:-50% -50%;width:100%;min-height:100%}
+.redSections button:after{
+  background:linear-gradient(0deg,#06090efc 0%,#080b12e8 16%,#08101b33 65%,transparent),
+    linear-gradient(90deg,#090a11a6 0%,transparent 73%)
+}
+#guide .redSections button,.noHero .redSections button{
+  height:clamp(112px,15dvh,152px);min-height:0;min-width:0;
+  padding:12px;line-height:1.13;font:800 clamp(15px,1.42vw,19px)/1.14 Manrope,Arial,sans-serif;
+  border:1px solid #475261;border-radius:2px;box-shadow:none;
+  color:#fff;overflow-wrap:anywhere;gap:4px
+}
+.redSections button>span:not(.cover){min-width:0}
+.redSections small{color:#d8fafe;font:600 12px/1.3 Consolas,monospace}
+#guide .redSections button:is(:hover,:focus-visible),.noHero .redSections button:is(:hover,:focus-visible){border-color:#76effc}
+#guide.redBook,#reader[data-key^="red/"]{
+  --gold:#70eef1;--panel:#13151a;--edge:#454953;--line:#30333c;
+  background:var(--panel);border-top:3px solid #ff424b;border-radius:2px
+}
+#guide.redBook .systemSwitch{color:#fff;background:#33161d;border-color:#913039;border-radius:2px}
+.redBook .guideSearch{background:#0b0d12;border-radius:2px}
+.redBook .guideSearch:focus-within{border-color:var(--gold);box-shadow:none}
+.redBook .refHeadline small,.redBook .refRow [aria-pressed=true]{color:var(--gold)}
+.redBook button[data-action=bookmark][aria-pressed=true],#reader[data-key^="red/"] [data-action=bookmark][aria-pressed=true]{color:#ff6267}
+.redBook #guideTitle h2,#reader[data-key^="red/"] #articleName{font-family:Manrope,Arial,sans-serif;font-weight:800}
+#reader[data-key^="red/"] .readerBar{background:linear-gradient(110deg,#3b161d,var(--panel) 70%)}
+#reader[data-key^="red/"] .readerFoot{background:#0b0d12;overflow-wrap:anywhere}
+@media(max-width:980px){
+  #guide .redSections button,.noHero .redSections button{height:clamp(102px,14vw,135px);padding:9px;font-size:15px}
+  .redSections button>svg{display:none}
+}
+@media(max-width:680px){
+  .redIndex .redSections{--gutter:8px}
+  #guide .redSections button,.noHero .redSections button{
+    height:clamp(94px,29vw,140px);padding:8px;font-size:clamp(14px,3.8vw,18px)
+  }
+  .redSections small{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){
+  .redSections button .cover{transition:none}
+}

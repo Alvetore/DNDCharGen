@@ -1,6 +1,6 @@
 // Bump the revision when publishing changed app files.
 const prefix='forge24:'+self.registration.scope+':'
-const version=prefix+'3.1.0-1'
+const version=prefix+'3.1.1-1'
 const root=new URL(self.registration.scope)
 const files=[
   'dnd-spells.js','dnd-dice.js','dnd-spirits.js','dnd-check.js',
@@ -8,6 +8,8 @@ const files=[
   'red.js','red-views.js','red.css','assets/red-mark.svg','assets/red-city.webp',
   'local-file.js','assets/pdf-lib.js','red-pdf.js','red-pdf-font.js','red-pdf-values.js','red-pdf-gear.js','red-pdf-export.js',
   'red-skills.js','red-market.js','red-gear.js','red-gear-views.js',
+  'red-shop.css','red-descriptions.js','red-cyber-map.js','assets/red-body.svg',
+  'red-guide.js','red-guide.css','assets/red-guide.svg','red-trackers.css',
   'red-check.js','red-reputation.js','red-reputation-views.js','red-reputation.css',
   'red-workshop.js','red-workshop-views.js','red-workshop.css',
   'red-acpa.js','red-acpa-data.js','red-acpa-views.js','red-acpa.css','red-solo-weapons.js','red-solo-street.js',

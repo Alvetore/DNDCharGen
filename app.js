@@ -25,7 +25,7 @@ import {selectSpell,refocus} from './pf2-magic.js'
 import {rollDailyGifts} from './pf2-innate.js'
 import {spellPicker,filterSpells,rankPreview} from './pf2-magic-views.js'
 import * as pfView from './pf2-views.js'
-import {isRed,roles,roleLabel,createRed,calculateRed} from './red.js'
+import {isRed,roles,roleLabel,createRed,calculateRed,changeRedHealth,changeRedHumanity} from './red.js'
 import {askRedCheck,spendLuck} from './red-check.js'
 import * as redView from './red-views.js'
 import {kitItem} from './red-market.js'
@@ -71,7 +71,8 @@ import {changeNet,rollInterface} from './red-net-views.js'
 import {cropPortrait} from './portrait.js'
 import {redPdfExport} from './red-pdf-export.js'
 import {pfGuide} from './pf2-base.js'
-import {book,dndGuide,entryFor,guideFor, ALL, SAVED, findEntries} from './book.js'
+import {book,dndGuide,redGuide,entryFor,guideFor, ALL, SAVED, findEntries} from './book.js'
+import {prepareRedGuide} from './red-guide.js'
 
 const $=id=>document.getElementById(id)
 const {icon, button, ib, esc, nameOf}=view
@@ -92,7 +93,7 @@ function storedKeys(name,book){
 }
 const shelves=new Map()
 function loadShelf(catalog){
-  const scope=catalog===pfGuide?'pf2e.':''
+  const scope=catalog===pfGuide?'pf2e.':catalog===redGuide?'red.':''
   const saved=new Set(storedKeys(scope+'bookmarks',catalog.book))
   const recent=storedKeys(scope+'recent',catalog.book).slice(0,3)
   shelves.set(catalog,{catalog,scope,saved,recent})
@@ -158,7 +159,7 @@ document.addEventListener('keydown',e=>{
   if(e.key!=='/'||e.ctrlKey||e.altKey||e.metaKey||e.isComposing||e.target.matches('input,textarea,select,[contenteditable]')||modal.open||reader.open||crop.open)return
   e.preventDefault()
   if(!guide.open)$('nav').querySelector('[data-action=reference]').click()
-  $(system==='red'?'redSearch':'refQuery')?.focus()
+  $('refQuery')?.focus()
 })
 reader.addEventListener('close',()=>{
   trail.length=0
@@ -200,7 +201,7 @@ function readArticle(key,previous,rank,origin){
   const spellRank=previous?.rank??rank
   if(Number.isInteger(spellRank))reader.dataset.spellRank=String(spellRank)
   else delete reader.dataset.spellRank
-  const sameSystem=h&&isPF(h)===key.startsWith('pf/')
+  const sameSystem=h&&!isRed(h)&&shelf.catalog===activeGuide()
   const level=isPF(h)?(key==='pf/class/'+h.profession||[11,13].includes(entryFor(key)?.type)?h.level:undefined):d?.jobs?.find(j=>key==='class/'+j.id)?.levels
   reader.innerHTML=view.article(key,trail.at(-1),shelf.saved.has(key),level,sameSystem?h.refs.includes(key):undefined,h?.magicItems?.some(m=>m.key===key),sameSystem?d:undefined,spellRank,sameSystem&&h.wow&&!modal.open)
   dictionary.localDescription(entryFor(key),$('pfLocal'))
@@ -349,8 +350,10 @@ function section(type,clear=false){
 }
 function openGuide(catalog,type=ALL){
   if(catalog===pfGuide&&!shelves.has(catalog))return loadPathfinder(()=>openGuide(catalog,type))
+  if(catalog===redGuide&&!shelves.has(catalog))loadShelf(prepareRedGuide())
   ref=shelves.get(catalog)
-  guide.innerHTML=view.reference(catalog===pfGuide)
+  guide.classList.toggle('redBook',catalog===redGuide)
+  guide.innerHTML=view.reference(catalog===pfGuide?'pf2e':catalog===redGuide?'red':'dnd5e24')
   section(type,true)
   if(!guide.open)guide.showModal()
   if(matchMedia('(pointer:fine)').matches)$('refQuery').focus()
@@ -414,7 +417,7 @@ function save(){
 }
 const lastHeroes=new Map(),positions=new Map()
 const systemOf=hero=>isRed(hero)?'red':isPF(hero)?'pf2e':'dnd5e24'
-const activeGuide=()=>system==='pf2e'?pfGuide:dndGuide
+const activeGuide=()=>system==='pf2e'?pfGuide:system==='red'?redGuide:dndGuide
 const siteTitle=document.title
 function setSystem(key){
   system=key
@@ -788,11 +791,8 @@ function askDice(label,groups,done,allowLuck=false){
       const spent=spendLuck(h,points)
       if(spent){
         d=calculateRed(h)
-        const field=$('editor').querySelector('[data-red-number=spentLuck]')
-        if(field){
-          field.value=h.spentLuck
-          redView.refresh(h,d,field)
-        }else $('summary').innerHTML=redView.summary(h,d)
+        if(ui.step===8)redView.refreshLuck(h,d)
+        else $('summary').innerHTML=redView.summary(h,d)
         save()
       }
       return spent
@@ -1020,6 +1020,40 @@ function healthFeedback(message,undo,style=''){
     render()
   }
   return result
+}
+function positiveAmount(input){
+  const amount=Number(input.value)
+  const valid=/^\d+$/.test(input.value)&&Number.isSafeInteger(amount)&&amount>0
+  input.setCustomValidity(valid?'':'Введите целое число больше нуля.')
+  return input.reportValidity()?amount:0
+}
+function applyRedHealth(delta){
+  const {damage}=h,{stable,penalty}=h.trauma
+  const amount=changeRedHealth(h,d,delta)
+  if(!amount)return
+  healthFeedback('ПЗ '+sign(amount),()=>{
+    h.damage=damage
+    Object.assign(h.trauma,{stable,penalty})
+  })
+}
+function redVitalFeedback(message,undo,action){
+  const pending=$('hpAmount')?.value
+  const result=healthFeedback(message,undo)
+  if(pending)$('hpAmount').value=pending
+  const control=$('redReadouts').querySelector('[data-action='+action+']')
+  const focus=control.disabled?result.querySelector('button'):control
+  focus.focus({preventScroll:true})
+}
+function applyRedHumanity(delta){
+  const {loss}=h,street=h.street.loss,{restored}=h.therapy
+  const amount=changeRedHumanity(h,d,delta)
+  if(!amount)return
+  modal.close()
+  redVitalFeedback('Человечность '+sign(amount),()=>{
+    h.loss=loss
+    h.street.loss=street
+    h.therapy.restored=restored
+  },'redHumanity')
 }
 function applyDeathSave(mark,next){
   if(!needsDeathSave(h,d))return
@@ -1359,12 +1393,32 @@ document.addEventListener('click',e=>{
     case 'redFocusRemove':
       if(isRed(h))redView.changeSkillName(h,target,redTools(target))
       return
-    case 'redResetLuck':
-      if(isRed(h)&&h.spentLuck){
-        h.spentLuck=0
-        refreshRed(target,'Удача восстановлена · '+d.effective.УДЧ)
-      }
+    case 'redQuickHp':
+      if(isRed(h)&&ui.step===8&&Math.abs(i)===1)applyRedHealth(i)
       return
+    case 'redHumanity':
+      if(!isRed(h)||ui.step!==8)return
+      show('Человечность',redView.humanityDialog(h,d))
+      $('redHumanityAmount').focus()
+      $('redHumanityAmount').select()
+      return
+    case 'redChangeHumanity':{
+      if(!isRed(h)||ui.step!==8||!dialog)return
+      const amount=positiveAmount($('redHumanityAmount'))
+      if(amount)applyRedHumanity(v==='loss'?-amount:amount)
+      return
+    }
+    case 'redSpendLuck':
+    case 'redResetLuck':{
+      if(!isRed(h)||ui.step!==8)return
+      const {spentLuck}=h
+      if(action==='redSpendLuck'){
+        if(!spendLuck(h,1))return
+      }else h.spentLuck=0
+      redVitalFeedback(action==='redSpendLuck'?'Удача −1':'Удача восстановлена · '+d.effective.УДЧ,
+        ()=>{h.spentLuck=spentLuck},'redSpendLuck')
+      return
+    }
     case 'redCheck':return rollRedSkill(v)
     case 'redMore':
     case 'redLess':
@@ -1492,14 +1546,14 @@ document.addEventListener('click',e=>{
       if(!isRed(h))return
       const temporary=v==='loanCyber'||v==='loanGear'
       if(temporary&&!h.missions.active)return
-      show(temporary?'Выдача на миссию':v==='cyber'?'Киберимпланты':'Ночной рынок',shop(h,d,v==='cyber'||v==='loanCyber',temporary))
-      if(['devices','apps','pet','toggle','furniture','games'].includes(v)){
-        const section=modal.querySelector('[data-red-section]')
-        section.value=v
-        refreshShop(h,section.closest('.redShop'),section)
-      }
+      const cyber=v==='cyber'||v==='loanCyber'||v.startsWith('zone:')
+      const category=temporary||v==='cyber'||v==='gear'?'':v
+      show(temporary?'Выдача на миссию':cyber?'Киберимпланты':'Ночной рынок',shop(h,d,cyber,temporary,category))
       return
     }
+    case 'redBrowse':
+      if(isRed(h)&&target.closest('.redShop'))refreshShop(h,d,target.closest('.redShop'),target)
+      return
     case 'redBuy':
     case 'redRemove':{
       if(!isRed(h)||!kitItem(v))return
@@ -2049,10 +2103,9 @@ document.addEventListener('click',e=>{
       weapon:modal.querySelector('[name=weapon]')?.value,heal:Number(modal.querySelector('[name=heal]')?.value)
     })
     case 'applyHp':{
-      const input=$('hpAmount'),amount=Number(input.value)
-      const valid=/^\d+$/.test(input.value)&&Number.isSafeInteger(amount)&&amount>0
-      input.setCustomValidity(valid?'':'Введите целое число больше нуля.')
-      if(!input.reportValidity())return
+      const amount=positiveAmount($('hpAmount'))
+      if(!amount)return
+      if(isRed(h))return applyRedHealth(v==='damage'?-amount:amount)
       return applyHealth(v==='damage'?-amount:amount,$('hpCritical')?.checked,$('damageType').value)
     }
     case 'spend':case 'restore':return changeResource(v,action==='spend'?1:-1)
@@ -2110,12 +2163,7 @@ document.addEventListener('click',e=>{
     case 'confirmImport':
       if(pendingHero)acceptImport(pendingHero,8)
       return
-    case 'reference':
-      if(system!=='red')return openGuide(activeGuide())
-      show('Справочник · Cyberpunk RED',redView.reference(v))
-      if(matchMedia('(pointer:fine)').matches)$('redSearch').focus()
-      return
-    case 'refSystem':return openGuide(ref.catalog===pfGuide?dndGuide:pfGuide)
+    case 'reference':return openGuide(activeGuide(),system==='red'&&v?i:ALL)
     case 'closeGuide':return guide.close()
     case 'refHome':return section(ALL,true)
     case 'refSaved':return section(SAVED,true)
@@ -2150,8 +2198,7 @@ document.addEventListener('input',e=>{
     return chooseForm(form)
   }
   const {text,search,pfNumber,fort}=e.target.dataset
-  if(search==='redShop')return refreshShop(h,e.target.closest('.redShop'),e.target)
-  if(search==='red')return redView.filter(e.target)
+  if(search==='redShop')return refreshShop(h,d,e.target.closest('.redShop'),e.target)
   if(e.target.hasAttribute('data-red-number'))return updateRedNumber(e.target,false)
   if(fort==='name'||fort==='notes'){
     h.bastion[fort]=e.target.value
@@ -2265,7 +2312,7 @@ document.addEventListener('change',e=>{
     el.closest('.redPrice').querySelector('[data-action=redBuy]').disabled=!el.checked
     return
   }
-  if(el.matches('[data-red-section],[data-red-variant],[data-red-source]'))return refreshShop(h,el.closest('.redShop'),el)
+  if(el.matches('[data-red-variant],[data-red-source]'))return refreshShop(h,d,el.closest('.redShop'),el)
   if(el.hasAttribute('data-red-number'))return updateRedNumber(el,true)
   if(el.dataset.condition){
     const k=el.dataset.condition
@@ -2353,6 +2400,7 @@ document.addEventListener('change',e=>{
     return
   }
   if(el.id==='refSection')return section(Number(el.value))
+  if(el.id==='refSystem')return openGuide({dnd5e24:dndGuide,pf2e:pfGuide,red:redGuide}[el.value])
   if(el.dataset.refFilter==='group'&&ref.catalog===pfGuide&&refType===10){
     const panel=$('refFilters')
     const previous=new Map([...panel.querySelectorAll('select')].map(s=>[s.dataset.refFilter,s.value]))

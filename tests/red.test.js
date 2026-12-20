@@ -7,7 +7,9 @@ import {importFile,readNative} from '../lss.js'
 import {library,systemSwitch} from '../views.js'
 import {systems} from '../pf2-views.js'
 import {createRed,calculateRed,redCheck,roles,skills,stats} from '../red.js'
-import {editor,emptySystem,summary,sheet,sheetNav,reference} from '../red-views.js'
+import {editor,emptySystem,summary,sheet,sheetNav} from '../red-views.js'
+import {prepareRedGuide} from '../red-guide.js'
+import {referenceRows} from '../views.js'
 import {market,items} from '../red-market.js'
 import {changePurchase,takeHit} from '../red-gear.js'
 import {shop} from '../red-gear-views.js'
@@ -77,7 +79,7 @@ test('RED save data round trips and malformed files cannot become D&D saves or i
   }
   assert.doesNotMatch(summary(h,d),/<script>/)
   assert.doesNotMatch(sheet(h,d,true),/<input|<button|<textarea|<img src=x>|<script>/)
-  for(const [,key] of sheetNav().matchAll(/data-value="(\w+)"/g))assert.ok(sheet(h,d).includes('data-part="'+key+'"'))
+  for(const [,key] of sheetNav(h,d).matchAll(/data-value="(\w+)"/g))assert.ok(sheet(h,d).includes('data-part="'+key+'"'))
 })
 test('system picker, creation, reference and library support RED alongside both existing systems',()=>{
   assert.match(systems('pf2e'),/data-action="switchSystem" data-value="red"/)
@@ -86,7 +88,7 @@ test('system picker, creation, reference and library support RED alongside both 
   assert.doesNotMatch(systems('red'),/data-action="redTemplate"/)
   assert.match(systemSwitch('red'),/Cyberpunk RED/)
   assert.match(emptySystem(),/data-action="createRed"/)
-  assert.match(reference(),/Харизматическое влияние/)
+  assert.match(referenceRows([...prepareRedGuide().book.values()].filter(e=>e.type===0),new Set()),/Харизматическое влияние/)
   const all=[['red',createRed()],['pf',createPF()],['dnd',createHero()]]
   const html=library(all,'red')
   assert.match(html,/Cyberpunk RED · Рокербой · ранг 4/)
@@ -119,7 +121,12 @@ function blocked(h,key,delta=1){
 test('RED market variants have unique keys and prices, and a useful search entry',()=>{
   assert.equal(items.size,market.flatMap(row=>row.choices).length)
   const h=createRed(),d=calculateRed(h)
-  const shops=[shop(h,d,false),shop(h,d,true)]
+  const shops=[false,true].map(cyber=>{
+    const home=shop(h,d,cyber)
+    assert.doesNotMatch(home,/data-product=/)
+    return [...home.matchAll(/data-action="redBrowse" data-value="(\w+)"/g)]
+      .map(([,id])=>shop(h,d,cyber,false,id)).join('')
+  })
   for(const [key,item] of items){
     assert.ok(item.price>0,key)
     if(item.skill)assert.ok(Number.isInteger(d.bases[item.skill]))
