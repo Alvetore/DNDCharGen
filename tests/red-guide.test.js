@@ -11,10 +11,23 @@ import {emptySystem} from '../red-views.js'
 
 const guide=prepareRedGuide()
 const search=(text,type=ALL,filter={})=>findEntries(type,text,filter,new Set(),guide)
+test('RED guide · Edgerunners articles, book filters and links to the shop',()=>{
+  assert.equal(guide.sections[12],'Бегущие по Грани')
+  assert.equal(search('',12,{group:'Скрипты'}).length,11)
+  assert.equal(search('',12,{source:'Руководство Бегущего по Грани'}).length,148)
+  assert.equal(search('',12,{group:'Герои Бегущих по Грани'}).length,9)
+  assert.equal(search('Смешер',12,{group:'Герои Бегущих по Грани'})[0].name,'Адам Смешер')
+  assert.equal(search('',9,{source:'Бегущие по Грани'}).length,17)
+  assert.equal(search('',11,{source:'Бегущие по Грани'}).length,10)
+  assert.equal(search('',10,{source:'Улучшения киберимплантов'}).length,9)
+  assert.ok(entryFor('red/12/armory11').related.includes('red/11/neuroport'))
+  assert.match(referenceFilters(12,guide),/Руководство Бегущего по Грани/)
+  for(const entry of search('',12))assert.match(entry.publication,/стр\. \d+/)
+})
 test('RED guide uses the shared sections, thumbnails, article reader and isolated shelf',()=>{
   assert.equal(prepareRedGuide(),guide)
   assert.equal(guide.book.size,guide.sectionCounts.reduce((n,x)=>n+x))
-  assert.equal(new Set(guide.sectionOrder).size,12)
+  assert.equal(new Set(guide.sectionOrder).size,13)
   for(const entry of guide.book.values()){
     assert.equal(entryFor(entry.key),entry)
     assert.equal(guideFor(entry.key),guide)
@@ -29,7 +42,7 @@ test('RED guide uses the shared sections, thumbnails, article reader and isolate
   }
   for(const home of [emptySystem(),referenceHome([],new Set(),guide)]){
     for(const type of guide.sectionOrder)assert.ok(home.includes('data-action="refType" data-value="'+type+'"'))
-    assert.equal(home.match(/class="cover redBookArt"/g).length,12)
+    assert.equal(home.match(/class="cover redBookArt"/g).length,13)
   }
 })
 test('RED search indexes abilities, rules and full card text, recents and bookmarks',()=>{

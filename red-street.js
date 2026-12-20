@@ -57,7 +57,7 @@ export function validateInjector(street,kit){
   if(!street?.injectors?.length)return ''
   if(street.injectors.length>(kit.autoInjector||0))return 'Сначала разгрузите АвтоИнъектор Bodyweight.'
   for(const {id,trigger} of street.injectors){
-    if(trigger!=='manual'&&!kit.monitor)return 'Для автоматического срабатывания нужен Биомонитор.'
+    if(trigger!=='manual'&&!kit.monitor&&!kit.neuroport)return 'Для автоматического срабатывания нужен Биомонитор.'
     if(doseCount(street,kit,id)<0)return 'Доза уже в АвтоИнъекторе Bodyweight.'
   }
   return ''

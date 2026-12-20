@@ -9,6 +9,7 @@
   background-size:400% 300%;background-position:var(--x) var(--y)
 }
 .thumb .redBookArt{inset:0 -28% 0 -60%}
+.redBookArt[data-edge-cover]{background:linear-gradient(115deg,#10021abb,transparent 58%),url(assets/red-city.webp) 70% 30%/cover}
 .redSections .redBookArt{aspect-ratio:300 / 160;inset:50% auto auto 50%;translate:-50% -50%;width:100%;min-height:100%}
 .redSections button:after{
   background:linear-gradient(0deg,#06090efc 0%,#080b12e8 16%,#08101b33 65%,transparent),
@@ -48,4 +49,7 @@
 }
 @media(prefers-reduced-motion:reduce){
   .redSections button .cover{transition:none}
+}
+@media(hover:none),(prefers-reduced-motion:reduce){
+  .redSections button:is(:hover,:focus-visible) .cover{scale:1}
 }

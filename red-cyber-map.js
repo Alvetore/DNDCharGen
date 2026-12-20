@@ -33,7 +33,7 @@ export function zoneInfo(gear,part){
 function zoneTile(gear,part,selected,action){
   const {names,status,capacity,used}=zoneInfo(gear,part)
   if(action==='redZoneInfo'&&!names.length)action='redShop'
-  const title=zoneName(part)
+  const title=part==='neural'&&gear.count.neuroport?'Нейропорт':zoneName(part)
   const text=names.join(' · ')
   const state=action==='redBrowse'?`aria-pressed="${selected===part}"`:
     `aria-haspopup="dialog" aria-description="${action==='redZoneInfo'?'Посмотреть установленные импланты':'Установить импланты'}"`

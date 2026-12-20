@@ -1,9 +1,10 @@
 import {icon,button,esc} from './views.js'
 import {askRedCheck,checkFormula} from './red-check.js'
 import {netActions} from './red-role-tables.js'
+import {scriptView} from './red-script-views.js'
 import {classes,programs,deckInfo,presets} from './red-net-data.js'
 import {decks} from './red-net-market.js'
-import {changeProgram,deckProblem,deckAction,netHit,netBonus,interfaceProblem,destroyProgram,restorePrograms,selectDeck,installed,extraNetAction} from './red-net.js'
+import {changeProgram,deckProblem,deckAction,netHit,netBonus,interfaceProblem,destroyProgram,restorePrograms,selectDeck,toggleDeckPort,installed,extraNetAction} from './red-net.js'
 
 const btn=(value,label,symbol='',disabled=false,style='small')=>
   button('redDeck',label,symbol,style,value,disabled?'disabled':'')
@@ -115,7 +116,8 @@ export function netView(h,d,print=false){
   const name=net.factory?'Мудрец · '+presets[net.factory].name:deck.model.name
   const setup=`<div class="redNetLine"><h4>Кибердека</h4><strong>Слоты ${deck.used} / ${deck.slots}</strong></div>
     <small>${name} · до ${deck.range} м${deck.arm?' · киберрука и улучшения +'+deck.extra:''}${deck.suit?' · Bodyweight '+Number(deck.suitUsed)+'/1':''}
-    ${deck.integrated?' · Бодивейт ПКТ '+deck.fromSuit+'/'+deck.fbcSlots+' · без разъёма':''}</small>`
+    ${deck.fbcSlots?' · Бодивейт ПКТ '+deck.fromSuit+'/'+deck.fbcSlots:''}${h.kit.megaDisk?' · Мегадиски '+deck.disks+'/'+h.kit.megaDisk:''}
+    ${net.port?' · в Нейропорте':deck.integrated?' · без разъёма':''}</small>`
   let controls=''
   if(!print){
     const labels=[]
@@ -123,18 +125,20 @@ export function netView(h,d,print=false){
     else if(deck.choices.length>1)labels.push('Для выбранной деки используется общий личный набор программ и железа.')
     if(deck.model.tip)labels.push(deck.model.tip)
     if(deck.suit)labels.push('В костюм помещается один однослотовый модуль железа.')
-    if(!h.kit.link||!deck.integrated&&deck.plugs<1)labels.push('Для входа нужны нейролинк и свободный интерфейсный разъём.')
+    if(!h.kit.link&&!h.kit.neuroport||!deck.integrated&&deck.plugs<1)labels.push('Для входа нужны нейролинк и свободный интерфейсный разъём.')
     if(!deck.virtual)labels.push('Без очков виртуальности или импланта «Виртуальность» в сети вы не воспринимаете физический мир.')
     if(net.online&&d.street.netSpeed)labels.push('Шестистволка · Реакция в сети '+(d.street.netSpeed>0?'+':'')+d.street.netSpeed+'.')
     const entry=net.online?`<div class="redNetLine"><strong>В сети</strong>
-      ${btn('leave','Выйти',null,!!deckProblem(h,'leave'))}</div>
+      ${net.targets.length?'<small>Выход у каждой цели</small>':btn('leave','Выйти',null,!!deckProblem(h,'leave'))}</div>
       <div class="row wrapRow">${btn('react','Реакция · '+reaction(h,d),'dices')}${btn('defense','Защита · '+d.ranks.netrunner,'shield')}
         ${d.street.six?btn('six',net.sixUsed?'Шестистволка использована':'Шестистволка · +1 действие за 1 ЧЕЛ','zap',net.sixUsed||net.meat||!h.netSpent||h.loss>=999):''}</div>
       <details><summary>Аварийный выход ${icon('chevron-down',15)}</summary>
         <p>${d.street.six?'С Шестистволкой выход безопасен, если его не вызвала программа. В остальных случаях учитывайте эффекты льда.':'Примените эффекты всего встреченного целостного вражеского чёрного льда. Запишите урон по мозгу до отключения.'}</p>
-        ${btn('unsafe','Прервать соединение')}</details>`:
+        ${net.targets.length?'Для нужной цели выберите «Обрыв связи».':btn('unsafe','Прервать соединение')}</details>`:
       `${bootChoice(deck)}<div class="row wrapRow">${btn('enter','Войти в сеть','zap',!!deckProblem(h,'enter'),'primary small')}</div>`
-    controls=`${net.online?'':deckChoice(h,deck)}${labels.length?`<p class="redHint">${labels.join(' ')}</p>`:''}${entry}`
+    controls=`${net.online?'':deckChoice(h,deck)}${labels.length?`<p class="redHint">${labels.join(' ')}</p>`:''}
+      ${!net.online&&h.kit.deckPort&&!net.factory?btn('port',net.port?'Отсоединить от Нейропорта':'Подключить к Нейропорту','component'):''}
+      ${entry}${h.edge.enabled?scriptView(h,d,deck):''}`
   }
   return `<section class="redNet">${setup}${controls}
     ${net.backup.length?`<div class="redNetCard"><b>Резервный диск</b>
@@ -165,15 +169,17 @@ function check(tools,title,base,penalty,{commit,tip='',rolls=[],twice=false,allo
 export function rollInterface(h,d,skill,tools){
   const error=interfaceProblem(h,skill)
   if(error)return tools.done(error)
+  const scanner=skill==='Сканер'&&!h.edge.enabled
   const tips={'Вирус':'Отметьте дополнительные сетевые действия вручную по решению рефери.',
     'Разряд':'При попадании нанесите 1к6 по ЦЕЛ программы или по мозгу нетраннера.',
-    'Сканер':'Мясное действие заменяет сетевые действия этого хода.'}
+    'Сканер':scanner?'Мясное действие заменяет сетевые действия этого хода.':'Потрачено одно сетевое действие.'}
   const wash=skill==='Плащ'&&installed(h.net,'quickWash')
-  return check(tools,'Интерфейс · '+skill,d.ranks.netrunner+netBonus(h.net,skill),d.penalty,{commit:()=>{
+  const name=h.edge.enabled&&skill==='Бэкдор'?'Взлом':skill
+  return check(tools,'Интерфейс · '+name,d.ranks.netrunner+netBonus(h.net,skill),d.penalty,{commit:()=>{
     if(skill==='Подкат')h.net.slide=true
-    if(skill==='Сканер')h.net.meat=true
+    if(scanner)h.net.meat=true
     if(wash)h.net.washUsed=true
-    h.netSpent=skill==='Сканер'?netActions(d.ranks.netrunner):h.netSpent+1
+    h.netSpent=scanner?netActions(d.ranks.netrunner):h.netSpent+1
     return ''
   },tip:tips[skill],rolls:skill==='Разряд'?[1]:[],twice:wash})
 }
@@ -187,6 +193,7 @@ export function changeNet(h,d,el,tools){
     return
   }
   const [action,param]=el.dataset.value.split(':'),i=Number(param)
+  if(action==='port')return done(toggleDeckPort(h))
   if(action==='enter')return done(deckAction(h,'enter',Number(root?.querySelector('[data-red-deck=starts]')?.value||0)))
   if(action==='six')return done(extraNetAction(h))
   if(action==='trap')return done(destroyProgram(h,Number(root.querySelector('[data-red-deck=destroy]').value),true))
@@ -205,7 +212,7 @@ export function changeNet(h,d,el,tools){
   if(action==='restore')return done(restorePrograms(h))
   if(action==='hit'){
     const target=root.querySelector('[data-red-deck=target]').value
-    return done(netHit(h,/^\d+$/.test(target)?Number(target):target,Number(root.querySelector('input').value)))
+    return done(netHit(h,/^\d+$/.test(target)?Number(target):target,Number(root.querySelector('input[aria-label="Сетевой урон"]').value)))
   }
   if(action==='effect'&&[1,2,3,4,6].includes(i))return askDice('Эффект программы',[{count:i,sides:6}],roll=>{
     const values=Array.from({length:i},()=>roll(6))

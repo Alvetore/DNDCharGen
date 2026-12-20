@@ -107,7 +107,7 @@ export function readTraining(h,file){
     h.recipes=[...list]
   }
   if(file.netSpent!==undefined){
-    if(!Number.isInteger(file.netSpent)||file.netSpent<0||file.netSpent>5)invalid()
+    if(!Number.isInteger(file.netSpent)||file.netSpent<0||file.netSpent>7)invalid()
     h.netSpent=file.netSpent
   }
 }

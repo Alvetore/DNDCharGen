@@ -23,6 +23,8 @@ export function readPreviousRoles(raw={},current){
 const tier=rank=>rank===10?5:Math.floor((rank-1)/2)
 export const credibility=rank=>2+tier(rank)
 export const netActions=rank=>2+Math.floor((rank-1)/3)
+export const netLimit=(h,rank=roleRank(h,'netrunner'))=>netActions(rank)+
+  (h.net.targets.some(t=>t.direct)?1+Number(h.kit.megaDisk>=2):0)
 export const teammates=rank=>rank>=9?3:rank>=5?2:rank>=3?1:0
 
 const fans=[

@@ -19,7 +19,7 @@ function implants(raw){
   if(!record(raw))invalid()
   const kit={}
   for(const [key,n] of Object.entries(raw)){
-    if(!kitItem(key)?.cyber||!valid(n,1,999))invalid()
+    if(!kitItem(key)?.cyber||key==='neuroport'||!valid(n,1,999))invalid()
     kit[key]=n
   }
   return kit
@@ -41,7 +41,10 @@ export function clampReserve(h){
 function reserveBody(h,model,raw){
   if(!record(raw)||!record(raw.wear)||typeof raw.platesOff!=='boolean')invalid()
   const kit=implants(raw.kit),wear={},platesOff=raw.platesOff
-  const test={...h,fbc:{model,loss:4+bodies[model].loss},platesOff,kit:{...bodies[model].kit,...kit},wear:emptyWear()}
+  // Нейропорт остаётся у владельца. Проверяем совместимость опций снятого
+  // корпуса с портом, а реальное подключение и слоты — при переходе в него.
+  const test={...h,edge:undefined,chromeMods:{},fbc:{model,loss:4+bodies[model].loss},platesOff,
+    kit:{...bodies[model].kit,...kit,neuroport:1},wear:emptyWear()}
   const g=equipment(test)
   if(g.problem||platesOff&&!g.durability.plateBody||!valid(raw.damage,0,maxHealth(test,g)))invalid()
   for(const key of shellWear){
@@ -85,6 +88,10 @@ export function bodyPrice(h,model){
   return h.fbc?.reserve[model]?0:bodies[model].price+(h.fbc?0:bioPrice)
 }
 export function transfer(h,model,bio=14){
+  if(Object.keys(h.chromeMods||{}).length)return 'Перед сменой корпуса снимите улучшения киберимплантов.'
+  if(h.edge?.berserk)return 'Сначала дождитесь восстановления Берсерка.'
+  if([...Object.keys(h.mounts),...Object.keys(h.ammo.mags),...Object.keys(h.ammo.active),...Object.keys(h.guns.names)]
+    .some(key=>key.startsWith('projectileSystem.')))return 'Перед операцией снимите Систему Запуска Снарядов и её модификации.'
   if(activeAcpa(h))return 'Перед операцией покиньте силовую броню.'
   if(Object.keys(h.missions?.active?.loans||{}).some(key=>kitItem(key).cyber))return 'Сначала верните импланты работодателю.'
   if(!known(model)||h.fbc?.model===model||!valid(bio,4,24))return 'Выберите другой корпус.'
@@ -97,6 +104,7 @@ export function transfer(h,model,bio=14){
   const removed={}
   for(const {item,n,included} of old.lines){
     const key=item.key
+    if(item.id==='neuroport')continue
     if(item.cyber){
       removed[key]=n
       delete next.kit[key]

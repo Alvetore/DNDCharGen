@@ -12,6 +12,8 @@ import {elfView} from './red-elf-views.js'
 import {martialView} from './red-martial-views.js'
 import {icon,button,ib,esc,nameOf,portrait,textField,stepNav as nav,guideCovers,searchBar,contains} from './views.js'
 import {balance,loadout,combatLoadout} from './red-gear-views.js'
+import {edgeLife} from './red-edgerunner-life.js'
+import {eraPicker,edgePanel,edgeStatus,humanityRolls} from './red-edgerunner-views.js'
 import {lifeEditor,lifeSheet} from './red-lifepath-views.js'
 import {ability,initiativeTools} from './red-ability-views.js'
 import {homeLanguage} from './red-lifepath.js'
@@ -36,7 +38,7 @@ const fields=[['weapons','armor','gear'],['implants','injuries'],['roots','story
 export const credit='Русский перевод Cyberpunk RED — <a href="https://cyberpunkred.online/" target="_blank" rel="noopener noreferrer">Kr45n1y (Красный)</a>.'
 export function emptySystem(){
   return `<div class="redCover">
-    <div class="redTag">Найт-Сити &nbsp; // &nbsp; 2045</div>
+    <div class="redTag">Найт-Сити &nbsp; // &nbsp; 2045 · 2070-е</div>
     <h1>Cyberpunk <em>RED</em></h1>
     <p>Выбери роль и создай своего персонажа<br> или загрузи готовый лист.</p>
     <div class="row wrapRow">${button('createRed','Идеал · с нуля','plus','primary')}${button('redTemplate','Герой по шаблону','dices')}${button('import','Импорт JSON','upload')}</div>
@@ -77,12 +79,14 @@ export function humanityDialog(h,d){
   return `<div class="redHumanity">
     <div class="between"><strong>${d.humanity} / ${h.stats.ЭМП*10} ЧЕЛ</strong><span>ЭМП ${d.effective.ЭМП}</span></div>
     <p>Можно вернуть ${available} ЧЕЛ.${d.gear.limitLoss?' Импланты снижают предел на '+d.gear.limitLoss+'.':''}${temporary?' Временная потеря ЧЕЛ · '+temporary+'. До конца действия препарата вернуть её нельзя.':''}</p>
+    ${edgeStatus(h,d)}
     <label class="field" for="redHumanityAmount">Сколько ЧЕЛ изменить</label>
     <div class="hpChange">
       <input id="redHumanityAmount" inputmode="numeric" autocomplete="off" value="1" required>
       ${button('redChangeHumanity','Снизить','minus','harm','loss',h.loss===ranges.loss[1]?'disabled':'')}
       ${button('redChangeHumanity','Повысить','plus','heal','gain',available?'':'disabled')}
     </div>
+    ${h.edge.enabled?humanityRolls():''}
     <small>Ручная запись не расходует деньги. Курс терапии доступен в разделе «Ещё» → «Терапия и человечность».</small>
   </div>`
 }
@@ -96,7 +100,7 @@ function vitals(h,d){
 }
 function alerts(h,d){
   return `${h.trauma.failed?'<p class="redAlert">Спасбросок провален · персонаж погиб</p>':
-    d.woundPenalty?`<p class="redAlert">${d.street.mortal&&d.current?'Смертный · эффект смертельного ранения':(d.current?'Тяжёлое':'Смертельное')+' ранение'} · −${d.woundPenalty} ко всем действиям</p>`:d.current<d.threshold?`<p>${d.current?'Тяжёлое':'Смертельное'} ранение · ${h.fbc?'ПКТ без штрафов':d.street.pain?(h.street.doses.blackLace?'Чёрное кружево':'Белое кружево'):h.workshop.stim?'Стим':'подавитель боли'}</p>`:''}
+    d.woundPenalty?`<p class="redAlert">${d.street.mortal&&d.current?'Смертный · эффект смертельного ранения':(d.current?'Тяжёлое':'Смертельное')+' ранение'} · −${d.woundPenalty} ко всем действиям</p>`:d.current<d.threshold?`<p>${d.current?'Тяжёлое':'Смертельное'} ранение · ${h.edge.berserk>0?'Берсерк':h.fbc?'ПКТ без штрафов':d.street.pain?(h.street.doses.blackLace?'Чёрное кружево':'Белое кружево'):h.workshop.stim?'Стим':'подавитель боли'}</p>`:''}
     ${h.fbc?.missed?`<p class="redAlert">${h.fbc.missed===2?'Биосистема разрушена · персонаж погиб':'Нужен раствор для мозга · −2 ко всем действиям'}</p>`:''}
     ${d.trauma.penalty?`<p class="redAlert">Травмы · −${d.trauma.penalty} ко всем действиям</p>`:''}
     ${d.sleep?`<p class="redAlert">Недосып и измотанность · −${d.sleep} ко всем действиям</p>`:''}
@@ -117,6 +121,7 @@ function roleEditor(h,d){
   const multi=Object.keys(h.previousRoles).length>0
   return `<div class="redTemplateBar"><small>Метод · ${h.creation?methods[h.creation.method]:'Идеал'}</small>
       ${button('redTemplate','Герой по шаблону','dices','small')}</div>
+    ${eraPicker(h)}
     <div class="redName">${textField(h,'name','Прозвище','Без имени')}
     ${button('portrait',h.portrait?'Заменить фото':'Портрет','image-plus')}${h.portrait?ib('resetPortrait','trash-2','Удалить фото'):''}</div>
     ${multi||h.creation?`<h3>${roleLabel(h)}</h3>
@@ -338,7 +343,7 @@ export function editor(h,d,{step}){
     '<p>На старте до 6 уровней в каждом навыке. ×2 означает двойную стоимость. Четыре уровня языка культурных корней бесплатны.</p><small>Навык · ХАР · уровень · основа</small>'+skillList(h,d,true))
   else body=(step===3?gunView(h)+loadout(h,d,false,'edit')+field(h,'money','Остаток денег, eb'):
     step===4?loadout(h,d,true,'edit')+field(h,'loss','Дополнительная потеря человечности'):`<div class="fields">${field(h,'ip','Очки улучшений')}${field(h,'reputation','Репутация')}</div>`)+
-    (step===5?housingView(h,d)+lifeEditor(h):'<p class="redHint">Ручные записи не меняют расчёты. Не учитывайте одну покупку или потерю человечности дважды.</p>')+
+    (step===5?housingView(h,d)+(h.edge.enabled?edgeLife(h):'')+lifeEditor(h):'<p class="redHint">Ручные записи не меняют расчёты. Не учитывайте одну покупку или потерю человечности дважды.</p>')+
     fields[step-3].map(key=>textField(h,key,notes[key],'',true)).join('')
   return `<div class="redStep"><span>0${step+1} / 06</span><h2>${step===0?'Создание персонажа':labels[step]}</h2></div>
     ${body}<div class="between bottom">${step?button('step','Назад','arrow-left','',step-1):button('reference','Создание','book-open','plain',1)}
@@ -382,6 +387,7 @@ function activeTools(h,d){
   const suit=activeAcpa(h),street=h.street
   const link=(key,label,symbol)=>button('jump',label,symbol,'small',key)
   const links=[
+    (h.edge.enabled||h.edge.withdrawal||h.edge.doseMonth||h.kit.berserkEdge||h.kit.davidSandy)&&link('edge','Бегущие по Грани','zap'),
     suit&&link('acpa',suit.name+' · ПЗ '+suit.current+' · ОС '+suit.protection,'shield'),
     h.chase?.rows.length&&h.chase.phase!=='end'&&link('chase',h.chase.phase==='setup'?'Подготовка погони':'Погоня · раунд '+h.chase.round,'compass'),
     h.tarot?.enabled&&link('tarot','Таро Найт-Сити','layers'),
@@ -395,7 +401,7 @@ function activeTools(h,d){
 function playSheet(h,d){
   const actions=`<div class="redQuickActions">${initiativeTools(d)}
     ${d.trauma.evade?button('redCheck','Уклонение · '+d.bases.Уклонение,'shield','small','Уклонение'):''}</div>`
-  return `${statList(h,d,false)}${alerts(h,d)}${activeTools(h,d)}
+  return `${statList(h,d,false)}${alerts(h,d)}${edgeStatus(h,d)}${activeTools(h,d)}
     <div data-part="role">${ability(h,d,'play')}</div>
     <div data-part="combat">${combatLoadout(h,d,traumaSummary(h,d)+actions)}
       <div id="redMartial">${martialView(h,d)}</div>
@@ -417,7 +423,7 @@ function extra(h,d){
   const records=keys=>keys.map(key=>textField(h,key,notes[key],'',true)).join('')
   const group=(title,body)=>`<section class="redGroup"><h3>${title}</h3>${body}</section>`
   return `<div class="redExtras">
-    ${group('Досье',fold('story','Становление и биография',lifeSheet(h)+records(['roots','story','path']))+
+    ${group('Досье',fold('story','Становление и биография',(h.edge.enabled?edgeLife(h):'')+lifeSheet(h)+records(['roots','story','path']))+
       fold('notes','Заметки и ручные записи',records(['notes',...fields[0],...fields[1]]))+
       wallet(h)+reputationView(h,d)+advancementView(h,d)+skillNames(h,false))}
     ${group('Между играми',fold('housing','Образ жизни и жильё',housingView(h,d))+hustle(h,d)+
@@ -425,7 +431,8 @@ function extra(h,d){
       fold('pets','Питомцы и наноматрица',petView(h,d))+
       button('redResetLuck','Восстановить удачу','rotate-ccw','small wide','',h.spentLuck?'':'disabled'))}
     ${group('Команда','<div data-part="mission">'+missionView(h)+'</div>'+hqView(h,d))}
-    ${group('Дополнительные правила',fold('street','Уличные наркотики и зависимости',streetView(h,d))+
+    ${group('Дополнительные правила',fold('edge','Бегущие по Грани · 2070-е',edgePanel(h,d))+
+      fold('street','Уличные наркотики и зависимости',streetView(h,d))+
       '<div data-part="chase">'+chaseView(h,d)+'</div><div data-part="acpa">'+acpaView(h,d)+'</div>'+
       fold('tarot','Таро Найт-Сити',tarotView(h))+agentView(h,d)+gunView(h)+elfView(h,d))}
   </div>`

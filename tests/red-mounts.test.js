@@ -19,7 +19,7 @@ const install=(h,id,copy=slot)=>changeMount(h,{
 const remove=(h,id,copy=slot)=>changeMount(h,{dataset:{value:copy+':'+id}},kitItem)
 
 test('RED all twelve attachments have type-specific variants, prices and magazine capacities',()=>{
-  const rows=market.filter(row=>row.section==='mount')
+  const rows=market.filter(row=>row.section==='mount'&&!row.choices[0].sources?.edge)
   assert.equal(rows.length,12)
   for(const {choices} of rows)for(const item of choices){
     const type=item.key.split('.')[1],weapon=items.get(type+'.normal')

@@ -5,14 +5,17 @@ import {roleFacts,rolePages} from './red-role-tables.js'
 import {dlcMoves} from './red-martial-dlc.js'
 import {agentReference} from './red-agent-views.js'
 import {tarotReference} from './red-tarot-views.js'
-import {market,sections as departments} from './red-market.js'
+import {market,marketBooks as books,sections as departments} from './red-market.js'
 import {itemDescription} from './red-descriptions.js'
 import {info} from './red-gear-views.js'
+import {edgeGuide} from './red-edgerunner-guide.js'
+import {edgeRules} from './red-edgerunner-rules.js'
+import {humanityEvents} from './red-edgerunner.js'
+import {scripts} from './red-scripts.js'
 
 const sections=['Роли','Создание','Таро Найт-Сити','Всё об Агентах','Навыки','Проверки и бой',
-  'Соло удачи 2045','Штаб и снаряжение',dlcGroup,'Оружие','Снаряжение','Киберимпланты']
-const sectionOrder=[0,1,4,5,9,10,11,8,2,3,6,7]
-const books={core:'Основная книга',interface:'Interface Kr45n1y',danger:'Досье Danger Gal'}
+  'Соло удачи 2045','Штаб и снаряжение',dlcGroup,'Оружие','Снаряжение','Киберимпланты','Бегущие по Грани']
+const sectionOrder=[0,1,4,5,9,10,11,12,8,2,3,6,7]
 const rules={
   1:[
     ['Уличная крыса','Выбери «Герой по шаблону». Один к10 задаёт все десять ХАР. Роль определяет навыки и экипировку. Выбери варианты комплекта и сохрани оставшиеся 500 eb. Стр. 73–76, 86–87, 98–99, 103, 117.'],
@@ -71,7 +74,7 @@ const unique=values=>[...new Set(values.filter(Boolean))]
 function equipment(row){
   const first=row.choices[0],choices=row.choices
   const type=first.cyber?11:weapons.has(row.section)?9:10
-  const group=departments[row.section]
+  const group=first.upgradeFor?'Улучшения киберимплантов':departments[row.section]
   const prices=choices.map(item=>item.price)
   const min=Math.min(...prices),max=Math.max(...prices)
   const fields={'Цена':min===max?money(min):money(min)+' – '+money(max)}
@@ -85,7 +88,41 @@ function equipment(row){
     return params.filter(Boolean).join(' · ')
   }):[]
   const full=variants.length?'Варианты\n'+variants.map(text=>'• '+text).join('\n'):''
-  return {type,name:row.name,detail:group,brief,fields,group,full,publication:sources.join(' / ')}
+  const source=unique(choices.flatMap(item=>item.sources?Object.keys(item.sources).map(id=>books[id]):[books.core]))
+  return {type,name:row.name,detail:group,brief,fields,group,full,source,publication:sources.join(' / ')}
+}
+
+const rulesTitle='Бегущие по Грани · Книга правил',guideTitle='Руководство Бегущего по Грани'
+function supplement(add,book){
+  const from=source=>(id,name,brief,full,group,page,related=[])=>add(12,name,brief,
+    {group,detail:group,full,source,publication:source+' · стр. '+page,related},id)
+  const rule=from(rulesTitle),group='RED в 2070-х'
+  rule('era','Как играть в 2070-х','В конструкторе откройте «Эпоха» или перейдите в «Ещё» → «Бегущие по Грани».',
+    'Для полноценной кампании используйте лист RED с поправками этой главы. Для коротких миссий смотрите категорию «Набор для миссий». Метод создания «Бегущий по грани» сам по себе эпоху не меняет. В 2045 году обсудите с ГМ возможность изобретения будущего снаряжения Техником.',group,'25–26',['red/12/port','red/12/access','red/12/connect'])
+  rule('port','Нейропорт при создании','Стартовая установка бесплатна, без ПЧ и снижения максимума ЧЕЛ.',
+    'В 2070-х Нейропорт нужен перед установкой любых немедицинских имплантов. Вы можете начать без него и купить позднее за полную цену с обычной ПЧ. Нейролинк уже входит в Нейропорт вместе с двумя разъёмами щепок, Личным портом, голофоном, биомонитором, Виртуальностью и Хироном.',group,'25, 35–36',['red/11/neuroport','red/11/deckPort','red/11/megaDisk','red/11/intraIce'])
+  rule('access','Дефицит и роли','Кто может достать товар поштучно и сколько берёт производитель.',
+    'Фиксер получает доступ к категории «Дорого» с ранга 1, «Очень дорого» с 4, «Роскошь» с 7, «Супер роскошь» с 9. С ранга 4 Менеджер, Медиа и Рокербой могут доставать дорогие товары, Законник — только для работы с одобрения ГМ. Кочевнику с Мото 1 доступны транспорт и улучшения. При прямом заказе у производителя цена удваивается. Уникальные, заказные или запрещённые ГМ предметы исключены. Наценка при продаже не возвращается.',group,'25–26')
+  rule('connect','Подключение к Нейропорту','Интерфейс + 1к10 без характеристики. Сканер теперь расходует сетевое действие, Бэкдор называется Взломом.',
+    'Нужны видимость и дистанция до 6 м, 8 м с увеличением дистанции, 50 м с декой в Нейропорте. Интерфейс 1–2 сначала преодолевает фаервол СЛ 6. Провал незаметен. С ранга 3 фаервол преодолён автоматически. Затем сравните Интерфейс + к10 с ВОЛЕЙ + к10 цели. Если не превысили результат, подключение замечено. Другой Нетраннер всегда замечает подключение. Можно одновременно выбрать несколько целей.',group,'16, 25–27',['red/12/gates','red/12/wire'])
+  rule('gates','Заслоны и Скрипты','По действию на каждый Заслон. Одна попытка Скрипта на цель за ход, даже при неудаче.',
+    'Один, два или три Интра-ЛЁД дают столько же Заслонов со СЛ 6, 8 или 10 для каждого. Чёрный ЛЁД и Узел Управления голофоном СЛ 10 занимают собственные этажи в порядке, выбранном владельцем. На нижнем этаже можно оставить Вирус. Нетраннер всегда подключён к собственному Нейропорту.',group,'16, 26–27',scripts.map(s=>'red/12/script-'+s.id))
+  rule('wire','Прямое подключение и вытеснение','Личный порт до 2 м даёт дополнительное сетевое действие и обход Заслонов. Чёрный ЛЁД остаётся.',
+    'Цель согласна, без сознания или обездвижена. Бодрствующий замечает кабель. Чтобы вытеснить вторгшегося, цель тратит действие и превосходит результат его Интерфейса + к10 проверкой ВОЛЯ + Концентрация + к10. Обрыв кабеля, выход за пределы 2 м или вытеснение означают аварийный выход. Примените последствия Чёрного ЛЬДА и подождите час до повторного подключения к цели.',group,'16, 26–27',['red/11/megaDisk'])
+  for(const [i,[name,...rows]] of humanityEvents.entries()){
+    rule('human'+i,name+' Человечности',i<2?'Примените после события.':'Оцените в начале месяца после оплаты образа жизни.',
+      rows.map((text,j)=>(j+1)+'к6 · '+text).join('\n')+'\nБроски доступны по нажатию на ЧЕЛ. Восстановление ограничено пределом терапии.',group,i<2?28:29,['red/10/immunoblocker'])
+  }
+  for(const [i,s] of scripts.entries())rule('script-'+s.id,s.name,'Интерфейс '+s.rank+' · СЛ '+s.dc,s.effect,'Скрипты',i<5?16:17,['red/12/gates'])
+  for(const [type,name,title,source,page] of [
+    [9,'Арсенал Бегущих','Оружие, боеприпасы и переоснащение',rulesTitle,'30–34, 39–40'],
+    [11,'Киберимпланты 2070-х','Нейропорт, ускорители и оружие в руке',rulesTitle,'34–36'],
+    [10,'Улучшения киберимплантов','Рука Гориллы, Клинок Богомола и Моноструна',books.chrome,'1–3']]){
+    const entries=[...book.values()].filter(e=>e.type===type&&e.source?.includes(type===10?books.chrome:books.edge))
+    from(source)('armory'+type,name,title,entries.map(e=>e.name+' · '+e.fields.Цена).join('\n'),'Арсенал',page,entries.map(e=>e.key))
+  }
+  edgeRules(rule)
+  edgeGuide(from(guideTitle))
 }
 
 // Both the illustrated landing page and the dialog share the same index.
@@ -133,9 +170,12 @@ export function prepareRedGuide(){
     const entry=equipment(row)
     add(entry.type,entry.name,entry.brief,entry,row.id)
   }
-  for(const type of [4,9,10,11]){
-    const groups=unique([...book.values()].filter(e=>e.type===type).map(e=>e.group))
+  supplement(add,book)
+  for(const type of [4,9,10,11,12]){
+    const entries=[...book.values()].filter(e=>e.type===type)
+    const groups=unique(entries.map(e=>e.group))
     filters[type]=[['group',type===4?'Все группы':'Все категории',groups]]
+    if(type!==4)filters[type].push(['source','Все книги',unique(entries.flatMap(e=>e.source))])
   }
   filters[4].push(['stat','Все ХАР',unique(Object.values(groups).flat().map(([,stat])=>stat))])
   return Object.assign(redGuide,{book,sections,sectionOrder,sectionCounts,filters})

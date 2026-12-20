@@ -25,6 +25,18 @@ for(const [id,name,price,slots,types,tip,page] of [
   ['silencer','Глушитель',100,1,fed.filter(type=>type!=='launcher'&&type!=='rocket'),'Чтобы услышать выстрел, нужна проверка Внимания против СЛ рефери. Звук попадания не заглушает.',174]
 ])parts.set(id,{id,name,price,slots,types,tip,page})
 
+// «Бегущие по Грани», стр. 30–31. У экзотики переоснащение занимает один
+// штатный слот, рельса совместимости его не предоставляет.
+for(const [rebuild,name,page,types,description] of [
+  ['power','Силовое',30,ranged,'Критическая травма наносит ещё 5 урона. Рикошет по известной цели за укрытием со штрафом −4, при прицельном выстреле только −8. Дистанция до цели по прямой. Для дроби выберите поверхность до 6 м, разлёт от неё до 6 м.'],
+  ['smart','Умное',31,ranged,'Требует подключения через личный порт, сетевой разъём или смартлинк. Даёт +1 к атаке и разрешает улучшенные умные боеприпасы. Несовместимо с коннектором смартлинка.'],
+  ['tech','Электромагнитное',31,ranged.filter(type=>!['launcher','rocket'].includes(type)),'Прицел видит контуры сквозь тонкое укрытие. Зарядите оружие действием движения на 20 раундов или до выстрела. Следующая невзрывная атака со СКА 1 проходит сквозь тонкое укрытие без урона ему и учитывает половину ОС цели с округлением вверх.']
+]){
+  const id=rebuild+'Rebuild'
+  parts.set(id,{id,name:name+' переоснащение',price:1000,slots:2,types,rebuild,sources:{edge:page},
+    tip:'Одно переоснащение на оружие. Установка и снятие по часу. '+description})
+}
+
 // Interface, стр. 192–196. Этим модулям не нужен слот, в том числе
 // на экзотике. Рельса даёт только один слот оптики.
 const pistols=['pistol','heavyPistol','veryHeavyPistol']
@@ -72,10 +84,11 @@ export function soloMountOffers(offer,items){
 // Установка привязана к экземпляру, сам каталог не изменяется.
 export function mountedWeapon(weapon,mounts,slot){
   const list=mounts[slot]||[]
-  if(!list.some(id=>parts.get(id)?.slots===0))return weapon
+  if(!list.some(id=>parts.get(id)?.slots===0||parts.get(id)?.rebuild))return weapon
   const next={...weapon}
   for(const id of list){
-    const {range,cycle}=parts.get(id)
+    const {range,cycle,rebuild}=parts.get(id)
+    if(rebuild)next.rebuild=rebuild
     if(range)next.ranges=soloRanges[range]
     if(cycle)Object.assign(next,{autoType:cycle,autoMax:4})
     if(id==='sniperCaliber')next.dice=Math.min(6,weapon.dice+1)
@@ -97,8 +110,8 @@ const slotsText=n=>!n?'без слота':n===1?'1 слот':'2 слота'
 export function mountOffers(items){
   catalog=items
   for(const item of items.values())if(item.mountSlots)models.set(item.key,item)
-  return [...parts.values()].filter(p=>p.slots).map(({id,name,price,slots,types,tip,page})=>({
-    id,name,price,tip:slotsText(slots)+' · '+tip,sources:page?{interface:page}:undefined,
+  return [...parts.values()].filter(p=>p.slots).map(({id,name,price,slots,types,tip,page,rebuild,sources})=>({
+    id,name,price,tip:(rebuild?'2 слота, на экзотике 1':slotsText(slots))+' · '+tip,sources:sources||(page?{interface:page}:undefined),
     variants:types.map(code=>{
       const limit=size(id,code)
       const restriction=id==='grappleMount'&&code==='bow'?' · только арбалет':''
@@ -119,20 +132,21 @@ export function capacity(weapon,mounts,slot){
 function slotWeapon(slot,kit){
   const [key,num]=slot.split(':'),[type,quality]=key.split('.')
   if(slot!==key+':'+Number(num)||!Number.isInteger(+num)||+num<1||!(+num<=kit[key]))return
-  if(models.has(key))return models.get(key)
   const item=catalog.get(key)
+  if(item?.mountSlots)return item
   if(item?.exotic&&item.caliber&&!item.thrown&&ranged.includes(item.model))return {...item,mountSlots:0}
   if(ranged.includes(type)&&['low','normal','high'].includes(quality)&&key===type+'.'+quality)
     return {...item,model:type,mountSlots:3}
 }
-const used=list=>list.reduce((sum,id)=>sum+parts.get(id).slots,0)
+const slotCost=(weapon,part)=>weapon.exotic&&part.rebuild?1:part.slots
+const used=(weapon,list)=>list.reduce((sum,id)=>sum+slotCost(weapon,parts.get(id)),0)
 const canConceal=(weapon,list)=>weapon.concealable&&!list.some(id=>
   ['extended','drumMag','bayonet','subLauncher','subShotgun'].includes(id))
 export function factoryInfo(weapon){
   const {model,mag,mountSlots,factory=[]}=weapon
   return {
     factoryMag:factory.map(id=>size(id,model)).find(Boolean)??mag,
-    freeSlots:mountSlots-used(factory),
+    freeSlots:mountSlots-used(weapon,factory),
     factoryConcealable:canConceal(weapon,factory),
     factoryNames:factory.map(id=>parts.get(id).name).join(', ')
   }
@@ -143,7 +157,12 @@ function problem(weapon,list,id){
   const {model:type,fixedMagazine,crossbow,caliber,exotic}=weapon
   const part=parts.get(id)
   if(!part?.types.includes(type))return 'Приспособление не подходит к оружию.'
-  if(exotic&&part.slots&&(!list.includes('opticRail')||!sight(id)))return 'Для экзотики нужны рельса и прицел.'
+  if(weapon.id==='projectileSystem'&&id!=='smartRebuild')return 'Система запуска снарядов допускает только умное переоснащение.'
+  if(part.rebuild&&list.some(key=>parts.get(key).rebuild))return 'Сначала снимите установленное переоснащение.'
+  if(part.rebuild==='smart'&&(weapon.smartLink||list.includes('smartLink'))||id==='smartLink'&&list.includes('smartRebuild'))
+    return 'Умное переоснащение несовместимо с коннектором смартлинка.'
+  if(exotic&&part.rebuild&&!weapon.mountSlots)return 'У экзотического оружия нет свободного слота для переоснащения.'
+  if(exotic&&part.slots&&!part.rebuild&&(!list.includes('opticRail')||!sight(id)))return 'Для экзотики нужны рельса и прицел.'
   if(id==='opticRail'&&!exotic)return 'Только для экзотического оружия.'
   if(id==='ammoModule'&&(!['medium','heavy','veryHeavy','rifle','slug','shot','magnetic','city','needle'].includes(caliber)||
      ['dragon','flamer'].includes(weapon.id)))return 'Нужны пули или дробь, кроме огнемётов.'
@@ -155,7 +174,7 @@ function problem(weapon,list,id){
   if(fixedMagazine&&size(id,type))return 'У этой модели несменный магазин.'
   if(list.includes(id))return 'Уже установлено.'
   if(size(id,type)&&list.some(other=>size(other,type)))return 'Сначала снимите установленный магазин.'
-  if(used(list)+part.slots>limit(weapon,list))return 'Не хватает слотов.'
+  if(used(weapon,list)+slotCost(weapon,part)>limit(weapon,list))return 'Не хватает слотов.'
   return ''
 }
 // Комплектные детали уже оплачены вместе с оружием. Снятые остаются
@@ -246,6 +265,13 @@ export function changeMount(h,target,kitItem){
     if(locked(weapon,remove))return 'Это приспособление нельзя снять.'
     if(remove==='opticRail'&&list.some(sight))return 'Сначала снимите прицел.'
     const mags=h.ammo.mags
+    if(remove==='smartRebuild'&&mags[slot]){
+      const mag=mags[slot]
+      if((mag.mixed||[mag.key]).some(key=>catalog.get(key)?.id==='enhancedSmart')){
+        if(mag.qty)return 'Сначала разрядите улучшенные умные боеприпасы.'
+        mag.key=''
+      }
+    }
     if(size(remove,type)&&mags[slot]?.qty>kitItem(key).mag)return 'Сначала разрядите оружие.'
     if(remove==='subLauncher'||remove==='subShotgun'){
       if(mags[slot+':sub']?.qty)return 'Сначала разрядите подствольное оружие.'
@@ -271,13 +297,13 @@ export function mountOptions(h,weapon,slot,print){
   const type=profile.model,list=h.mounts[slot]||[],choices=[]
   const included=!print&&stock(h.kit)
   if(!print)for(const part of parts.values()){
-    const {id,slots,name}=part
+    const {id,name}=part
     const key=mountKey(id,type)
     if(list.includes(id)||!h.kit[key]&&!included[key])continue
     const blocked=problem(profile,list,id)||instanceProblem(h,slot,id)||(!available(h,type,id,included)?'Уже на другом оружии.':'')
-    choices.push({id,label:name+' · '+slotsText(slots)+(part.check?' · СЛ17':'')+(part.permanent?' · навсегда':''),blocked})
+    choices.push({id,label:name+' · '+slotsText(slotCost(profile,part))+(part.check?' · СЛ17':'')+(part.permanent?' · навсегда':''),blocked})
   }
   if(weapon.exotic&&!list.length&&!choices.length)return
-  return {attached:list.map(id=>({...parts.get(id),locked:locked(profile,id)})),used:used(list),choices,limit:limit(profile,list),
+  return {attached:list.map(id=>({...parts.get(id),locked:locked(profile,id)})),used:used(profile,list),choices,limit:limit(profile,list),
     concealable:canConceal(weapon,list)}
 }

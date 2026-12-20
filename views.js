@@ -1261,6 +1261,7 @@ export function referenceFilters(type,catalog=dndGuide,group=''){
 const plurals=new Intl.PluralRules('ru')
 export const articleCount=n=>n.toLocaleString('ru')+' '+({one:'статья',few:'статьи',many:'статей'})[plurals.select(n)]
 function cover(type,guide=dndGuide){
+  if(guide===redGuide&&type===12)return '<span class="cover redBookArt" aria-hidden="true" data-edge-cover></span>'
   if(guide===redGuide)return `<span class="cover redBookArt" aria-hidden="true" style="--x:${type%4*100/3}%;--y:${Math.floor(type/4)*50}%"></span>`
   if(guide===dndGuide&&type>=8){
     const pos=[8,6,9,10,11,7][type-8]

@@ -100,20 +100,20 @@ export function traumaView(h,d,print=false){
 // Карточки цели не добавляют травмы стрелку. Передаём первую сумму 2к6
 // только при дополнительном броске по правилам конкретного боеприпаса.
 const traumaAmmo=id=>['penetrating','hyperExpanding','hollow','expanding'].includes(id)
-export function targetTrauma(ammo,onlyZone){
-  const suffix=traumaAmmo(ammo)?':'+ammo:''
+export function targetTrauma(ammo,onlyZone,power=false){
+  const suffix=(traumaAmmo(ammo)?':'+ammo:power?':':'')+(power?'::power':'')
   if(onlyZone)return button('redTrauma',traumaZones[onlyZone]+' · 2к6','dices','wide','target:'+onlyZone+suffix)
   return `<div class="redTrauma"><p>Бросок для цели не изменит ваш лист.</p>
     ${controls(...zones.map(([zone,label])=>action('target:'+zone+suffix,label+' · 2к6','dices')))}</div>`
 }
-function targetResult(row,a,b,ammo,first){
+function targetResult(row,a,b,ammo,first,power){
   const {zone}=row
   const extra=ammo==='hyperExpanding'||row.total===7&&['hollow','expanding'].includes(ammo)
-  const again='target:'+zone+':'+ammo+':'+(first||row.total)
+  const again='target:'+zone+':'+ammo+':'+(first||row.total)+(power?':power':'')
   const repeat=action(again,'Перебросить вторую травму','dices')
   const previous=first?injuries.get(zone+'.'+first):null
   if(previous===row)return `<p>Снова «${row.name}» · нужна другая травма.</p>${repeat}`
-  const bonus=previous&&ammo!=='hollow'?'Вторая травма без дополнительного урона.':'Цель теряет 5 ПЗ напрямую.'
+  const bonus=previous&&ammo!=='hollow'?'Вторая травма без дополнительного урона.':'Цель теряет '+(power?10:5)+' ПЗ напрямую.'
   return `<div class="diceResult row" role="status"><b>${row.total}</b>
     <div>${row.name}<small>2к6 · ${a} + ${b}</small></div></div>
     ${previous?`<p>Первая травма · ${previous.name}.</p>`:''}
@@ -121,16 +121,16 @@ function targetResult(row,a,b,ammo,first){
     ${ammo==='penetrating'?'<p>Проникающие · СЛ +2 уже учтена. Временная помощь недоступна.</p>':''}
     ${ammo==='hollow'&&!previous?'<p>Штраф к спасброску от смерти +1 за первую травму этой атаки.</p>':''}
     <p>${bonus} Если такая травма уже есть, перебросьте.</p>
-    ${previous?repeat:(extra?action(again,'Вторая травма · 2к6','dices'):'')+targetTrauma(ammo)}`
+    ${previous?repeat:(extra?action(again,'Вторая травма · 2к6','dices'):'')+targetTrauma(ammo,undefined,power)}`
 }
-function rollInjury(h,zone,target,tools,take,repeat=false,ammo,first){
+function rollInjury(h,zone,target,tools,take,repeat=false,ammo,first,power){
   if(!Object.hasOwn(traumaZones,zone))return
   if(ammo&&!traumaAmmo(ammo)||first&&!injuries.has(zone+'.'+first))return
   if(!target&&!remaining(h,zone).length)return tools.done('Все травмы этой зоны уже получены.')
   const title=(target?'Травма цели':'Травма')+' · '+traumaZones[zone]
   tools.askDice(repeat?'Такая травма уже есть · перебросьте':title,[{count:2,sides:6}],roll=>{
     const a=roll(6),b=roll(6),row=injuries.get(zone+'.'+(a+b))
-    if(target)return tools.show(title,targetResult(row,a,b,ammo,first))
+    if(target)return tools.show(title,targetResult(row,a,b,ammo,first,power))
     if(Object.hasOwn(h.trauma.wounds,row.key))return rollInjury(h,zone,false,tools,take,true)
     take(row.key)
   })
@@ -144,7 +144,7 @@ function medicalCheck(d,skill,dc,tools,success){
 }
 export function changeTrauma(h,d,el,tools){
   const state=h.trauma,{done,askDice}=tools
-  const [op,key,ammo,first]=el.dataset.value.split(':')
+  const [op,key,ammo,first,rebuild]=el.dataset.value.split(':')
   const field=id=>el.closest('.redTraumaCard,.redTrauma')?.querySelector('[data-red-trauma="'+id+'"]')
   const receive=which=>{
     const apply=!field('skip')?.checked&&!h.street.doses.berserker
@@ -158,7 +158,7 @@ export function changeTrauma(h,d,el,tools){
     return d.current?'Стабилизация прошла успешно.':'Стабилизирован · 1 ПЗ, без сознания одну минуту.'
   }
   switch(op){
-    case 'target':return rollInjury(h,key,true,tools,receive,false,ammo,first)
+    case 'target':return rollInjury(h,key,true,tools,receive,false,ammo,first,rebuild==='power')
     case 'roll':return rollInjury(h,key,false,tools,receive)
     case 'add':return receive(field('injury').value)
     case 'quick':{

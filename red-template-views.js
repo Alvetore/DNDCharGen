@@ -1,4 +1,5 @@
 import {roles,stats,createFromTemplate} from './red.js'
+import {setEra} from './red-edgerunner.js'
 import {templateSkills,templateStats} from './red-template-skills.js'
 import {templateChoices,templateKit} from './red-template-gear.js'
 import {methods,templateBudget,templateFocus} from './red-templates.js'
@@ -17,8 +18,12 @@ function skillRows(role,edge){
     ${edge?`<input type="number" inputmode="numeric" min="2" max="6" value="${level}" data-template-skill="${name}">`:`<b>${level}</b>`}
   </label>`).join('')
 }
-function inventory(role,choices){
+function inventory(role,choices,starter){
   const {kit,programs:ids}=templateKit(role,choices)
+  if(starter){
+    delete kit.link
+    kit.neuroport=1
+  }
   const list=Object.entries(kit).map(([key,n])=>{
     const item=items.get(key),quantity=n*(item.pack||1)
     return esc(nameOf(item))+(quantity>1?' ×'+quantity:'')
@@ -28,12 +33,13 @@ function inventory(role,choices){
 
 // Черновик живёт только в диалоге. Ни отмена броска, ни смена роли
 // не меняют открытого героя. Сохраняем один раз после проверки всех полей.
-export function openTemplate(role,show,askDice,create){
+export function openTemplate(role,show,askDice,create,edgeEra=false){
   show('Герой по шаблону',`<div class="redTemplate">
     <div class="redTemplateGrid">
       ${select('method','Метод создания',methods,'street')}
       ${select('role','Роль · ранг 4',Object.fromEntries(Object.entries(roles).map(([key,[title]])=>[key,title])),role)}
     </div>
+    <label class="redRepTick"><input type="checkbox" data-red-template="starter" ${edgeEra?'checked':''}>Бегущие по Грани · 2070-е с бесплатным Нейропортом вместо Нейролинка</label>
     <label class="field"><span>Прозвище</span><input data-red-template="name" maxlength="100" placeholder="Без имени"></label>
     <div data-template-body></div>
     <p role="alert" class="redAlert"></p>
@@ -84,7 +90,7 @@ export function openTemplate(role,show,askDice,create){
         <div class="redTemplateHead"><b data-template-budget aria-live="polite"></b>${button('redTemplateReset','Вернуть уровни','rotate-ccw','small')}</div>`:''}
       <div class="redTemplateSkills">${skillRows(role,edge)}</div>
     </details>`
-    root.querySelector('[data-template-kit]').innerHTML=inventory(role,choices())
+    root.querySelector('[data-template-kit]').innerHTML=inventory(role,choices(),field('starter').checked)
     root.querySelector('[data-action=redTemplateRoll]').onclick=()=>{
       askDice(edge?'ХАР · '+Object.keys(stats).join(' / '):'ХАР · '+roles[role][0],[{count,sides:10}],next=>{
         rolls=Array.from({length:count},()=>next(10))
@@ -111,7 +117,7 @@ export function openTemplate(role,show,askDice,create){
         for(const [id,index] of Object.entries(previous))field(id).value=String(index)
       }
     }
-    if(target.tagName==='SELECT')root.querySelector('[data-template-kit]').innerHTML=inventory(role,choices())
+    if(target.tagName==='SELECT'||target===field('starter'))root.querySelector('[data-template-kit]').innerHTML=inventory(role,choices(),field('starter').checked)
   }
   root.oninput=({target})=>{
     if(target.hasAttribute('data-template-skill'))updateBudget()
@@ -122,6 +128,10 @@ export function openTemplate(role,show,askDice,create){
     try{
       hero=createFromTemplate({name:field('name').value.trim(),method,role,rolls,choices:choices(),skills:levels(),focus:field('focus')?.value.trim()})
     }catch(e){error.textContent=e.message;return}
+    if(field('starter').checked){
+      const problem=setEra(hero,'starter')
+      if(problem){error.textContent=problem;return}
+    }
     create(hero)
   }
   render()

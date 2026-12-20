@@ -251,6 +251,7 @@ function installation(item){
 function requires(item){
   if(item.section==='chip')return 'Нужен разъём для щепок.'
   if(item.base!==undefined)return ''
+  if(['intraIce','deckPort','megaDisk'].includes(item.id))return ''
   if(item.section==='neural')return 'Нужен нейролинк.'
   if(item.section==='audio')return 'Нужен набор кибераудио.'
   if(item.section==='eye')return item.parts.includes('mono')?'В MonoVision достаточно одной установки.':

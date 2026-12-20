@@ -15,7 +15,7 @@ test('RED market opens on departments and shows every product exactly once in th
   for(const cyber of [true,false]){
     const html=shop(h,d,cyber)
     const keys=[...html.matchAll(/data-action="redBrowse" data-value="(\w+)"/g)].map(m=>m[1])
-    assert.equal(keys.length,cyber?11:22)
+    assert.equal(keys.length,cyber?11:23)
     const directory=keys.flatMap(key=>marketRows(cyber,key))
     assert.deepEqual(directory.map(r=>r.id).sort(),marketRows(cyber).map(r=>r.id).sort())
     assert.doesNotMatch(html,/data-red-section|data-product=/)

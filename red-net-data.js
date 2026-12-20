@@ -83,8 +83,8 @@ export function deckInfo(net,kit,gloves=[],chair){
   const base=model?.slots||0
   const keys=Object.keys(kit)
   const plugs=freePlugs(kit,gloves)
-  const integrated=!!(base&&kit.fbcSuit&&keys.some(k=>k.startsWith('armDeck.')&&!coveredArm(kit,gloves,k.split('.')[1],'armDeck')))
-  const arm=!!(base&&(integrated||plugs>0&&armCount(kit,gloves,'armDeck',chair)))
+  const integrated=!!(base&&(net.port||kit.fbcSuit&&keys.some(k=>k.startsWith('armDeck.')&&!coveredArm(kit,gloves,k.split('.')[1],'armDeck'))))
+  const arm=!!(base&&!net.port&&(integrated||plugs>0&&armCount(kit,gloves,'armDeck',chair)))
   const upgrade=arm&&armCount(kit,gloves,'deckUpgrade',chair)>0
   const extra=Number(arm)+Number(upgrade)+(preset?.tuning||0)
   const suit=!!(base&&!kit.fbcSuit&&keys.some(k=>k==='bodyweight'||k.startsWith('bodyweight.')))
@@ -94,21 +94,26 @@ export function deckInfo(net,kit,gloves=[],chair){
   // Покрытия ПКТ дают по два слота и исключают преимущества костюма (Interface, стр. 156).
   const suitUsed=suit&&gear.some(item=>item.slots===1)
   const gearSlots=gear.reduce((n,item)=>n+item.slots,0)
-  const fbcSlots=integrated?2*kit.fbcSuit:0
+  const fbcSlots=integrated&&kit.fbcSuit?2*kit.fbcSuit:0
   const fromSuit=fbcSlots?Math.min(fbcSlots,gearSlots):Number(suitUsed)
+  const disks=base&&kit.neuroport?Math.min(kit.megaDisk||0,gearSlots-fromSuit):0
   const slots=base+extra
-  const used=load.reduce((n,item)=>n+item.slots,0)-fromSuit
-  const badGear=!!model?.start&&gearSlots-fromSuit>extra
-  const virtual=!!kit.vr||keys.some(k=>k.startsWith('virtuality.'))
-  const range=preset?10:gear.some(item=>item.id==='range')?8:6
+  const used=load.reduce((n,item)=>n+item.slots,0)-fromSuit-disks
+  const badGear=!!(net.port||model?.start)&&gearSlots-fromSuit-disks>extra
+  const virtual=!!kit.vr||!!kit.neuroport||keys.some(k=>k.startsWith('virtuality.'))
+  const targetRange=net.port?50:gear.some(item=>item.id==='range')?8:6
+  const range=net.port?20:preset?10:targetRange
   const starts=model?.start?Math.min(model.max,load.filter(item=>item.id===model.start).length):0
-  return {key,model,choices,base,slots,used,suit,suitUsed,arm,extra,virtual,range,plugs,integrated,fbcSlots,fromSuit,badGear,starts}
+  return {key,model,choices,base,slots,used,suit,suitUsed,arm,extra,virtual,range,targetRange,disks,plugs,integrated,fbcSlots,fromSuit,badGear,starts}
 }
 
 export function netProblem(net,kit,gloves=[],chair){
   if(!net)return ''
   const {base,slots,used,plugs,integrated,badGear}=deckInfo(net,kit,gloves,chair)
-  if(net.online&&(!base||!kit.link||!integrated&&plugs<1))return 'Сначала отключитесь от сети.'
+  if(net.port&&(!kit.deckPort||!base||net.factory))return 'Нужны личная кибердека и Порт Нейропорта. Перед снятием отсоедините деку.'
+  if(net.targets?.some(t=>t.direct)&&(!kit.neuroport||plugs<1+Number(!integrated)))return 'Личный порт занят прямым подключением.'
+  if(net.port&&badGear)return 'Для железа в Нейропорте нужны свободные слоты Мегадисков или Бодивейта.'
+  if(net.online&&(!base||!kit.link&&!kit.neuroport||!integrated&&plugs<1))return 'Сначала отключитесь от сети.'
   if(net.deck&&!base)return 'Сначала выберите другую кибердеку на листе.'
   if(net.factory){
     const side=presets[net.factory].arm

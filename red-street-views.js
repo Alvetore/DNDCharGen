@@ -19,11 +19,11 @@ function injectorPanel(h,id,canLoad,print){
       ${print?'':controls(btn('inject:'+id+':'+i,'Ввести дозу','check'),btn('eject:'+id+':'+i,'Выгрузить','minus'))}</div>`
   }).join('')
   if(print||!canLoad||h.street.injectors.length>=h.kit.autoInjector)return rows
-  const triggers=h.kit.monitor?`<label class="select"><select data-red-trigger aria-label="Условие срабатывания">
+  const triggers=(h.kit.monitor||h.kit.neuroport)?`<label class="select"><select data-red-trigger aria-label="Условие срабатывания">
     ${Object.entries(injectorTriggers).map(([key,title])=>`<option value="${key}">${title}</option>`).join('')}
     </select>${icon('chevron-down',15)}</label>`:''
   return rows+`<details><summary>Зарядить АвтоИнъектор ${icon('chevron-down',15)}</summary>
-    <small>Загрузка занимает действие. ${h.kit.monitor?'При наступлении выбранного условия нажмите «Ввести дозу».':'Для автоматического срабатывания нужен Биомонитор.'}</small>
+    <small>Загрузка занимает действие. ${(h.kit.monitor||h.kit.neuroport)?'При наступлении выбранного условия нажмите «Ввести дозу».':'Для автоматического срабатывания нужен Биомонитор.'}</small>
     ${controls(triggers,btn('load:'+id,'Зарядить','plus'))}</details>`
 }
 const substance=id=>streetDrugs.find(row=>row.id===id)

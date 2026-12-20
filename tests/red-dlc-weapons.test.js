@@ -24,7 +24,7 @@ const mag=(h,key)=>magazine(h,items.get(key))
 const load=(h,key,round)=>assert.equal(reload(h,items.get(key),round),'')
 
 test('RED DLC weapons carry source pages, print and coexist with the original 14 exotics',()=>{
-  const weapons=market.filter(row=>row.section==='dlcWeapon')
+  const weapons=market.filter(row=>row.section==='dlcWeapon'&&!row.choices[0].sources.edge)
   assert.equal(weapons.length,31)
   assert.equal(market.filter(row=>row.section==='exotic').length,14)
   const h=buy(...weapons.map(row=>row.id))

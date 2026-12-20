@@ -12,6 +12,8 @@ import {agentOffers} from './red-agents.js'
 import {accessoryOffers} from './red-accessories.js'
 import {streetDrugs} from './red-street.js'
 import {mountOffers} from './red-mounts.js'
+import {edgeWeapons} from './red-edgerunner-weapons.js'
+import {edgeCyber} from './red-edgerunner-cyber.js'
 import {exoticOffers,gloveOffers} from './red-exotics.js'
 
 // Ночной рынок. В сохранение попадает только код конкретного варианта и количество.
@@ -24,6 +26,7 @@ export const sections={
   fashion:'Стилевые',neural:'Нейроимпланты',chip:'Щепки',eye:'Кибероптика',audio:'Кибераудио',
   internal:'Внутренние',external:'Внешние',arm:'Киберруки',leg:'Киберноги',limb:'Покрытия и защита',borg:'Боргирование'
 }
+export const marketBooks={core:'Основная книга',interface:'Interface Kr45n1y',danger:'Досье Danger Gal',edge:'Бегущие по Грани',chrome:'Улучшения киберимплантов'}
 export const market=[],items=new Map()
 function offer(section,id,name,price,details={},variants=[{}]){
   const choices=variants.map(({code,label='',...variant})=>{
@@ -66,6 +69,7 @@ for(const [id,name,price,skill,dice,rof,mag,round] of [
 
 dlcWeapons(offer,items)
 toggleOffers(offer,items)
+edgeWeapons(offer,items)
 for(const {id,name,price,tip,sources,variants} of mountOffers(items))offer('mount',id,name,price,{mount:true,tip,sources},variants)
 exoticOffers(offer,items)
 
@@ -261,6 +265,9 @@ petOffers(offer,implants)
 agentOffers(offer,implants)
 gloveOffers(offer,items,sides(arm))
 accessoryOffers(offer,items)
+edgeCyber(offer,items)
+offer('street','immunoblocker','Иммуноблокаторы',100,{sources:{edge:30},
+  tip:'Доза временно восстанавливает 2к6 Человечности до предела терапии. Через месяц или по решению ГМ действие заканчивается. Проверьте Сопротивление пыткам и наркотикам против СЛ 21. При провале есть 20 раундов на введение двух доз.'})
 export function equippedBody(h,includeFrame=true,lining=true){
   if(includeFrame&&(h.kit.omega||lining&&h.kit.exoOmega))return 16
   if(includeFrame&&h.kit.beta)return items.get('beta').frame

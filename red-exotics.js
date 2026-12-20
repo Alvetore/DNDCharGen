@@ -72,7 +72,7 @@ export function coveredArm(kit,worn,hand,id){
   return worn.includes(hand)&&!(kit['cyberDude.'+hand]&&['claws','rippers','slice','quickFingers','monoPaw'].includes(id))
 }
 export function freePlugs(kit,worn=[]){
-  return (kit.plugs||0)-(kit.exoOmega?3:0)-worn.filter(hand=>kit['xtraDex.'+hand]).length
+  return (kit.plugs||0)+(kit.neuroport||0)-(kit.exoOmega?3:0)-worn.filter(hand=>kit['xtraDex.'+hand]).length
 }
 export function armCount(kit,worn,id,chair){
   let count=chair==='spider'?kit['spiderPart.'+id]||0:0

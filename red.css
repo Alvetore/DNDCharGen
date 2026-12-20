@@ -1,4 +1,22 @@
 /* The picker can be opened from any system. */
+.redEra,.redPdfOptions,.redDirect{margin:8px 0 14px;padding:10px 12px;border:1px solid var(--line);border-radius:8px}
+.redEra summary,.redPdfOptions summary,.redDirect summary{font-weight:700;cursor:pointer;line-height:1.55}
+.redEra summary{color:var(--gold)}
+.redEra summary::before,.redDirect summary::before{content:'▸';display:inline-block;margin-right:8px}
+.redEra[open] summary::before,.redDirect[open] summary::before{transform:rotate(90deg)}
+.redEra[open] summary,.redPdfOptions[open] summary,.redDirect[open] summary{margin-bottom:8px}
+.redEdgeRow{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;margin:9px 0}
+.redEdgeRow small,.redDirect small{line-height:1.5;color:var(--sub)}
+.redDirect{margin:5px 0;padding:4px 8px;font-size:13px}
+.redDirect:has(:checked){border-color:var(--gold);color:var(--gold)}
+.redDirect:has(:checked) summary::after{content:' · ×2'}
+.redScripts{min-width:0;overflow-wrap:anywhere}
+.redScriptForm{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px;margin:12px 0}
+.redScripts :is(.field,.select,input,select){min-width:0;max-width:100%}
+.redScripts .redNetLine{flex-wrap:wrap}
+.redScripts .redNetLine .field{flex:1 1 130px}
+.redScripts .redNetCard{margin-block:10px}
+.redShop:has([data-red-direct]:checked) .redPrice .redProductInfo>b::after{content:' ×2';color:var(--gold)}
 .pfSystems button[data-value=red]{--scene:url(assets/red-city.webp) 75% 20%;--shade:25 15 20;border-color:#87373c}
 .pfSystems button[data-value=red] svg{color:#ff6267}
 .pfSystems button[data-value=red] b{font:italic 900 19px/1.2 Arial,sans-serif;text-transform:uppercase}

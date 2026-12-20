@@ -1,5 +1,7 @@
 import {items,kitItem,locations,sections,equippedBody} from './red-market.js'
 import {bodies} from './red-fbc-data.js'
+import {netLimit} from './red-role-tables.js'
+import {chromeProblem} from './red-edgerunner-cyber.js'
 import {activeAcpa,acpaProblem,hitAcpa} from './red-acpa.js'
 import {netProblem} from './red-net-data.js'
 import {returnAmmo} from './red-ammo.js'
@@ -37,7 +39,8 @@ export function equipment(h){
     const added=n-included
     // У выданного снаряжения нет цены возврата. ПЧ при этом учитывается полностью.
     const loan=h.missions?.active?.loans[item.key]
-    const paid=Math.max(0,added-refitted-(h.creation?.issued[item.key]||0)-(loan?.count||0))
+    const starter=id==='neuroport'&&h.edge?.freePort
+    const paid=starter?0:Math.max(0,added-refitted-(h.creation?.issued[item.key]||0)-(loan?.count||0))
     total+=price*paid
     if(item.style)style+=price*paid
     count[id]=(count[id]||0)+n
@@ -55,7 +58,7 @@ export function equipment(h){
     if(!item.cyber)continue
     if(item.fbcOnly&&!model)problem='Необходима полная конверсия тела.'
     // У парных ног две независимые ёмкости. Дугомёт занимает руку даже с нулём слотов.
-    if(item.base!==undefined){
+    if(item.base!==undefined&&!(id==='link'&&model&&h.kit.neuroport&&n===included)){
       for(const part of parts||[section]){
         if(n>1||Object.hasOwn(capacity,part))problem='Этот основной имплант уже установлен.'
         capacity[part]=item.base*scale
@@ -68,10 +71,11 @@ export function equipment(h){
       plates=item.skin
       if(!h.platesOff)platePenalty=item.plates
     }else if(item.skin)skin=Math.max(skin,item.skin)
-    if(model&&['link','arm','leg','eye','audio','cyberSkull','sigma','beta','omega'].includes(id))continue
+    if(starter||model&&['link','arm','leg','eye','audio','cyberSkull','sigma','beta','omega'].includes(id))continue
     loss+=item.loss*(added-refitted)
     if(item.loss)limitLoss+=(id==='omega'?8:section==='borg'||item.borg?4:2)*(item.pair?2:1)*added
   }
+  problem||=chromeProblem(h)
   if(speed>1)problem='Доступен только один имплант-ускоритель.'
   if((count.sigma||0)+(count.beta||0)+(count.omega||0)>1)problem='Доступен только один эндоскелет.'
   if(count.cyberSkull>1||count.exoOmega>1||count.gemini>1||count.brimstone>1)problem='Эта модификация уже установлена.'
@@ -83,6 +87,12 @@ export function equipment(h){
   if(['shoulder','face','array'].some(id=>count[id]>1))problem='Это расширение уже установлено.'
   if(count.array&&!count.audio)problem='Сенсорный массив требует набор кибераудио.'
   if(count.array)capacity.audio+=5
+  if(count.neuroport){
+    count.link=1
+    count.chyron=(count.chyron||0)+1
+    count.monitor=(count.monitor||0)+1
+    count.socket=(count.socket||0)+2
+  }
   if(count.socket)capacity.chip=count.socket
   if(count.monoVision&&(capacity.eyeL||capacity.eyeR))problem='MonoVision заменяет оба основных глаза.'
   if((count.deckSwitch||0)+(count.integratedConductor||0)>1)problem='Доступен только один Киберпроводник.'
@@ -151,6 +161,9 @@ export function equipment(h){
   problem||=validateInjector(h.street,h.kit)
   if(freePlugs(h.kit,h.gloves)<0)problem=count.exoOmega?'Для экзоскелета Омега нужны три свободных интерфейсных разъёма.':'Для каждой надетой Xtra-Dex нужен интерфейсный разъём.'
   if(activeAcpa(h))problem||=acpaProblem(h)
+  if(h.edge?.enabled&&!count.neuroport&&lines.some(({item})=>item.cyber&&!item.medical))
+    problem='В 2070-х сначала нужен Нейропорт. При создании его можно получить бесплатно в разделе «Роль».'
+  if(h.edge?.berserk&&!count.berserkEdge)problem='Сначала дождитесь восстановления Берсерка.'
   const sp={},durability={body:worn.body?.sp||0,head:worn.head?.sp||0,skinBody:skin,skinHead:skin,shield:worn.shield?.hp||0,
     plateHead:plates,plateBody:plates}
   for(const zone of ['head','body']){
@@ -197,6 +210,7 @@ export function readGear(h,file){
   // Старые листы содержат только текстовые поля и остаток денег.
   const invalid=()=>{throw Error('Некорректное снаряжение Cyberpunk RED.')}
   if(file.kit===undefined&&file.wear===undefined){
+    if(chromeProblem(h)||h.edge?.berserk)invalid()
     if(h.fbc)invalid()
     if(file.gloves!==undefined&&(!Array.isArray(file.gloves)||file.gloves.length))invalid()
     return
@@ -237,7 +251,7 @@ function normalizeSuit(kit){
 }
 
 export const issuedOnly=(h,key)=>!!h.creation?.issued[key]&&h.creation.issued[key]===h.kit[key]-(h.fbc?bodies[h.fbc.model].kit[key]||0:0)
-export const writeOff=(h,item)=>!!(issuedOnly(h,item.key)||item.unrepairable&&h.wear[item.zone]||
+export const writeOff=(h,item)=>!!(item.id==='neuroport'&&h.edge?.freePort||issuedOnly(h,item.key)||item.unrepairable&&h.wear[item.zone]||
   item.prefilled&&h.ammo.mags[item.key+':'+h.kit[item.key]]||
   item.id==='inspirer'&&h.agent.paidMonth&&(h.agent.paidMonth<h.housing.month||h.agent.therapyRoll||h.agent.usedInspirer))
 export function returnsToStorage(h,key){
@@ -246,8 +260,9 @@ export function returnsToStorage(h,key){
 }
 // Покупка в конструкторе обратима. Льготные 800 eb всегда покрывают стиль
 // первыми, так что отмена покупки одежды не превращает их в наличные.
-export function changePurchase(h,key,delta,temporary=false){
+export function changePurchase(h,key,delta,temporary=false,direct=false){
   if(!kitItem(key)||![-1,1].includes(delta)||delta===1&&!items.has(key))return 'Неизвестная покупка.'
+  if(direct&&(!h.edge.enabled||temporary||delta<0||kitItem(key).id==='davidSandy'))return 'Прямая покупка недоступна.'
   const mission=h.missions?.active
   if(temporary&&(!mission||delta<0&&!mission.loans[key]))return 'Нет такой выдачи.'
   if(!temporary&&mission?.loans[key])return 'Сначала верните выданные экземпляры через раздел миссии.'
@@ -270,7 +285,8 @@ export function changePurchase(h,key,delta,temporary=false){
   if(h.gloves.some(hand=>!hasGlove(kit,hand)))return 'Сначала снимите перчатку на листе.'
   const deckError=netProblem(h.net,kit,h.gloves,h.chair)
   if(deckError)return deckError
-  const money=temporary||delta<0&&writeOff(h,kitItem(key))?h.money:h.money+before.cashCost-after.cashCost
+  if(h.netSpent>netLimit({...h,kit},10))return 'Сначала начните новый сетевой ход.'
+  const money=temporary||delta<0&&writeOff(h,kitItem(key))?h.money:h.money+before.cashCost-after.cashCost-(direct?kitItem(key).price:0)
   if(money<0)return 'Не хватает '+(-money)+' eb.'
   if(money>maxMoney)return 'Сумма превышает предел кошелька.'
   if(delta<0){
@@ -295,6 +311,7 @@ export function changePurchase(h,key,delta,temporary=false){
   if(delta<0&&issuedOnly(h,key)&&!--h.creation.issued[key])delete h.creation.issued[key]
   if(delta<0&&h.guns)delete h.guns.names[key+':'+(n+1)]
   h.kit=kit
+  if(key==='neuroport'&&!n)h.edge.freePort=false
   h.fbc=fbc
   if(!after.durability.plateBody)h.platesOff=false
   syncTherapy(h,after)

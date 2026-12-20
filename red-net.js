@@ -1,7 +1,8 @@
 import {programs,deckInfo,netProblem,presets,factoryIds} from './red-net-data.js'
 import {decks} from './red-net-market.js'
 import {streetEffects} from './red-street.js'
-import {netActions,roleRank} from './red-role-tables.js'
+import {netLimit,roleRank} from './red-role-tables.js'
+import {readTargets} from './red-scripts.js'
 import {netSkills} from './red-abilities.js'
 import {maxMoney,takeHit} from './red-gear.js'
 import {activeAcpa} from './red-acpa.js'
@@ -13,7 +14,7 @@ function issued(row){
 }
 const fresh=(id,row)=>({id,active:false,rez:programs.get(id).rez,used:false,attacked:false,...issued(row)})
 const empty=()=>({online:false,slide:false,washUsed:false,trapUsed:false,sixUsed:false,meat:false,
-  auto:false,deck:'',factory:'',presets:{},loadout:[],backup:[]})
+  auto:false,deck:'',factory:'',presets:{},loadout:[],backup:[],port:false,remote:false,targets:[],tried:[],locked:[]})
 const invalid=()=>{throw Error('Некорректная кибердека Cyberpunk RED.')}
 export function readPresets(raw={}){
   if(!raw||typeof raw!=='object'||Array.isArray(raw))invalid()
@@ -61,7 +62,7 @@ export function readNet(raw,h){
   if(raw===undefined)return empty()
   if(!raw||typeof raw.online!=='boolean'||typeof raw.slide!=='boolean'||raw.slide&&!raw.online)invalid()
   const net={...empty(),...readLoad(raw,raw.online),online:raw.online,slide:raw.slide,presets:readPresets(raw.presets)}
-  for(const key of ['washUsed','trapUsed','sixUsed','meat','auto']){
+  for(const key of ['washUsed','trapUsed','sixUsed','meat','auto','port']){
     if(raw[key]===undefined)continue
     if(typeof raw[key]!=='boolean')invalid()
     net[key]=raw[key]
@@ -78,6 +79,7 @@ export function readNet(raw,h){
     if(ids.length!==net.loadout.length||ids.some((id,i)=>net.loadout[i].id!==id))invalid()
   }else if(raw.custom!==undefined)invalid()
   if(Object.keys(net.presets).length&&h.fbc?.model!=='wiseman')invalid()
+  readTargets(net,raw,h)
   if(netProblem(net,h.kit,h.gloves,h.chair))invalid()
   return net
 }
@@ -94,6 +96,13 @@ export function leaveFactory(net){
   const missing=net.presets
   net.presets={}
   return missing
+}
+export function toggleDeckPort(h){
+  if(h.net.online||!roleRank(h,'netrunner'))return 'Настройка деки доступна вне сети.'
+  const port=!h.net.port
+  const error=netProblem({...h.net,port},h.kit,h.gloves,h.chair)
+  if(!error)h.net.port=port
+  return error
 }
 export function selectDeck(h,key){
   if(!roleRank(h,'netrunner')||h.net.online)return 'Настройка деки доступна вне сети.'
@@ -142,6 +151,7 @@ export function changeProgram(h,id,index){
 
 export function newNetTurn(h){
   h.netSpent=0
+  h.net.tried=[]
   h.net.slide=false
   h.net.sixUsed=false
   h.net.meat=false
@@ -179,7 +189,7 @@ export function restorePrograms(h){
   const restored=h.net.backup.map(p=>({...fresh(p.id,p),used:p.used}))
   h.net.loadout.push(...restored)
   h.net.backup=[]
-  h.netSpent=netActions(roleRank(h,'netrunner'))
+  h.netSpent=netLimit(h)
   h.net.meat=true
   return 'Программы восстановлены.'
 }
@@ -199,8 +209,8 @@ export function interfaceProblem(h,skill){
   if(!roleRank(h,'netrunner')||!h.net.online||!netSkills.includes(skill))return 'Нет доступа к Интерфейсу.'
   if(skill==='Подкат'&&h.net.slide)return 'Подкат доступен раз за ход.'
   if(skill==='Плащ'&&h.net.washUsed)return 'С Быстрой мойкой Плащ доступен раз за нетран.'
-  if(skill==='Сканер'&&(h.netSpent||h.net.sixUsed))return 'Сканер требует мясного действия вместо сетевых.'
-  if(h.netSpent>=netActions(roleRank(h,'netrunner')))return noActions
+  if(!h.edge.enabled&&skill==='Сканер'&&(h.netSpent||h.net.sixUsed))return 'Сканер требует мясного действия вместо сетевых.'
+  if(h.netSpent>=netLimit(h))return noActions
   return ''
 }
 
@@ -212,16 +222,17 @@ export function deckProblem(h,action,index){
     if(net.online)return 'Уже в сети.'
     const deck=deckInfo(net,h.kit,h.gloves,h.chair)
     if(!deck.base)return 'Нужна кибердека.'
-    if(!h.kit.link||!deck.integrated&&deck.plugs<1)return 'Нужны нейролинк и свободный интерфейсный разъём.'
+    if(!h.kit.link&&!h.kit.neuroport||!deck.integrated&&deck.plugs<1)return 'Нужны нейролинк и свободный интерфейсный разъём.'
     if(index!==undefined&&(!Number.isInteger(index)||index<0||index>deck.starts))return 'Проверьте число программ при входе.'
   }else if(!net.online)return 'Сначала войдите в сеть.'
+  if(net.targets.length&&['leave','unsafe'].includes(action))return 'Сначала отключитесь от Нейропортов целей.'
   if(action==='unsafe')return ''
   const row=net.loadout[index],item=row&&programs.get(row.id)
   if(action==='attack'&&item?.kind==='ice'){
     if(!row.active||!row.rez)return 'Чёрный лёд неактивен или нецелостен.'
     return row.attacked?'Чёрный лёд уже атаковал в этом раунде.':''
   }
-  if(h.netSpent>=netActions(roleRank(h,'netrunner')))return noActions
+  if(h.netSpent>=netLimit(h))return noActions
   if(action==='enter'||action==='leave')return ''
   if(!Number.isInteger(index)||!item||item.kind==='hardware')return 'Нет такой программы.'
   if(action==='stop')return row.active?'':'Программа не запущена.'

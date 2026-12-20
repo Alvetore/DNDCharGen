@@ -16,56 +16,69 @@ const modifiers=(ref,dex,move)=>[['РЕФ',ref],['ЛВК',dex],['СКО',move]].
     .map(([stat,n])=>stat+(n>0?'+':'−')+Math.abs(n)).join(' ')
 const penalty=(n,ref)=>ref!==n?'РЕФ−'+ref+' ЛВК/СКО−'+n:n?'−'+n:''
 
-// В оригинале нумерация не следует порядку строк. В частности, последние
-// две строки левой руки идут 102/104 и 103/105, а не 102/103 и 104/105.
-const rows=(start,n,step=1)=>Array.from({length:n},(_,i)=>[start+i*step,start+i*step+(step===1?n:1)])
+// [Флажок базы, первая колонка, количество строк]. На жёлтой схеме те же
+// поля с префиксом ЕМК и отдельный блок для встроенных функций Нейропорта.
 const implants={
-  audio:[18,rows(62,3)],eyeR:[16,rows(68,3)],eyeL:[19,rows(92,3)],
-  armR:[17,rows(74,4,2)],armL:[20,[[98,99],[100,101],[102,104],[103,105]]],
-  neural:[21,rows(82,5,2)],legR:[22,rows(106,3,2)],legL:[23,rows(112,3)],
-  internal:[0,rows(118,7)],external:[0,rows(132,7)],fashion:[0,rows(146,7)],borg:[0,rows(160,7)]
+  audio:[15,'Опция_кибераудио',3],eyeR:[14,'Опция_правый_глаз',3],eyeL:[16,'Опция_левый_глаз',3],
+  armR:[13,'Опция_правая_рука',4],armL:[9,'Опция_левая_рука',4],
+  neural:[11,'Опция_нейролинк',5],legR:[12,'Опция_правая_нога',3],legL:[10,'Опция_левая_нога',3],
+  internal:[0,'Внутренние_импланты',7],external:[0,'Внешние_импланты',7],
+  fashion:[0,'Стилевые_киберимпланты',7],borg:[0,'Боргирование',7]
 }
-const gearRows=Array.from({length:18},(_,i)=>[21+i,41+i])
+const gearRows=Array.from({length:18},(_,i)=>['Снаряжение_'+(i+1),'Заметки_снаряжение_'+(i+1)])
+export const edgeSheet=h=>!!(h.kit.neuroport||h.edge?.enabled)
 
 // Столбец «Заметки» на второй странице. Подпись нужна и на продолжении.
 export function gearNoteItems(values){
-  return new Map(gearRows.map(([item,note])=>['Текст'+note,values['Текст'+item]]))
+  return new Map(gearRows.map(([item,note])=>[note,values[item]]))
 }
 
 // Подписи продолжений используют те же пары колонок, что и при заполнении.
-export function gearFieldTitle(n){
-  for(const [group,[,table]] of Object.entries({gear:[0,gearRows],...implants})){
-    const index=table.findIndex(pair=>pair.includes(n))
-    if(index<0)continue
-    const title=locations[group]||sections[group]
-    return title+' · строка '+(index+1)+(table[index][1]===n?' · описание':'')
+export function gearFieldTitle(key){
+  const match=/^(?:ЕМК_)?(Данные_|Заметки_)?(.+)_(\d+)$/i.exec(key)
+  if(!match)return
+  for(const [group,[,title]] of Object.entries({gear:[0,'Снаряжение'],...implants})){
+    if(title.toLowerCase()===match[2].toLowerCase())
+      return (locations[group]||sections[group])+' · строка '+match[3]+(match[1]?' · описание':'')
   }
 }
 
 function cyberware(h,gear,values,extra,write){
-  const used={}
+  const used={},prefix=edgeSheet(h)?'ЕМК_':''
   for(const {item,n,included,refitted} of gear.lines){
     if(!item.cyber)continue
     const {id,section,parts,base,slots}=item
     for(const part of parts||[section]){
       const box=implants[part]?.[0]
       if(base!==undefined&&box){
-        values['Check Box'+box]=true
+        values[prefix+'Флажок '+box]=true
+        if(id==='neuroport'){
+          values['ЕМК_Флажок 17']=true
+          const features=['слотов '+gear.capacity.neural,'СитиНет','встроен','без брейнданса','HUD','2 разъёма','встроен']
+          features.forEach((value,i)=>values['ЕМК_Данные_опция_нейропорт_'+(i+1)]=value)
+          continue
+        }
         if(['eye','arm','leg','link','audio'].includes(id))continue
       }
       const group=part==='chip'?'neural':part==='mono'||section==='borg'?'borg':part
       const label=locations[group]||sections[group]
-      const pos=used[group]||0
+      const pos=(used[group]||0)+1
       const name=amount(item.name,n)
+      const upgrades=Object.entries(h.chromeMods||{}).filter(([slot])=>slot.startsWith(item.key+':'))
+        .map(([slot,upgrade])=>(n>1?'№'+slot.split(':')[1]+' ':'')+kitItem(upgrade).name)
       const data=join(!parts&&item.label,part==='mono'&&base===undefined&&'MonoVision',
         section==='borg'&&box&&locations[part],part==='chip'&&'щепка',
+        id==='intraIce'&&'СЛ '+(4+2*n),
         base!==undefined?'слотов '+gear.capacity[part]:group!=='borg'&&('сл. '+slots*n),
         item.plates&&h.platesOff?'снята':item.skin&&'ОС '+item.skin,
         id==='empCoat'&&'ост. '+(n-h.fbc.spent),
         included&&'ПКТ'+(included<n?' ×'+included:''),refitted&&'перенос ×'+refitted,
-        !included&&!refitted&&item.loss&&'ПЧ '+item.loss*n+(item.pair?' за пару':''))
-      write(implants[group]?.[1][pos],label,name,data)
-      used[group]=pos+1
+        !included&&!refitted&&item.loss&&'ПЧ '+item.loss*n+(item.pair?' за пару':''),...upgrades)
+      const [,stem,count]=implants[group]||[]
+      const row=stem+'_'+pos
+      const first=prefix&&row==='Опция_кибераудио_1'?row.toLowerCase():row
+      write(pos<=count?[prefix+first,prefix+'Данные_'+row.toLowerCase()]:null,label,name,data)
+      used[group]=pos
     }
   }
   if(!h.fbc)return
@@ -84,7 +97,7 @@ function protection(h,gear,suit,values,add){
   const {worn,sp,durability,lines}=gear
   const skin=lines.find(({item})=>!item.plates&&item.skin===durability.skinBody)?.item
   const plate=lines.find(({item})=>item.plates)?.item
-  for(const [zone,key,label,name] of [['head','Head','Голова','Броня Головы'],['body','Body','Тело','Броня Тела']]){
+  for(const [zone,key,label] of [['head','Head','Голова'],['body','Body','Тело']]){
     const layers=[]
     function layer(item,part,n=0,ref=n){
       if(item)layers.push({item,os:durability[part]-h.wear[part],n,ref})
@@ -94,17 +107,18 @@ function protection(h,gear,suit,values,add){
     if(!h.platesOff)layer(plate,'plate'+key,plate?.plates)
     const best=layers.find(row=>row.os===sp[zone])
     if(!suit&&!best)continue
-    values[name]=suit?'ACPA · '+suit.name:best.item.name
-    values['ОС_'+label]=suit?suit.protection:sp[zone]
+    const part=label.toLowerCase()
+    values['Броня_'+part]=suit?'ACPA · '+suit.name:best.item.name
+    values['ОС_броня_'+part]=suit?suit.protection:sp[zone]
     // Изношенный слой всё ещё штрафует характеристики, даже когда его ОС уже ниже.
     const minus=suit?modifiers(suit.ref,suit.dex,suit.move):
       penalty(Math.max(...layers.map(row=>row.n)),Math.max(...layers.map(row=>row.ref)))
-    if(minus)values['Штраф_'+label]=minus
+    if(minus)values['Штраф_броня_'+part]=minus
     for(const row of layers)if(suit||row!==best)add(row.item.name,join(label,'ОС '+row.os,penalty(row.n,row.ref),itemDescription(row.item)))
   }
   if(worn.shield){
     values['Щит']=worn.shield.name
-    values['ОС_Щит']=sp.shield
+    values['ОС_щит']=sp.shield
   }
 }
 
@@ -171,38 +185,41 @@ function personalWeapons(h,lines,guns){
       const mag=weapon.caliber&&magazine(h,weapon,slot)
       const {ammo,note,round}=rounds(weapon,mag)
       const sub=h.ammo.mags[slot+':sub']
-      const modules=mountOptions(h,weapon,slot,true)?.attached.map(m=>m.name).join(', ')
+      const mounts=mountOptions(h,weapon,slot,true)
+      const modules=mounts?.attached.map(m=>m.name).join(', ')
       const count=item.thrown?1:i===spare||copies.length===1?n-copies.length+1:1
       const gun=h.guns.names[slot]
       const name=amount((gun?gunTitle(gun):weapon.name)+(copies.length>1&&count===1?' №'+i:''),count)
-      guns.push({weapon,name,ammo,round,note:join(gun&&typeName(gun.type),weapon.bonus&&'атака +1',(weapon.low||item.key.endsWith('.low'))&&'низкое качество',
+      guns.push({weapon,name,ammo,round,concealable:mounts?.concealable,modified:!!(gun||modules),
+        note:join(gun&&typeName(gun.type),weapon.bonus&&'атака +1',(weapon.low||item.key.endsWith('.low'))&&'низкое качество',
         item.cyber&&item.label,note,modules,sub===undefined?'':join('подствольный',sub?sub.qty+' '+roundName(sub.key):'ручной учёт'))})
     }
   }
 }
 
 function weapons(guns,values,extra){
-  guns.forEach(({weapon,name,ammo,round,note},i)=>{
-    const row=i*2+1
+  guns.forEach((gun,i)=>{
+    const {weapon,name,ammo,round,note}=gun,row=i+1
     const {dice}=damageProfile(weapon,round)
     const damage=weapon.autoOnly?'2к6×1–'+(weapon.autoMax||5):dice?dice+'к6':'—'
+    gun.damage=damage
     if(i<3){
-      values['Оружие '+row]=name
-      values['Урон'+row]=damage
-      if(ammo!==undefined&&ammo!=='')values['Боеп'+row]=ammo
-      values['СКА'+row]=weapon.rof
-      if(i<2&&note)values['Оружие '+(row+1)]=note
+      values['Оружие_'+row]=name
+      values['Урон_оружие_'+row]=damage
+      if(ammo!==undefined&&ammo!=='')values['Боепр_оружие_'+row]=ammo
+      values['СКОР_оружие_'+row]=weapon.rof
+      if(i<2&&note)values['Заметки_оружие_'+row]=note
       if(i===2&&note)extra.push(join('Оружие',name,note))
     }else extra.push(join('Оружие',name,damage,'СКА '+weapon.rof,ammo||ammo===0?'боепр. '+ammo:'',note))
   })
 }
 
-export function pdfGear(h,d,values,extra){
+export function pdfGear(h,d,values,extra,weaponNotes=extra){
   const {gear}=d,active=activeAcpa(h),guns=[],supply=[],style=new Map()
   function write(pair,section,name,data){
     if(pair){
-      values['Текст'+pair[0]]=name
-      if(data)values['Текст'+pair[1]]=data
+      values[pair[0]]=name
+      if(data)values[pair[1]]=data
     }else extra.push(join(section,name,data))
   }
   let index=0
@@ -212,7 +229,7 @@ export function pdfGear(h,d,values,extra){
     h.fbc.missed&&'пропуск питания ×'+h.fbc.missed,gear.model.tip))
   protection(h,gear,active,values,add)
   personalWeapons(h,gear.lines,guns)
-  weapons(guns,values,extra)
+  weapons(guns,values,weaponNotes)
   cyberware(h,gear,values,extra,write)
   for(const {item,n,included} of gear.lines){
     const loan=h.missions.active?.loans[item.key]?.count
@@ -238,4 +255,5 @@ export function pdfGear(h,d,values,extra){
   for(const [key,label] of [['weapons','Оружие'],['armor','Броня'],['gear','Снаряжение'],['implants','Киберимпланты']]){
     for(const line of h[key].split(/\r?\n/))if(line.trim())extra.push(join(label,'заметки',line.trim()))
   }
+  return guns
 }

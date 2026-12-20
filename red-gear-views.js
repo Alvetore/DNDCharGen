@@ -1,7 +1,9 @@
 import {itemDescription} from './red-descriptions.js'
 import {icon,button,ib,esc} from './views.js'
 import {gunTitle,typeName} from './red-gun.js'
-import {market,items,sections} from './red-market.js'
+import {market,items,sections,marketBooks as books} from './red-market.js'
+import {availability} from './red-edgerunner.js'
+import {chromeUpgrades} from './red-edgerunner-chrome-views.js'
 import {zones,equipment,issuedOnly,writeOff,returnsToStorage} from './red-gear.js'
 import {cyberMap,forZone,zoneSummary,zoneName} from './red-cyber-map.js'
 import {weaponControls,weaponStats,supplyInfo,printMagazine} from './red-ammo-views.js'
@@ -18,7 +20,6 @@ import {isRedDead} from './red.js'
 const cash=n=>n.toLocaleString('ru-RU')+' eb'
 const armorCost=(penalty,ref=penalty)=>ref===penalty?'−'+penalty+' к РЕФ, ЛВК и СКО':'−'+ref+' к РЕФ, −'+penalty+' к ЛВК и СКО'
 export const nameOf=item=>item.name+(item.label?' · '+item.label:'')
-const books={core:'Основная книга',interface:'Interface Kr45n1y',danger:'Досье Danger Gal'}
 function sourceLine(item){
   if(!item.sources)return ''
   return `<span class="redSource">${Object.entries(item.sources).map(([id,page])=>`<span>${books[id]} · стр. ${page}</span>`).join(' ')}</span>`
@@ -67,13 +68,13 @@ const normalize=text=>text.toLowerCase().replaceAll('ё','е').normalize('NFD').
 // Раздел магазина не меняет тип предмета в правилах и сохранениях.
 const departmentGroups=[
   ['Арсенал',['weapon','armor','ammo','mount','exotic','dlcWeapon','soloWeapon','toggle']],
-  ['Снаряжение',['field','tools','medical','surveillance','protection','street','transport','electronics']],
+  ['Снаряжение',['field','tools','medical','surveillance','protection','street','transport','electronics','upgrades']],
   ['Связь и быт',['devices','apps','pet','clothes','games','furniture']],
   ['Киберимпланты',['neural','chip','eye','audio','arm','leg','limb','internal','external','fashion','borg']]
 ]
-const titles={...sections,field:'Походное снаряжение',tools:'Инструменты',medical:'Медицина и химия',
+const titles={...sections,upgrades:'Улучшения киберимплантов',field:'Походное снаряжение',tools:'Инструменты',medical:'Медицина и химия',
   surveillance:'Слежка и маскировка',protection:'Защита и спецодежда',transport:'Транспорт и дроны',electronics:'Электроника'}
-const symbols={weapon:'swords',armor:'shield',ammo:'target',mount:'settings-2',exotic:'flame',dlcWeapon:'layers',
+const symbols={upgrades:'component',weapon:'swords',armor:'shield',ammo:'target',mount:'settings-2',exotic:'flame',dlcWeapon:'layers',
   soloWeapon:'skull',toggle:'hammer',field:'backpack',tools:'key-round',medical:'heart-pulse',surveillance:'user-search',
   protection:'shield-plus',street:'bottle-wine',transport:'compass',electronics:'binary',devices:'contact',apps:'component',
   pet:'footprints',clothes:'swatch-book',games:'dices',furniture:'house',neural:'brain',chip:'binary',eye:'eye',
@@ -87,7 +88,7 @@ for(const [group,keys] of Object.entries({
   protection:'cuddleCostume suit respirator rainLining heatLining coldLining rainUmbrella brandedSuit tankCommander husafell faceplate exoOmega zeroTank dragoonSpare',
   transport:'derbySkates metrocar mercurius spider bicycle skates observer suzumebachi spiderPart'
 }))for(const key of keys.split(' '))gearDepartments.set(key,group)
-const department=row=>row.section==='gear'?gearDepartments.get(row.id)||'electronics':row.section
+const department=row=>row.choices[0].upgradeFor?'upgrades':row.section==='gear'?gearDepartments.get(row.id)||'electronics':row.section
 const partOf=id=>id.startsWith('zone:')?id.slice(5):''
 export function marketRows(cyber,category='',query='',source='',mission=false){
   const rows=[]
@@ -123,7 +124,7 @@ function stockControls(h,item,mission){
     ib('redBuy','plus',title,item.key,fbc||reason?'disabled':'')
   return `<div class="redStock">
     <div class="row">${minus}<strong>${mission?loan:n}</strong>${plus}</div>
-    ${!mission&&writeOff(h,item)?`<small>${issuedOnly(h,item.key)?'Стартовый комплект':'Использовано'} · без возврата eb</small>`:''}
+    ${!mission&&writeOff(h,item)?`<small>${issuedOnly(h,item.key)||item.id==='neuroport'?'Стартовый комплект':'Использовано'} · без возврата eb</small>`:''}
     ${reason&&!n?`<small class="redReason">${esc(reason)}</small>`:''}
     ${fbc&&!n?'<label class="redDeflect"><input type="checkbox" data-red-fbc>Герой прошёл полную конверсию тела</label>':''}
     </div>`
@@ -184,6 +185,9 @@ export function shop(h,d,cyber,mission=false,category=''){
   const rows=marketRows(cyber,category,'','',mission)
   return `<div class="redShop" data-cyber="${cyber}" data-dept="${esc(category)}" ${mission?'data-mission':''}>
     <div class="redBalance">${balance(h,d,mission)}</div>
+    ${h.edge.enabled&&!mission?`<details class="redDirect"><summary>Доступность в 2070-х и прямая покупка</summary>
+      <small>${availability(d.ranks)} С разрешения ГМ обычный товар можно заказать у производителя. При отмене наценка не возвращается.</small>
+      <label class="redRepTick"><input type="checkbox" data-red-direct>Покупать напрямую за двойную цену</label></details>`:''}
     <div class="redFilters">
       <label class="redSearchBox"><input type="search" data-search="redShop" placeholder="Поиск по названию" aria-label="Поиск по названию" autocomplete="off"><span aria-live="polite" data-red-count>${rows.length}</span></label>
       <label class="select"><select data-red-source aria-label="Книга">
@@ -283,7 +287,8 @@ function owned(h,d,rows,mode){
   return `<div class="redOwned">${rows.map(({item,n,included,refitted})=>{
     if(mode==='play'&&item.section==='clothes')return ''
     let controls=''
-    const issued=h.creation?.issued[item.key]||0
+    const starter=item.id==='neuroport'&&h.edge.freePort
+    const issued=starter?1:h.creation?.issued[item.key]||0
     const loan=h.missions.active?.loans[item.key]?.count||0
     if(mode==='edit'&&n>included)controls=`<div class="row"><small>${writeOff(h,item)?'Без возврата eb':returnsToStorage(h,item.key)?'Снять':cash(item.price*(n-included-refitted-issued))}</small>${removeButton(h,item)}</div>`
     if(mode==='edit'&&loan)controls=button('redShop','Выдача','backpack','small',item.cyber?'loanCyber':'loanGear')
@@ -300,7 +305,7 @@ function owned(h,d,rows,mode){
     }
     const chair=Object.hasOwn(chairs,item.id)
     if(chair&&mode==='play')controls=button('redChair',h.chair===item.id?'Встать':'Сесть','check','small',item.id)
-    const details=info(item,n)
+    const details=info(starter?{...item,loss:0}:item,n)
     const remaining=item.street?doseCount(h.street,h.kit,item.id):0
     const name=item.name+(n>1?' ×'+n:'')
     const description=`${models}${sourceLine(item)}${details?`<small>${details}</small>`:''}
@@ -402,7 +407,7 @@ export function loadout(h,d,cyber,mode){
   const details=cyber?`<p>ПЧ от имплантов <b>${d.gear.loss-h.therapy.restored}</b> · предел после терапии <b>${h.stats.ЭМП*10-d.gear.limitLoss}</b></p>
     ${mode==='print'?'':cyberMap(d.gear,'',mode==='play'?'redZoneInfo':'redShop')}`:protection(h,d,false)
   const list=cyber&&mode==='play'?rows.filter(({item})=>item.plates):rows
-  return intro+details+(cyber?fbcView(h,d,mode):'')+owned(h,d,list,mode)
+  return intro+details+(cyber&&mode!=='print'?chromeUpgrades(h):'')+(cyber?fbcView(h,d,mode):'')+owned(h,d,list,mode)
 }
 export function installedZone(h,d,v){
   const part=partOf(v)

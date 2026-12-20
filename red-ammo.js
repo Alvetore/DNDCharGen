@@ -6,6 +6,7 @@ import {autoRanges} from './red-solo-weapons.js'
 import {activeAcpa,acpaImplant} from './red-acpa.js'
 import {roleRank} from './red-role-tables.js'
 import {doseCount,spendDoses,streetDrugs} from './red-street.js'
+import {chromeWeapon} from './red-edgerunner-cyber.js'
 
 // Стр. 171–174, 351–353. В kit остаются оплаченные упаковки, в spent —
 // израсходованные единицы. Снаряжённые магазины вычитаются из общего запаса.
@@ -20,8 +21,9 @@ function type(weapon){
   const model=weapon.model||weapon.id
   return {heavyPistol:'pistol',veryHeavyPistol:'pistol',heavySmg:'smg'}[model]||model
 }
-export const rangesFor=(weapon,mode='single')=>mode==='auto'?
-  (weapon.id==='railgun'?undefined:auto[weapon.autoType||type(weapon)]):weapon.ranges||single[type(weapon)]
+const launchedRocket=(weapon,round)=>weapon.id==='projectileSystem'&&round?.caliber==='rocket'
+export const rangesFor=(weapon,mode='single',round)=>mode==='auto'?
+  (weapon.id==='railgun'?undefined:auto[weapon.autoType||type(weapon)]):launchedRocket(weapon,round)?single.rocket:weapon.ranges||single[type(weapon)]
 export const permitsSuppression=weapon=>weapon.suppress??(!weapon.autoOnly&&!!rangesFor(weapon,'auto'))
 export const pellets=(weapon,round)=>!!weapon.spray||weapon.caliber==='shot'||round?.caliber==='shot'
 const explosive=weapon=>['launcher','rocket'].includes(type(weapon))
@@ -30,7 +32,8 @@ const ammoType=round=>round?.ammoType||round?.id
 function match(weapon,round){
   if(!weapon?.caliber||weapon.battery||weapon.prefilled||!round?.pack||round.thrown)return false
   const shotgun=weapon.caliber==='slug'&&!weapon.slugOnly&&type(weapon)==='shotgun'
-  if(weapon.caliber!==round.caliber&&!(shotgun&&round.caliber==='shot'))return false
+  if(weapon.caliber!==round.caliber&&!(shotgun&&round.caliber==='shot')&&!launchedRocket(weapon,round))return false
+  if(round.id==='enhancedSmart')return weapon.rebuild==='smart'
   if(weapon.only)return weapon.only.includes(round.id==='co2'?'smoke':ammoType(round))
   if(!weapon.exotic||weapon.allAmmo||weapon.id==='cowboy'||weapon.id==='airPistol')return true
   const plain=round.id==='basic'||round.id==='junk'
@@ -66,6 +69,7 @@ function attachment(mounts,slot,part){
 export function combatWeapon(h,key){
   const [base,part]=key.split(':')
   if(!h.kit[base])return
+  if(part&&items.get(base)?.chromeTarget)return chromeWeapon(h,combatWeapon(h,base),part)
   if(!part){
     const item=items.get(key)
     if(item?.skill&&(item.cyber||item.option||item.device==='spider')&&activeAcpa(h))return
@@ -79,8 +83,8 @@ export function combatWeapon(h,key){
 }
 function connected(h,required=1){
   if(activeAcpa(h))return true
-  const taken=h.net.online&&!deckInfo(h.net,h.kit,h.gloves,h.chair).integrated
-  return h.kit.link&&freePlugs(h.kit,h.gloves)-Number(taken)+armCount(h.kit,h.gloves,'grip',h.chair)>=required
+  const taken=Number(h.net.online&&!deckInfo(h.net,h.kit,h.gloves,h.chair).integrated)+Number(h.net.targets.some(t=>t.direct))
+  return (h.kit.link||h.kit.neuroport)&&freePlugs(h.kit,h.gloves)-taken+armCount(h.kit,h.gloves,'grip',h.chair)>=required
 }
 const hasOptics=(h,id)=>acpaImplant(h,id)||Object.keys(h.kit).some(key=>key.startsWith(id+'.')||key.startsWith('lensPart.'+id+'-'))
 export const targetingBonus=h=>hasOptics(h,'target')?1:0
@@ -97,7 +101,7 @@ export function aimZones(weapon,round){
 }
 export function aimBonus(h,weapon,mode,band){
   const slot=slotFor(h,weapon)
-  const smart=(weapon.smart||weapon.smartLink||hasMount(h.mounts,slot,'smartLink'))&&connected(h)
+  const smart=(weapon.smart||weapon.smartLink||hasMount(h.mounts,slot,'smartLink')||hasMount(h.mounts,slot,'smartRebuild'))&&connected(h)
   const scope=(mode==='single'||mode==='burst')&&band>=4&&(weapon.scope||hasMount(h.mounts,slot,'scope')||hasOptics(h,'tele'))
   return (smart?1:0)+(scope?1:0)
 }
@@ -160,7 +164,7 @@ export function readAmmo(raw,kit,mounts={}){
 // До первого выстрела показываем предполагаемую зарядку, не резервируя
 // патроны за каждым оружием одного калибра. null — явный ручной учёт.
 export function magazine(h,weapon,slot=slotFor(h,weapon)){
-  if(!weapon.parent&&!weapon.sharedMagazine&&hasMount(h.mounts,slot,'ammoModule'))weapon={...weapon,allAmmo:true}
+  if(!weapon.parent&&!weapon.sharedMagazine&&h.mounts[slot])weapon=mountedWeapon(items.get(weapon.key),h.mounts,slot)
   const loaded=h.ammo.mags[slot]
   const limit=capacity(weapon,h.mounts,slot)
   if(weapon.thrown)return {slot,limit:0,qty:stock(h,weapon.key).reserve,key:weapon.key,choices:[],manual:false}
@@ -189,13 +193,13 @@ export function reload(h,weapon,key){
   else if(key==='')h.ammo.mags[slot]={key:'',qty:0}
   else if(weapon.mix&&key?.startsWith('pick:')){
     const next=key.slice(5)
-    if(!old?.mixed?.includes(next))return 'Такого патрона нет в барабане.'
+    if(!old?.mixed?.includes(next))return 'Такого патрона нет в оружии.'
     old.key=next
   }else if(weapon.mix&&key?.startsWith('add:')){
     const next=key.slice(4)
     if(!h.kit[next]||!match(weapon,items.get(next)))return 'Боеприпасы не подходят.'
     if(!stock(h,next).reserve)return 'Запас исчерпан.'
-    if(old?.qty>=weapon.mag)return 'В барабане нет места.'
+    if(old?.qty>=weapon.mag)return 'В оружии нет места.'
     const mixed=old?.mixed?.slice()||Array(old?.qty||0).fill(old?.key)
     mixed.push(next)
     h.ammo.mags[slot]={key:next,qty:mixed.length,mixed}
@@ -226,6 +230,9 @@ export function recoverArrows(h,key){
 }
 export function shotCost(weapon,mode,mag){
   if(weapon.referee)return 2
+  if(weapon.id==='zhuo')return 8
+  if(mode==='single'&&(weapon.triple||weapon.id==='omaha'&&weapon.charged))
+    return mag.qty&&!mag.manual?Math.min(mag.qty,3):3
   if(mode==='single')return 1
   if(mode==='burst')return weapon.id==='microCutie'?Math.max(4,mag.qty):weapon.burst
   if(weapon.disposable)return Math.max(2,mag.qty)
@@ -241,6 +248,8 @@ export function ammoBonus(round,mode,aim){
 export function planShot(h,weapon,mode='single',band,dodge,supported=false,aim,options={}){
   weapon=weapon?.skill&&weapon.caliber&&combatWeapon(h,weapon.key)
   if(!weapon)return {error:'Выберите дальнобойное оружие.'}
+  if(weapon.id==='zhuo'&&weapon.rebuild!=='smart')return {error:'Для Zhuo верните умное переоснащение.'}
+  if(weapon.rebuild==='smart'&&!connected(h))return {error:'Для умного оружия нужен свободный личный порт, сетевой разъём или смартлинк.'}
   if(weapon.smart&&!connected(h))return {error:'Нужен нейролинк и свободный интерфейсный разъём или подкожный захват.'}
   if(weapon.connections&&!connected(h,weapon.connections))return {error:'Нужны два свободных интерфейсных разъёма или подкожных захвата.'}
   const body=Math.max(equippedBody(h),activeAcpa(h)?.body||0)
@@ -255,7 +264,12 @@ export function planShot(h,weapon,mode='single',band,dodge,supported=false,aim,o
   if(weapon.autoOnly&&mode!=='auto'&&mode!=='suppress'||mode==='suppress'&&!permitsSuppression(weapon))return {error:'Режим недоступен.'}
   const burst=mode==='burst',singleShot=mode==='single'||burst
   if(burst&&!weapon.burst||!singleShot&&(!['auto','suppress'].includes(mode)||!rangesFor(weapon,'auto')))return {error:'Режим недоступен.'}
+  const ricochet=weapon.rebuild==='power'&&!!options.ricochet&&mode!=='suppress'
+  if(weapon.rebuild==='tech'&&options.charged&&mode!=='suppress')
+    weapon={...weapon,charged:true,rof:weapon.id==='omaha'?2:1}
   const mag=magazine(h,weapon),round=items.get(mag.key),cost=shotCost(weapon,mode,mag)
+  if(weapon.triple&&cost<3)weapon={...weapon,short:true}
+  if(weapon.id==='unity'&&aim)weapon={...weapon,aimed:true}
   const skill=singleShot?weapon.skill:'Автоогонь'
   if(round?.id==='precisionAmmo'&&!roleRank(h,'solo')&&!(h.skills[skill]>=7))
     return {error:'Для высокоточных боеприпасов нужен навык «'+skill+'» уровня 7+ или Боевое чутьё.'}
@@ -283,7 +297,7 @@ export function planShot(h,weapon,mode='single',band,dodge,supported=false,aim,o
   let dc,rangeDC
   if(mode!=='suppress'){
     if(shot)rangeDC=13
-    else if(band!==undefined)rangeDC=rangesFor(weapon,mode)[band]
+    else if(band!==undefined)rangeDC=rangesFor(weapon,mode,round)[band]
     if((mode==='auto'||band!==undefined)&&(!Number.isInteger(band)||!Number.isInteger(rangeDC)||shot&&band!==0))
       return {error:'Выберите доступную дистанцию.'}
     if(dodge!==undefined&&(!Number.isInteger(dodge)||areaAttack(weapon,round)))
@@ -292,7 +306,10 @@ export function planShot(h,weapon,mode='single',band,dodge,supported=false,aim,o
   }
   const ammoMod=ammoBonus(round,mode,aim)
   const bonus=aimBonus(h,weapon,mode,band)+(aim?targetingBonus(h):0)+ammoMod
-  return {weapon,mode,band,dc,rangeDC,supported,bonus,aim,aimPenalty:aim?8:0,
+  const recoil=weapon.id==='carnage'&&body<10?'body.9':
+    weapon.id==='burya'&&!h.kit.muscle&&!Object.keys(h.kit).some(key=>key.startsWith('arm.'))?'body.6':''
+  return {weapon,mode,band,dc,rangeDC,supported,bonus,aim,ricochet,aimPenalty:aim?8:ricochet?4:0,
+    recoil:recoil&&!Object.hasOwn(h.trauma.wounds,recoil)?recoil:'',
     opposed:mode!=='suppress'&&dodge!==undefined,round,mag,cost,skill,drug,doses,ammoMod,dodgePenalty,
     burst,broken:!!weapon.disposable&&!singleShot,jam:weapon.id==='hellbringer'&&body<10}
 }
@@ -329,13 +346,15 @@ export const ammoEffects={
   flash:'Сопротивление пыткам/наркотикам СЛ15. При провале на минуту повреждены глаз и ухо без бонусного урона.',
   tear:'Живые глаза · Сопротивление пыткам/наркотикам СЛ13. При провале повреждение глаза на минуту без бонусного урона.',
   smart:'Нужен прицельный модуль. При промахе на 4 или меньше одиночным выстрелом доступен второй шанс с основой 10.',
+  enhancedSmart:'Дым, туман и темнота не мешают. При промахе на 5 или меньше сразу повторите атаку без расхода патрона. Основа 14, сохраняются штрафы и можно потратить УДЧ.',
   sleep:'Сопротивление пыткам/наркотикам СЛ13. При провале цель падает и теряет сознание на минуту или до пробуждения.',
   expanding:'При травме «Инородное тело» определите ещё одну другую травму без бонусного урона.',
   emp:'Кибертехника СЛ15. При провале рефери отключает два устройства или импланта на минуту.'
 }
 export function damageProfile(weapon,round,burst=false,armored=false){
   const id=ammoType(round)
-  const hit=burst?weapon.burst:round?.caliber==='shot'?3:weapon.dice
+  const hit=burst?weapon.burst:launchedRocket(weapon,round)?8:weapon.id==='zhuo'?4:round?.caliber==='shot'?3:
+    weapon.short?weapon.dice-1:weapon.aimed&&weapon.id==='unity'?4:weapon.dice
   const dice=({toxin:3,poison:2,smoke:0,co2:0,flash:0,tear:0,sleep:0,emp:0,hypoArrow:0,airburst:0})[id]??(id==='junk'&&armored?Math.max(1,hit-1):hit)
   const effect=weapon.id==='flamer'||weapon.id==='dragon'?weapon.tip:round?.id==='paintball'?
     (round.key==='paintball.acid'?'Кислота снимает 1 ОС в зоне попадания.':'Цель отмечена краской.'):
@@ -345,14 +364,15 @@ export function damageProfile(weapon,round,burst=false,armored=false){
   const direct=id==='toxin'||id==='poison'
   return {dice,effect,direct,critical:!direct&&id!=='rubber'&&!weapon.noCrit}
 }
-export function shotOutcome({weapon,mode,round,dc,burst},total){
+export function shotOutcome({weapon,mode,round,dc,burst,retryAuto},total){
   const profile=damageProfile(weapon,round,burst)
   if(mode==='suppress')return {dice:0,effect:'Пешие цели в линии видимости до 25 м вне укрытия бросают ВОЛЮ + Концентрацию + к10 против результата. При провале следующее перемещение уходит на поиск укрытия. Если нужно, цель бежит.'}
   const missed=dc!==undefined&&total<=dc
-  const retry=(mode==='single'||mode==='burst')&&ammoType(round)==='smart'&&missed&&dc-total<=4
+  const retry=missed&&(ammoType(round)==='enhancedSmart'?mode!=='retry'&&dc-total<=5:
+    (mode==='single'||mode==='burst')&&ammoType(round)==='smart'&&dc-total<=4)
   const scatter=missed&&!retry&&explosive(weapon)
   const max=weapon.autoMax||(weapon.autoOnly?5:type(weapon)==='smg'?3:4)
   const limit=round?.id==='junk'?Math.min(max,Math.max(3,max-1)):max
-  const multiplier=mode==='auto'&&!missed&&!pellets(weapon,round)?Math.min(limit,total-dc):0
+  const multiplier=(mode==='auto'||retryAuto)&&!missed&&!pellets(weapon,round)?Math.min(limit,total-dc):0
   return {...profile,scatter,retry,multiplier,dice:missed&&!scatter?0:multiplier?2:profile.dice}
 }

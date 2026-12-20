@@ -96,7 +96,7 @@ export function acpaImplant(h,id){
 export function acpaProblem(h){
   if(h.chair)return 'Сначала встаньте с киберкресла.'
   if(h.net?.online)return 'Перед пилотированием отключитесь от сети.'
-  if(!h.kit.link||freePlugs(h.kit,h.gloves)<2)return 'Для пилотирования нужны нейролинк и два свободных интерфейсных разъёма.'
+  if(!h.kit.link&&!h.kit.neuroport||freePlugs(h.kit,h.gloves)<2)return 'Для пилотирования нужны нейролинк и два свободных интерфейсных разъёма.'
   return ''
 }
 export function pilotStats(h,effective){

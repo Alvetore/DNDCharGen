@@ -36,7 +36,7 @@ import {changeFbc} from './red-fbc-views.js'
 import {clampReserve} from './red-fbc.js'
 import {changeTraining,toggleDrug,attackBase,roleCheck} from './red-abilities.js'
 import {rollInitiative,callBackup,publishStory} from './red-ability-views.js'
-import {netActions} from './red-role-tables.js'
+import {netLimit} from './red-role-tables.js'
 import {changeLife} from './red-lifepath-views.js'
 import {changeTeam} from './red-team.js'
 import {updateMember} from './red-team-views.js'
@@ -66,11 +66,15 @@ import {changeTherapy} from './red-therapy-views.js'
 import {changeMartial} from './red-martial-views.js'
 import {changeMountRoll} from './red-mount-views.js'
 import {consumeShot,planShot,reload,selectGun,recoverArrows,combatWeapon} from './red-ammo.js'
-import {rollDamage as rollRedDamage,readDodge,readAim,readShotOptions,snagItem,shotResult} from './red-ammo-views.js'
+import {rollDamage as rollRedDamage,readDodge,readAim,readShotOptions,snagItem,shotResult,smartRetry} from './red-ammo-views.js'
 import {newNetTurn} from './red-net.js'
 import {changeNet,rollInterface} from './red-net-views.js'
 import {cropPortrait} from './portrait.js'
-import {redPdfExport} from './red-pdf-export.js'
+import {redPdfExport,redPdfOptions} from './red-pdf-export.js'
+import {changeEdge} from './red-edgerunner-views.js'
+import {changeScript} from './red-script-views.js'
+import {changeEdgeLife} from './red-edgerunner-life.js'
+import {setChromeUpgrade} from './red-edgerunner-cyber.js'
 import {pfGuide} from './pf2-base.js'
 import {book,dndGuide,redGuide,entryFor,guideFor, ALL, SAVED, findEntries} from './book.js'
 import {prepareRedGuide} from './red-guide.js'
@@ -761,6 +765,7 @@ function deliverRedPdf(name,bytes,pages,print){
 function showExport(){
   if(isRed(h))return show('Экспорт · Cyberpunk RED',`<p>${esc(nameOf(h))} · ${roleLabel(h)}</p>
     ${h.portrait&&!h.portraitHidden?'<label class="redRepTick"><input type="checkbox" data-red-portrait checked>Добавить портрет в PDF и на печать</label>':''}
+    ${redPdfOptions(h)}
     <div class="exportGrid">${button('redPdf','Скачать PDF','download','primary')}${button('print','Печать','printer')}
       ${button('download','JSON Кузницы героев','file-json')}${button('json','Посмотреть JSON','file-text')}</div>
     <p>Поля PDF можно редактировать. Длинные записи попадут на дополнительные страницы. Для переноса героя в Кузницу сохраните JSON.</p>
@@ -1426,7 +1431,7 @@ document.addEventListener('click',e=>{
     case 'createDnd':use(null,{...createHero(),name:''});showEdit();return
     case 'createPF':return use(null,createPF())
     case 'createRed':return use(null,createRed())
-    case 'redTemplate':return openTemplate(isRed(h)?h.role:'rockerboy',show,askDice,hero=>use(null,hero))
+    case 'redTemplate':return openTemplate(isRed(h)?h.role:'rockerboy',show,askDice,hero=>use(null,hero),isRed(h)&&h.edge.enabled)
     case 'redRole':
       if(!isRed(h)||h.creation||!Object.hasOwn(roles,v)||Object.keys(h.previousRoles).length)return
       h.role=v
@@ -1547,6 +1552,9 @@ document.addEventListener('click',e=>{
     case 'redChair':
       if(isRed(h))refreshRed(target,toggleChair(h,v))
       return
+    case 'redScript':
+      if(isRed(h))changeScript(h,d,target,redTools(target))
+      return
     case 'redDeck':
       if(isRed(h))changeNet(h,d,target,redTools(target))
       return
@@ -1555,7 +1563,7 @@ document.addEventListener('click',e=>{
       return
     case 'redNet':
       if(!isRed(h)||!d.ranks.netrunner)return
-      if(v==='spend'&&h.netSpent<netActions(d.ranks.netrunner))h.netSpent++
+      if(v==='spend'&&h.netSpent<netLimit(h))h.netSpent++
       else if(v==='refund'&&h.netSpent>0)h.netSpent--
       else if(v==='reset')newNetTurn(h)
       return refreshRed(target)
@@ -1604,6 +1612,16 @@ document.addEventListener('click',e=>{
     case 'redZoneInfo':
       if(isRed(h))show('Киберимпланты',installedZone(h,d,v))
       return
+    case 'redEdgeLife':
+      if(isRed(h)&&h.edge.enabled)changeEdgeLife(h,target,redTools(target))
+      return
+    case 'redEdge':
+      if(isRed(h))changeEdge(h,d,target,redTools(target))
+      return
+    case 'redChrome':{
+      if(!isRed(h))return
+      return refreshRed(target,setChromeUpgrade(h,...v.split('|')))
+    }
     case 'redShop':{
       if(!isRed(h))return
       const temporary=v==='loanCyber'||v==='loanGear'
@@ -1621,7 +1639,9 @@ document.addEventListener('click',e=>{
       if(!isRed(h)||!kitItem(v))return
       const discarded=action==='redRemove'&&writeOff(h,kitItem(v))
       const temporary=target.closest('.redShop')?.hasAttribute('data-mission')
-      const error=(temporary?missionPurchase:changePurchase)(h,v,action==='redBuy'?1:-1)
+      const delta=action==='redBuy'?1:-1
+      const direct=delta>0&&target.closest('.redShop')?.querySelector('[data-red-direct]')?.checked
+      const error=temporary?missionPurchase(h,v,delta):changePurchase(h,v,delta,false,direct)
       if(!error){
         render()
         const panel=$('editor').querySelector('.redMission')
@@ -1656,10 +1676,8 @@ document.addEventListener('click',e=>{
         return error?toast(error):refreshRed(target)
       }
       if(action==='redSmart'){
-        const round=kitItem(target.dataset.round),dodge=readDodge(modal)
-        const dc=dodge??Number(target.dataset.dc)
-        if((round?.ammoType||round?.id)!=='smart'||!Number.isInteger(dc))return toast('Проверьте результат Уклонения.')
-        return rollRedCheck({title:'Умные боеприпасы',base:10,dc,shot:{mode:'retry',aim:readAim(target),burst:target.dataset.burst==='yes',weapon,round,dc,opposed:dodge!==undefined}})
+        const check=smartRetry(target,d,weapon,readDodge(modal))
+        return check?rollRedCheck(check):toast('Проверьте результат Уклонения.')
       }
       return weapon.caliber?fireRed(weapon,target):rollRedSkill(weapon.skill,weapon)
     }
@@ -2345,6 +2363,7 @@ document.addEventListener('change',e=>{
   if(el.dataset.missionField==='tier'&&isRed(h))return changeMission(h,el,redTools(el))
   if(el.hasAttribute('data-red-acpa')&&isRed(h))return changeAcpa(h,d,el,redTools(el))
   if(el.hasAttribute('data-red-workshop')&&isRed(h))return changeWorkshop(h,d,el,redTools(el))
+  if(el.hasAttribute('data-red-edge-life')&&isRed(h)&&h.edge.enabled)return changeEdgeLife(h,el,redTools(el))
   if(el.hasAttribute('data-red-life')&&isRed(h))return refreshRed(el,changeLife(h,el))
   if(el.hasAttribute('data-red-agent')&&isRed(h))return changeAgent(h,d,el,redTools(el))
   if(el.hasAttribute('data-red-advance')&&isRed(h))return changeAdvancement(h,d,el,redTools(el))

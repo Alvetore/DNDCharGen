@@ -1,6 +1,6 @@
 import {icon,button,ib,esc} from './views.js'
 import {roles} from './red.js'
-import {backup,netActions,roleFacts,rolePages,credibility,roleRank,teammates} from './red-role-tables.js'
+import {backup,netLimit,roleFacts,rolePages,credibility,roleRank,teammates} from './red-role-tables.js'
 import {martialSkills} from './red-skills.js'
 import {specialties,drugs,attackSkills,techSkills,netSkills,initiative,medicineLevel} from './red-abilities.js'
 import {workshopView,pharmacyView,medicineEffects} from './red-workshop-views.js'
@@ -60,7 +60,7 @@ function options(title,list){
 }
 const trigger=(key,label)=>button('redAbility',label,'dices','small',key)
 const controls=(...content)=>`<div class="redAbilityControls">${content.join('')}</div>`
-const netRemaining=h=>Math.max(0,netActions(h.rank)-h.netSpent)+' / '+netActions(h.rank)
+const netRemaining=h=>Math.max(0,netLimit(h)-h.netSpent)+' / '+netLimit(h)
 function actions(h,d){
   const a=d.training.active
   switch(h.role){
@@ -77,13 +77,13 @@ function actions(h,d){
     case 'nomad':return controls(...['Вождение','Пилотирование','Судовождение'].map(name=>button('redCheck',name,'dices','small',name)))
     case 'lawman':return controls(options('Группа подкрепления',[1,3,5,8,9,10].filter(r=>r<=h.rank).reverse().map(r=>[r,backup(r).unit])),trigger('backup','Вызвать'))
     case 'netrunner':{
-      const max=netActions(h.rank)
+      const max=netLimit(h)
       return `<div class="redAllocation"><div><b>Осталось действий · ${netRemaining(h)}</b>
         <small>${h.net.online?'Расход учтён. Кнопки для поправок.':'Отмечайте расход вручную'}</small></div>
         <div class="row">${ib('redNet','minus','Потратить действие','spend',h.netSpent>=max?'disabled':'')}
         ${ib('redNet','plus','Вернуть действие','refund',h.netSpent?'':'disabled')}</div></div>`+
         controls(button('redNet','Новый ход','rotate-ccw','small','reset',h.netSpent||h.net.online?'':'disabled'))+
-        controls(options('Способность',netSkills),trigger('interface','Интерфейс'))
+        controls(options('Способность',h.edge.enabled?netSkills.map(s=>s==='Бэкдор'?[s,'Взлом']:s):netSkills),trigger('interface','Интерфейс'))
     }
     case 'media':return controls(options('Доказательства',[[0,'Нет'],[1,'Понятное публике · +1'],[2,'Больше четырёх веских · +2'],[3,'Оба условия · +3']]),
       h.kit.ex1?'<label class="redDeflect"><input type="checkbox" data-red-live> Прямой эфир EX-1 · +1</label>':'',trigger('publish','Опубликовать'))+

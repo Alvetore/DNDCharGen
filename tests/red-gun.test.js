@@ -138,8 +138,8 @@ test('RED Toggle copy names follow the selected magazine in print and PDF and di
   assert.equal(magazine(h,weapon).limit,28)
   const values={}
   pdfGear(h,calculateRed(h),values,[])
-  assert.match(values['Оружие 1'],/Militech Второй <тест> №2/)
-  assert.match(values['Оружие 3'],/Militech MK-12 №1/)
+  assert.match(values['Оружие_1'],/Militech Второй <тест> №2/)
+  assert.match(values['Оружие_2'],/Militech MK-12 №1/)
   const d=calculateRed(h)
   for(const html of [loadout(h,d,false,'edit'),combatLoadout(h,d),loadout(h,d,false,'print')]){
     assert.match(html,/Militech Второй &lt;тест&gt;/)
