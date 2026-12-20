@@ -186,8 +186,16 @@ export function snagItem(h,d,weapon,target,tools){
   tools.rollRedCheck({title:'Выхватить предмет · Уклонение '+dc,base,dc,attack:true,
     success:'Предмет у вас в руках. Бросок урона не нужен.'})
 }
-export function weaponControls(h,d,weapon,n){
-  const mag=weapon.caliber?magazine(h,weapon):null
+export function weaponStats(weapon,mag){
+  if(!weapon||mag?.broken)return `<span class="redAlert">${weapon?'Уничтожено':'Недоступно'}</span>`
+  const {dice}=damageProfile(weapon,items.get(mag?.key))
+  const damage=weapon.autoOnly?'Авто':dice?dice+'к6':'—'
+  const damageLabel=weapon.autoOnly?'Автоогонь · 2к6 × множитель':'Урон · '+damage
+  const charge=!mag?'—':mag.manual?'Вручную':mag.limit?mag.qty+'/'+mag.limit:mag.qty
+  const label=mag?esc(loadedText(weapon,mag)):'Без боеприпасов'
+  return `<b aria-label="${damageLabel}">${damage}</b><b title="${label}" aria-label="${label}">${charge}</b><b aria-label="СКОР · ${weapon.rof||'—'}">${weapon.rof||'—'}</b>`
+}
+export function weaponControls(h,d,weapon,n,mag=weapon.caliber?magazine(h,weapon):null){
   const round=items.get(mag?.key)
   const base=attackBase(d,weapon.skill,weapon)+(mag?aimBonus(h,weapon)+ammoBonus(round,'single'):0)
   const quick=!weapon.autoOnly&&!weapon.referee&&!weapon.thrown&&!mag?.broken&&!(weapon.minBody>d.effective.ТЕЛО)&&

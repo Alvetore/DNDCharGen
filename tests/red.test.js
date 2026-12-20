@@ -102,7 +102,7 @@ test('RED code and art ship in the offline, Android and desktop asset lists',()=
   const manifest=read('sw.js').split('const files=[')[1].split(']')[0]
   const android=read('android/build.gradle')
   const modules=readdirSync(new URL('../',import.meta.url)).filter(file=>/^red(-.*)?\.(js|css)$/.test(file))
-  for(const file of [...modules,'local-file.js','assets/pdf-lib.js','assets/red-mark.svg','assets/red-city.webp']){
+  for(const file of [...modules,'local-file.js','assets/pdf-lib.js','assets/red-sheet.pdf','assets/red-mark.svg','assets/red-city.webp','assets/dnd-system.webp','assets/pf2-system.webp']){
     assert.ok(manifest.includes("'"+file+"'"),file)
     const pattern=file.startsWith('assets/')?'assets/*':file.replace(/^red-.*\./,'red-*.')
     assert.ok(android.includes("'"+pattern+"'"),file)

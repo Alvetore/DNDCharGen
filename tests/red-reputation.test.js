@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {createRed,calculateRed,readRed,roles} from '../red.js'
 import {maxMoney} from '../red-gear.js'
 import {weeklyJob,earnWeek,undoWeek,recognized,keyEvent,recordEvent,undoEvent,faceOff,readReputation} from '../red-reputation.js'
-import {changeReputation,reputationView} from '../red-reputation-views.js'
+import {changeReputation,reputationView,hustle} from '../red-reputation-views.js'
 
 const copy=h=>JSON.parse(JSON.stringify(h))
 function blocked(h,act){
@@ -162,7 +162,8 @@ test('RED reputation and weekly history print escaped snapshots and survive a na
   assert.deepEqual(readRed(old).reputationLog,readReputation())
   assert.equal(readRed(old).reputation,6)
   for(const print of [true,false]){
-    const html=reputationView(h,calculateRed(h),print)
+    const d=calculateRed(h)
+    const html=reputationView(h,d,print)+(print?'':hustle(h,d))
     assert.match(html,/&lt;img/)
     assert.match(html,/&lt;script/)
     assert.match(html,/200 eb/)

@@ -34,7 +34,7 @@ function injuryCard(h,d,row,patched,print){
     <strong>${name}</strong> · ${traumaZones[zone]} · ${total}
     ${patched?'<p>Эффект снят до конца дня.</p>':`<p>${effect}</p>`}
     ${treatment(row)}
-    ${print?'':`<details><summary>Помощь и лечение ${icon('chevron-down',16)}</summary>
+    ${print?'':`<details data-red-panel="aid-${key}"><summary>Помощь и лечение ${icon('chevron-down',16)}</summary>
       ${dc&&!patched?`<p>Самопомощь · 1 минута. Для импланта можно выбрать Кибертехнику.</p>
         ${controls(skillSelect(d,row),action('quick:'+key,'СЛ'+dc,'dices'))}
         ${controls(action('relieve:'+key,'Отметить быструю помощь','check'))}`:''}
@@ -71,16 +71,30 @@ function care(h,d,print){
     ${!print&&(resting||medicine||h.acpa?.minutes||h.acpa?.fatigue||Object.values(state.wounds).includes(true))?
       controls(action('rest','Сутки отдыха'),action('expire',resting?'Перенапряжение':'Конец дня')):''}`
 }
+export function traumaSummary(h,d){
+  const {pending,wounds,stable,failed}=h.trauma
+  const count=pending.head+pending.body
+  const urgent=count||!d.current||failed
+  const title=failed?'Спасбросок провален':!d.current?'Травмы и спасбросок':count?'Травмы':
+    Object.keys(wounds).map(key=>injuries.get(key).name).join(' · ')||'Без критических травм'
+  const careStatus=!urgent&&h.damage?(stable?' · стабилизирован':' · стабилизация СЛ'+stabilizationDC(d)):''
+  return `<details class="redFold redWounds" data-part="trauma" data-red-panel="trauma" ${urgent?'open':''}>
+    <summary class="${urgent?'redUrgent':''}"><span>${title}${count?' · добавить '+count:''}${careStatus}</span>${icon('chevron-down',16)}</summary>
+    <small>Тяжёлое ранение при ПЗ &lt; ${d.threshold} · Спасбросок от смерти &lt; ${d.gear.body-d.trauma.death}</small>
+    <div id="redCare">${traumaView(h,d)}</div>
+  </details>`
+}
 export function traumaView(h,d,print=false){
   const state=h.trauma,rows=Object.entries(state.wounds),{walking,death}=d.trauma
   return `<div class="redTrauma">
     ${death?`<p>Штраф к спасброску от смерти <strong>+${death}</strong></p>`:''}
     ${zones.map(([zone,label])=>state.pending[zone]?`<p class="redAlert">Удар при 0 ПЗ · ${label}. Добавьте травмы · ${state.pending[zone]}.</p>`:'').join('')}
     ${care(h,d,print)}
-    ${print||state.failed?'':injuryPicker(h)}
     ${walking&&!print&&!state.failed?controls(action('walk','Пешком дальше 4 м · −'+walking+' ПЗ','heart-pulse')):''}
     ${rows.length?rows.map(([key,patched])=>injuryCard(h,d,injuries.get(key),patched,print||state.failed)).join(''):'<p>Нет критических травм.</p>'}
     ${rows.length&&!print?'<small>Учитываются штрафы ко всем действиям, к атакам, СКО и спасброскам, а также множитель урона в голову. Ситуативные эффекты применяйте вручную.</small>':''}
+    ${print||state.failed?'':`<details data-red-panel="injury" ${state.pending.head||state.pending.body?'open':''}>
+      <summary>Добавить травму ${icon('chevron-down',16)}</summary>${injuryPicker(h)}</details>`}
   </div>`
 }
 // Карточки цели не добавляют травмы стрелку. Передаём первую сумму 2к6

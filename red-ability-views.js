@@ -1,11 +1,13 @@
 import {icon,button,ib,esc} from './views.js'
 import {roles} from './red.js'
-import {backup,netActions,roleFacts,rolePages,credibility,roleRank} from './red-role-tables.js'
+import {backup,netActions,roleFacts,rolePages,credibility,roleRank,teammates} from './red-role-tables.js'
 import {martialSkills} from './red-skills.js'
 import {specialties,drugs,attackSkills,techSkills,netSkills,initiative,medicineLevel} from './red-abilities.js'
 import {workshopView,pharmacyView,medicineEffects} from './red-workshop-views.js'
+import {completed} from './red-workshop.js'
 import {teamView} from './red-team-views.js'
 import {fleetView} from './red-fleet-views.js'
+import {fleetVehicles} from './red-fleet.js'
 import {netView} from './red-net-views.js'
 
 function facts(h,print){
@@ -58,6 +60,7 @@ function options(title,list){
 }
 const trigger=(key,label)=>button('redAbility',label,'dices','small',key)
 const controls=(...content)=>`<div class="redAbilityControls">${content.join('')}</div>`
+const netRemaining=h=>Math.max(0,netActions(h.rank)-h.netSpent)+' / '+netActions(h.rank)
 function actions(h,d){
   const a=d.training.active
   switch(h.role){
@@ -75,7 +78,7 @@ function actions(h,d){
     case 'lawman':return controls(options('Группа подкрепления',[1,3,5,8,9,10].filter(r=>r<=h.rank).reverse().map(r=>[r,backup(r).unit])),trigger('backup','Вызвать'))
     case 'netrunner':{
       const max=netActions(h.rank)
-      return `<div class="redAllocation"><div><b>Осталось действий · ${Math.max(0,max-h.netSpent)} / ${max}</b>
+      return `<div class="redAllocation"><div><b>Осталось действий · ${netRemaining(h)}</b>
         <small>${h.net.online?'Расход учтён. Кнопки для поправок.':'Отмечайте расход вручную'}</small></div>
         <div class="row">${ib('redNet','minus','Потратить действие','spend',h.netSpent>=max?'disabled':'')}
         ${ib('redNet','plus','Вернуть действие','refund',h.netSpent?'':'disabled')}</div></div>`+
@@ -90,17 +93,67 @@ function actions(h,d){
 }
 function abilityCard(h,d,mode){
   const print=mode==='print',play=mode==='play'
+  const work=mode==='edit'?'':h.role==='tech'?workshopView(h,d,print):h.role==='medtech'?pharmacyView(h,print):''
+  const fleet=fleetView(h,d,mode)
+  const team=play||print?teamView(h,print)+(h.role==='netrunner'?netView(h,d,print):''):''
+  if(play){
+    const trainingBlock=training(h,d,false),buttons=actions(h,d)
+    const body=h.role==='solo'?trainingBlock+buttons:buttons+trainingBlock
+    return `<div class="redAbility">
+      ${work}${body}
+      ${fleet}${team}${facts(h,false)}<small class="redRolePage">Стр. ${rolePages[h.role]}</small>
+    </div>`
+  }
   return `<div class="redAbility">
     <div class="redAbilityTitle"><b>${roles[h.role][1]} · ${h.rank}</b><small>стр. ${rolePages[h.role]}</small></div>
-    ${training(h,d,print)}${play?actions(h,d):''}
-    ${play||print?h.role==='tech'?workshopView(h,d,print):h.role==='medtech'?pharmacyView(h,print):'':''}
-    ${facts(h,print)}${fleetView(h,d,mode)}
-    ${play||print?teamView(h,print)+(h.role==='netrunner'?netView(h,d,print):''):''}
+    ${training(h,d,print)}${work}
+    ${facts(h,print)}${fleet}${team}
   </div>`
+}
+function roleStatus(h,d){
+  const t=d.training
+  if(t.over)return 'Бонусы отключены'
+  switch(h.role){
+    case 'rockerboy':return 'СЛ 8 / 10 / 12'
+    case 'solo':{
+      const entries=Object.entries(t.active)
+      const points='Очки '+t.spent+' / '+t.budget
+      if(entries.length!==1)return points
+      const [[key,n]]=entries
+      return points+' · '+specialties.solo[key][0]+' '+n
+    }
+    case 'netrunner':return (h.net.online?'В сети · ':'Действия ')+netRemaining(h)
+    case 'tech':{
+      const last=h.workshop.projects.at(-1)
+      return last?last.name+' · '+(completed(last)?'готово':'повторить'):'Очки '+t.spent+' / '+t.budget
+    }
+    case 'medtech':return 'Доз · '+Object.values(h.workshop.stock).reduce((a,b)=>a+b,0)
+    case 'media':return 'Шанс '+credibility(h.rank)+' / 10'
+    case 'exec':{
+      const max=teammates(h.rank)
+      return max?'Команда '+h.team.slice(0,max).filter(Boolean).length+' / '+max:'Команда с ранга 3'
+    }
+    case 'lawman':return 'Вызов · к10 ≤ '+h.rank
+    case 'fixer':return 'Торг · '+(d.bases['Торговля']+h.rank)
+    case 'nomad':{
+      const active=fleetVehicles(h.fleet,h.rank).filter(v=>v.active)
+      if(!active.length)return 'Автопарк пуст'
+      if(active.length>1)return 'Автопарк · '+active.length
+      return active[0].name+' · ПСП '+active[0].current+'/'+active[0].hp
+    }
+  }
 }
 export function ability(h,d,mode){
   return Object.entries(d.ranks).map(([role,rank])=>{
-    const card=abilityCard({...h,role,rank},{...d,training:d.training.byRole[role]},mode)
+    const hero={...h,role,rank},data={...d,training:d.training.byRole[role]}
+    const card=abilityCard(hero,data,mode)
+    if(mode==='play'){
+      const online=role==='netrunner'&&h.net.online
+      const name=(role===h.role?'':roles[role][0]+' · ')+roles[role][1]+' · '+rank
+      return `<details data-red-career="${role}" class="redRoleSummary"${online?' open':''}>
+        <summary><b>${name}</b><span${data.training.over?' class="redAlert"':''}>${esc(roleStatus(hero,data))}</span>${icon('chevron-down',16)}</summary>
+        ${card}</details>`
+    }
     if(role===h.role)return card
     const label=roles[role][0]+' · ранг '+rank
     if(mode==='print')return `<h4>${label}</h4>`+card

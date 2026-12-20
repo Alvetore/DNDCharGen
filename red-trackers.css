@@ -1,32 +1,12 @@
 @media screen{
-  .redVitals button.redVital{
-    display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:1fr auto;
-    gap:4px 2px;padding:8px 7px;text-align:left;align-items:end;overflow-wrap:anywhere;
-    color:var(--gold);background:#101b21;border:1px solid #275054
-  }
-  .redVitals .redVital small{grid-column:1/-1;align-self:start;font-weight:600}
-  .redVitals .redVital strong{font-size:17px}
-  .redVitals .redVital span{
-    display:grid;place-items:center;min-width:24px;min-height:23px;padding:0 2px;
-    font:700 14px/1 var(--mono);background:#163238;border:1px solid #397580
-  }
-  .redVitals button.redVital:hover:not(:disabled),.redVitals button.redVital:focus-visible{
-    border-color:var(--gold);background:#193238;color:var(--gold)
-  }
   [data-system=red] #modal:has(.redHumanity){width:min(440px,96vw)}
   .redHumanity strong{color:var(--gold);font:700 21px/1.2 var(--mono)}
   .redHumanity small{display:block;color:var(--muted);line-height:1.55}
   .redHumanity .field{font-size:13px;color:var(--sub)}
-  .redQuickActions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .redQuickActions{display:flex;gap:6px;margin:6px 0 12px}
   .redQuickActions .redAbilityControls{display:contents}
-  .redQuickActions button{flex:1 1 auto;min-height:40px}
-  .redBattleHeader{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}
-  .redBattleHeader strong{color:#ff858e;font:700 17px var(--mono)}
-  .redBattleHeader .redAlert{font-size:13px}
-  .redBattleHeader button{margin-left:auto}
+  .redQuickActions button{flex:1 1 auto;min-width:0;min-height:44px;white-space:normal;line-height:1.35;padding:5px 8px}
   [data-system=red] button.redUrgent{color:#ffaaa6;border-color:var(--red)}
-  [data-system=red] button.redArmorHit{min-height:40px;font-size:13px;color:var(--gold);margin-bottom:6px}
-  [data-system=red] #redReadouts .hpChange{grid-template-columns:minmax(56px,1fr) 1.45fr 1.12fr}
   [data-system=red] #hpResult{flex-wrap:wrap;scroll-margin-block:110px 12px}
   #hpResult:not(.redFloating) [data-action=redDismiss]{display:none}
   #redHit+#hpResult{background:#101f25;border-left:3px solid var(--gold);padding:6px 10px;margin-bottom:10px;font-size:13px}
@@ -39,15 +19,18 @@
   #hpResult.redFloating span,#redHit+#hpResult>span{flex:1 1 145px}
   #hpResult.redFloating [data-action=redDismiss]{width:30px;min-height:32px}
   #hpResult.redFloating button.plain{padding-inline:4px;min-height:38px}
-  [data-system=red] #hpAmount:placeholder-shown:not(:user-invalid){border-color:var(--edge)}
   [data-system=red] .hpChange button.harm{color:#ffaaa6;border-color:#884c53;background:#ef73731a}
   [data-system=red] .hpChange button.heal{color:#91dec0;border-color:#397666;background:#62c49c18}
   [data-system=red] .hpChange button.harm:hover:not(:disabled){background:#ef73732b;border-color:#ed928b}
   [data-system=red] .hpChange button.heal:hover:not(:disabled){background:#62c49c2b;border-color:#78cdb0}
 }
+@media screen and (max-width:520px),screen and (min-width:901px) and (max-width:1050px){
+  .redQuickActions button{padding-inline:3px;font-size:12px}
+  .redQuickActions button .icon{display:none}
+}
 @media screen and (max-width:400px){
   [data-system=red] .hpChange button{font-size:12px;padding-inline:2px;gap:2px}
 }
 @media screen and (max-width:360px){
-  #redReadouts .hpChange button svg{display:none}
+  #redHit .hpChange button svg{display:none}
 }

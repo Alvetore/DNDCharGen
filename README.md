@@ -4,13 +4,13 @@
 
 <p align="center">
   <strong>Конструктор персонажей, интерактивный лист и справочник на русском языке</strong><br>
-  <a href="https://github.com/Alvetore/DNDCharGen/releases/tag/v3.1.2">Версия 3.1.2</a> · Без регистрации · Работает офлайн
+  <a href="https://github.com/Alvetore/DNDCharGen/releases/tag/v3.1.3">Версия 3.1.3</a> · Без регистрации · Работает офлайн
 </p>
 
 <p align="center">
   <a href="https://alvetore.github.io/DNDCharGen/"><img src="docs/web.svg" height="44" alt="Открыть в браузере"></a>
-  <a href="https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.2/Kuznitsa-Geroev-3.1.2-Windows-x64.zip"><img src="docs/windows.svg" height="44" alt="Скачать ZIP для Windows x64"></a>
-  <a href="https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.2/Kuznitsa-Geroev-3.1.2-Android.apk"><img src="docs/android.svg" height="44" alt="Скачать APK для Android"></a>
+  <a href="https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.3/Kuznitsa-Geroev-3.1.3-Windows-x64.zip"><img src="docs/windows.svg" height="44" alt="Скачать ZIP для Windows x64"></a>
+  <a href="https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.3/Kuznitsa-Geroev-3.1.3-Android.apk"><img src="docs/android.svg" height="44" alt="Скачать APK для Android"></a>
 </p>
 
 [![Выбор вида и портрета Элиры Вейл в конструкторе D&D](docs/builder.jpg)](https://alvetore.github.io/DNDCharGen/)
@@ -27,8 +27,8 @@
 | Где играть | Как запустить |
 | --- | --- |
 | [В браузере](https://alvetore.github.io/DNDCharGen/) | Перед игрой без сети дождитесь надписи «Доступно офлайн». |
-| [Windows 10 и 11 · x64](https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.2/Kuznitsa-Geroev-3.1.2-Windows-x64.zip) | Распакуйте ZIP целиком и запустите `Kuznitsa-Geroev.exe`. Нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). У EXE нет подписи издателя, поэтому SmartScreen может показать предупреждение. |
-| [Android 8.0 и новее](https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.2/Kuznitsa-Geroev-3.1.2-Android.apk) | Установите APK поверх текущей версии, чтобы сохранить героев. Нужен актуальный Android System WebView. |
+| [Windows 10 и 11 · x64](https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.3/Kuznitsa-Geroev-3.1.3-Windows-x64.zip) | Распакуйте ZIP целиком и запустите `Kuznitsa-Geroev.exe`. Нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). У EXE нет подписи издателя, поэтому SmartScreen может показать предупреждение. |
+| [Android 8.0 и новее](https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.3/Kuznitsa-Geroev-3.1.3-Android.apk) | Установите APK поверх текущей версии, чтобы сохранить героев. Нужен актуальный Android System WebView. |
 
 **Сохранения остаются на устройстве.** У сайта, Windows и Android отдельные библиотеки. Перед обновлением или сменой устройства выберите **«Экспорт» → «JSON Кузницы героев»**. На другом устройстве откройте **«Мои герои» → «Импорт JSON»**.
 
@@ -36,9 +36,11 @@
 
 Нажмите **«Новый герой» → «Cyberpunk RED»**. Соберите персонажа с нуля или по шаблону, выберите одну из десяти ролей и пройдите жизненный путь. Когда вы откроете героя RED, оформление Кузницы сменится на Найт-Сити.
 
-На листе откройте **«Бой»**, чтобы выстрелить, проверить боезапас или учесть броню при попадании. В **«Навыках»** можно искать по части названия и добавлять частые проверки в избранное. ПЗ, Удача и заметки всегда под рукой на закреплённой панели.
+На вкладке **«Лист»** раскройте оружие для выстрела или нажмите на ПЗ для урона и лечения. В «Навыках» можно искать по части названия и добавлять частые проверки в избранное. На широком экране навыки видны справа от персонажа.
 
-Устанавливайте импланты на схеме персонажа и покупайте снаряжение на Ночном рынке. Для команды есть штаб-квартира и погони. Чтобы заполнить редактируемый лист, выберите **«Экспорт» → «Заполнить оригинальный PDF»** и укажите свой бланк.
+На вкладке «Вещи» доступны схема киберимплантов и Ночной рынок. В разделе «Ещё» собраны досье, развитие, штаб и погони. Выберите **«Экспорт» → «Скачать PDF»**, чтобы получить заполненный редактируемый лист. Для печати Кузница использует тот же встроенный бланк.
+
+Русский перевод Cyberpunk RED — [Kr45n1y (Красный)](https://cyberpunkred.online/).
 
 [Как играть в Cyberpunk RED](GUIDE.md#cyberpunk-red) · [Что автоматизировано и что нужно учитывать вручную](RED-COVERAGE.md)
 
@@ -62,6 +64,6 @@
 
 ## Помощь и обратная связь
 
-- [Руководство](GUIDE.md) · [Что изменилось в 3.1.2](https://github.com/Alvetore/DNDCharGen/releases/tag/v3.1.2) · [Контрольные суммы файлов](https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.2/SHA256SUMS.txt)
+- [Руководство](GUIDE.md) · [Что изменилось в 3.1.3](https://github.com/Alvetore/DNDCharGen/releases/tag/v3.1.3) · [Контрольные суммы файлов](https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.3/SHA256SUMS.txt)
 - [Проверки и ограничения PF2e](PF2-AUDIT.md) · [Источники и лицензии](SOURCES.md)
 - [Сообщить об ошибке или предложить идею в Telegram](https://t.me/AlvetorChat) · [Поддержать разработку на Boosty](https://boosty.to/alvetor)

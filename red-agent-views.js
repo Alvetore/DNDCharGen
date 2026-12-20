@@ -20,7 +20,7 @@ const course=h=>'Вдохновитель · к10 ('+h.agent.therapyRoll+') · �
 
 export function agentReference(subject){
   return subject('Агент и САИИ',`<p>${connection} У внутренних моделей звук доступен сразу, для видео подключите Хирон или внешний экран. У Neuron есть своя проекция.</p>
-    <p>Шаблон личности САИИ стоит 10–100 eb. Имя, голос и характер можно записать в «Снаряжении». Interface · стр. 131–133.</p>`)+
+    <p>Шаблон личности САИИ стоит 10–100 eb. Имя, голос и характер можно записать в разделе «Ещё» → «Заметки и ручные записи». Interface · стр. 131–133.</p>`)+
     subject('Проверки Агента',`<p>${electronics} · прямая проверка СЛ${accessDC.direct.join(' / ')}, удалённая СЛ${accessDC.remote.join(' / ')} для плохого, стандартного и отличного качества. С подходящими сведениями +2. ${reset} Interface · стр. 134–135.</p>`)+
     Object.values(devices).filter(m=>m.price).map(m=>subject(m.name,`<p>${m.internal?'Кибераудио · ПЧ 3':'Внешний Агент'} · ${qualities[m.quality]} качество · ${m.price} eb. ${m.tip||''} Interface · стр. 137.</p>`)).join('')+
     Object.values(apps).map(a=>subject(a.name,`<p>${a.price?a.price+' eb':'Бесплатно'} · ${a.tip} Interface · стр. ${a.page}.</p>`)).join('')

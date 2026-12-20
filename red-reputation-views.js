@@ -28,7 +28,7 @@ function journal(rows,line,undo){
     ${action(undo,undo==='undoWeek'?'Отменить подработку':'Отменить событие','rotate-ccw')}
   </div>`
 }
-function hustle(h,d){
+export function hustle(h,d){
   const options=Object.entries(d.ranks).map(([role,rank])=>
     `<option value="${role}">${roles[role][0]} · ранг ${rank}</option>`).join('')
   return `<details class="redHustle">
@@ -68,7 +68,7 @@ export function reputationView(h,d,print=false){
     <label class="redRepTick"><input type="checkbox" data-rep="coward">Трусость · если событие ключевое, репутация вычитается при разборке</label>
     ${action('add','Записать событие','plus')}
     ${journal(h.reputationLog.events,eventLine,'undoEvent')}
-  </details>`+hustle(h,d)
+  </details>`
 }
 
 const defeated='Проигравший отступает или получает −2 ко всем действиям против победителя, пока не победит его хотя бы раз.'

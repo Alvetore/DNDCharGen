@@ -63,14 +63,17 @@ test('RED deck shows installed copies before the collapsed shop and restores its
   const h=ready('hammer','worm')
   const html=netView(h,calculateRed(h))
   assert.match(html,/1 · Банхаммер[\s\S]*2 · Червь[\s\S]*<details class="redNetShop" data-red-role-panel="netShop">/)
+  const [main,removal]=html.split('<details class="redNetRemoval">')
+  assert.doesNotMatch(main,/refund:/)
+  assert.match(removal,/Снять программы и железо[\s\S]*refund:0[\s\S]*refund:1[\s\S]*Отменить · 50 eb/)
   const picker={},preview={}
   const editor={querySelector:s=>s==='[data-red-deck=item]'?picker:preview}
   restoreNetItem(editor,'worm')
   assert.equal(picker.value,'worm')
   assert.match(preview.innerHTML,/Червь · 50 eb/)
-  assert.doesNotMatch(netView(h,calculateRed(h),true),/redNetShop/)
+  assert.doesNotMatch(netView(h,calculateRed(h),true),/redNetShop|redNetRemoval|refund:/)
   act(h,'enter')
-  assert.doesNotMatch(netView(h,calculateRed(h)),/redNetShop/)
+  assert.doesNotMatch(netView(h,calculateRed(h)),/redNetShop|redNetRemoval|refund:/)
 })
 test('RED Bodyweight carries one single-slot hardware item, arm deck adds one universal slot',()=>{
   const h=runner('link','plugs','arm.armL','armDeck.armL','bodyweight','deck.high')

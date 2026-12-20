@@ -6,6 +6,12 @@ import android.graphics.Color;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.os.ParcelFileDescriptor;
+import android.print.PageRange;
+import android.print.PrintAttributes;
+import android.print.PrintDocumentAdapter;
+import android.print.PrintDocumentInfo;
 import android.print.PrintManager;
 import android.view.ViewGroup;
 import android.webkit.ValueCallback;
@@ -110,6 +116,51 @@ public final class MainActivity extends ComponentActivity {
 
     private static boolean isDocument(Uri uri) {
         return uri != null && "content".equals(uri.getScheme());
+    }
+
+    private void printPdf(String name, byte[] pdf, int pages) {
+        PrintManager manager = getSystemService(PrintManager.class);
+        if (manager == null) {
+            notifyUser("Служба печати недоступна. Сохраните PDF и откройте его в другой программе.");
+            return;
+        }
+        PrintDocumentInfo info = new PrintDocumentInfo.Builder(name)
+            .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
+            .setPageCount(pages).build();
+        PrintDocumentAdapter adapter = new PrintDocumentAdapter() {
+            @Override public void onLayout(PrintAttributes oldAttributes, PrintAttributes newAttributes,
+                    CancellationSignal signal, LayoutResultCallback callback, Bundle extras) {
+                if (signal.isCanceled()) callback.onLayoutCancelled();
+                else callback.onLayoutFinished(info, false);
+            }
+
+            @Override public void onWrite(PageRange[] ranges, ParcelFileDescriptor destination,
+                    CancellationSignal signal, WriteResultCallback callback) {
+                // The PDF has a fixed layout. Give the spooler the full document so
+                // it can apply the selected page ranges without reflowing the sheet.
+                writer.execute(() -> {
+                    try (OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(destination)) {
+                        for (int i = 0; i < pdf.length && !signal.isCanceled(); i += 65536) {
+                            out.write(pdf, i, Math.min(65536, pdf.length - i));
+                        }
+                    } catch (IOException | RuntimeException error) {
+                        if (signal.isCanceled()) callback.onWriteCancelled();
+                        else callback.onWriteFailed("Не удалось передать PDF на печать.");
+                        return;
+                    }
+                    if (signal.isCanceled()) callback.onWriteCancelled();
+                    else callback.onWriteFinished(new PageRange[]{PageRange.ALL_PAGES});
+                });
+            }
+        };
+        PrintAttributes attributes = new PrintAttributes.Builder()
+            .setMediaSize(PrintAttributes.MediaSize.NA_LETTER).build();
+        try {
+            if (manager.print(name, adapter, attributes) != null) return;
+        } catch (ActivityNotFoundException | SecurityException | IllegalStateException unavailable) {
+            // Some devices provide the service but disable the system print UI.
+        }
+        notifyUser("Не удалось открыть печать. Сохраните PDF и откройте его в другой программе.");
     }
 
     private void notifyUser(String message) {
@@ -237,18 +288,29 @@ public final class MainActivity extends ComponentActivity {
         try {
             JSONObject data = new JSONObject(command);
             String action = data.getString("action");
-            if (!"export".equals(action) && !"exportPdf".equals(action)) return;
+            boolean printing = "printPdf".equals(action);
+            if (!"export".equals(action) && !"exportPdf".equals(action) && !printing) return;
             String name = data.getString("name").replaceAll("[/\\\\\\p{Cntrl}]", "-");
-            if ("exportPdf".equals(action)) {
+            if (printing || "exportPdf".equals(action)) {
                 if (!name.endsWith(".pdf") || name.length() > 150 || name.length() <= 4) {
                     notifyUser("Не удалось создать PDF. Проверьте имя файла.");
                     return;
                 }
-                pendingPdf = decodePdf(data.getString("base64"));
-                if (pendingPdf == null) {
+                byte[] pdf = decodePdf(data.getString("base64"));
+                if (pdf == null) {
                     notifyUser("Некорректный PDF или размер больше 8 МБ.");
                     return;
                 }
+                if (printing) {
+                    int pages = data.optInt("pages");
+                    if (pages < 1 || pages > 150) {
+                        notifyUser("Не удалось определить число страниц для печати.");
+                        return;
+                    }
+                    printPdf(name, pdf, pages);
+                    return;
+                }
+                pendingPdf = pdf;
                 savePdf.launch(name);
                 return;
             }

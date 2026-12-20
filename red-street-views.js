@@ -99,7 +99,7 @@ function lastingLoss(loss,print){
   if(!loss)return ''
   return `<div class="redStreetCard"><strong>Потеря ЧЕЛ от препаратов · ${loss}</strong>
     ${!print?`<details><summary>Восстановление ЧЕЛ ${icon('chevron-down',15)}</summary>
-      <p>Пройти терапию можно в разделе «Киберимпланты». Если лечились отдельно, укажите, сколько ЧЕЛ уже вернули от этой потери.</p>
+      <p>Пройти терапию можно в разделе «Ещё» → «Терапия и человечность». Если лечились отдельно, укажите, сколько ЧЕЛ уже вернули от этой потери.</p>
       ${controls(`<input type="number" min="1" max="${loss}" inputmode="numeric" placeholder="ЧЕЛ" aria-label="Восстановлено ЧЕЛ">`,btn('recover','Восстановить','plus'))}
     </details>`:''}
   </div>`
@@ -108,7 +108,7 @@ export function streetView(h,d,print=false){
   const body=Array.from({length:h.kit.multiHypo||0},(_,i)=>multiPanel(h,d,i+1,print)).join('')+
     streetDrugs.map(item=>card(h,item,print)).join('')+lastingLoss(h.street.loss,print)
   if(print&&!body)return ''
-  return `<div class="redStreet"><h4>Уличные наркотики и зависимости</h4>
+  return `<div class="redStreet"><h4>Уличные наркотики и зависимости</h4>${body}
     ${!print?`<div class="redStreetActions">
       <label class="select"><select data-red-street aria-label="Уличный наркотик">${streetDrugs.map(item=>
         `<option value="${item.id}">${item.name} · ${item.price} eb</option>`).join('')}</select>${icon('chevron-down',15)}</label>
@@ -118,7 +118,7 @@ export function streetView(h,d,print=false){
         ${controls(btn('record','Отметить зависимость','check'))}
       </details>
       ${body?'<small>По истечении всего срока нажмите «Завершить». Бросок Сопротивления пыткам/наркотикам учитывает штрафы за ранения и недосып.</small>':''}`:''}
-    ${body}</div>`
+    </div>`
 }
 const resistance='Сопротивление пыткам/наркотикам'
 function settle(h,item,{askDice,done},after){

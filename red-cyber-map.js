@@ -32,11 +32,14 @@ export function zoneInfo(gear,part){
 }
 function zoneTile(gear,part,selected,action){
   const {names,status,capacity,used}=zoneInfo(gear,part)
+  if(action==='redZoneInfo'&&!names.length)action='redShop'
   const title=zoneName(part)
   const text=names.join(' · ')
+  const state=action==='redBrowse'?`aria-pressed="${selected===part}"`:
+    `aria-haspopup="dialog" aria-description="${action==='redZoneInfo'?'Посмотреть установленные импланты':'Установить импланты'}"`
   const meter=capacity?`<span class="redCapacity" aria-hidden="true">${Array.from({length:capacity},(_,i)=>`<i${i<used?' class="used"':''}></i>`).join('')}</span>`:''
   return `<button type="button" class="redZone${names.length?' installed':''}" data-action="${action}" data-value="zone:${part}"
-    aria-pressed="${selected===part}" title="${esc([title,status,text].filter(Boolean).join(' · '))}">
+    ${state} title="${esc([title,status,text].filter(Boolean).join(' · '))}">
     <b>${title}</b><span>${names.length?icon('check',13):icon('plus',13)}${status}</span>
     ${meter}${text?`<small>${esc(text)}</small>`:''}
   </button>`

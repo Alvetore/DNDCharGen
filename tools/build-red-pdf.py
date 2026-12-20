@@ -1,4 +1,4 @@
-"""Read the metrics of the embedded TrueType form font, without shipping the PDF or the font."""
+"""Read metrics of the embedded TrueType font from the bundled RED form."""
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
@@ -7,7 +7,7 @@ import sys
 from fontTools.ttLib import TTFont
 from pypdf import PdfReader
 
-source = Path(sys.argv[1]).read_bytes()
+source = (Path(sys.argv[1]) if len(sys.argv)>1 else Path(__file__).resolve().parents[1]/'assets/red-sheet.pdf').read_bytes()
 reader = PdfReader(BytesIO(source))
 form = reader.trailer['/Root']['/AcroForm']
 font = form['/DR']['/Font']['/FuturaPT-Book']['/FontDescriptor']

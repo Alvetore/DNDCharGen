@@ -1,69 +1,50 @@
-import {localFile} from './local-file.js'
-import {digest} from './red-pdf-font.js'
 import {button,esc,nameOf} from './views.js'
 
-const store=data=>localFile('forge24.redSheet',digest,data)
-let temporary
+async function template(){
+  const response=await fetch(new URL('./assets/red-sheet.pdf',import.meta.url))
+  if(!response.ok)throw Error('Не удалось загрузить встроенный бланк. Обновите Кузницу с подключением к сети.')
+  return response.blob()
+}
 
-export async function redPdfExport(hero,modal,show,save){
+// Печатная копия остаётся доступна, если браузер запрещает вызов print()
+// или открывает PDF только во внешнем просмотрщике.
+function preview(modal,root,filename,bytes){
+  const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}))
+  modal.addEventListener('close',()=>URL.revokeObjectURL(url),{once:true})
+  const viewer=navigator.pdfViewerEnabled!==false
+  root.innerHTML=`<div class="row wrapRow">
+    <a href="${url}" target="_blank" rel="noopener">Открыть PDF</a>
+    <a href="${url}" download="${esc(filename)}">Скачать для печати</a></div>
+    ${viewer?'<iframe title="Заполненный лист Cyberpunk RED"></iframe>':
+      '<p>Откройте готовый PDF и выберите «Печать» в просмотрщике.</p>'}`
+  const frame=root.querySelector('iframe')
+  if(!frame)return
+  frame.addEventListener('load',()=>{
+    if(!modal.open||!frame.isConnected)return
+    try{frame.contentWindow.print()}
+    catch{frame.before('Чтобы напечатать лист, откройте PDF в отдельной вкладке.')}
+  },{once:true})
+  frame.src=url
+}
+
+export async function redPdfExport(hero,print,modal,show,deliver){
   const filename=nameOf(hero).replace(/[\\/:*?"<>|\u0000-\u001f]/g,'-')+' — Cyberpunk RED.pdf'
-  show('Оригинальный лист · RED',`<div class="redPdf">
-    <p><strong>${esc(nameOf(hero))}</strong> · редактируемый PDF</p>
-    <p>Выберите один раз пустой бланк «Чарник вертикальный заполняемый.pdf». Кузница запомнит его на этом устройстве. Файл останется у вас.</p>
-    <input hidden type="file" accept=".pdf,application/pdf">
-    <div role="status" aria-live="polite">Проверяю наличие бланка…</div>
-    <div class="exportGrid"></div>
-    <p>Поля сохранят значения на момент экспорта. Автопересчёт в PDF отключён. Если места мало, полные записи попадут на дополнительные страницы.</p>
-    ${hero.portrait&&!hero.portraitHidden?'<label class="redRepTick"><input type="checkbox" checked>Добавить портрет на первую страницу</label>':''}
-    ${button('export','Назад к экспорту','arrow-left','plain')}</div>`)
-  const root=modal.querySelector('.redPdf'),input=root.querySelector('input[type=file]')
-  const actions=root.querySelector('.exportGrid'),status=root.querySelector('[role=status]')
-  let template=temporary
+  const portrait=modal.querySelector('[data-red-portrait]')?.checked===false?'':hero.portrait
+  show(print?'Печать · Cyberpunk RED':'Экспорт · Cyberpunk RED',
+    '<div class="redPdf"><div role="status">Заполняю лист…</div></div>')
+  const root=modal.querySelector('.redPdf')
   const active=()=>root.isConnected&&modal.open
-  function ready(msg){
-    status.textContent=msg||(template?'Бланк подключён':'Бланк не подключён')
-    actions.innerHTML=template?
-      button('redSavePdf','Сохранить заполненный PDF','download','primary')+button('redDropPdf','Забыть бланк','trash-2','plain'):
-      button('redPickPdf','Выбрать бланк PDF','upload','primary')
-    actions.querySelector('button').focus({preventScroll:true})
-  }
-  async function run(label,job){
+  try{
+    const [{fillSheet},file]=await Promise.all([import('./red-pdf.js'),template()])
     if(!active())return
-    status.textContent=label
-    actions.replaceChildren()
-    try{await job()}
-    catch(e){if(active())ready(e.name==='Error'?e.message:'Не удалось обработать PDF. Проверьте файл и свободное место.')}
+    const {bytes,pages}=await fillSheet({...hero,portrait},file,{print})
+    if(!active())return
+    if(deliver(filename,bytes,pages,print))modal.close()
+    else preview(modal,root,filename,bytes)
+  }catch(error){
+    if(!active())return
+    root.querySelector('[role=status]').textContent=error.name==='Error'?error.message:
+      'Не удалось подготовить PDF. Проверьте подключение и свободное место на устройстве.'
+    root.insertAdjacentHTML('beforeend',button('export','Вернуться к экспорту','arrow-left','plain'))
   }
-  input.onchange=()=>{
-    const file=input.files[0]
-    input.value=''
-    if(!file)return
-    run('Проверяю бланк…',async()=>{
-      const {verifyForm}=await import('./red-pdf.js')
-      const data=await verifyForm(file)
-      template=new Blob([data],{type:'application/pdf'})
-      try{await store(template);temporary=null}
-      catch{temporary=template}
-      if(active())ready(temporary?'Бланк доступен до закрытия страницы. Локальное хранилище недоступно.':'')
-    })
-  }
-  actions.onclick=e=>{
-    const action=e.target.closest('button')?.dataset.action
-    if(action==='redPickPdf')input.click()
-    if(action==='redDropPdf')run('Удаляю локальную копию…',async()=>{
-      if(!temporary)await store(null)
-      temporary=template=null
-      if(active())ready()
-    })
-    if(action==='redSavePdf')run('Заполняю лист…',async()=>{
-      const {fillSheet}=await import('./red-pdf.js')
-      const portrait=root.querySelector('[type=checkbox]')?.checked?hero.portrait:''
-      const {bytes,pages}=await fillSheet({...hero,portrait},template)
-      if(!active())return
-      save(filename,bytes)
-      ready('PDF сформирован · '+pages+' стр.')
-    })
-  }
-  if(!template)try{template=await store()}catch{}
-  if(active())ready(temporary?'Бланк доступен до закрытия страницы.':'')
 }

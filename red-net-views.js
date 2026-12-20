@@ -22,13 +22,20 @@ function shop(h){
   const groups=Object.entries(classes).map(([kind,title])=>
     `<optgroup label="${title}">${[...programs.values()].filter(item=>item.kind===kind).map(item=>
       `<option value="${item.id}">${item.name} · ${item.price} eb</option>`).join('')}</optgroup>`).join('')
+  const remove=h.net.loadout.map((row,i)=>{
+    const item=programs.get(row.id)
+    return `<div class="redNetLine"><b>${i+1} · ${item.name}</b>
+      ${btn('refund:'+i,row.issued?'Убрать без возврата eb':'Отменить · '+item.price+' eb','minus')}</div>`
+  }).join('')
   return `<details class="redNetShop" data-red-role-panel="netShop">
     <summary>Купить программы и железо ${icon('chevron-down',15)}</summary>
     ${select('item','Программы и железо',groups)}
     <div class="redNetPreview">${preview(programs.values().next().value)}</div>
     <div class="redNetLine">${btn('buy','Установить','plus',false,'primary small')}<span>${h.money.toLocaleString('ru-RU')} eb</span></div>
     <small>Установка или снятие · 1 час. Отмена покупки возвращает полную цену.</small>
-  </details>`
+  </details>${remove?`<details class="redNetRemoval">
+    <summary>Снять программы и железо ${icon('chevron-down',15)}</summary>
+    ${remove}</details>`:''}`
 }
 function preview(item){
   return `<strong>${item.name} · ${item.price} eb · ${item.slots===1?'1 слот':'2 слота'}</strong>${info(item)}`
@@ -45,7 +52,6 @@ function card(h,row,i,print){
   const controls=[]
   const action=(key,title,symbol)=>controls.push(btn(key+':'+i,title,symbol,!!deckProblem(h,key,i)))
   let status=''
-  if(!print&&!h.net.online&&!h.net.factory)controls.push(btn('refund:'+i,row.issued?'Убрать без возврата eb':'Отменить · '+item.price+' eb','minus'))
   if(row.id==='snakeTrap'&&h.net.trapUsed||row.id==='quickWash'&&h.net.washUsed)status='Использовано за нетран'
   if(h.net.online&&item.kind!=='hardware'){
     if(row.active){

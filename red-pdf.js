@@ -1,13 +1,14 @@
 // Редактируемая копия русской вертикальной формы. Модуль и pdf-lib загружаются
-// только для экспорта. Разбор PDF всегда идёт после проверки точного шаблона.
-import {PDFDocument,PDFHexString,PDFString,PDFName,PDFCheckBox,PDFDropdown,PDFButton} from './assets/pdf-lib.js'
+// только для экспорта и печати. Проверяем точный шаблон до разбора PDF.
+import {PDFDocument,PDFHexString,PDFString,PDFName,PDFCheckBox,PDFDropdown,PDFButton,PDFDict,
+  pushGraphicsState,popGraphicsState,concatTransformationMatrix,drawObject} from './assets/pdf-lib.js'
 import {codes,widths,digest,size} from './red-pdf-font.js'
 import {pdfValues,fieldTitle} from './red-pdf-values.js'
 import {fileDigest} from './local-file.js'
 
 const name=PDFName.of
 const hex=n=>n.toString(16).padStart(4,'0')
-const message='Нужен исходный файл «Чарник вертикальный заполняемый.pdf» без изменений.'
+const message='Встроенный исходный файл листа повреждён. Обновите Кузницу и повторите попытку.'
 export async function verifyForm(file){
   if(file?.size!==size)throw Error(message)
   if(!globalThis.crypto?.subtle)throw Error('Для проверки бланка откройте Кузницу через HTTPS или на localhost.')
@@ -187,7 +188,29 @@ function setCheck(ctx,field,checked){
   ap.lookup(name('N')).set(field.acroField.getOnValue(),tick)
   ap.delete(name('D'))
 }
-export async function fillSheet(hero,file){
+// В этом бланке 83 повторных виджета и пустые поля без /AP. Обычный
+// form.flatten() оставляет часть аннотаций. Печатаем каждый виджет по месту
+// с его текущим оформлением, в том числе портрет и оба состояния флажков.
+function printPages(doc){
+  for(const page of doc.getPages()){
+    const annotations=page.node.Annots()
+    if(!annotations)continue
+    for(const entry of annotations.asArray()){
+      const widget=doc.context.lookup(entry)
+      const normal=widget.lookup(name('AP'))?.get(name('N'))
+      if(!normal)continue
+      const ref=normal instanceof PDFDict?normal.get(widget.get(name('AS'))):normal
+      const box=doc.context.lookup(ref).dict.lookup(name('BBox')).asRectangle()
+      const rect=widget.lookup(name('Rect')).asRectangle()
+      const key=page.node.newXObject('Field',ref)
+      page.pushOperators(pushGraphicsState(),concatTransformationMatrix(
+        rect.width/box.width,0,0,rect.height/box.height,rect.x,rect.y),drawObject(key),popGraphicsState())
+    }
+    page.node.delete(name('Annots'))
+  }
+  doc.catalog.delete(name('AcroForm'))
+}
+export async function fillSheet(hero,file,{print=false}={}){
   const data=await verifyForm(file)
   const doc=await PDFDocument.load(data,{updateMetadata:false})
   const form=doc.getForm(),root=form.acroForm.dict
@@ -199,6 +222,7 @@ export async function fillSheet(hero,file){
   for(const field of form.getFields()){
     const k=field.getName(),dict=field.acroField.dict
     dict.delete(name('AA'))
+    for(const w of field.acroField.getWidgets())w.dict.delete(name('AA'))
     if(field instanceof PDFCheckBox){
       setCheck(doc.context,field,values[k])
     }else if(!(field instanceof PDFButton)){
@@ -214,6 +238,7 @@ export async function fillSheet(hero,file){
   }
   appendNotes(doc,font,tidy(hero.name),extra)
   doc.setTitle((hero.name||'Персонаж')+' · Cyberpunk RED')
+  if(print)printPages(doc)
   const bytes=await doc.save({updateFieldAppearances:false})
   return {bytes,pages:doc.getPageCount()}
 }

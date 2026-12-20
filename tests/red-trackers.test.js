@@ -12,16 +12,20 @@ test('RED sheet and quick bar apply final HP changes and refresh mortal wounds w
   const change=delta=>changeRedHealth(h,calculateRed(h),delta)
   for(const delta of [0,1.5,NaN,'4',Infinity,-Infinity,Number.MAX_SAFE_INTEGER+1])assert.equal(change(delta),0)
   assert.equal(change(1),0)
-  assert.match(sheet(h,d),/data-value="healing" disabled/)
-  assert.match(sheetNav(h,d),/data-value="\+1"[^>]+disabled/)
+  assert.match(sheet(h,d),/data-action="redHealHit"[^>]+disabled/)
+  assert.match(sheetNav(h,d),/data-action="redQuickHp"[^>]+data-value="\+1"[^>]+disabled/)
+  assert.match(sheetNav(h,d),/data-action="redQuickHp"[^>]+data-value="-1"/)
   assert.equal(change(-21),-21)
   assert.equal(calculateRed(h).woundPenalty,2)
+  assert.doesNotMatch(sheet(h,calculateRed(h)),/data-action="redHealHit"[^>]+disabled/)
   h.trauma.stable=true
   assert.equal(change(-100),-19)
   assert.equal(h.trauma.stable,false)
   assert.equal(calculateRed(h).woundPenalty,4)
-  assert.match(sheet(h,calculateRed(h)),/data-value="damage" disabled/)
-  assert.match(sheetNav(h,calculateRed(h)),/data-value="-1"[^>]+disabled/)
+  assert.equal(change(-1),0)
+  const nav=sheetNav(h,calculateRed(h))
+  assert.match(nav,/data-action="redQuickHp"[^>]+data-value="-1"[^>]+disabled/)
+  assert.doesNotMatch(nav,/data-action="redQuickHp"[^>]+data-value="\+1"[^>]+disabled/)
   h.trauma.penalty=2
   h.trauma.pending.head=1
   assert.equal(change(1),1)
@@ -39,7 +43,11 @@ test('RED manual healing never clears a failed death save or a destroyed biosyst
   const d=calculateRed(h)
   assert.equal(changeRedHealth(h,d,1),0)
   assert.equal(h.trauma.failed,true)
-  assert.doesNotMatch(sheet(h,d),/id="hpAmount"/)
+  const html=sheet(h,d)
+  assert.doesNotMatch(html,/id="hpAmount"/)
+  assert.match(html,/data-action="redHealHit"[^>]+disabled/)
+  assert.match(html,/name="amount"[^>]+disabled/)
+  assert.equal(sheetNav(h,d).match(/data-action="redQuickHp"[^>]+disabled/g)?.length,2)
   h.trauma.failed=false
   h.fbc={missed:2}
   assert.equal(changeRedHealth(h,d,1),0)
@@ -74,11 +82,13 @@ test('RED manual humanity changes preserve temporary effects, empathy, implant l
 
 test('RED sheet exposes per-point luck spending and humanity dialog only while playing',()=>{
   const h=createRed(),d=calculateRed(h)
-  const html=sheet(h,d)
-  assert.match(html,/data-action="redHumanity" aria-haspopup="dialog"/)
-  assert.match(html,/data-action="redSpendLuck"/)
+  const html=sheet(h,d),nav=sheetNav(h,d)
+  assert.match(nav,/data-action="redHumanity"[^>]+aria-haspopup="dialog"/)
+  assert.match(nav,/data-action="redSpendLuck"/)
+  assert.doesNotMatch(nav,/data-action="redSpendLuck"[^>]+disabled/)
   assert.match(html,/data-action="redResetLuck"[^>]+disabled/)
-  assert.match(html,/id="hpAmount"/)
+  assert.doesNotMatch(html,/data-action="(?:redHumanity|redSpendLuck)"|id="hpAmount"/)
+  assert.match(html,/id="redHit"/)
   assert.match(html,/id="hpResult" role="status"/)
   assert.doesNotMatch(html,/data-red-number="(?:spentLuck|damage|loss)"/)
   for(const text of [sheet(h,d,true),summary(h,d)]){
@@ -87,6 +97,7 @@ test('RED sheet exposes per-point luck spending and humanity dialog only while p
   }
   for(let i=0;i<d.luck;i++)assert.equal(spendLuck(h,1),1)
   assert.equal(spendLuck(h,1),0)
-  assert.match(sheet(h,calculateRed(h)),/data-action="redSpendLuck"[^>]+disabled/)
+  assert.match(sheetNav(h,calculateRed(h)),/data-action="redSpendLuck"[^>]+disabled/)
+  assert.doesNotMatch(sheet(h,calculateRed(h)),/data-action="redResetLuck"[^>]+disabled/)
   assert.deepEqual(readRed(h),h)
 })

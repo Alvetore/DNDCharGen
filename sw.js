@@ -1,12 +1,12 @@
 // Bump the revision when publishing changed app files.
 const prefix='forge24:'+self.registration.scope+':'
-const version=prefix+'3.1.2-1'
+const version=prefix+'3.1.3-1'
 const root=new URL(self.registration.scope)
 const files=[
   'dnd-spells.js','dnd-dice.js','dnd-spirits.js','dnd-check.js',
   './','style.css','app.js','views.js','book.js','book-data.js','catalog.js',
   'red.js','red-views.js','red-sheet.js','red.css','assets/red-mark.svg','assets/red-city.webp',
-  'local-file.js','assets/pdf-lib.js','red-pdf.js','red-pdf-font.js','red-pdf-values.js','red-pdf-gear.js','red-pdf-export.js',
+  'local-file.js','assets/pdf-lib.js','assets/red-sheet.pdf','red-pdf.js','red-pdf-font.js','red-pdf-values.js','red-pdf-gear.js','red-pdf-export.js',
   'red-skills.js','red-market.js','red-gear.js','red-gear-views.js',
   'red-shop.css','red-descriptions.js','red-cyber-map.js','assets/red-body.svg',
   'red-guide.js','red-guide.css','assets/red-guide.svg','red-trackers.css',
@@ -50,6 +50,7 @@ const files=[
   'assets/pf2-folk-5.webp','assets/pf2-classes.webp',
   'pf2-book.js','pf2-reference.js','assets/pf2-reference.webp',
   'assets/mark.svg','assets/support.svg','assets/icons.svg',
+  'assets/dnd-system.webp','assets/pf2-system.webp',
   'assets/portraits.webp','assets/portraits-alt.webp','assets/classes.webp','assets/valley.webp','assets/reference.webp',
   'assets/lora-latin.woff2','assets/lora-cyrillic.woff2',
   'assets/manrope-latin.woff2','assets/manrope-cyrillic.woff2'

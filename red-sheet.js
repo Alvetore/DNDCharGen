@@ -7,9 +7,9 @@ import {changeMission} from './red-mission-views.js'
 
 // Захватываем только незавершённый ввод на время перерисовки одного героя.
 // Уровни, покупки, заполнение магазина и другие привязанные к модели поля вычисляются заново.
-const panelKeys=['data-red-career','data-agent-panel','data-red-hq-panel','data-red-gun-panel',
+const panelKeys=['data-red-panel','data-red-inventory','data-red-career','data-agent-panel','data-red-hq-panel','data-red-gun-panel',
   'data-red-elf-panel','data-red-chase-panel','data-red-upkeep-panel','data-red-role-panel']
-const singlePanels=['.redDefense','.redRepairs','.redMartial','.redFocus','.redAcpa','.redMission','.redReputation','.redHustle','.redAdvancement']
+const singlePanels=['.redDefense','.redHitPanel','.redMartial','.redFocus','.redAcpa','.redMission','.redReputation','.redHustle','.redAdvancement']
 const gunFields=['band','dodge','support','aim','aim-sp','previous','hot','kyudo','drug'].map(key=>'[data-red-'+key+']')
 const selector=(key,value)=>'['+key+'="'+CSS.escape(value)+'"]'
 const valueOf=field=>field.type==='checkbox'?field.checked:field.value
@@ -44,7 +44,24 @@ function otherDrafts(editor,source){
   }
   return rows
 }
+// Вкладки используют одни и те же поля. Переключение не должно сбрасывать ввод
+// или создавать вторую копию навыков на широком экране.
+function skillScroll(sheet){
+  return sheet.dataset.tab==='top'?sheet.querySelector('[data-page=skills]').scrollTop:Number(sheet.dataset.skillScroll||0)
+}
+export function selectRedPage(sheet,links,tab,bag=sheet.dataset.bag,scroll=skillScroll(sheet)){
+  sheet.dataset.skillScroll=scroll
+  sheet.dataset.tab=tab
+  sheet.dataset.bag=bag
+  for(const btn of links.querySelectorAll('[data-action=jump]')){
+    if(btn.dataset.value===tab)btn.setAttribute('aria-current','page')
+    else btn.removeAttribute('aria-current')
+  }
+  for(const btn of sheet.querySelectorAll('[data-action=redInventory]'))btn.setAttribute('aria-pressed',btn.dataset.value===bag)
+  if(tab==='top')sheet.querySelector('[data-page=skills]').scrollTop=scroll
+}
 export function captureRedView(editor,source){
+  const sheet=editor.querySelector('.redSheet')
   const panels=panelKeys.flatMap(attr=>Array.from(editor.querySelectorAll('['+attr+'][open]'),el=>selector(attr,el.getAttribute(attr))))
   for(const name of singlePanels)if(editor.querySelector(name+'[open]'))panels.push(name)
   for(const info of editor.querySelectorAll('.redWeaponInfo[open]')){
@@ -70,7 +87,7 @@ export function captureRedView(editor,source){
       .map(el=>[el.dataset.focusName,el.value]),
     item:editor.querySelector('[data-red-deck=item]')?.value,
     options:Array.from(editor.querySelectorAll('[data-red-option]'),valueOf),
-    amount:editor.querySelector('#hpAmount')?.value,
+    page:sheet&&{tab:sheet.dataset.tab,bag:sheet.dataset.bag,scroll:skillScroll(sheet)},
     hit:hit&&{zone:hit.zone.value,kind:hit.kind.value,amount:hit.amount.value,deflect:hit.deflect?.checked}}
 }
 export function restoreRedView(editor,state,h,d){
@@ -94,7 +111,6 @@ export function restoreRedView(editor,state,h,d){
   for(const [key,value] of state.names)restoreField(editor.querySelector(selector('data-focus-name',key)),value)
   if(state.item)restoreNetItem(editor,state.item)
   editor.querySelectorAll('[data-red-option]').forEach((el,i)=>restoreField(el,state.options[i]))
-  restoreField(editor.querySelector('#hpAmount'),state.amount)
   const form=editor.querySelector('#redHit')
   if(form&&state.hit){
     for(const [key,value] of Object.entries(state.hit))restoreField(form.elements[key],value)

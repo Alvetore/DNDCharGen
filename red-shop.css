@@ -46,21 +46,35 @@
   .redArmorNow{display:flex;flex-wrap:wrap;gap:8px}
   .redArmorNow>div{flex:1 1 98px}
   .redZoneSummary small,.redArmorNow span{display:block;font-size:12px;color:var(--sub);margin-top:3px}
-  .redDefense,.redWeaponInfo,.redMagazine,.redFireModes{margin:0;border:0}
+  .redDefense,.redHitPanel,.redWeaponInfo,.redMagazine,.redFireModes,[data-red-inventory]{margin:0;border:0}
   .redDefense p{font-size:13px;color:var(--sub);margin:7px 0}
-  .redArmorCards.redProtection{padding:0;gap:5px;margin:8px 0;align-items:stretch}
-  .redArmorCards.redProtection>span{display:block;flex:1 1 110px;padding:7px;text-align:left;overflow-wrap:anywhere}
-  .redArmorCards b{display:inline-block;margin-left:4px}
-  .redArmorCards small{display:block;color:var(--sub);margin-top:4px;font:500 12px/1.3 Manrope,Arial,sans-serif}
+  .redArmorCards.redProtection{padding:0;gap:4px;margin:4px 0;align-items:stretch;flex-wrap:nowrap}
+  .redArmorCards.redProtection>span{flex:1 1 0;min-width:0;min-height:44px;flex-direction:column;gap:2px;padding:4px 2px;text-align:center;overflow-wrap:anywhere}
+  .redArmorCards.redProtection b{font-size:13px;white-space:normal}
   .redDefense .redArmorCards .icon{color:var(--gold);align-self:center}
+  .redHitPanel>summary{color:var(--gold);font-size:14px;min-height:44px;padding:4px 0}
+  .redHitPanel .redRepairs{margin-block:8px}
   #redHit .hpChange{grid-column:1/-1;margin:0}
   #redHit .hpChange button{padding-inline:3px;gap:3px}
   [data-system=red] #redHit input:placeholder-shown:not(:user-invalid){border-color:var(--edge)}
-  .redItem[data-red-weapon]{grid-template-columns:minmax(0,1fr);gap:4px;padding-block:10px}
-  .redWeaponInfo summary{padding:0;min-height:36px;font-size:16px;line-height:1.35}
-  .redWeaponInfo summary .icon{color:var(--gold)}
-  .redWeaponInfo small{display:block;color:var(--sub);font-size:13px;font-weight:500;line-height:1.45}
-  .redWeaponInfo[open] summary{margin-bottom:6px}
+  .redWeaponList{container-type:inline-size}
+  .redWeaponHead,.redWeaponInfo>summary{display:grid;grid-template-columns:minmax(0,1fr) 40px 62px 36px 16px;gap:5px;align-items:center;text-align:center}
+  .redSupplyHead{display:flex;align-items:center;gap:6px;justify-content:space-between;padding-right:28px}
+  .redSupplyHead>span,.redWeaponHead>span{color:var(--sub);font:700 12px var(--mono)}
+  .redSupplyHead h4,.redWeaponHead h4{margin:0;text-align:left}
+  .redWeaponInfo>summary>span:first-child{text-align:left}
+  :is(.redWeaponHead,.redSupplyHead)+.redOwned{margin-top:3px}
+  .redItem[data-red-weapon],.redItem.redInventoryRow{grid-template-columns:minmax(0,1fr);gap:0;padding:0}
+  .redInventoryRow>button{justify-self:start;margin-bottom:8px}
+  .redWeaponInfo>summary,[data-red-inventory]>summary{padding:6px 0;min-height:44px;font:700 14px/1.3 Manrope,Arial,sans-serif}
+  .redWeaponInfo>summary>b,[data-red-inventory]>summary>b{font:700 14px var(--mono);color:var(--gold)}
+  [data-red-inventory]>summary>b{margin-left:auto;white-space:nowrap}
+  .redWeaponInfo>summary>.redAlert{grid-column:2/5;font-size:13px}
+  .redWeaponInfo>summary .icon,[data-red-inventory]>summary .icon{color:var(--gold)}
+  .redWeaponInfo>summary small,.redWeaponInfo>small:not(.redAlert),[data-red-inventory]>small{display:block;color:var(--sub);font-size:13px;font-weight:500;line-height:1.45}
+  .redWeaponInfo[open],[data-red-inventory][open]{padding-bottom:10px}
+  .redWeaponInfo[open]>summary,[data-red-inventory][open]>summary{color:var(--gold)}
+  .redWeaponInfo>.redGun{margin-bottom:8px}
   .redAmmo{margin-top:0}
   .redAmmo summary{padding:6px 8px;background:#0b0d12;border-left:2px solid var(--gold)}
   .redFireModes{margin-bottom:6px}
@@ -88,6 +102,12 @@
   .redMap:has([data-value="zone:mono"]) [data-value="zone:limb"]{grid-column:1/-1}
   .redMap:has([data-value="zone:mono"]) [data-value="zone:limb"]~.redZone:nth-child(even){grid-column:3}
   .redMap:has([data-value="zone:mono"]) [data-value="zone:limb"]~.redZone:nth-child(odd){grid-column:1}
+}
+@container (max-width:350px){
+  .redWeaponHead,.redWeaponInfo>summary{grid-template-columns:minmax(0,1fr) 34px 54px 32px 16px;gap:3px}
+  .redWeaponHead>span{font-size:11px}
+  .redWeaponInfo>summary{font-size:13px}
+  .redWeaponInfo>summary>b{font-size:12px}
 }
 @container (max-width:520px){
   .redDeptGroup>div{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}

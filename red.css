@@ -1,12 +1,7 @@
 /* The picker can be opened from any system. */
-.pfSystems button[data-value=red]{
-  background:linear-gradient(90deg,#190f14 15%,#160c12dc 50%,#190e1138),url(assets/red-city.webp) 75% 40%/cover;
-  border-color:#87373c
-}
+.pfSystems button[data-value=red]{--scene:url(assets/red-city.webp) 75% 20%;--shade:25 15 20;border-color:#87373c}
 .pfSystems button[data-value=red] svg{color:#ff6267}
 .pfSystems button[data-value=red] b{font:italic 900 19px/1.2 Arial,sans-serif;text-transform:uppercase}
-.pfSystems button[aria-current]{border-color:var(--gold)}
-.pfSystems button[data-value=red] small{text-shadow:0 1px 3px #000;color:#f1edef}
 
 @media screen{
   :root[data-system=red]{
@@ -58,8 +53,6 @@
   [data-system=red] .modalBar h2:before{content:"//";color:var(--red);font-family:var(--mono);margin-right:8px}
   [data-system=red] :is(.libraryActions,.modalFoot){background:var(--panel)}
   [data-system=red] .modalBody{scrollbar-color:var(--edge) transparent}
-  [data-system=red] .pfSystems button:not([data-value=red]){background:linear-gradient(115deg,#23262d,#191a1e)}
-  [data-system=red] .pfSystems button[aria-current]{border-color:var(--gold)}
   [data-system=red] :is(div.portrait,.portrait img){border-radius:2px;border-color:var(--edge)}
   [data-system=red] div.portrait{display:grid;place-items:center;background:#101316;color:var(--gold);box-shadow:none}
   [data-system=red] footer{color:var(--muted);padding-block:22px}
@@ -106,8 +99,11 @@
   .redRoles small,.redID small{display:block;color:var(--sub);font-size:13px;margin-top:5px;font-weight:500}
   .redRoles svg:first-child{color:var(--red)}
   .redPdf [role=status]{color:var(--gold);font-weight:700;overflow-wrap:anywhere;margin:16px 0 10px}
-  .redPdf p{overflow-wrap:anywhere}
-  .redPdf .exportGrid:empty{display:none}
+  .redCredit{font-size:13px;color:var(--sub)}
+  .redCredit a,.redPdf a{display:inline;color:var(--gold);text-decoration:underline;text-underline-offset:3px}
+  #modal:has(.redPdf iframe){width:min(920px,96vw)}
+  .redPdf iframe{width:100%;height:68dvh;display:block;margin-top:12px;border:0}
+  .redPdf .row{justify-content:space-between}
   .redStep,.redName,.redID{display:flex;align-items:center;gap:12px}
   .redStep{margin-bottom:18px}
   .redStep>span{font:700 13px var(--mono);white-space:nowrap;color:var(--gold)}
@@ -212,45 +208,115 @@
   .redSkillEditor .redSkill{grid-template-columns:minmax(0,1fr) 32px 48px 25px;gap:4px;line-height:1.35}
   .redSkillEditor .redSkill small{font-size:11px}
   [data-system=red] .redSkillEditor input[type=number]{padding-inline:3px;font-size:16px}
-  .redSheet{margin-block:var(--gap);display:grid;grid-template-columns:2fr 3fr;gap:var(--gap);align-items:start}
-  .redColumn{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap)}
-  .redPart{padding:var(--pad);border:1px solid var(--line);background:var(--panel);min-width:0}
-  .redPart h3{margin-bottom:15px}
-  .redPart.jumpTarget{border-color:var(--gold)}
-  [data-system=red] .playing #steps{align-items:center}
-  [data-system=red] .playing #steps button{min-height:38px;white-space:nowrap}
-  [data-system=red] .playing #steps button[data-value=top] span{display:inline}
-  [data-system=red] .playing #steps .quickHp{padding-inline:0 6px}
-  [data-system=red] .playing #steps .quickHp button{min-width:36px;flex-shrink:0}
-  [data-system=red] .playing #steps .quickHp button.redQuickLuck{color:var(--gold);margin-left:5px;font:700 13px var(--mono)}
-  [data-system=red] .playing #steps .quickHp button.redQuickLuck svg{color:inherit;fill:none}
-  [data-system=red] #steps button[data-action=redSections]{background:#1d2630;color:var(--gold);border:1px solid #33505a;flex:none}
-  .redSectionMenu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-  .redSectionMenu+h3{margin:18px 0 10px;font-size:16px}
-  [data-system=red] .redSectionMenu button{border:1px solid var(--line);background:#191d24;min-height:48px;padding:8px;justify-content:flex-start;text-align:left;overflow-wrap:anywhere;font-size:14px}
-  .redSectionMenu button .icon{color:var(--gold)}
-  [data-system=red] .redSectionMenu button[aria-current]{background:var(--red-deep);border-color:var(--red-border);box-shadow:inset 3px 0 var(--red)}
-  [data-system=red] #modal:has(.redSectionMenu){width:min(510px,96vw)}
+  [data-system=red] .playing{--red-sticky:52px}
+  [data-system=red] .playing .intro{
+    flex-direction:row;align-items:center;justify-content:space-between;gap:8px;
+    min-height:0;padding:9px 14px;margin:10px 0 0;background:var(--panel);
+    border-top:3px solid var(--red);border-bottom:1px solid var(--line)
+  }
+  [data-system=red] .playing .intro:after{display:none}
+  [data-system=red] .playing .intro>div:first-child{min-width:0;max-width:none;gap:4px 18px}
+  [data-system=red] .playing .intro h1{
+    display:flex;align-items:center;gap:10px;overflow-wrap:anywhere;letter-spacing:0;
+    font:800 21px/1.2 Manrope,Arial,sans-serif;text-transform:none
+  }
+  .playing .intro h1 small{display:block;color:var(--sub);font:600 12px/1.5 Manrope,Arial,sans-serif}
+  [data-system=red] .playing h1 .portrait{display:grid;place-items:center;width:42px;height:42px;margin:0;box-shadow:none;border:2px solid var(--red);color:var(--red)}
+  [data-system=red] .playing h1 .portrait svg{width:26px;height:26px}
+  [data-system=red] .playing #steps{align-items:center;padding:2px 6px;gap:6px;display:grid;grid-template-columns:auto minmax(0,1fr)}
+  [data-system=red] .playing #steps button{min-height:44px;white-space:nowrap;gap:5px;padding:3px 6px}
+  [data-system=red] .playing #steps button span{display:inline}
+  [data-system=red] .playing #steps #redReadouts{gap:2px;border:none;padding:0}
+  [data-system=red] .playing #steps #redReadouts button.square{flex:none;width:38px;min-height:40px}
+  [data-system=red] .playing #steps #redReadouts button.plain{color:var(--gold);background:#192027;font:700 14px var(--mono)}
+  [data-system=red] .playing #steps #redReadouts button.plain svg{color:inherit;fill:none}
+  [data-system=red] .playing #steps #redReadouts button[data-action=redHealth]{color:#ff9097;background:#291a21}
+  [data-system=red] .playing #steps #redReadouts button:hover:not(:disabled){background:#253138}
+  [data-system=red] .playing #jumpLinks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0}
+  [data-system=red] .playing #steps #jumpLinks button{min-width:0;font:700 14px Manrope,Arial,sans-serif}
+  [data-system=red] .playing #steps #jumpLinks button[aria-current],[data-system=red] .redBagTabs button[aria-pressed=true]{
+    background:var(--red-deep);color:#fff;border-color:transparent;box-shadow:inset 0 -3px var(--red)
+  }
+  .redSheet{margin-block:8px;display:grid;grid-template-columns:minmax(0,1fr);column-gap:12px;align-items:start}
+  .redSheet [data-part],.redHitPanel{scroll-margin-top:var(--red-sticky)}
+  .redSheet>#hpResult{grid-column:1/-1}
+  .redSheet>#hpResult:empty,.redSheet>[data-page],.redSheet [data-bag-page]{display:none}
+  .redSheet[data-tab=top]>[data-page=top],.redSheet[data-tab=skills]>[data-page=skills],
+  .redSheet[data-tab=gear]>[data-page=gear],.redSheet[data-tab=extra]>[data-page=extra],
+  .redSheet[data-bag=gear] [data-bag-page=gear],.redSheet[data-bag=implants] [data-bag-page=implants]{display:block}
+  .redPart{padding:10px clamp(10px,1.3vw,20px);border:1px solid var(--line);background:var(--panel);min-width:0}
+  .redPart h3{margin:0 0 10px}
+  .redFold{border-top:1px solid var(--line);overflow-wrap:anywhere}
+  .redFold>summary{min-height:44px;gap:6px;font-size:14px;color:var(--gold)}
+  .redFold>summary .icon{flex:none}
+  .redFold[open]{padding-bottom:10px}
+  .redFold .field{margin-block:8px}
+  .redWounds{margin:0}
+  .redWounds>summary{color:var(--sub);font-size:13px;line-height:1.35}
+  .redWounds>summary.redUrgent{color:#ff9097;font-weight:800}
+  .redActiveTools{margin-block:6px}
+  .redBagTabs,.redMarketBar{display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .redBagTabs button.plain{flex:1;min-height:44px;font-size:14px;border:1px solid var(--line)}
+  .redSheet[data-tab=gear]{max-width:900px;margin-inline:auto}
+  .redMarketBar{margin:12px 0}
+  .redMarketBar b{color:var(--gold);font:700 16px var(--mono)}
+  .redExtras{display:grid;gap:22px}
+  .redGroup{min-width:0}
+  .redGroup h3{font-size:17px}
+  .redGroup .redWallet{gap:4px;margin-block:8px}
+  .redGroup .redWallet div{padding:6px 2px}
+  .redExtras .redGroup>details,.redGroup>div>details{
+    margin:0;padding:0;background:transparent;border:0;border-top:1px solid var(--line)
+  }
+  .redGroup>details[open],.redGroup>div>details[open]{padding-bottom:10px}
+  .redExtras .redGroup>details>summary,.redExtras .redGroup>div>details>summary{font-size:14px;min-height:44px;color:var(--gold)}
+  .redGroup>.redHq{border:none;margin:0}
+  .redGroup>[data-action=redResetLuck]{margin-top:8px;min-height:42px}
+  .redGroup .redFold>div>h4:first-child{display:none}
   [data-system=red] .modalBody textarea[data-text=notes]{min-height:40dvh;font-size:16px;line-height:1.55}
-  .playing .redPart :is(.redWorkshop,.redNet,.redPharmacy,.redAcpa,.redMartial){scroll-margin-top:62px}
-  .redSheet .redSkills{columns:2;column-gap:18px}
-  .redSheet .redSkills section{break-inside:avoid}
-  .redSheet .redSkill{grid-template-columns:32px minmax(0,1fr) 30px 16px 56px;gap:5px}
+  .redSheet .redSkills,.redSkillSaved{columns:295px 2;column-gap:18px}
+  .redSheet .redSkills[data-mode=all] section{break-inside:avoid}
+  .redSkillSaved,.redSkillSaved h4{column-span:all}
+  .redSkillSaved h4{margin-top:0}
+  .redSkills[data-mode]:not([data-mode=all]) section:not(.redSkillSaved) h4,.redSkills[data-mode=saved] h4{display:none}
+  .redSheet .redSkill{grid-template-columns:38px minmax(0,1fr);padding:0;gap:0;break-inside:avoid}
   .redSheet .redSkill[hidden]{display:none}
-  .redSkillFilters{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .redSkillFilters{display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:var(--panel);padding:4px 0 7px;position:sticky;top:var(--red-sticky,0);z-index:1}
   .redSkillFilters .search{flex:1 1 235px;min-width:0;margin:0}
+  .redSkillFilters input{font-size:16px}
   .redSkillFilters [role=group]{display:flex;flex:1 1 265px;gap:5px}
-  .redSkillFilters button{flex:auto;min-height:40px;padding:5px;gap:4px;font-size:13px}
-  .redSkillFilters [role=status]:not(:empty){width:100%;color:var(--sub)}
-  .redSkillFilters [role=status]:empty{display:none}
-  .redSkill button[data-skill-pin]{min-height:34px;color:var(--muted)}
+  .redSkillFilters button{flex:auto;min-height:40px;padding:4px;gap:4px;font-size:13px}
+  .redSkillLegend{width:100%;display:flex;justify-content:space-between;color:var(--sub);gap:8px;line-height:1.35}
+  .redSkillLegend small:last-child{white-space:nowrap}
+  .redSkill button[data-skill-pin]{min-height:38px;color:var(--muted)}
   .redSkill button[data-skill-pin][aria-pressed=true] .icon{color:var(--gold);fill:currentColor}
-  .redSkill button.small{padding:4px;gap:5px;color:var(--gold);font:700 15px var(--mono)}
-  .redSheet .redStats{grid-template-columns:repeat(5,minmax(0,1fr));margin-top:10px}
+  .redSkill .redSkillRoll{display:grid;grid-template-columns:minmax(0,1fr) 31px 16px 47px;min-height:38px;align-items:center;gap:5px;font-size:13px;overflow-wrap:anywhere;line-height:1.35;text-align:left}
+  .redSkillRoll small{color:var(--sub);font-size:12px}
+  .redSkillRoll b{display:flex;align-items:center;justify-content:center;gap:4px}
+}
+@media screen and (min-width:901px){
+  .redSheet[data-tab=top] .redSkillFilters{top:0}
+}
+@media screen and (pointer:coarse){
+  .redSheet .redSkill{grid-template-columns:44px minmax(0,1fr)}
+  .redSkill button[data-skill-pin],.redSkill .redSkillRoll,.redSkillFilters button{min-height:44px}
+}
+@media screen and (max-width:360px){
+  .redSkillFilters button{font-size:12px}
+  .redSkillFilters button .icon{display:none}
+  .redSkill .redSkillRoll{grid-template-columns:minmax(0,1fr) 29px 14px 42px;gap:3px}
+  .redSkillRoll b{font-size:14px}
+}
+@media screen and (max-height:460px){
+  .redSkillFilters{position:static}
+}
+@media screen{
+  .redSheet .redStats{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-bottom:6px}
+  .redSheet .redStats>div{padding:4px 2px;line-height:1.3;gap:3px;background:#1c2028}
+  .redSheet .redStats small{color:var(--sub);font-size:11px}
+  .redSheet .redStats strong{font-size:16px}
   .redWallet{grid-template-columns:repeat(3,minmax(0,1fr))}
-  #redReadouts{margin-block:14px}
-  .redSheet .redVitals{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .redSheet .redVitals div,.redSheet .redWallet div{min-width:0;overflow-wrap:anywhere}
+  .redSheet .redWallet div{min-width:0;overflow-wrap:anywhere}
   .redBalance,.redProtection,.redSlots{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin-block:12px}
   .redBalance{justify-content:space-between;font-size:13px;font-weight:650}
   .redBalance b,.redSlots b,.redProtection b,.redPrice b{color:var(--gold);font:700 15px var(--mono);white-space:nowrap}
@@ -289,8 +355,6 @@
   .redItem .redAmmo .row{white-space:normal}
   #redHit{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);margin-top:10px}
   #redHit :is(button,input,select){font-size:13px;padding-inline-start:9px}
-  .redRepairs summary{font-size:13px;color:var(--gold);min-height:36px}
-  .redRepairs .row{margin-block:8px}
 }
 @container (max-width:515px){
   .redSkillEditor .redSkill{grid-template-columns:1fr 44px 1fr;gap:3px;line-height:1.28;padding-block:6px;font-size:12px}
@@ -307,53 +371,51 @@
 @media screen and (max-height:465px){
   .redBalance{margin-block:3px}
 }
-@media screen and (max-width:1440px){
-  [data-system=red] .playing #steps #jumpLinks button{padding-inline:6px;gap:4px}
+@media screen and (min-width:901px){
+  .redSheet[data-tab=top]{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .redSheet[data-tab=top]>[data-page=skills]{
+    display:block;position:sticky;top:var(--red-sticky);max-height:calc(100dvh - var(--red-sticky) - 12px);
+    overflow:auto;scrollbar-color:var(--edge) transparent;scrollbar-width:thin;padding-top:0
+  }
+  .redExtras{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 30px}
 }
-@media screen and (max-width:1300px){
-  [data-system=red] #jumpLinks .icon{display:none}
+@media screen and (max-width:987px){
+  [data-system=red] .playing #jumpLinks .icon{display:none}
 }
-@media screen and (max-width:1110px){
-  [data-system=red] #jumpLinks :is([data-value=story],[data-value=implants],[data-value=gear]){display:none}
+@media screen and (max-width:800px){
+  [data-system=red] .playing{--red-sticky:92px}
+  [data-system=red] .playing .intro{padding:6px 8px;margin-top:6px}
+  [data-system=red] .playing .intro h1{font-size:18px;gap:8px}
+  [data-system=red] .playing #steps{grid-template-columns:minmax(0,1fr);padding:0;gap:0}
+  [data-system=red] .playing #steps #redReadouts button.plain{padding-inline:3px}
+  [data-system=red] .playing #steps #redReadouts button.square{width:40px;min-height:44px}
+  [data-system=red] .playing #steps #jumpLinks button{font-size:13px}
+  [data-system=red] .playing #status{font-size:11px;gap:4px}
+  [data-system=red] .playing #siteUpdate:empty{display:none}
 }
-@media screen and (max-width:830px){
-  [data-system=red] #jumpLinks :is([data-value=trauma],[data-value=role]){display:none}
+@media screen and (max-width:480px){
+  [data-system=red] .playing #steps #redReadouts button.plain svg{display:none}
+  [data-system=red] .playing #steps #redReadouts button.plain{font-size:clamp(11px,3.4vw,14px)}
+  [data-system=red] .playing #tools{gap:4px}
+  [data-system=red] .playing #tools button{padding:7px;min-height:38px;min-width:36px}
+  .redBagTabs button.plain{font-size:13px;gap:5px}
 }
-@media screen and (max-width:680px){
-  [data-system=red] .playing #steps{display:grid;grid-template-columns:1fr auto;padding:3px 5px}
-  [data-system=red] .playing #steps .quickHp{border:none;gap:3px;justify-content:space-between}
-  [data-system=red] .playing #steps .quickHp button{flex:none}
-  [data-system=red] .playing #steps .quickHp button.redQuickLuck{margin-left:auto}
-  [data-system=red] .playing #steps .quickHp button[data-value=top]{flex:auto}
-  [data-system=red] .playing #steps #jumpLinks{grid-column:1/-1;grid-row:2;border-top:1px solid var(--line);padding-top:2px}
-  [data-system=red] .playing #steps #jumpLinks button{font-size:13px;font-weight:700}
-  .playing :is(.redPart[data-part],.redWorkshop,.redNet,.redPharmacy,.redAcpa,.redMartial){scroll-margin-top:101px}
-  [data-system=red] .redSectionMenu button{font-size:13px;gap:5px;padding:7px}
+@media screen and (min-width:380px) and (max-width:800px){
+  [data-system=red] .playing #tools [data-action=redNotes]{font-size:12px;gap:4px}
 }
-@media screen and (max-width:380px){
-  [data-system=red] .playing #steps .quickHp button.plain svg{display:none}
-  [data-system=red] .playing #steps button[data-action=redSections]{padding-inline:4px;gap:3px}
-}
-@media screen and (max-width:350px){
-  [data-system=red] .playing #steps button[data-action=redSections] svg{display:none}
+@media screen and (max-width:365px){
+  [data-system=red] .playing #steps #redReadouts button.square{width:34px}
+  [data-system=red] .playing #steps #redReadouts button.plain{padding-inline:1px}
+  .redBagTabs button.plain svg{display:none}
 }
 @media screen and (max-width:1340px){
   .redLong{display:none}
 }
-@media screen and (max-width:1250px){
-  .redSheet{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-  .redSheet .redSkills{columns:1}
-}
 @media screen and (max-width:970px){
   .redRoles button{padding:9px;gap:6px}
   .redEdit.redStats{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .redSheet .redVitals{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media screen and (max-width:800px){
-  .redSheet{grid-template-columns:minmax(0,1fr)}
-  .redColumn{display:contents}
-  .redPart[data-part=skills]{grid-row:3}
-  .redPart[data-part=role]{grid-row:4}
   [data-system=red] .intro{padding:14px;min-height:128px}
   [data-system=red] .intro>div:first-child{max-width:69%;gap:5px}
   #redBudget{display:block;position:sticky;top:0;background:var(--panel);padding:8px 0;z-index:1}
@@ -386,7 +448,6 @@
   .redRoles svg:first-child{display:block;margin-bottom:7px}
   .redRoles svg:last-child{position:absolute;top:10px;right:10px}
   .redRoles small{font-size:11px;overflow-wrap:anywhere}
-  .redSheet .redStats>div{padding-inline:2px}
   .redSide .redVitals{grid-template-columns:repeat(2,minmax(0,1fr))}
   .redSkill{gap:4px;font-size:12px;grid-template-columns:minmax(0,1fr) 35px 53px 28px}
   .redWallet strong{font-size:14px}

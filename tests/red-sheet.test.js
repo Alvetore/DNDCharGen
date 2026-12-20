@@ -3,32 +3,85 @@ import assert from 'node:assert/strict'
 import {calculateRed,createFromTemplate,createRed,readRed,roles} from '../red.js'
 import {sheetHit,changeHitZone} from '../red-sheet.js'
 import {pendingTraumaLinks} from '../red-trauma-views.js'
-import {sheet,sheetNav,sectionMenu} from '../red-views.js'
+import {introActions,sheet,sheetNav} from '../red-views.js'
 import {changePurchase} from '../red-gear.js'
 import {buyAcpa,pilotAcpa} from '../red-acpa.js'
+import {startMission} from '../red-missions.js'
+import {takeDose} from '../red-street.js'
+import {chaseSources,newDriver,beginChase,endChase} from '../red-chase.js'
 
 const solo=()=>createFromTemplate({name:'Дым',role:'solo',method:'street',rolls:[6]})
 const hit=(h,amount=14,zone='body',kind='normal')=>sheetHit(h,calculateRed(h),zone,amount,kind,false)
-test('RED play shortcuts point to the displayed sections and leave one hit form per character',()=>{
+test('RED play has four distinct pages, one health form and role-specific tools for each career',()=>{
+  const tabs=['top','skills','gear','extra']
+  assert.match(introActions(true),/data-action="redNotes"[^>]+aria-haspopup="dialog"/)
+  assert.doesNotMatch(introActions(false),/data-action="redNotes"/)
   for(const role of Object.keys(roles)){
     const h=createFromTemplate({name:'Дым',role,method:'street',rolls:[6]})
     const d=calculateRed(h),page=sheet(h,d),nav=sheetNav(h,d)
+    assert.deepEqual([...nav.matchAll(/data-action="jump"[^>]*data-value="([^"]+)"/g)].map(m=>m[1]),tabs)
+    const pages=page.split(/(?=data-page=")/).slice(1)
+    assert.deepEqual(pages.map(part=>part.split('"')[1]),tabs)
+    const [main,skills,gear,extra]=pages
+    assert.deepEqual([...page.matchAll(/data-bag-page="([^"]+)"/g)].map(m=>m[1]),['gear','implants'])
+    assert.deepEqual([...gear.matchAll(/data-action="redInventory"[^>]*data-value="([^"]+)"/g)].map(m=>m[1]),['gear','implants'])
+    assert.match(gear,/data-bag-page="implants"[^>]+data-part="implants"/)
+    assert.match(skills,/data-search="redSkills"/)
+    assert.doesNotMatch(skills,/data-focus-name=/)
+    assert.match(extra,/data-focus-name="add"/)
+    assert.match(extra,/data-part="story"/)
+    assert.doesNotMatch(nav+page,/data-action="(?:redNotes|redSections|redArmorHit)"|id="hpAmount"/)
+    assert.match(nav,/data-action="redHealth"/)
+    assert.equal(page.match(/class="redHitPanel"/g)?.length,1)
     assert.equal(page.match(/id="redHit"/g)?.length,1)
-    assert.match(page,/Прямой урон/)
-    assert.match(page,/Урон с учётом брони/)
-    assert.match(nav,/data-action="redNotes"/)
-    assert.match(nav,/data-action="redSections"/)
-    assert.match(nav,/data-action="redSpendLuck"/)
-    for(const key of ['top','combat','skills','role','trauma','gear','implants','story']){
-      assert.ok(nav.includes('data-value="'+key+'"'))
-      assert.ok(page.includes('data-part="'+key+'"'))
+    const form=page.split('id="redHit"')[1].split('</form>')[0]
+    assert.match(form,/<option value="normal">Обычный/)
+    assert.match(form,/<option value="direct">Прямой по ПЗ/)
+    assert.equal(form.match(/name="amount"/g)?.length,1)
+    assert.match(form,/data-action="redHealHit"/)
+    for(const key of ['role','combat','trauma']){
+      assert.ok(main.includes('data-part="'+key+'"'))
     }
-    const menu=sectionMenu({querySelector:selector=>page.includes('class="'+selector.slice(1)+'"')})
-    for(const [key,owner] of [['deck','netrunner'],['projects','tech'],['medicine','medtech']]){
-      assert.equal(menu.includes('data-value="'+key+'"'),role===owner)
+    for(const [name,owner] of [['redNet','netrunner'],['redWorkshop','tech'],['redPharmacy','medtech']]){
+      assert.equal(main.includes('class="'+name+'"'),role===owner,role+' · '+name)
     }
-    assert.doesNotMatch(sheet(h,d,true),/id="redHit"|redHealHit|redArmorHit|redSkillFilters|redBattleHeader|<button/)
+    assert.doesNotMatch(sheet(h,d,true),/data-page=|data-bag-page=|id="redHit"|redHealHit|redArmorHit|redSkillFilters|redBattleHeader|<button/)
   }
+})
+test('RED sheet links to active rules once and keeps inactive tools in Extra',()=>{
+  const h=createRed()
+  h.money=50000
+  for(const key of ['link','plugs','plugs','blackLace'])assert.equal(changePurchase(h,key,1),'')
+  const main=()=>sheet(h,calculateRed(h)).split('data-page="skills"')[0]
+  assert.doesNotMatch(main(),/redActiveTools/)
+  assert.equal(takeDose(h,'blackLace',5),'')
+  assert.equal(buyAcpa(h,'guardian'),'')
+  assert.equal(pilotAcpa(h,0),'')
+  assert.equal(startMission(h,{tier:'danger',title:'Рейс',away:true,budget:30000,pay:6000}),'')
+  h.tarot.enabled=true
+  h.housing.short=1
+  const d=calculateRed(h),driver=chaseSources(h,d)[0]
+  h.chase.rows.push(newDriver(driver,0,true),newDriver({...driver,name:'Цель'},1))
+  assert.equal(beginChase(h.chase,d,()=>5),'')
+  const before=structuredClone(h),html=sheet(h,d)
+  const links=[...main().matchAll(/data-action="jump"[^>]*data-value="([^"]+)"/g)].map(m=>m[1])
+  assert.deepEqual(links.sort(),['acpa','chase','housing','mission','street','tarot'])
+  const extra=html.split('data-page="extra"')[1]
+  for(const key of links)assert.equal(extra.split('data-part="'+key+'"').length,2)
+  assert.match(html,/При броске будет учтён штраф −2/)
+  assert.deepEqual(h,before)
+  endChase(h.chase)
+  assert.doesNotMatch(main(),/data-value="chase"/)
+})
+test('RED direct HP entry on the shared form ignores head protection and multipliers and can be undone',()=>{
+  const h=solo(),before=structuredClone(h)
+  const direct=hit(h,14,'head','direct')
+  assert.equal(direct.message(calculateRed(h)),'ПЗ 45 → 31')
+  assert.equal(h.damage,14)
+  assert.deepEqual(h.wear,before.wear)
+  assert.deepEqual(h.trauma,before.trauma)
+  direct.undo()
+  assert.deepEqual(h,before)
 })
 test('RED undo restores worn armor and mortal hit effects without replacing unrelated player notes',()=>{
   const h=solo()

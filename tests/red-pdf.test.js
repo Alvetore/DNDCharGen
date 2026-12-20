@@ -113,9 +113,29 @@ test('RED template identity is checked before parsing, portrait privacy survives
   assert.throws(()=>readRed({...h,portraitHidden:'false'}))
 })
 
-// The user's blank form is a private fixture and is never part of the application bundle.
-if(process.env.RED_PDF_TEMPLATE){
-  const file=new Blob([readFileSync(process.env.RED_PDF_TEMPLATE)])
+{
+  const file=new Blob([readFileSync(new URL('../assets/red-sheet.pdf',import.meta.url))])
+  test('RED print draws linked fields, checkbox states and continuation pages without interactive annotations',async()=>{
+    const h=starter('solo')
+    h.notes='Кириллица · '.repeat(400)
+    const original=structuredClone(h)
+    const {bytes,pages}=await fillSheet(h,file,{print:true})
+    const doc=await PDFDocument.load(bytes)
+    assert.ok(pages>3)
+    assert.equal(doc.getPageCount(),pages)
+    assert.equal(doc.catalog.has(PDFName.of('AcroForm')),false)
+    const editable=await PDFDocument.load((await fillSheet(h,file)).bytes)
+    assert.equal(editable.getPageCount(),pages)
+    for(const [i,page] of doc.getPages().entries()){
+      assert.equal(page.node.Annots()?.size()||0,0)
+      const source=editable.getPage(i).node.Annots()
+      if(!source)continue
+      const expected=source.asArray().filter(ref=>editable.context.lookup(ref).has(PDFName.of('AP')))
+      const objects=page.node.Resources().lookup(PDFName.of('XObject')).keys()
+      assert.equal(objects.filter(key=>key.toString().startsWith('/Field-')).length,expected.length)
+    }
+    assert.deepEqual(h,original)
+  })
   test('RED original AcroForm reopens with matching fields, linked widgets, appearances and checkboxes for all roles',async()=>{
     for(const id of Object.keys(roles)){
       const h=starter(id)

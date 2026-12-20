@@ -11,13 +11,15 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTitle("Кузница героев")]
 [assembly: AssemblyProduct("Кузница героев")]
 [assembly: AssemblyCompany("Alvetore")]
-[assembly: AssemblyVersion("3.1.2.0")]
-[assembly: AssemblyInformationalVersion("3.1.2")]
+[assembly: AssemblyVersion("3.1.3.0")]
+[assembly: AssemblyInformationalVersion("3.1.3")]
 
 internal sealed class Forge : Form
 {
     const string Host = "forge.example";
     const string Home = "https://" + Host + "/index.html";
+    const string PrintPrefix = "printPdf:";
+    const int MaxPdf = 8 * 1024 * 1024;
     readonly WebView2 web = new WebView2();
     readonly string profile;
 
@@ -43,7 +45,7 @@ internal sealed class Forge : Form
     internal Forge(string profileFolder)
     {
         profile = profileFolder;
-        Text = "Кузница героев 3.1.2";
+        Text = "Кузница героев 3.1.3";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(640, 480);
@@ -83,6 +85,8 @@ internal sealed class Forge : Form
                 if (e.IsUserInitiated) OpenExternal(e.Uri);
             };
             core.PermissionRequested += (sender, e) => e.State = CoreWebView2PermissionState.Deny;
+            core.Settings.IsWebMessageEnabled = true;
+            core.WebMessageReceived += PrintRequested;
             core.DownloadStarting += SaveDocument;
             core.Navigate(Home);
         }
@@ -98,6 +102,84 @@ internal sealed class Forge : Form
             if (IsDisposed) return;
             MessageBox.Show("Не удалось открыть Кузницу.\n" + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
             Close();
+        }
+    }
+
+    static byte[] DecodePdf(string message)
+    {
+        if (message.Length - PrintPrefix.Length > ((MaxPdf + 2) / 3) * 4) return null;
+        byte[] bytes;
+        try { bytes = Convert.FromBase64String(message.Substring(PrintPrefix.Length)); }
+        catch (FormatException) { return null; }
+        if (bytes.Length < 5 || bytes.Length > MaxPdf ||
+            System.Text.Encoding.ASCII.GetString(bytes, 0, 5) != "%PDF-") return null;
+        return bytes;
+    }
+
+    void PrintRequested(object sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        if (e.Source != Home || web.CoreWebView2.Source != Home) return;
+        string message;
+        try { message = e.TryGetWebMessageAsString(); }
+        catch (ArgumentException) { return; }
+        if (message == null || !message.StartsWith(PrintPrefix, StringComparison.Ordinal)) return;
+        var pdf = DecodePdf(message);
+        BeginInvoke(new Action(() => {
+            if (IsDisposed || !Enabled) return;
+            if (pdf == null) MessageBox.Show(this, "Не удалось прочитать PDF для печати.", Text);
+            else PreviewPdf(pdf);
+        }));
+    }
+
+    void PreviewPdf(byte[] pdf)
+    {
+        // The preview has no host bridge or site mapping. Serve just this PDF from memory.
+        const string url = "https://print.forge.example/Cyberpunk-RED.pdf";
+        using (var preview = new Form {
+            Text = "Cyberpunk RED · Печать", Icon = Icon, StartPosition = FormStartPosition.CenterParent,
+            Size = new Size(Math.Min(Width, 1000), Math.Min(Height, 1000)), MinimumSize = new Size(480, 360)
+        })
+        {
+            var viewer = new WebView2 { Dock = DockStyle.Fill };
+            var print = new Button { Dock = DockStyle.Top, Height = 40, Text = "Загружаю PDF…", Enabled = false };
+            preview.Controls.Add(viewer);
+            preview.Controls.Add(print);
+            preview.Shown += async (sender, args) => {
+                try
+                {
+                    var environment = web.CoreWebView2.Environment;
+                    await viewer.EnsureCoreWebView2Async(environment);
+                    if (preview.IsDisposed) return;
+                    var core = viewer.CoreWebView2;
+                    core.Settings.AreHostObjectsAllowed = false;
+                    core.Settings.IsWebMessageEnabled = false;
+                    core.Settings.AreDevToolsEnabled = false;
+                    core.Settings.HiddenPdfToolbarItems = CoreWebView2PdfToolbarItems.Save | CoreWebView2PdfToolbarItems.SaveAs;
+                    core.NavigationStarting += (s, e) => e.Cancel = e.Uri != url;
+                    core.NewWindowRequested += (s, e) => e.Handled = true;
+                    core.PermissionRequested += (s, e) => e.State = CoreWebView2PermissionState.Deny;
+                    core.DownloadStarting += (s, e) => e.Cancel = true;
+                    core.AddWebResourceRequestedFilter(url, CoreWebView2WebResourceContext.All);
+                    core.WebResourceRequested += (s, e) => {
+                        e.Response = environment.CreateWebResourceResponse(new MemoryStream(pdf, false), 200, "OK",
+                            "Content-Type: application/pdf\r\nContent-Disposition: inline\r\nCache-Control: no-store\r\nContent-Length: " + pdf.Length);
+                    };
+                    print.Click += (s, e) => {
+                        try { core.ShowPrintUI(CoreWebView2PrintDialogKind.System); }
+                        catch (Exception) { MessageBox.Show(preview, "Нажмите значок принтера на панели PDF.", preview.Text); }
+                    };
+                    core.NavigationCompleted += (s, e) => {
+                        print.Enabled = e.IsSuccess;
+                        print.Text = e.IsSuccess ? "Печать…" : "Не удалось открыть PDF. Скачайте его через «Экспорт».";
+                    };
+                    core.Navigate(url);
+                }
+                catch (Exception)
+                {
+                    if (!preview.IsDisposed) print.Text = "Не удалось открыть PDF. Скачайте его через «Экспорт».";
+                }
+            };
+            preview.ShowDialog(this);
         }
     }
 

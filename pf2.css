@@ -88,9 +88,19 @@
 .pfLinkedField button[data-action=pfPlacement] svg{width:14px;height:14px}
 /* Shared picker and portraits */
 .pfSystems,.pfOptions,.pfStats,.pfNumbers,.pfMoves,.pfHealth{display:grid;gap:8px}
-.pfSystems button{justify-content:space-between;text-align:left;padding:15px 12px;gap:12px;background:linear-gradient(125deg,#2c3445,#192130)}
-.pfSystems button:last-child{background:linear-gradient(125deg,#203937,#17252c)}
-.pfSystems button:hover{border-color:var(--gold)}
+.pfSystems button{justify-content:space-between;text-align:left;padding:15px 12px;gap:12px}
+.pfSystems [data-value=dnd5e24]{--scene:url(assets/dnd-system.webp) 80% 44%;--shade:12 22 44}
+.pfSystems [data-value=pf2e]{--scene:url(assets/pf2-system.webp) 81% 17%;--shade:7 30 33}
+.pfSystems [data-value=wow]{--scene:url(assets/valley.webp) 76% 18%;--shade:20 22 43}
+#modal .pfSystems>button{
+  background:linear-gradient(90deg,rgb(var(--shade)/.95),rgb(var(--shade)/.83) 45%,rgb(var(--shade)/.62) 59%,
+    rgb(var(--shade)/.06) 76%,rgb(var(--shade)/.08) 88%,rgb(var(--shade)/.65)),var(--scene)/cover no-repeat;
+  color:#fff;text-shadow:0 1px 4px #000
+}
+#modal .pfSystems>button:is([aria-current],:hover,:focus-visible){border-color:var(--gold)}
+.pfSystems>button>span{max-width:calc(70% - 32px);text-wrap:pretty}
+.pfSystems>button>svg:last-child{margin-left:auto;filter:drop-shadow(0 1px 2px #000)}
+.pfSystems>button small{color:#e4e9f2}
 .pfSystems svg,.pfPips,.pfChecks b,.pfStats b{color:var(--gold)}
 .pfSystems b{display:block;font:var(--title);font-size:18px}
 .pfSystems span{flex:1}

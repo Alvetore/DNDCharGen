@@ -28,10 +28,10 @@ import * as pfView from './pf2-views.js'
 import {isRed,roles,roleLabel,createRed,calculateRed,changeRedHealth,changeRedHumanity} from './red.js'
 import {askRedCheck,spendLuck} from './red-check.js'
 import * as redView from './red-views.js'
-import {captureRedView,restoreRedView,changeHitZone,sheetHit} from './red-sheet.js'
+import {captureRedView,restoreRedView,selectRedPage,changeHitZone,sheetHit} from './red-sheet.js'
 import {kitItem} from './red-market.js'
 import {changePurchase,repairArmor,toggleGlove,toggleChair,writeOff} from './red-gear.js'
-import {shop,refreshShop,receipt} from './red-gear-views.js'
+import {shop,refreshShop,receipt,installedZone} from './red-gear-views.js'
 import {changeFbc} from './red-fbc-views.js'
 import {clampReserve} from './red-fbc.js'
 import {changeTraining,toggleDrug,attackBase,roleCheck} from './red-abilities.js'
@@ -528,7 +528,12 @@ function render(keepView=true,redSource){
   const strip=$('jumpLinks')||$('steps')
   strip.scrollLeft=side
   $('editor').innerHTML=screenView.editor(h,d,ui)
-  if(playing&&isRed(h))redView.initSkillList($('editor'),prefix+'redSkills.'+current,keepView)
+  if(playing&&isRed(h)){
+    document.querySelector('.intro h1').innerHTML=redView.sheetTitle(h)
+    redView.initSkillList($('editor'),prefix+'redSkills.'+current,keepView)
+    const page=redDraft?.page
+    selectRedPage($('editor').querySelector('.redSheet'),$('jumpLinks'),page?.tab||'top',page?.bag,page?.scroll)
+  }
   if(redDraft)restoreRedView($('editor'),redDraft,h,d)
   if(jump)markPart(jump)
   if(picker){
@@ -589,6 +594,7 @@ function markPart(key){
   return part
 }
 function jumpToPart(key){
+  if(isRed(h))return openRedPart(key)
   const part=markPart(key)
   if(!part)return
   if(key==='states')part.querySelector('details').open=true
@@ -599,37 +605,21 @@ function jumpToPart(key){
   if(key==='top')window.scrollTo(0,0)
   else part.scrollIntoView({block:'start',inline:'nearest'})
 }
-// На узком листе разделы идут друг за другом. На широком видны две независимые колонки.
-const oneRedColumn=matchMedia('(max-width:800px)')
-let pendingSection=false
-function trackRedSection(){
-  if(pendingSection||!oneRedColumn.matches||system!=='red'||ui.step!==8)return
-  pendingSection=true
-  requestAnimationFrame(()=>{
-    pendingSection=false
-    if(!oneRedColumn.matches||system!=='red'||ui.step!==8)return
-    const edge=$('steps').getBoundingClientRect().bottom+36
-    const currentPart=[...$('editor').querySelectorAll('.redPart')].find(part=>{
-      const box=part.getBoundingClientRect()
-      return box.top<=edge&&box.bottom>edge
-    })
-    if(currentPart&&!currentPart.classList.contains('jumpTarget'))markPart(currentPart.dataset.part)
-  })
-}
-window.addEventListener('scroll',trackRedSection,{passive:true})
-window.addEventListener('resize',trackRedSection)
-function redShortcut(key){
-  const shortcut=redView.shortcuts[key]
-  if(!shortcut)return
-  const panel=$('editor').querySelector(shortcut[0])
-  if(!panel)return
-  const career=panel.closest('[data-red-career]')
-  if(career)career.open=true
-  if(panel.matches('details'))panel.open=true
-  markPart(panel.closest('[data-part]').dataset.part)
-  panel.tabIndex=-1
-  panel.focus({preventScroll:true})
-  panel.scrollIntoView({block:'start'})
+function openRedPart(key){
+  const sheet=$('editor').querySelector('.redSheet')
+  const part=sheet?.querySelector('[data-part="'+CSS.escape(key)+'"]')
+  if(!part)return
+  const tab=part.closest('[data-page]').dataset.page
+  selectRedPage(sheet,$('jumpLinks'),tab,part.closest('[data-bag-page]')?.dataset.bagPage)
+  if(part.dataset.page){
+    window.scrollTo(0,0)
+    return
+  }
+  const details=part.matches('details')?part:tab==='extra'&&part.querySelector(':scope > details')
+  if(details)details.open=true
+  part.tabIndex=-1
+  part.focus({preventScroll:true})
+  part.scrollIntoView({block:'start'})
 }
 function changeState(target){
   const {action,value:key}=target.dataset
@@ -754,19 +744,31 @@ function saveBlob(name,blob){
   a.click()
   setTimeout(()=>URL.revokeObjectURL(url),60000)
 }
-function saveRedPdf(name,bytes){
-  if(!android)return saveBlob(name,new Blob([bytes],{type:'application/pdf'}))
+function deliverRedPdf(name,bytes,pages,print){
+  if(!android&&!(desktop&&print)){
+    if(print)return false
+    saveBlob(name,new Blob([bytes],{type:'application/pdf'}))
+    return true
+  }
   if(bytes.length>8*1024*1024)throw Error('Размер PDF превышает 8 МБ. Уменьшите объём записей или скройте портрет.')
   let binary=''
   for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768))
-  android.postMessage(JSON.stringify({action:'exportPdf',name,base64:btoa(binary)}))
+  const base64=btoa(binary)
+  if(android)android.postMessage(JSON.stringify({action:print?'printPdf':'exportPdf',name,base64,pages}))
+  else window.chrome.webview.postMessage('printPdf:'+base64)
+  return true
 }
 function showExport(){
-  if(isRed(h)||isPF(h))return show(isRed(h)?'Экспорт · Cyberpunk RED':'Экспорт · Pathfinder 2e',`<p>${esc(nameOf(h))} · ${isRed(h)?roleLabel(h):d.c.name+' · '+h.level+' ур.'}</p>
+  if(isRed(h))return show('Экспорт · Cyberpunk RED',`<p>${esc(nameOf(h))} · ${roleLabel(h)}</p>
+    ${h.portrait&&!h.portraitHidden?'<label class="redRepTick"><input type="checkbox" data-red-portrait checked>Добавить портрет в PDF и на печать</label>':''}
+    <div class="exportGrid">${button('redPdf','Скачать PDF','download','primary')}${button('print','Печать','printer')}
+      ${button('download','JSON Кузницы героев','file-json')}${button('json','Посмотреть JSON','file-text')}</div>
+    <p>Поля PDF можно редактировать. Длинные записи попадут на дополнительные страницы. Для переноса героя в Кузницу сохраните JSON.</p>
+    <p class="redCredit">${redView.credit}</p>`)
+  if(isPF(h))return show('Экспорт · Pathfinder 2e',`<p>${esc(nameOf(h))} · ${d.c.name+' · '+h.level+' ур.'}</p>
     <div class="exportGrid">${button('download','JSON Кузницы героев','download','primary')}
-    ${isRed(h)?button('redPdf','Заполнить оригинальный PDF','file-text'):''}
     ${button('print','Печать / Сохранить в PDF','printer')}${button('json','Посмотреть JSON','file-text')}</div>
-    <p>JSON сохраняет выборы, заметки${isPF(h)?', текущий ход':''}${h.portrait?' и загруженное фото':''}. Импортируйте его в Кузницу на другом устройстве.</p>`)
+    <p>JSON сохраняет выборы, заметки, текущий ход${h.portrait?' и загруженное фото':''}. Импортируйте его в Кузницу на другом устройстве.</p>`)
   show('Экспорт героя',`<p>${esc(nameOf(h))} · ${d.c.name} · ${h.level} ур.</p>
     <div class="exportGrid">${button('lss','JSON для LongStoryShort','download','primary')}
       ${button('download','JSON Кузницы героев','file-json')}
@@ -1026,7 +1028,9 @@ function healthFeedback(message,undo,style='',combat=false){
   }
   result.innerHTML=`<span class="${style}">${esc(message)}</span><button type="button" class="plain">Отменить</button>`
   if(isRed(h)){
-    result.insertAdjacentHTML('beforeend',pendingTraumaLinks(h))
+    const urgent=pendingTraumaLinks(h)||(!d.current&&!h.trauma.failed?
+      button('jump','Травмы и спасбросок','heart-pulse','small redUrgent','trauma'):'')
+    result.insertAdjacentHTML('beforeend',urgent)
     const box=result.getBoundingClientRect()
     if(combat)result.scrollIntoView({block:'nearest'})
     else if(box.top<$('steps').getBoundingClientRect().bottom||box.bottom>innerHeight){
@@ -1399,21 +1403,14 @@ document.addEventListener('click',e=>{
       jumpToPart(v)
       if(v==='trauma'&&target.dataset.injuryZone){
         const roll=$('editor').querySelector(`[data-action=redTrauma][data-value="roll:${target.dataset.injuryZone}"]`)
+        if(roll)roll.closest('details').open=true
         roll?.focus({preventScroll:true})
         roll?.scrollIntoView({block:'nearest'})
       }
       return
-    case 'redSections':
-      if(isRed(h)){
-        show('Все разделы',redView.sectionMenu($('editor')))
-        const key=$('jumpLinks').querySelector('[aria-current]')?.dataset.value||'top'
-        modal.querySelector(`[data-action=jump][data-value="${key}"]`)?.setAttribute('aria-current','location')
-      }
+    case 'redInventory':
+      if(isRed(h)&&['gear','implants'].includes(v))selectRedPage(target.closest('.redSheet'),$('jumpLinks'),'gear',v)
       return
-    case 'redShortcut':
-      if(!isRed(h))return
-      modal.close()
-      return redShortcut(v)
     case 'redNotes':
       if(!isRed(h))return
       show('Заметки',view.textField(h,'notes','Заметки персонажа','Контакты, зацепки, планы…',true)+button('close','Готово','check','primary wide'))
@@ -1440,20 +1437,13 @@ document.addEventListener('click',e=>{
     case 'redFocusRemove':
       if(isRed(h))redView.changeSkillName(h,target,redTools(target))
       return
-    case 'redArmorHit':{
-      if(!isRed(h))return
-      const fields=$('redHit').elements,amount=$('hpAmount')
-      if(amount.value&&!positiveAmount(amount))return
-      if(amount.value){
-        if(fields.amount.value&&fields.amount.value!==amount.value)toast('В «Бою» уже введена другая сумма. Оба значения сохранены.')
-        else{
-          fields.amount.value=amount.value
-          amount.value=''
-        }
-      }
-      if(fields.kind.value==='direct')fields.kind.value='normal'
-      jumpToPart('combat')
-      fields.amount.focus({preventScroll:true})
+    case 'redHealth':{
+      if(!isRed(h)||ui.step!==8)return
+      const form=$('redHit'),panel=form.closest('details')
+      selectRedPage(panel.closest('.redSheet'),$('jumpLinks'),'top')
+      panel.open=true
+      panel.scrollIntoView({block:'nearest'})
+      form.elements.amount.focus({preventScroll:true})
       return
     }
     case 'redHealHit':{
@@ -1611,6 +1601,9 @@ document.addEventListener('click',e=>{
     case 'redTarot':
       if(isRed(h))changeTarot(h,target,redTools(target))
       return
+    case 'redZoneInfo':
+      if(isRed(h))show('Киберимпланты',installedZone(h,d,v))
+      return
     case 'redShop':{
       if(!isRed(h))return
       const temporary=v==='loanCyber'||v==='loanGear'
@@ -1641,7 +1634,6 @@ document.addEventListener('click',e=>{
       if(!isRed(h)||v!=='fleshweave'&&(!Object.hasOwn(h.wear,v)||!h.wear[v]))return
       repairArmor(h,v)
       render()
-      if(document.querySelector('.redRepairs'))document.querySelector('.redRepairs').open=true
       return
     case 'redCollect':
       if(!isRed(h))return
@@ -2175,7 +2167,6 @@ document.addEventListener('click',e=>{
     case 'applyHp':{
       const amount=positiveAmount($('hpAmount'))
       if(!amount)return
-      if(isRed(h))return applyRedHealth(v==='damage'?-amount:amount,$('hpAmount'))
       return applyHealth(v==='damage'?-amount:amount,$('hpCritical')?.checked,$('damageType').value)
     }
     case 'spend':case 'restore':return changeResource(v,action==='spend'?1:-1)
@@ -2198,7 +2189,7 @@ document.addEventListener('click',e=>{
       return show('Бросок костей',view.diceControls())
     case 'roll':return roll('Бросок костей',i,clamp($('mod').value,-99,99),clamp($('count').value,1,50))
     case 'export':return showExport()
-    case 'redPdf':if(isRed(h))return redPdfExport(h,modal,show,saveRedPdf);return
+    case 'redPdf':if(isRed(h))return redPdfExport(h,false,modal,show,deliverRedPdf);return
     case 'lss':download(true);return modal.close()
     case 'checkHero':if(!isPF(h))show('Проверить персонажа',view.ruleReport(h,d));return
     case 'allowRule':{
@@ -2219,6 +2210,7 @@ document.addEventListener('click',e=>{
     case 'download':download();return modal.close()
     case 'json':return show('JSON персонажа',`<textarea readonly rows="14">${esc(JSON.stringify(h,null,2))}</textarea>${button('download','Скачать JSON','download','primary wide')}`)
     case 'print':
+      if(isRed(h))return redPdfExport(h,true,modal,show,deliverRedPdf)
       modal.close()
       ui.compactPrint=v==='compact'
       if(!android)return window.print()
@@ -2234,7 +2226,6 @@ document.addEventListener('click',e=>{
       if(pendingHero)acceptImport(pendingHero,8)
       return
     case 'reference':
-      if(target.closest('.redSectionMenu'))modal.close()
       return openGuide(activeGuide(),system==='red'&&v?i:ALL)
     case 'closeGuide':return guide.close()
     case 'refHome':return section(ALL,true)
@@ -2247,7 +2238,7 @@ document.addEventListener('click',e=>{
       return updateGuide()
     case 'bookmark':return toggleBookmark(v)
     case 'about':
-      return show('О проекте',`<p>Независимый конструктор персонажей для D&D 5e24, Pathfinder 2e Remaster и Cyberpunk RED. Персонажи и портреты хранятся локально.</p><p>Cyberpunk RED · R. Talsorian Games. Доступны «Уличная крыса», «Бегущий по грани» и «Идеал», Ночной рынок и становление. На листе есть ролевые действия, магазины оружия, травмы и лечение. Для Нетраннера доступна настройка кибердеки, для Кочевника — семейный автопарк. Мастерская учитывает стоимость материалов. В «Соло удачи 2045» можно вести контракты наёмника, получать снаряжение на миссию и пилотировать силовую броню ACPA. Ситуативные эффекты и изменения изготовленных предметов записывайте вручную. Полные тексты книг и дополнений в приложение не входят.</p><p>Памятки Pathfinder подготовлены по книгам Paizo. В расширенном справочнике использованы игровые данные PF2e для Foundry VTT и терминология <a href="https://gitlab.com/gnuraco/pf2r" target="_blank" rel="noopener">PF2R</a> от Doctor и сообщества. Часть карточек содержит только параметры. Русские названия народов и универсальных родословных сверены с <a href="https://pf2.ru/ancestries" target="_blank" rel="noopener">PF2.ru</a>. В D&D добавлены памятки Кузницы, параметры и фрагменты SRD на английском. Часть карточек содержит только параметры. Русский перевод полных описаний основной подборки D&D — команда <a href="https://next.dnd.su/" target="_blank" rel="noopener">DnD.su</a>. Названия навыков соответствуют листу Long Story Short (SRD). У каждой переведённой статьи есть ссылка на источник. Дополнительные материалы и варианты 5e14 согласуйте с мастером.</p><p>${localApp?'Справочник входит в приложение. Перед удалением приложения сохраните героев в JSON.':'Когда внизу страницы появится «Доступно офлайн», можно открыть этот же адрес без интернета в том же браузере.'} Внешним ссылкам нужна сеть.</p><p>Расчёты D&D охватывают базовые правила одного класса. Особые условия черт и ситуативные эффекты проверяйте по описанию.</p><p>Includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd">dndbeyond.com/srd</a>. Licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><a href="https://github.com/Alvetore/DNDCharGen/blob/main/SOURCES.md">Все источники и лицензии</a>${pfView.notice}`)
+      return show('О проекте',`<p>Независимый конструктор персонажей для D&D 5e24, Pathfinder 2e Remaster и Cyberpunk RED. Персонажи и портреты хранятся локально.</p><p>Cyberpunk RED · R. Talsorian Games. ${redView.credit} Вертикальный бланк включён с разрешения на использование в Кузнице.</p><p>Доступны «Уличная крыса», «Бегущий по грани» и «Идеал», Ночной рынок и становление. На листе есть ролевые действия, магазины оружия, травмы и лечение. Для Нетраннера доступна настройка кибердеки, для Кочевника — семейный автопарк. Мастерская учитывает стоимость материалов. В «Соло удачи 2045» можно вести контракты наёмника, получать снаряжение на миссию и пилотировать силовую броню ACPA. Ситуативные эффекты и изменения изготовленных предметов записывайте вручную. Полные тексты книг и дополнений в приложение не входят.</p><p>Памятки Pathfinder подготовлены по книгам Paizo. В расширенном справочнике использованы игровые данные PF2e для Foundry VTT и терминология <a href="https://gitlab.com/gnuraco/pf2r" target="_blank" rel="noopener">PF2R</a> от Doctor и сообщества. Часть карточек содержит только параметры. Русские названия народов и универсальных родословных сверены с <a href="https://pf2.ru/ancestries" target="_blank" rel="noopener">PF2.ru</a>. В D&D добавлены памятки Кузницы, параметры и фрагменты SRD на английском. Часть карточек содержит только параметры. Русский перевод полных описаний основной подборки D&D — команда <a href="https://next.dnd.su/" target="_blank" rel="noopener">DnD.su</a>. Названия навыков соответствуют листу Long Story Short (SRD). У каждой переведённой статьи есть ссылка на источник. Дополнительные материалы и варианты 5e14 согласуйте с мастером.</p><p>${localApp?'Справочник входит в приложение. Перед удалением приложения сохраните героев в JSON.':'Когда внизу страницы появится «Доступно офлайн», можно открыть этот же адрес без интернета в том же браузере.'} Внешним ссылкам нужна сеть.</p><p>Расчёты D&D охватывают базовые правила одного класса. Особые условия черт и ситуативные эффекты проверяйте по описанию.</p><p>Includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd">dndbeyond.com/srd</a>. Licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><a href="https://github.com/Alvetore/DNDCharGen/blob/main/SOURCES.md">Все источники и лицензии</a>${pfView.notice}`)
     default:return
   }
   render()
@@ -2785,6 +2776,12 @@ function preparePaper(){
     $('paper').innerHTML=pfView.sheet(hero,calculatePF(hero),true)
   }else $('paper').innerHTML=h?view.sheet(h,d,true,!ui.compactPrint):''
 }
+window.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&e.code==='KeyP'&&isRed(h)&&!document.querySelector('dialog[open]')){
+    e.preventDefault()
+    if(!e.repeat)redPdfExport(h,true,modal,show,deliverRedPdf)
+  }
+})
 window.addEventListener('beforeprint',preparePaper)
 window.addEventListener('afterprint',()=>{ui.compactPrint=false;$('paper').innerHTML=''})
 start()
