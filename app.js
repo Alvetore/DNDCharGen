@@ -9,7 +9,7 @@ import {customBackground,campaignReward,featAvailable,castingOptions,castSpell,c
 import {stopFocus,timedSpell,spellEffects,extraDamage,readBuff,buffKey,buffDuration,endInvisibility} from './dnd-session.js'
 import {activeSummon,summonSpells,summonPreset,spiritPreset,summonStats,changeSummonHP,saveSummon} from './dnd-summons.js'
 import {damageAfter,damageTypes,durations,tickEffects} from './dnd-effects.js'
-import {changeMagicItem,changeSpell,createHero, calculate, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, shopPrice, d20Test, damageRoll, coinLabels, coinValue, proficiencyOptions, skillLabel, setHitPoints, changeHitPoints} from './rules.js'
+import {changeMagicItem,changeSpell,createHero, calculate, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, scoreChoices, shopPrice, d20Test, damageRoll, coinLabels, coinValue, proficiencyOptions, skillLabel, setHitPoints, changeHitPoints} from './rules.js'
 import * as view from './views.js'
 import {importFile, readNative, toLss} from './lss.js'
 import {kinds,configurePartner,changePartnerHealth,partnerInfo,partnerChecks,chooseMember} from './pf2-companions.js'
@@ -525,6 +525,7 @@ function render(keepView=true,redSource){
   const redDraft=keepView&&isRed(h)&&captureRedView($('editor'),redSource)
   const jump=keepView&&$('editor').querySelector('.jumpTarget')?.dataset.part
   const picker=keepView&&$('editor').querySelector('.statePicker[open] .statePanel')
+  const ranksClosed=keepView&&ui.step===4&&$('editor').querySelector('.pfSkillPoints:not([open])')
   const panelScroll=picker?.scrollTop
   const folk=search&&{query:search.value,rarity:$('pfRarity').value,scroll:$('editor').querySelector('.pfGallery').scrollTop}
   const scroll=$('results')?.scrollTop||0
@@ -537,6 +538,7 @@ function render(keepView=true,redSource){
   const strip=$('jumpLinks')||$('steps')
   strip.scrollLeft=side
   $('editor').innerHTML=screenView.editor(h,d,ui)
+  if(ranksClosed)$('editor').querySelector('.pfSkillPoints')?.removeAttribute('open')
   if(isRed(h)&&ui.step===2)redView.initSkillEditor($('editor'),h,d,redDraft?.skillEditor,{save,render,key:prefix+'redSkills.'+current})
   if(playing&&isRed(h)){
     document.querySelector('.intro h1').innerHTML=redView.sheetTitle(h)
@@ -983,6 +985,54 @@ function showRoll(label,sides,modifier,count,test,extras,follow,next){
 function activeGroup(){
   return d.magic.groups.find(g=>g.key===ui.group)||d.magic.groups[0]
 }
+function focusStep(row,delta){
+  const focus=row?.querySelector('[data-value="'+delta+'"]:enabled')||row?.querySelector('button:enabled')
+  focus?.focus({preventScroll:true})
+  focus?.scrollIntoView({block:'nearest'})
+}
+function transferPoint(target,delta){
+  const {point,label}=target.closest('[data-point]').dataset
+  const adding=delta>0
+  const moves=screenView.pointMoves(h,d,ui.step).filter(m=>(adding?m.to:m.from)===point)
+  if(!moves.length)return
+  function apply(move){
+    if(modal.open)modal.close()
+    update(move.key,move.value??move.to)
+    focusStep($('editor').querySelector('[data-point="'+CSS.escape(point)+'"]'),delta)
+  }
+  // Spend the first eligible level and undo the last one. A transfer
+  // always needs an explicit choice of the other ability or skill.
+  const direct=adding?moves.find(m=>!m.from):moves.filter(m=>!m.to).at(-1)
+  if(direct)return apply(direct)
+  const name=s=>isPF(h)?s:skillLabel(s)
+  const hint=ui.step===3?(adding?'Откуда перенести повышение?':'Куда перенести повышение?'):
+    (adding?'Выберите навык, который хотите понизить.':'Выберите навык, который хотите повысить.')
+  const warning=ui.step===3&&moves.some(m=>m.from==='Интеллект')?
+    '<p>При снижении Интеллекта можно потерять дополнительный навык и язык.</p>':''
+  show((adding?'Повысить · ':'Понизить · ')+label,`<p>${hint}</p>${warning}<div class="pointTransfers">${moves.map(m=>
+    `<button type="button"><small>${esc(m.source)}</small><span>${esc(name(m.from))} → ${esc(name(m.to))}</span></button>`).join('')}</div>`)
+  modal.querySelectorAll('.pointTransfers button').forEach((btn,i)=>btn.onclick=()=>apply(moves[i]))
+}
+function syncScoreButtons(input){
+  input.previousElementSibling.disabled=input.valueAsNumber<=Number(input.min)
+  input.nextElementSibling.disabled=input.valueAsNumber>=Number(input.max)
+}
+function refreshManualScores(){
+  // Keep the controls mounted when an input commits on blur, before a click.
+  d=calculate(h)
+  if(h.coins&&d.coins!==h.coins)h.coins=null
+  $('editor').querySelectorAll('.scoreTable input').forEach((input,i)=>{
+    const value=h.scores[i],row=input.closest('div')
+    input.value=value
+    syncScoreButtons(input)
+    row.children[2].textContent=sign(d.scores[i]-value)
+    row.children[3].textContent=d.scores[i]
+    row.children[4].textContent=sign(d.mods[i])
+  })
+  $('scoreExtras').innerHTML=view.scoreExtras(h,d)
+  $('summary').innerHTML=view.summary(h,d)
+  save()
+}
 function update(key,value){
   if(isPF(h)){editPF(h,key,value);return render()}
   const [field,index]=key.split('.')
@@ -1004,12 +1054,16 @@ function update(key,value){
     if(value==='')list.splice(i,1)
     else if(proficiencyOptions[field].includes(value)&&!list.includes(value))list[i]=value
   }else if(field==='scores'){
+    if(h.mode==='manual'){
+      h.scores[index]=clamp(value,1,30)
+      return refreshManualScores()
+    }
+    if(!scoreChoices(h,Number(index)).includes(value))return
     if(h.mode==='standard'||h.mode==='roll'){
       const other=h.scores.indexOf(value)
-      if(other<0)return
       h.scores[other]=h.scores[index]
     }
-    h.scores[index]=clamp(value,h.mode==='buy'?8:1,h.mode==='buy'?15:30)
+    h.scores[index]=value
   }else if(field==='mode'){
     if(value==='roll'){render();return rollAbilities()}
     const copy=value==='manual'||value==='standard'&&h.mode==='phb'
@@ -1687,6 +1741,7 @@ document.addEventListener('click',e=>{
       return
     }
     case 'redBrowse':
+    case 'redToggleFilter':
     case 'redClearFilters':
       if(isRed(h)&&target.closest('.redShop'))refreshShop(h,d,target.closest('.redShop'),target)
       return
@@ -2144,7 +2199,22 @@ document.addEventListener('click',e=>{
       break
     case 'resetPortrait':h.portrait='';h.portraitHidden=false;break
     case 'rename':h.name=randomName();break
-    case 'level':changeLevel(h,d,clamp(h.level+i,1,20));break
+    case 'level':
+      if(isPF(h))return update('level',clamp(h.level+i,1,20))
+      changeLevel(h,d,clamp(h.level+i,1,20))
+      break
+    case 'scorePoint':{
+      if(screenView!==view||ui.step!==3)return
+      const input=target.closest('.stepButtons').querySelector('[data-key]')
+      const key=input.dataset.key,index=Number(key.split('.')[1])
+      const options=scoreChoices(h,index)
+      const value=h.mode==='manual'?h.scores[index]+i:options[options.indexOf(h.scores[index])+i]
+      if(value===undefined)return
+      update(key,value)
+      focusStep($('editor').querySelector('[data-key="'+key+'"]').closest('.stepButtons'),i)
+      return
+    }
+    case 'transferPoint':return transferPoint(target,i)
     case 'resetBg':clearBackgroundFilters();return render()
     case 'bg':{
       const scroll=target.parentElement.scrollTop
@@ -2348,6 +2418,7 @@ document.addEventListener('input',e=>{
     return chooseForm(form)
   }
   const {text,search,pfNumber,fort}=e.target.dataset
+  if(e.target.matches('.scoreTable input[data-number]'))return syncScoreButtons(e.target)
   if(search==='redShop')return refreshShop(h,d,e.target.closest('.redShop'),e.target)
   if(e.target.hasAttribute('data-red-number'))return updateRedNumber(e.target,false)
   if(fort==='name'||fort==='notes'){

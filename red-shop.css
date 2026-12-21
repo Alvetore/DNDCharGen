@@ -21,6 +21,18 @@
   .redGearFilters select{padding:6px 27px 6px 8px;min-height:37px;font-size:13px}
   .redGearFilters select:has(option:checked:not([value=""])){border-color:var(--gold);color:var(--gold)}
   .redGearFilters .redRepTick{grid-column:1/-1;font-size:13px;margin:0;min-height:32px}
+  .redGearFilters .redFilterToggle{min-width:0;min-height:37px;gap:6px;padding:6px 8px;font-size:13px;text-align:left}
+  .redFilterToggle span{flex:1;overflow-wrap:anywhere;line-height:1.25}
+  .redFilterToggle b:not(:empty){padding:2px 5px;background:var(--gold);color:var(--ink);font:700 13px var(--mono)}
+  [data-system=red] .redGearFilters .redFilterToggle:is(.active,[aria-expanded=true]){color:var(--gold);border-color:var(--gold);background:#10252c}
+  .redFilterToggle[aria-expanded=true] .icon{transform:rotate(180deg)}
+  .redFilterOptions:not([hidden]){grid-column:1/-1;order:1;display:flex;flex-wrap:wrap;gap:5px;padding-top:2px}
+  .redFilterOptions label{display:flex;align-items:center;gap:7px;min-height:37px;padding:6px 10px;border:1px solid var(--edge);background:#0b0d12;color:var(--sub);cursor:pointer;font-size:13px;font-weight:650;overflow-wrap:anywhere}
+  .redFilterOptions label:has(:checked){background:#10252c;color:var(--gold);border-color:var(--gold)}
+  .redFilterOptions label:hover,.redFilterOptions label:focus-within{border-color:var(--gold)}
+  [data-system=red] .redFilterOptions input{flex:none;width:16px;height:16px;min-height:0;margin:0;padding:0;cursor:pointer;accent-color:var(--gold)}
+  .redCatalog:has(.redFilterOptions:not([hidden])){overflow-y:auto;scrollbar-color:var(--edge) transparent}
+  .redCatalog:has(.redFilterOptions:not([hidden])) .redOffers{min-height:145px}
   .redDeptGroup h4{display:flex;gap:12px;align-items:center;margin:10px 0;color:#ff7f87;font:700 12px var(--mono);letter-spacing:1.6px;text-transform:uppercase}
   .redDeptGroup h4:after{content:'';flex:1;height:1px;background:var(--red-border)}
   .redDeptGroup>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:7px}
@@ -169,7 +181,8 @@
 @container (max-width:520px){
   .redGearFilters:not(:empty){grid-template-columns:repeat(2,minmax(0,1fr))}
   .redGearFilters .select:only-child{grid-column:1/-1}
-  .redGearFilters select{font-size:12px}
+  .redGearFilters select,.redGearFilters .redFilterToggle{font-size:12px}
+  .redGearFilters .redFilterToggle,.redFilterOptions label{min-height:44px}
   .redCrumb:not(:empty){gap:7px;font-size:14px}
   .redCrumb button.small{padding:6px 8px;font-size:12px}
   .redCrumb [data-action=redClearFilters] .icon{display:none}

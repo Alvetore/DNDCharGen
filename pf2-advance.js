@@ -487,7 +487,7 @@ function relevant(h,slot,k,dedications){
 export function advancement(h,c,learned,race,query,explain=false){
   const ranks=Object.fromEntries(learned.trained.map(k=>[k,1]))
   if(learned.expert)ranks[learned.expert]=2
-  const increases={},picks={},steps=[],lines=[],pending={},review={},auraSkills=[]
+  const increases={},nextIncrease=new Map(),picks={},steps=[],lines=[],pending={},review={},auraSkills=[]
   const taken=new Set([h.ancestryFeat,h.classFeat,h.bonusClass,h.bonusGeneral,...learned.lines.map(x=>x[2]),...classGrants(h,c,2)])
   if(h.heritage==='versatile')taken.add(h.general)
   const dedications=new Map(),timeline=slots(h)
@@ -1013,12 +1013,21 @@ export function advancement(h,c,learned,race,query,explain=false){
       if(heritageOf(h).loreCount)promote('Знание · '+(h.loreOne.trim()||'Родословная 1'),2)
     }
     if(n>2&&c.schedule.skillIncrease.includes(n)){
-      const cap=n<7?2:n<15?3:4
+      const cap=autoRank(n)
       const choices=options.filter(k=>!(ranks[k]>=cap))
       const selected=h.increases?.[n]
       if(choices.includes(selected)){
         increases[n]=selected
         ranks[selected]=(ranks[selected]||0)+1
+        // Spending an earlier open level must not displace this increase.
+        const earlier=nextIncrease.get(selected)
+        if(earlier&&earlier.rank===ranks[selected]-1&&ranks[selected]<cap)earlier.rank++
+        else nextIncrease.delete(selected)
+      }else if(!query){
+        for(const skill of choices){
+          const rank=ranks[skill]||0
+          if(nextIncrease.get(skill)?.rank!==rank)nextIncrease.set(skill,{level:n,rank})
+        }
       }
       steps.push({level:n,choices,rank:ranks[selected]||0})
     }
@@ -1118,7 +1127,7 @@ export function advancement(h,c,learned,race,query,explain=false){
     }
   }
   const archetypes=Object.values(picks).filter(k=>abilities[k][2]==='Посвящение').map(k=>({k,count:progress(abilities[k][3])}))
-  return query?[]:{ranks,increases,picks,steps,lines,timeline,study,training,assured,pending,review,archetypes,auraSkills,
+  return query?[]:{ranks,increases,nextIncrease,picks,steps,lines,timeline,study,training,assured,pending,review,archetypes,auraSkills,
     enhancedFamiliar:taken.has(enhancedFamiliar),pack:packSize(h,h.level,taken,picks,study),
     undeadPack:packSize(h,h.level,taken,picks,study,undeadMaster)}
 }

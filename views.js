@@ -14,7 +14,7 @@ import {species,originalPortraitStyle} from './species.js'
 import {capacity,facilities,budget,xpTotal,encounterPF,pfEnemy} from './dnd-table.js'
 import {damageTypes,wardLabels,durations} from './dnd-effects.js'
 import {classRequirement,wowFolk,wowJobs,wowFeats,wowSpells,jobFor,raceFor,raceCatalog,jobCatalog} from './dnd-career.js'
-import {backgroundFeats,abilities, short, skills, skillStat, skillLabel, sign, armors, standard, cost, points, shopPrice, passiveSkills, coinLabels, conditions, physical, damageRoll, packContents, codes, proficiencyOptions, isDead, needsDeathSave, deathCritical, magicItemState} from './rules.js'
+import {backgroundFeats,abilities, short, skills, skillStat, skillLabel, sign, armors, standard, buyScores, scoreChoices, points, shopPrice, passiveSkills, coinLabels, conditions, physical, damageRoll, packContents, codes, proficiencyOptions, isDead, needsDeathSave, deathCritical, magicItemState} from './rules.js'
 import {proficiencyText} from './lss.js'
 import {peoples,classes as pfClasses,inventory as pfInventory} from './pf2-play.js'
 import {isPF} from './pf2.js'
@@ -27,6 +27,13 @@ export const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;
 export const icon=(name,size=18)=>name?`<svg class="icon" width="${size}" height="${size}" aria-hidden="true"><use href="./assets/icons.svg#${name}"/></svg>`:''
 export const button=(action,label,ico='',cls='',value='',attrs='')=>`<button type="button" class="${cls}" data-action="${action}" ${label?`aria-label="${esc(label)}"`:''} data-value="${esc(value)}" ${attrs}>${icon(ico)}${label?`<span>${esc(label)}</span>`:''}</button>`
 export const ib=(action,ico,label,value='',attrs='')=>button(action,'',ico,'square',value,`title="${esc(label)}" aria-label="${esc(label)}" ${attrs}`)
+function stepButtons(action,label,center,less,more){
+  return `<span class="stepButtons">${ib(action,'minus','Уменьшить · '+label,-1,less?'':'disabled')}${center}${ib(action,'plus','Увеличить · '+label,1,more?'':'disabled')}</span>`
+}
+export function transferButtons(moves,name,label,value){
+  const control=stepButtons('transferPoint',label,`<b>${value}</b>`,moves.some(m=>m.from===name),moves.some(m=>m.to===name))
+  return `<span data-point="${esc(name)}" data-label="${esc(label)}">${control}</span>`
+}
 const option=(key,label,cur,disabled=false)=>`<option value="${esc(key)}" ${String(key)===String(cur)?'selected':''} ${disabled?'disabled':''}>${esc(label)}</option>`
 export const select=(key,label,cur,items,numeric=false)=>`<label class="field">${label?`<span>${esc(label)}</span>`:''}<span class="select"><select data-key="${key}" ${numeric?'data-number':''} aria-label="${esc(label||'Фильтр')}">${items.map(item=>Array.isArray(item)?option(item[0],item[1],cur,item[2]):option(item,item,cur)).join('')}</select>${icon('chevron-down',15)}</span></label>`
 export const textField=(h,key,title,placeholder='',area=false)=>`<label class="field"><span>${title}</span>${area?`<textarea data-text="${key}" rows="3" maxlength="6000" placeholder="${esc(placeholder)}">${esc(h[key])}</textarea>`:`<input data-text="${key}" maxlength="70" value="${esc(h[key])}" placeholder="${esc(placeholder)}">`}</label>`
@@ -339,17 +346,31 @@ function rewards(h,d,paper=false){
       ${advance&&!paper?fieldset(advanceFields(advance,'награда')):''}</div>`
   }).join('')+(paper?'':button('reward','Добавить черту или бонус','plus','small wide'))
 }
+function scoreInput(h,i,name,v){
+  const key='scores.'+i
+  if(h.mode==='manual'){
+    const input=`<input type="number" inputmode="numeric" aria-label="${name}" min="1" max="30" value="${v}" data-key="${key}" data-number>`
+    return stepButtons('scorePoint',name,input,v>1,v<30)
+  }
+  const choices=scoreChoices(h,i)
+  const options=h.mode==='buy'?buyScores:[...choices].reverse()
+  const picker=`<span class="select"><select data-key="${key}" data-number aria-label="${name}">${options.map(n=>option(n,n,v,!choices.includes(n))).join('')}</select>${icon('chevron-down',14)}</span>`
+  return stepButtons('scorePoint',name,picker,v>choices[0],v<choices.at(-1))
+}
 function statsStep(h,d){
   const buy=h.mode==='buy', manual=h.mode==='manual', phb=h.mode==='phb', fixed=h.mode==='auto'||phb, roll=h.mode==='roll'
   const recommendation=phbArray(d.c)?[['phb','По рекомендации PHB 2024']]:[]
   return title('Характеристики')+fieldset(select('mode','Способ распределения',h.mode,[['auto','Автоматически · Кузница'],...recommendation,['standard','Стандартный набор'],['buy','Покупка за 27 очков'],['roll','Броски 4к6'],['manual','Вручную']])+
     (buy?`<b>Осталось очков — ${27-points(h.scores)}</b>`:roll?button('rollStats','Перебросить','dices'):''))+
-    `<p>${phb?'Стандартный набор для класса «'+esc(d.c.name)+'» из '+link('newbie/character-creation','главы 2 PHB 2024')+'. Бонусы предыстории выбираются отдельно.':fixed?'Кузница распределяет стандартный набор по приоритетам класса.':buy?'Значения от 8 до 15. Повышение до 14 или 15 стоит два очка.':manual?'Введите базовые значения до применения бонусов.':(roll?'Для каждого значения берём три лучших кубика из четырёх. ':'')+'Выберите число, чтобы поменять две характеристики местами.'}</p>
-    <div class="scoreTable"><div><span>Параметр</span><span>База</span><span>Бонус</span><span>Итог</span><span>Мод.</span></div>${abilities.map((name,i)=>{
+    `<p>${phb?'Стандартный набор для класса «'+esc(d.c.name)+'» из '+link('newbie/character-creation','главы 2 PHB 2024')+'. Бонусы предыстории выбираются отдельно.':fixed?'Кузница распределяет стандартный набор по приоритетам класса.':buy?'Значения от 8 до 15. Повышение до 14 или 15 стоит два очка.':manual?'Введите базовые значения до применения бонусов.':(roll?'Для каждого значения берём три лучших кубика из четырёх. ':'')+'«−» и «+» меняют число местами с ближайшим в наборе. Можно выбрать число из списка.'}</p>
+    <div class="scoreTable${fixed?'':' editableScores'}"><div><span>Параметр</span><span>База</span><span>Бонус</span><span>Итог</span><span>Мод.</span></div>${abilities.map((name,i)=>{
       const v=d.base[i], inc=d.scores[i]-v
-      const input=fixed?v:manual?`<input type="number" aria-label="${name}" min="1" max="30" value="${v}" data-key="scores.${i}" data-number>`:select('scores.'+i,'',v,(buy?[8,9,10,11,12,13,14,15]:[...new Set(h.scores)].sort((a,b)=>b-a)).map(n=>[n,n,buy&&points(h.scores)-cost(v)+cost(n)>27]),true)
+      const input=fixed?v:scoreInput(h,i,name,v)
       return `<div><strong>${name}</strong><span>${input}</span><span>${sign(inc)}</span><b>${d.scores[i]}</b><b>${sign(d.mods[i])}</b></div>`
-    }).join('')}</div>`+line+title('Бонусы предыстории','','h3')+
+    }).join('')}</div><div id="scoreExtras">${scoreExtras(h,d)}</div>`
+}
+export function scoreExtras(h,d){
+  return line+title('Бонусы предыстории','','h3')+
     fieldset(select('scheme','Схема',h.scheme,[['pair','+2 и +1'],['triple','+1, +1 и +1']])+
     (h.scheme==='pair'?[2,1].map(n=>select('plus'+n,'Бонус +'+n,h['plus'+n],d.b.stats.map(i=>[i,abilities[i]]),true)).join(''):''))+
     (d.advances.some(a=>!a.reward)?line+title('Черты по уровням','','h3')+'<p>Для недоступных черт указаны требования на момент повышения. Особые условия кампании уточните у ведущего.</p>':'')+
@@ -376,6 +397,20 @@ function importedList(h,key,label){
     ['','Выберите из списка',true],...available.map(choice)]))
   return fields.join('')
 }
+export function pointMoves(h,d){
+  const {groups,trained,expert,fixed}=d.prof
+  const moves=[]
+  for(const {key,label,value:from,options,skillGroup} of groups){
+    if(!skillGroup||!skills.includes(from)||h.adjustments[skillGroup])continue
+    const mastery=skillGroup==='expert'
+    if(!mastery&&(fixed.includes(from)||expert.includes(from)))continue
+    for(const to of options){
+      if(!skills.includes(to)||expert.includes(to)||trained.includes(to)!==mastery)continue
+      moves.push({key:'choices.'+key,from,to,source:label})
+    }
+  }
+  return moves
+}
 function profStep(h,d){
   const p=d.prof
   const languages=`<h3>Языки</h3><p>${link('mechanics/languages','Два обычных языка')} на выбор. Дополнительные языки могут быть редкими.</p>
@@ -390,10 +425,13 @@ function profStep(h,d){
     badges(p.fixed.map(skillLabel))+fieldset(p.groups.filter(g=>!/^(lang|swap)/.test(g.key)).map(field).join(''),'two')+
     replace+fieldset(p.groups.filter(g=>g.key.startsWith('swap')).map(field).join('')+importedList(h,'toolList','Инструмент'),'two')+
     languages+fieldset(p.groups.filter(g=>g.key.startsWith('lang')).map(field).join('')+importedList(h,'known','Язык'),'two')+
-    details('Все навыки',skillList(d),true)
+    details('Все навыки',skillList(d,false,pointMoves(h,d)),true)
 }
-function skillList(d,paper=false){
-  return `<div class="skills">${skills.map(s=>`<div class="skillLine"><button class="plain" data-action="skill" data-value="${s}"><span class="dot ${d.prof.expert.includes(s)?'double':d.prof.trained.includes(s)?'trained':''}"></span>${skillLabel(s)}<small>${short[skillStat[s]]}</small><b>${sign(d.skillBonus[s])}</b></button>
+function skillList(d,paper=false,moves){
+  const edit=moves?.length>0
+  return (edit?'<p>«+» и «−» переносят владение или экспертность между навыками. Нажмите на название для проверки.</p>':'')+
+    `<div class="skills${edit?' skillPoints':''}">${skills.map(s=>`<div class="skillLine"><button class="plain" data-action="skill" data-value="${s}"><span class="dot ${d.prof.expert.includes(s)?'double':d.prof.trained.includes(s)?'trained':''}"></span>${skillLabel(s)}<small>${short[skillStat[s]]}</small>${edit?'':`<b>${sign(d.skillBonus[s])}</b>`}</button>
+    ${edit?transferButtons(moves,s,skillLabel(s),sign(d.skillBonus[s])):''}
     ${paper?'':ib('read','book-open','Правила · '+skillLabel(s),skillKey(s),'aria-haspopup="dialog"')}</div>`).join('')}</div>`
 }
 export function searchBar(placeholder,options=[],value='',filter='',key='query'){

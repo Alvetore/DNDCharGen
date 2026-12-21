@@ -119,6 +119,13 @@ const priorities = {
 }
 export const cost = v=>[0,1,2,3,4,5,7,9][v-8]
 export const points = a=>a.reduce((n,x)=>n+cost(x),0)
+export const buyScores=[8,9,10,11,12,13,14,15]
+export function scoreChoices(h,i){
+  if(h.mode==='standard'||h.mode==='roll')return [...new Set(h.scores)].sort((a,b)=>a-b)
+  if(h.mode!=='buy')return []
+  const left=27-points(h.scores)+cost(h.scores[i])
+  return buyScores.filter(n=>cost(n)<=left)
+}
 export const sign = n=>n<0?'−'+Math.abs(n):'+'+n
 export const dice = sides=>1+Math.floor(Math.random()*sides)
 export const pick = arr=>arr[dice(arr.length)-1]
@@ -340,7 +347,7 @@ function itemEffects(h,scores,jobs,spellcaster){
 
 function proficiencies(h,c,b,r,sub,traits,row,training,jobs){
   const groups=[], fixed=[...b.skills], granted=[]
-  const prof=[...fixed]
+  const prof=[...fixed],expert=[]
   function add(label,key,allowed,count=1,list=prof){
     for(let i=0;i<count;i++){
       const options=allowed.filter(a=>!list.includes(a))
@@ -348,7 +355,8 @@ function proficiencies(h,c,b,r,sub,traits,row,training,jobs){
       const value=options.includes(h.choices[key+i])?h.choices[key+i]:options[0]
       h.choices[key+i]=value
       list.push(value)
-      groups.push({label:label+(count>1?' '+(i+1):''),key:key+i,options,value})
+      groups.push({label:label+(count>1?' '+(i+1):''),key:key+i,options,value,
+        skillGroup:list===prof?'trained':list===expert?'expert':null})
     }
   }
   const id=c.id, l=jobs[0].levels, school=sub?.name
@@ -383,7 +391,6 @@ function proficiencies(h,c,b,r,sub,traits,row,training,jobs){
     else {fixed.push('Выступление');prof.push('Выступление')}
     granted.push('Инструменты пивовара')
   }
-  const expert=[]
   if(hasSchool('Домен знаний')){
     const start=prof.length
     add('Благословенные знания','domain',['История','Природа','Религия','Тайная магия'],2)

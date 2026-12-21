@@ -358,6 +358,16 @@ function slotCatalog(h,d,rows,slot,query,selected,mission){
   }).join('')}</section>`:''
   return current+(available.length||!held.length?offers(h,d,available,query,{mission},picked):'')
 }
+function gearFilter({id,label,options,multiple}){
+  if(!multiple)return `<label class="select"><select data-red-filter="${id}" aria-label="${esc(label)}">
+      <option value="">${esc(label)}</option>${options.map(([value,name])=>`<option value="${esc(value)}">${esc(name)}</option>`).join('')}
+    </select>${icon('chevron-down',15)}</label>`
+  return `<button type="button" class="redFilterToggle" data-action="redToggleFilter" aria-controls="redOptions-${id}" aria-expanded="false">
+      <span>${esc(label)}</span><b></b>${icon('chevron-down',15)}</button>
+    <div class="redFilterOptions" id="redOptions-${id}" role="group" aria-label="${esc(label)}" hidden>
+      ${options.map(([value,name])=>`<label><input type="checkbox" data-red-filter="${id}" value="${esc(value)}">${esc(name)}</label>`).join('')}
+    </div>`
+}
 function gearFilters(category,rows,{mission,backpack}){
   const choices=rows.flatMap(row=>row.choices)
   const fields=gearFacets(slotOf(category)||category,choices)
@@ -367,9 +377,22 @@ function gearFilters(category,rows,{mission,backpack}){
   const prices=[...new Set(choices.map(item=>item.price))].sort((a,b)=>a-b)
   if(!backpack&&prices.length>1)fields.push({id:'maxPrice',label:'Цена до',options:prices.slice(0,-1).map(n=>[n,'До '+cash(n)])})
   const toggle=mountSection(category)?`<label class="redRepTick"><input type="checkbox" data-red-incompatible${backpack?' checked':''}>Показывать несовместимое</label>`:''
-  return fields.map(({id,label,options})=>`<label class="select"><select data-red-filter="${id}" aria-label="${esc(label)}">
-      <option value="">${esc(label)}</option>${options.map(([value,name])=>`<option value="${esc(value)}">${esc(name)}</option>`).join('')}
-    </select>${icon('chevron-down',15)}</label>`).join('')+toggle
+  return fields.map(gearFilter).join('')+toggle
+}
+function readGearFilters(panel,filters){
+  for(const select of panel.querySelectorAll('select[data-red-filter]'))if(select.value)filters[select.dataset.redFilter]=select.value
+  for(const group of panel.querySelectorAll('.redFilterOptions')){
+    const checked=[...group.querySelectorAll('input:checked')]
+    const trigger=group.previousElementSibling
+    const label=group.getAttribute('aria-label')
+    const names=checked.map(box=>box.parentElement.textContent)
+    trigger.querySelector('b').textContent=checked.length>1?checked.length:''
+    trigger.querySelector('span').textContent=checked.length===1?names[0]:label
+    trigger.title=checked.length?label+' · '+names.join(', '):label
+    trigger.setAttribute('aria-label',trigger.title)
+    trigger.classList.toggle('active',!!checked.length)
+    if(checked.length)filters[checked[0].dataset.redFilter]=checked.map(box=>box.value)
+  }
 }
 function catalog(h,d,rows,category,query,filters,selected){
   if(!category&&!query)return departmentList(rows)
@@ -425,6 +448,14 @@ function marketWindow(h,d,cyber,category,filters){
   </div>`
 }
 export function refreshShop(h,d,shop,input,purchased=false){
+  if(input.dataset.action==='redToggleFilter'){
+    for(const toggle of shop.querySelectorAll('.redFilterToggle')){
+      const open=toggle===input&&toggle.getAttribute('aria-expanded')==='false'
+      toggle.setAttribute('aria-expanded',String(open))
+      toggle.nextElementSibling.hidden=!open
+    }
+    return
+  }
   const mission=shop.hasAttribute('data-mission'),cyber=shop.dataset.cyber==='true'
   const filters={mission,backpack:shop.hasAttribute('data-backpack')}
   if(input.hasAttribute('data-red-direct')){
@@ -444,7 +475,7 @@ export function refreshShop(h,d,shop,input,purchased=false){
       panel.innerHTML=category||query?gearFilters(category,marketRows(cyber,category,'','',mission),filters):''
     }
     filters.incompatible=!!panel.querySelector('[data-red-incompatible]')?.checked
-    for(const select of panel.querySelectorAll('[data-red-filter]'))if(select.value)filters[select.dataset.redFilter]=select.value
+    readGearFilters(panel,filters)
     const all=marketRows(cyber,category,query,source,mission)
     const rows=filterGearRows(h,all,category,filters)
     const selected=new Map()
@@ -468,7 +499,7 @@ export function refreshShop(h,d,shop,input,purchased=false){
     restoreOutfits(h,d,shop,input.dataset.action==='redBuyOutfit'?input.dataset.value:'')
     if(!purchased){
       list.scrollTop=0
-      shop.querySelector('.redCatalog').scrollTop=0
+      if(!input.closest('.redFilterOptions'))shop.querySelector('.redCatalog').scrollTop=0
     }
     if(browse||reset)(crumb.querySelector('button')||shop.querySelector('.redZone')||list.querySelector('button')||search).focus({preventScroll:true})
   }

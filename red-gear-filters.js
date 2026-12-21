@@ -204,11 +204,16 @@ export function gearFacets(slot,items){
     const entries=[...options]
     if(id==='weight')entries.sort(([a],[b])=>Object.keys(weights).indexOf(a)-Object.keys(weights).indexOf(b))
     else entries.sort((a,b)=>compare.compare(a[1],b[1]))
-    return [{id,label,options:entries}]
+    return [{id,label,options:entries,multiple:weaponFilters.includes(id)}]
   })
 }
 export function matchesGearFilters(item,filters={}){
-  return Object.entries(filters).every(([id,value])=>!value||!Object.hasOwn(facets,id)||values(id,item).includes(value))
+  return Object.entries(filters).every(([id,selected])=>{
+    if(!selected||!Object.hasOwn(facets,id))return true
+    const options=values(id,item)
+    if(Array.isArray(selected))return !selected.length||selected.some(value=>options.includes(value))
+    return options.includes(selected)
+  })
 }
 export const mountSection=category=>category==='mount'||category==='kit:mount'
 export function filterGearRows(h,rows,category,{maxPrice,incompatible,mission,install,backpack,...filters}={}){

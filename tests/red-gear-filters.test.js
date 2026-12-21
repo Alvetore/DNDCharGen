@@ -59,6 +59,20 @@ test('RED weapons combine combat type, class and maximum range without inferring
   assert.ok(!matches('ammoModule.pistol',{weight:'medium'}))
 })
 
+test('RED accepts any checked value within a weapon filter and requires every active filter',()=>{
+  const weight=['light','medium'],distance=['100 м','200 м','400 м']
+  assert.ok(matches('lightBlade.normal',{weight}))
+  assert.ok(matches('blade.normal',{weight}))
+  assert.ok(!matches('heavyBlade.normal',{weight}))
+  for(const key of ['helix','heavyPistol.high','smg.normal'])assert.ok(matches(key,{distance}),key)
+  for(const key of ['fisherKitty','sniper.normal','blade.normal'])assert.ok(!matches(key,{distance}),key)
+  assert.ok(matches('pistol.normal',{weight,distance,skill:['Луки и арбалеты','Короткоствольное оружие']}))
+  assert.ok(!matches('heavyPistol.high',{weight,distance}))
+  assert.ok(!matches('blade.normal',{weight,distance}))
+  assert.ok(matches('umbrella',{range:['ranged','melee']}))
+  assert.ok(matches('umbrella',{range:['melee'],distance:[],weight:[]}))
+})
+
 test('RED drug, medical, device, gear and module categories retain independent products',()=>{
   assert.ok(matches('blackLace',{category:'Наркотики'}))
   assert.ok(!matches('blackLace',{category:'Медицина'}))

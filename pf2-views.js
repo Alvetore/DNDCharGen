@@ -33,7 +33,7 @@ import {attributes,short,skills} from './pf2-data.js'
 import {senseChoices,heritageOptions,moves,canAct,check,degrees,recoveryDC,limit,pfConditions} from './pf2.js'
 import {talentOf,originLoreFields} from './pf2-training.js'
 import {pfGuide,foldPF as fold,pfSearchNames as searchNames} from './pf2-base.js'
-import {equipmentFacts,pinnedRules,esc,icon,button,ib,select,info,link,textField,editHero,nameOf,portrait,portraitChoices,standardPortrait,sprite,stepNav as nav,stateTracker,systemNames} from './views.js'
+import {equipmentFacts,pinnedRules,esc,icon,button,ib,select,info,link,textField,editHero,nameOf,portrait,portraitChoices,standardPortrait,sprite,stepNav as nav,stateTracker,systemNames,transferButtons,levelControl as level} from './views.js'
 import {sign} from './rules.js'
 
 const labels=['Народ','Происхождение','Класс','Характеристики','Навыки','Черты','Снаряжение','Личность','Лист персонажа','Магия']
@@ -190,7 +190,6 @@ function choice(h,key,map,title){
   const notice=pending&&status?'<small class="pfReason">Временно заменено · '+pfLink(pending)+' · '+esc(status.reason)+'</small>':''
   return select(key,title,h[key],list(map))+notice+qualificationFields(h,null,status)+feature(map[h[key]][0],playerNote(h[key],map[h[key]][1]),h[key])
 }
-const level=h=>select('level','Уровень',h.level,Array.from({length:20},(_,i)=>[i+1,(i+1)+' ур.']),true)
 const rogue=h=>h.profession==='rogue'
 const originKey=k=>backgrounds[k].ref||'origin/'+k
 const skillLabel=key=>key.replace(/^Знание · (?=(?:.* )?знания(?: |$))/iu,'')
@@ -1068,28 +1067,60 @@ function profession(h,d){
     ${lines(d.c.traits)}
     ${lines(d.c.featureLines,h,d)}`
 }
+function boostSlots(h,d){
+  const all=attributes.map((_,i)=>i)
+  const group=(key,values,source,available=all)=>values.map((value,i)=>({
+    key:key+'.'+i,value,source,options:available.filter(n=>n===value||!values.includes(n))
+  }))
+  const folk=group('folk',h.folk,'Народ',all.filter(i=>!h.traditional||!d.folk.boosts.includes(i)))
+  const origin=h.origin.map((value,i)=>{
+    const allowed=i&&!d.b.restrictedSecond?all:d.b.options
+    const options=i===0&&h.starSign?[value]:allowed.filter(n=>!h.origin.slice(0,i).includes(n))
+    return {key:'origin.'+i,value,options,source:'Происхождение'}
+  })
+  const key={key:'key',value:h.key,source:'Класс',options:d.c.keys}
+  const free=group('free',h.free,'Свободное повышение')
+  const advances=Object.entries(h.advances).map(([n,values])=>[n,group('advances.'+n,values,n+'-й уровень')])
+  return {folk,origin,key,free,advances}
+}
+function boostMoves(h,{folk,origin,key,free,advances}){
+  const moves=[]
+  for(const slot of [...folk,...origin,key,...free,...advances.flatMap(([,slots])=>slots)]){
+    for(const n of slot.options){
+      // Changing the first origin choice can also move the second one.
+      // A quick transfer should change exactly one allocation.
+      if(n===slot.value||origin.includes(slot)&&h.origin.includes(n))continue
+      moves.push({key:slot.key,from:attributes[slot.value],to:attributes[n],value:n,source:slot.source})
+    }
+  }
+  return moves
+}
 function boosts(h,d){
-  const options=attributes.map((name,i)=>[i,name])
-  const group=(key,label,available=options)=>h[key].map((v,i)=>select(key+'.'+i,label+' '+(i+1),v,available.filter(([n])=>n===v||!h[key].includes(n)),true)).join('')
+  const slots=boostSlots(h,d),moves=boostMoves(h,slots)
+  const field=({key,value,options},label)=>select(key,label,value,options.map(i=>[i,attributes[i]]),true)
+  const group=(rows,label)=>grid(rows.map((slot,i)=>field(slot,label+' '+(i+1))).join(''))
   const r=d.folk
-  return `<h2>Повышения характеристик</h2>${stats(d)}${pfLink("boosts","Правила повышений")}
-    <p>В каждой группе одна характеристика повышается только один раз. В разных группах повышения складываются.</p>
+  const values=modifiers(h,r)
+  return `<h2>Повышения характеристик</h2>
+    <div class="pfBoosts">${attributes.map((name,i)=>`<div><strong>${name}</strong>
+      ${transferButtons(moves,name,name,sign(d.mods[i])+(values[i]%1?' ½':''))}</div>`).join('')}</div>
+    ${pfLink("boosts","Правила повышений")}
+    <p>Нажмите «+» или «−», чтобы перенести повышение. В одной группе характеристику можно повысить только раз.</p>
     <h3>${d.r.name}</h3>
     ${r.boosts?select('traditional','Повышения народа',Number(h.traditional),[[0,'Два свободных'],[1,r.boosts.map(i=>'+'+short[i]).join(', ')+(r.flaw==null?'':' и −'+short[r.flaw])+' · одно свободное']],true):''}
-    ${grid(group('folk','Свободное',options.filter(([i])=>!h.traditional||!r.boosts.includes(i))))}
+    ${group(slots.folk,'Свободное')}
     <h3>Происхождение · ${d.b.name}</h3>
     ${signChoice(h)}
-    ${grid(h.origin.map((v,i)=>{
+    ${grid(slots.origin.map((slot,i)=>{
+      const v=slot.value
       if(i===0&&h.starSign)return info(signFor(h).sign,attributes[v])
       const label=i===2?'Выбор ведущего':i&&!d.b.restrictedSecond||d.b.boosts===3?'Свободное':d.b.id===438?'По божеству':'На выбор'
-      const allowed=i&&!d.b.restrictedSecond?options:d.b.options.map(j=>options[j])
-      const choices=allowed.filter(([n])=>!h.origin.slice(0,i).includes(n))
-      return select('origin.'+i,label,v,choices,true)
+      return field(slot,label)
     }).join(''))}
-    ${select('key','Ключевая характеристика · '+d.c.name,h.key,d.c.keys.map(i=>options[i]),true)}
-    <h3>Четыре свободных повышения</h3>${grid(group('free','Повышение'))}
-    ${Object.entries(h.advances).map(([n,values])=>`<h3>${n}-й уровень</h3>
-      ${grid(values.map((v,i)=>select('advances.'+n+'.'+i,'Повышение '+(i+1),v,options.filter(([j])=>v===j||!values.includes(j)),true)).join(''))}
+    ${field(slots.key,'Ключевая характеристика · '+d.c.name)}
+    <h3>Четыре свободных повышения</h3>${group(slots.free,'Повышение')}
+    ${slots.advances.map(([n,rows])=>`<h3>${n}-й уровень</h3>
+      ${group(rows,'Повышение')}
       ${tags(modifiers(h,r,Number(n)).map((v,i)=>short[i]+' '+sign(Math.floor(v))+(v%1?' ½':'')))}`).join('')}
     ${h.level>=5?info('Частичное повышение','Начиная с +4 для следующего полного пункта нужны два повышения. Половина пока не добавляется к броскам.'):''}`
 }
@@ -1102,11 +1133,50 @@ export function loreForm(h,i){
     <p>Выберите узкую область по согласованию с ведущим.${current?' Она займёт место навыка «'+esc(current)+'».':''}</p>
     <p role="alert"></p><button class="primary wide">Выбрать Знание</button></form>`
 }
+export function pointMoves(h,d,step){
+  if(step===3)return boostMoves(h,boostSlots(h,d))
+  const moves=[]
+  const {increases,nextIncrease,ranks}=d.advanced
+  for(const [to,{level,rank}] of nextIncrease){
+    // Automatic training later in the progression can supersede an earlier slot.
+    if(rank===(ranks[to]||0))moves.push({key:'increases.'+level,from:'',to})
+  }
+  for(const [level,from] of Object.entries(increases)){
+    moves.push({key:'increases.'+level,from,to:''})
+  }
+  function expertise(key,from,choices,source){
+    if(!from||ranks[from]!==2)return
+    for(const to of choices)if(ranks[to]===1)moves.push({key,from,to,source})
+  }
+  expertise('expert',d.learned.expert,d.learned.experts,'Эксперт · 2-й уровень')
+  if(h.level>=5)expertise('skilled',h.skilled,h.trained.filter(k=>d.learned.first.trained.includes(k)),'Умелый · 5-й уровень')
+  // Training slots are always filled. Locked skills and named Lore
+  // never get displaced by the quick control.
+  for(const [i,from] of h.trained.entries()){
+    if(!Object.hasOwn(skills,from)||ranks[from]!==1||Object.values(increases).includes(from))continue
+    for(const to of d.trainingInfo.available){
+      if(!Object.hasOwn(skills,to)||ranks[to]||h.trained.includes(to))continue
+      moves.push({key:'trained.'+i,from,to,source:'Обучение · навык '+(i+1)+lateLabel(d,from)})
+    }
+  }
+  return moves
+}
+function skillPoints(h,d){
+  const moves=pointMoves(h,d,4)
+  const left=d.advanced.steps.filter(row=>!h.increases[row.level]).length
+  return `<details class="pfSkillPoints" open><summary>Ранги навыков ${icon('chevron-down',16)}</summary>
+    <p>${d.advanced.steps.length?'Свободных повышений · '+left+'. «+» тратит повышение, «−» возвращает его. ':''}Для переноса обучения нажмите «+» или «−» и выберите замену.</p>
+    <div class="skillPoints">${d.checks.slice(4).map(({key,rank,bonus})=>`<div class="skillLine">
+      <div>${esc(skillLabel(key))}<small>${rank?rankNames[rank]:'Без обучения'}</small></div>
+      ${transferButtons(moves,key,skillLabel(key),sign(bonus))}</div>`).join('')}</div>
+  </details>`
+}
 function training(h,d){
   const {available,count}=d.trainingInfo
   return `<h2>Обучение навыкам</h2>${pfLink("rank","Как считается бонус")}
     <p>Уже получены от происхождения, класса, родословной и черт</p>
     <div class="row wrapRow pfLinks">${d.learned.trained.filter(k=>!h.trained.includes(k)).map(k=>pfLink(skillRef(k),k)).join('')}</div>
+    ${skillPoints(h,d)}
     <p>Дополнительные навыки с учётом Интеллекта и замен совпавших навыков · ${count}</p>
     ${h.deferredSkills?.length?info('Вне лимита обучения',h.deferredSkills.join(', ')+'. Эти навыки сохранены без бонуса. Выберите нужные в списках ниже.'):''}
     ${grid(h.trained.map((v,i)=>`<div class="pfTrainingSlot">

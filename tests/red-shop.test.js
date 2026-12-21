@@ -112,6 +112,26 @@ test('RED filters intersect book, search, price and exact variant without hiding
   assert.deepEqual(filterGearRows(h,all,'kit:weapon',{...filters,range:'melee'}),[])
 })
 
+test('RED weapon filters allow several selections in the loadout, Night Market and mission shop',()=>{
+  const h=createRed(),d=calculateRed(h)
+  for(const section of ['kit:weapon','weapon','exotic','toggle','soloWeapon','dlcWeapon']){
+    const html=shop(h,d,false,false,section)
+    for(const id of ['weight','distance','skill']){
+      assert.ok(html.includes('aria-controls="redOptions-'+id+'"'))
+      assert.ok(html.includes('type="checkbox" data-red-filter="'+id+'"'))
+    }
+    assert.match(html,/<select data-red-filter="maxPrice"/)
+  }
+  assert.match(shop(h,d,false,true,'weapon'),/type="checkbox" data-red-filter="range"/)
+  const all=marketRows(false,'kit:weapon','пистолет','core')
+  const filters={range:['ranged'],weight:['medium','heavy'],distance:['100 м','200 м','400 м'],maxPrice:100}
+  const rows=filterGearRows(h,all,'kit:weapon',filters)
+  assert.ok(rows.some(row=>row.id==='pistol'))
+  assert.ok(rows.some(row=>row.id==='heavyPistol'))
+  assert.ok(!rows.some(row=>row.id==='veryHeavyPistol'))
+  assert.ok(rows.every(row=>row.choices.every(item=>item.price<=100)))
+})
+
 test('RED clothing cards keep every garment available for a set, including previously bought copies',()=>{
   const h=createRed()
   buy(h,'leisure.g1')
