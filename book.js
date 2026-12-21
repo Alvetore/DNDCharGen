@@ -115,7 +115,7 @@ function index(e){
     const fold=e.pf?foldPF:normalize
     const names=[e.name,e.spell?.en,e.en,e.packName,e.otherName,e.lookupName].filter(Boolean).map(fold)
     const text=fold([e.name,e.detail,e.key,e.job,categories[e.category],...(e.spell?.classes||[]),
-      ...(e.pf||e.local?[e.en,e.otherName,e.lookupName,e.alias,e.brief,e.full,e.publication,e.packName,...Object.values(e.fields)]:[])].join(' '))
+      ...(e.pf||e.local?[e.en,e.otherName,e.lookupName,e.alias,e.brief,e.full,e.lore,e.publication,e.packName,...Object.values(e.fields)]:[])].join(' '))
     // Keep spell names by rank so a staff with a 3rd-rank fireball and another
     // 5th-rank spell doesn't match a search for a 5th-rank fireball.
     const spellNames=e.itemSpells?.map(([rank,keys])=>[rank===null?'none':String(rank),fold(keys.flatMap(k=>{

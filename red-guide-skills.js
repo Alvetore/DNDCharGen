@@ -209,8 +209,10 @@ const forms={
 }
 
 // У ряда приёмов продолжение текста находится на следующей странице.
-const stylePages={Айкидо:179,Каратэ:179,Дзюдо:179,Тхэквондо:180,'Пьяный кулак':'55–56',
-  'Советская система':'59–60','Ударное самбо':'60–61'}
+const stylePages={Айкидо:179,Каратэ:179,Дзюдо:179,Тхэквондо:180,'Пьяный кулак':'67–68',
+  'Советская система':'71–72','Ударное самбо':'72–73'}
+// The move catalog uses the earlier text pagination. In the PDF this chapter starts 12 pages later.
+const guideMovePage=move=>move.page+12
 const damage='При ТЕЛО до 4 урон равен 1к6, с киберрукой минимум 2к6. При ТЕЛО 5–6 урон равен 2к6, при 7–10 — 3к6, с 11 — 4к6.'
 const wrestling=martialMoves.Драка.map(move=>{
   const check=move.direct?'Урон равен вашему ТЕЛО и снимается прямо с ПЗ без потери ОС.':
@@ -228,7 +230,7 @@ function moveText(move){
     requirements.push('СЛ '+move.dc+extra)
   }else if(move.opposed)requirements.push('встречная проверка · '+move.opposed)
   else requirements.push('атака против Уклонения цели')
-  if(move.page)requirements.push('стр. '+move.page)
+  if(move.page)requirements.push('стр. '+guideMovePage(move))
   const results=[]
   if(move.attack&&move.id!=='borg'&&move.id!=='vengeance')results.push('Нанесите обычный урон Боевых искусств.')
   if(move.direct)results.push('Нанесите урон в размере ТЕЛО напрямую по ПЗ, без потери ОС.')
@@ -250,8 +252,8 @@ function moveText(move){
 function addStyle(add,name,style,group){
   const [brief,example,other]=forms[style],moves=martialMoves[style]
   const dlc=group===dlcGroup,source=dlc?books.interface:books.core
-  const pages=stylePages[style]??[...new Set(moves.map(move=>move.page))].join('–')
-  const publication=source+' · стр. '+(dlc?'53, ':'178, ')+pages
+  const pages=stylePages[style]??[...new Set(moves.map(guideMovePage))].join('–')
+  const publication=source+' · стр. '+(dlc?'65, ':'178, ')+pages
   const titles=moves.map(move=>move.title).join(' · ')
   const fields={
     'Проверка':'ЛВК + уровень стиля + 1к10',
@@ -271,7 +273,8 @@ function addStyle(add,name,style,group){
     full,fields,related,publication,group:dlc?dlcGroup:books.core,source:[source]
   })
   return {brief,full:example+'\nКаждый стиль изучается отдельно. Условия и эффекты смотрите в статье «'+style+'».\nПриёмы · '+titles+'.',
-    related:['red/8/'+style,'red/5/Боевые искусства','red/4/'+other],publication}
+    related:['red/8/'+style,'red/5/Боевые искусства','red/4/'+other],
+    publication:dlc?books.core+' · стр. 136 / '+publication:books.core+' · стр. 136, 178, '+pages}
 }
 
 export function addSkills(add){

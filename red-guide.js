@@ -11,6 +11,10 @@ import {edgeGuide} from './red-edgerunner-guide.js'
 import {edgeRules} from './red-edgerunner-rules.js'
 import {humanityEvents} from './red-edgerunner.js'
 import {scripts} from './red-scripts.js'
+import {guideLore,guideExamples,guidePages,agentItems} from './red-lore.js'
+import {equipmentLore,equipmentExamples} from './red-lore-equipment.js'
+import {interfaceLore,interfaceExamples,interfacePages} from './red-lore-interface.js'
+import {edgeLore,edgeExamples} from './red-lore-edge.js'
 
 const sections=['Роли','Создание','Таро Найт-Сити','Всё об Агентах','Навыки','Проверки и бой',
   'Соло удачи 2045','Штаб и снаряжение','Стили боевых искусств','Оружие','Снаряжение','Киберимпланты','Бегущие по Грани','Нетраннинг','Транспорт']
@@ -76,6 +80,26 @@ function supplement(add,book){
   }
 }
 
+function describe(entry){
+  const key=agentItems[entry.key]||entry.key
+  entry.lore=guideLore[key]||equipmentLore[key]||interfaceLore[key]||edgeLore[key]
+  entry.loreExample=guideExamples.has(key)||equipmentExamples.has(key)||interfaceExamples.has(key)||edgeExamples.has(key)
+  // Show handbook prose once. The old synopsis still supplies search terms.
+  entry.loreOnly=entry.source===guideTitle&&!!entry.lore
+
+  // Interface v2.0 has different pagination from the early text edition.
+  // Retain other books when the description and rules have different sources.
+  const page=guidePages[key]||interfacePages[key]
+  if(!page)return
+  const sources=entry.publication.split(' / ')
+  const book=sources[0].split(' · ')[0]
+  if(typeof page==='string'&&page.includes(' · ')){
+    entry.publication=unique([...sources,page]).join(' / ')
+  }else{
+    entry.publication=[book+' · стр. '+page,...sources.filter(s=>!s.startsWith(book+' · '))].join(' / ')
+  }
+}
+
 // Both the illustrated landing page and the dialog share the same index.
 // Build it once, after all market additions have registered their variants.
 export function prepareRedGuide(){
@@ -84,7 +108,9 @@ export function prepareRedGuide(){
   function add(type,name,brief,props={},id=name){
     const key='red/'+type+'/'+id
     const publication=[2,3,6,7,8].includes(type)?books.interface:books.core
-    book.set(key,{key,name,type,red:true,local:true,detail:sections[type],brief,full:'',fields:{},related:[],publication,...props})
+    const entry={key,name,type,red:true,local:true,detail:sections[type],brief,full:'',fields:{},related:[],publication,...props}
+    describe(entry)
+    book.set(key,entry)
     sectionCounts[type]++
   }
   addRoles(add)

@@ -7,6 +7,7 @@ import {skills} from './red-skills.js'
 import {bicycleSpeed} from './red-accessories.js'
 import {decks} from './red-net-market.js'
 import {devices} from './red-agents.js'
+import {interfacePages} from './red-lore-interface.js'
 
 const weapons=new Set(['weapon','soloWeapon','dlcWeapon','toggle','mount','ammo','exotic'])
 const money=n=>n.toLocaleString('ru-RU')+' eb'
@@ -19,7 +20,16 @@ const corePages={
   eye:'366',audio:'366–367',internal:'367–368',external:'368',arm:'369–370',leg:'370',limb:'371',borg:'371'
 }
 const specificPages={paintball:'355',deck:'371–372',pumpCharge:'359',trackerBug:'360, 367',airTank:'368',glovePart:'353, 369–371'}
-const sourcesFor=item=>item.sources||{core:specificPages[item.id]||corePages[item.section]}
+function sourcesFor(item){
+  if(!item.sources)return {core:specificPages[item.id]||corePages[item.section]}
+  // These core cards include options from Interface v2.0 in addition to the base item.
+  if(item.sources.interface){
+    if(item.id==='skillChip')return {interface:'66–73'}
+    if(item.id==='glovePart')return {interface:interfacePages['red/11/'+item.option]}
+    if(item.section==='eye'&&item.parts?.includes('mono'))return {interface:interfacePages['red/11/monoVision']}
+  }
+  return item.sources
+}
 
 // Разные варианты одного товара иногда имеют принципиально разные эффекты.
 // Общая часть видна уже в списке, а особенности конкретного варианта — в статье.
@@ -167,8 +177,10 @@ export function equipment(row){
   const group=first.upgradeFor?'Улучшения киберимплантов':departments[section]
   const prices=[...new Set(choices.map(item=>item.price))]
   const fields={'Цена':prices.length===1?money(prices[0]):money(Math.min(...prices))+' – '+money(Math.max(...prices))}
-  const sources=unique(choices.flatMap(item=>Object.entries(sourcesFor(item)).map(([k,p])=>books[k]+' · стр. '+p)))
-  const source=unique(choices.flatMap(item=>Object.keys(sourcesFor(item)).map(k=>books[k])))
+  const refs=choices.flatMap(item=>Object.entries(sourcesFor(item)))
+  const volumes=unique(refs.map(([k])=>k))
+  const source=volumes.map(k=>books[k])
+  const sources=volumes.map(k=>books[k]+' · стр. '+unique(refs.filter(([book])=>book===k).map(([,page])=>page)).join(', '))
   const facts=unique(choices.map(item=>info(item)))
   const descriptions=unique(choices.map(itemDescription))
   const optic=section==='eye'&&first.base===undefined

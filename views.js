@@ -1770,6 +1770,27 @@ function hazardBrief(e){
   return (stats.length||intro?`<p class="brief">${stats.length?'<strong class="pfEffectFacts">'+esc(stats.join(' · '))+'</strong>':''}${intro}</p>`:'')+
     (steps.length?`<dl class="pfHazard" aria-label="Как действует опасность">${steps.join('')}</dl>`:'')
 }
+// Narrative paragraphs are prose. Short lines in them can be dialogue, not rule headings.
+function redDescription(e){
+  if(!e.lore)return ''
+  const tarot=e.type===2&&e.key.includes(' · ')
+  const title=e.loreExample?'Пример в игре':tarot?'Аркан':e.type===0?'О роли':e.type===4?'Владение навыком':'Описание'
+  const lines=e.lore.split('\n'),parts=[]
+  for(let i=0;i<lines.length;i++){
+    const line=lines[i].trim()
+    if(!line)continue
+    if(line.startsWith('«')&&line.endsWith('»')&&lines[i+1]?.startsWith('— ')){
+      parts.push(`<blockquote><p>${esc(line)}</p><span>${esc(lines[++i])}</span></blockquote>`)
+      continue
+    }
+    const rank=e.type===4&&/^При основе (10|14|18)\b/.exec(line)
+    if(rank)parts.push(`<p class="redSkillBase"><strong>${esc(rank[0])}</strong>${esc(line.slice(rank[0].length))}</p>`)
+    else if(tarot)parts.push(`<blockquote><p>${esc(line)}</p></blockquote>`)
+    else parts.push(`<p>${esc(line)}</p>`)
+  }
+  return `<details class="expanded redLore" open><summary><span>${title}</span>${icon('chevron-down')}</summary>${parts.join('')}</details>`
+}
+
 function articleBrief(e,back,spellSource){
   if(e.hazardSkills)return hazardBrief(e)
   const brief=inlineRule(e.brief)
@@ -1904,7 +1925,8 @@ export function article(key,back=false,saved=false,level,pinned,carried=false,d,
           (e.pf&&name==='Цель'&&value.length>40||proseFields&&/^(Критический |Провал|Успех|Завершение|Длительность|Активация|Усиление|Особенности)/.test(name))?`<div class="pfProseField"><dt>${esc(name)}</dt><dd>${esc(value)}</dd></div>`:
           `<div><dt>${spellSource&&name==='Ранг'?'Базовый ранг':esc(name)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`:''}
         ${sidebar?'':related}
-        ${text?`<details class="expanded" open><summary><span>${actionTitle||(!e.pf&&e.cr?'Характеристики и действия':e.shortText?'Подробнее':e.pf&&e.type===8&&e.group==='Народ'||e.indexCard?'Подробности и источник':'Полное описание')}</span>${icon('chevron-down')}</summary>
+        ${e.red?redDescription(e):''}
+        ${text&&!e.loreOnly?`<details class="expanded" open><summary><span>${actionTitle||(e.red?'Правила и параметры':!e.pf&&e.cr?'Характеристики и действия':e.shortText?'Подробнее':e.pf&&e.type===8&&e.group==='Народ'||e.indexCard?'Подробности и источник':'Полное описание')}</span>${icon('chevron-down')}</summary>
           ${paragraphs(text,level,listHtml,cellHtml)}
           ${e.spell?info('Классы',e.spell.classes.join(', ')):''}
         </details>`:''}
