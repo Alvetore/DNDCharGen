@@ -1458,6 +1458,12 @@ document.addEventListener('click',e=>{
       render()
       $('editor').querySelector('[data-action=redRole][aria-pressed=true]').focus({preventScroll:true})
       return
+    case 'redPoint':{
+      const input=target.closest('.redStepper').querySelector('input')
+      input.stepUp(i)
+      input.dispatchEvent(new Event('input',{bubbles:true}))
+      return
+    }
     case 'redFocus':
     case 'redFocusRemove':
       if(isRed(h))redView.changeSkillName(h,target,redTools(target))

@@ -4,13 +4,13 @@
 
 <p align="center">
   <strong>Конструктор персонажей, интерактивный лист и справочник на русском языке</strong><br>
-  <a href="https://github.com/Alvetore/DNDCharGen/releases/tag/v3.1.9">Версия 3.1.9</a> · Без регистрации · Работает офлайн
+  <a href="https://github.com/Alvetore/DNDCharGen/releases/tag/v3.1.10">Версия 3.1.10</a> · Без регистрации · Работает офлайн
 </p>
 
 <p align="center">
   <a href="https://alvetore.github.io/DNDCharGen/"><img src="docs/web.svg" height="44" alt="Открыть в браузере"></a>
-  <a href="https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.9/Kuznitsa-Geroev-3.1.9-Windows-x64.zip"><img src="docs/windows.svg" height="44" alt="Скачать ZIP для Windows x64"></a>
-  <a href="https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.9/Kuznitsa-Geroev-3.1.9-Android.apk"><img src="docs/android.svg" height="44" alt="Скачать APK для Android"></a>
+  <a href="https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.10/Kuznitsa-Geroev-3.1.10-Windows-x64.zip"><img src="docs/windows.svg" height="44" alt="Скачать ZIP для Windows x64"></a>
+  <a href="https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.10/Kuznitsa-Geroev-3.1.10-Android.apk"><img src="docs/android.svg" height="44" alt="Скачать APK для Android"></a>
 </p>
 
 [![Выбор вида и портрета Элиры Вейл в конструкторе D&D](docs/builder.jpg)](https://alvetore.github.io/DNDCharGen/)
@@ -29,12 +29,14 @@
 | Где играть | Как запустить |
 | --- | --- |
 | [В браузере](https://alvetore.github.io/DNDCharGen/) | Перед игрой без сети дождитесь надписи «Доступно офлайн». |
-| [Windows 10 и 11 · x64](https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.9/Kuznitsa-Geroev-3.1.9-Windows-x64.zip) | Распакуйте ZIP целиком и запустите `Kuznitsa-Geroev.exe`. Нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). У EXE нет подписи издателя, поэтому SmartScreen может показать предупреждение. |
-| [Android 8.0 и новее](https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.9/Kuznitsa-Geroev-3.1.9-Android.apk) | Установите APK поверх текущей версии, чтобы сохранить героев. Нужен актуальный Android System WebView. |
+| [Windows 10 и 11 · x64](https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.10/Kuznitsa-Geroev-3.1.10-Windows-x64.zip) | Распакуйте ZIP целиком и запустите `Kuznitsa-Geroev.exe`. Нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). У EXE нет подписи издателя, поэтому SmartScreen может показать предупреждение. |
+| [Android 8.0 и новее](https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.10/Kuznitsa-Geroev-3.1.10-Android.apk) | Установите APK поверх текущей версии, чтобы сохранить героев. Нужен актуальный Android System WebView. |
 
 **Сохранения остаются на устройстве.** У сайта, Windows и Android отдельные библиотеки. Перед обновлением или сменой устройства выберите **«Экспорт» → «JSON Кузницы героев»**. На другом устройстве откройте **«Мои герои» → «Импорт JSON»**.
 
 ## Cyberpunk RED
+
+На шагах **«Характеристики»** и **«Навыки»** меняйте значения кнопками **«−»** и **«+»** или вписывайте числа вручную. В шаблоне «Бегущий по грани» так же можно распределить 86 очков между 20 навыками роли.
 
 В конструкторе обе эпохи видны сразу. У героя по шаблону сначала показаны выбранные навыки. Чтобы найти другой навык, введите его название или нажмите **«Все навыки»**. Название науки, инструмента или района можно вписать прямо в списке. Дополнительные специализации и языки добавляются кнопкой **«+»**.
 
@@ -82,6 +84,6 @@
 
 ## Помощь и обратная связь
 
-- [Руководство](GUIDE.md) · [Что изменилось в 3.1.9](https://github.com/Alvetore/DNDCharGen/releases/tag/v3.1.9) · [Контрольные суммы файлов](https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.9/SHA256SUMS.txt)
+- [Руководство](GUIDE.md) · [Что изменилось в 3.1.10](https://github.com/Alvetore/DNDCharGen/releases/tag/v3.1.10) · [Контрольные суммы файлов](https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.10/SHA256SUMS.txt)
 - [Проверки и ограничения PF2e](PF2-AUDIT.md) · [Источники и лицензии](SOURCES.md)
 - [Сообщить об ошибке или предложить идею в Telegram](https://t.me/AlvetorChat) · [Поддержать разработку на Boosty](https://boosty.to/alvetor)

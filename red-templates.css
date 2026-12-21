@@ -23,10 +23,11 @@
   .redTemplate ul{columns:2;padding-left:17px;font-size:13px;line-height:1.55;margin-top:0}
   .redTemplate li{break-inside:avoid}
   .redTemplateSkills{margin:8px 0}
-  .redTemplateSkills label{display:grid;grid-template-columns:minmax(0,1fr) 36px 52px;align-items:center;gap:5px;font-size:13px;border-bottom:1px solid var(--line);padding-bottom:5px}
-  .redTemplateSkills input,.redTemplateSkills b{text-align:center;width:100%;padding-inline:3px}
-  .redTemplateSkills b{color:var(--gold)}
-  .redTemplate [data-template-budget]{color:var(--gold);font:700 14px var(--mono)}
+  .redTemplateSkills>div{display:grid;grid-template-columns:minmax(0,1fr) 36px auto;align-items:center;gap:5px;font-size:13px;overflow-wrap:anywhere;hyphens:auto;border-bottom:1px solid var(--line);padding-bottom:5px}
+  .redTemplateSkills b{text-align:center;width:52px;color:var(--gold)}
+  .redTemplateHead:has([data-template-budget]){position:sticky;top:0;z-index:1;flex-wrap:nowrap;min-height:52px;background:var(--panel)}
+  .redTemplate [data-template-budget]{color:var(--gold);font:700 14px/16px var(--mono);margin:0}
+  .redTemplate [data-action=redTemplateReset]{flex:none}
   .redTemplate [data-template-budget].redAlert{color:#ff858b}
   .redTemplate [role=alert]:empty{display:none}
   .redTemplate button{min-width:0;white-space:normal}
@@ -36,4 +37,11 @@
   .redTemplateGrid,.redTemplateSkills{grid-template-columns:minmax(0,1fr)}
   .redTemplate [data-template-results]{grid-template-columns:repeat(5,minmax(0,1fr))}
   .redTemplate ul{columns:1}
+}
+@media screen and (max-width:490px){
+  .redTemplate [data-action=redTemplateReset]{width:108px;padding:4px 8px;min-height:44px}
+  .redTemplateSkills>div:has(.redStepper){grid-template-columns:minmax(0,1fr) auto;row-gap:0}
+  .redTemplateSkills label{align-self:end}
+  .redTemplateSkills label+small{grid-column:1;grid-row:2;align-self:start;color:var(--muted)}
+  .redTemplateSkills .redStepper{grid-row:1/3;grid-column:2}
 }

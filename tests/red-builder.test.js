@@ -38,6 +38,33 @@ test('RED builder starts with all skills for point buy and selected ones for tem
   }
 })
 
+test('RED point buttons surround every editable stat and skill and respect individual limits',()=>{
+  const h=createRed()
+  h.stats.ИНТ=8
+  h.stats.РЕФ=2
+  h.skills.Автоогонь=10
+  assert.equal(nameSkill(h,'science','Биология'),'')
+  assert.equal(nameSkill(h,'science','Химия'),'')
+  for(const hero of [h,medtech()]){
+    const d=calculateRed(hero)
+    for(const [step,count] of [[1,10],[2,Object.values(d.groups).flat().length]]){
+      const controls=page(hero,step).split('<div class="redStepper"').slice(1)
+      assert.equal(controls.length,count)
+      for(const block of controls){
+        const [minus,input,plus]=block.split('</div>')[0].match(/<(?:button|input)\b[^>]*>/g)
+        const [,min,max,label,value]=input.match(/type="number" inputmode="numeric" min="(\d+)" max="(\d+)" aria-label="([^"]+)" .*value="(\d+)"/)
+        assert.match(minus,/data-action="redPoint".*data-value="-1"/)
+        assert.match(plus,/data-action="redPoint".*data-value="1"/)
+        assert.ok(minus.includes('aria-label="Уменьшить · '+label+'"'))
+        assert.ok(plus.includes('aria-label="Увеличить · '+label+'"'))
+        assert.equal(minus.includes('disabled'),value===min,label)
+        assert.equal(plus.includes('disabled'),value===max,label)
+      }
+    }
+    assert.doesNotMatch(sheet(hero,d)+sheet(hero,d,true),/data-action="redPoint"/)
+  }
+})
+
 test('RED builder puts specializations beside their own skills without replacing the native language',()=>{
   const h=createRed()
   for(const [type,name] of [['science','Биология'],['music','Скрипка'],['science','<Химия>'],['area','Кабуки'],['language','Японский'],['area','Хейвуд'],['music','Флейта']]){

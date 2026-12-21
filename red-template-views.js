@@ -7,16 +7,20 @@ import {items} from './red-market.js'
 import {nameOf} from './red-gear-views.js'
 import {programs} from './red-net-data.js'
 import {button,icon,esc} from './views.js'
+import {pointControl,syncPointButtons} from './red-views.js'
 
 const select=(key,label,options,selected)=>`<label class="field"><span>${label}</span>
   <span class="select"><select data-red-template="${key}">${Object.entries(options).map(([id,name])=>
     `<option value="${id}" ${id===selected?'selected':''}>${esc(name)}</option>`).join('')}</select>${icon('chevron-down',16)}</span></label>`
 
 function skillRows(role,edge){
-  return templateSkills(role).map(({name,stat,level,cost})=>`<label>
-    <span>${name}${cost===2?' ×2':''}</span><small>${stat}</small>
-    ${edge?`<input type="number" inputmode="numeric" min="2" max="6" value="${level}" data-template-skill="${name}">`:`<b>${level}</b>`}
-  </label>`).join('')
+  return templateSkills(role).map(({name,stat,level,cost,min,max},index)=>{
+    const title=esc(name)+(cost===2?' ×2':''),id='redTemplateSkill-'+index
+    return `<div>
+      ${edge?`<label for="${id}">${title}</label>`:`<span>${title}</span>`}<small>${stat}</small>
+      ${edge?pointControl(name,level,min,max,`data-template-skill="${esc(name)}" id="${id}"`):`<b>${level}</b>`}
+    </div>`
+  }).join('')
 }
 function inventory(role,choices,starter){
   const {kit,programs:ids}=templateKit(role,choices)
@@ -120,7 +124,10 @@ export function openTemplate(role,show,askDice,create,edgeEra=false){
     if(target.tagName==='SELECT'||target===field('starter'))root.querySelector('[data-template-kit]').innerHTML=inventory(role,choices(),field('starter').checked)
   }
   root.oninput=({target})=>{
-    if(target.hasAttribute('data-template-skill'))updateBudget()
+    if(target.hasAttribute('data-template-skill')){
+      syncPointButtons(target)
+      updateBudget()
+    }
     error.textContent=''
   }
   save.onclick=()=>{

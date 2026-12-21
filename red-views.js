@@ -63,15 +63,35 @@ export function sheetNav(h,d){
     ${button('redHumanity','ЧЕЛ '+d.humanity+'/'+h.stats.ЭМП*10,'brain','plain','','title="Изменить человечность" aria-description="Изменить человечность" aria-haspopup="dialog"')}
   </div><div id="jumpLinks">${Object.entries(tabs).map(([id,[label,symbol]])=>button('jump',label,symbol,'plain',id)).join('')}</div>`
 }
-const number=(h,key,label,range=ranges[key],group='')=>`<input type="number" inputmode="numeric" min="${range[0]}" max="${range[1]}" aria-label="${esc(label)}" data-red-number="${key}" data-group="${group}" value="${group?h[group][key]:h[key]}">`
+const numericInput=(label,value,[min,max],attrs)=>`<input type="number" inputmode="numeric" min="${min}" max="${max}" aria-label="${esc(label)}" ${attrs} value="${value}">`
+const number=(h,key,label,range=ranges[key])=>numericInput(label,h[key],range,`data-red-number="${key}"`)
+const pointLabel=(delta,label)=>(delta>0?'Увеличить · ':'Уменьшить · ')+label
+export function pointControl(label,value,min,max,attrs){
+  return `<div class="redStepper" tabindex="-1">
+    ${ib('redPoint','minus',pointLabel(-1,label),-1,value<=min?'disabled':'')}
+    ${numericInput(label,value,[min,max],attrs)}
+    ${ib('redPoint','plus',pointLabel(1,label),1,value>=max?'disabled':'')}
+  </div>`
+}
+export function syncPointButtons(input){
+  // При отключении минуса браузер сбрасывает фокус. В «Выбранных» это
+  // убрало бы строку из-под пальца до следующего нажатия.
+  if(input.valueAsNumber===0&&document.activeElement===input.previousElementSibling)
+    input.parentElement.focus({preventScroll:true})
+  input.previousElementSibling.disabled=input.valueAsNumber<=Number(input.min)
+  input.nextElementSibling.disabled=input.valueAsNumber>=Number(input.max)
+}
 const field=(h,key,label,range)=>`<label class="field"><span>${label}</span>${number(h,key,label,range)}</label>`
+const skillLimit='На старте до 6 уровней в каждом навыке.'
 const points=(title,used,max)=>`<div class="redPoints ${used>max?'over':''}"><div class="between">${title}<b>${used} / ${max}</b></div><progress aria-label="${title}" value="${used}" max="${max}"></progress></div>`
 function budget(h,d,step){
   const changes=h.creation&&templateChanges(h,d)
   const scores=changes?`<small>ХАР · ${h.creation.rolls.join(' / ')} на к10${changes.stats?' · изменены вручную':''}</small>`:points('Характеристики',d.statPoints,62)
-  return (step===2?'':scores)+(step===1?'':points('Навыки',d.skillPoints,86))+
-    (changes?.skills?'<small>Стартовые уровни отличаются от условий шаблона.</small>':
-      Object.values(d.starting).some(v=>v>6)?'<small>Есть навыки выше стартового предела 6.</small>':'')
+  if(step===1)return scores
+  const warning=changes?.skills?'Начальные навыки отличаются от шаблона.':
+    Object.values(d.starting).some(v=>v>6)?'Есть навыки выше стартового предела 6.':''
+  return (step===2?'':scores)+points('Навыки',d.skillPoints,86)+
+    (warning?`<small class="redAlert">${warning}</small>`:step===2?`<small>${skillLimit}</small>`:'')
 }
 const fact=(label,value)=>`<div><small>${label}</small><strong>${value}</strong></div>`
 export function humanityDialog(h,d){
@@ -143,7 +163,8 @@ function statList(values){
 }
 function statEditor(h){
   const form=`<div class="redStats redEdit">${Object.entries(stats).map(([key,title])=>
-    `<label><b>${key}</b><small>${title}</small>${number(h,key,title,[2,8],'stats')}</label>`).join('')}</div>`
+    `<div><label for="redStat-${key}"><b>${key}</b><small>${title}</small></label>
+      ${pointControl(title,h.stats[key],2,8,`data-red-number="${key}" data-group="stats" id="redStat-${key}"`)}</div>`).join('')}</div>`
   if(!h.creation)return '<p>Распредели 62 очка. Каждая характеристика от 2 до 8.</p>'+form
   return `<div class="redTemplateStats">
     ${adjustment('base-stats','Изменить вручную','<p class="redHint">Изменения характеристик шаблона согласуйте с рефери.</p>'+form)}
@@ -204,9 +225,11 @@ export function initSkillEditor(editor,h,d,draft,tools){
     search.value=''
     filter()
   }
-  // Не убираем строку, пока игрок вводит новый уровень.
+  // Пока игрок распределяет очки, строки не должны сдвигаться между
+  // нажатием и отпусканием кнопки, в том числе в соседнем навыке.
   list.addEventListener('focusout',event=>{
-    if(event.target.matches('[data-group=skills]:valid')&&!event.target.valueAsNumber&&!search.value.trim()&&search.dataset.mode==='trained')filter()
+    if(list.contains(event.relatedTarget)||event.relatedTarget?.closest('button'))return
+    if(!search.value.trim()&&search.dataset.mode==='trained')filter()
   })
   initSpecializations(editor,h,list,search,tools)
   filter()
@@ -373,7 +396,7 @@ function specialtyInput(h,key,type){
   return `<div class="redSpecialty">
     <input data-focus-name="${esc(key)}" maxlength="60" aria-label="${esc(label)} · название"
       placeholder="${extra?'Название':specialtyFields[type].example}" value="${esc(h.skillNames[key]||'')}" autocomplete="off">
-    ${extra?`<button type="button" class="plain" data-remove-skill aria-label="Удалить · ${esc(skillTitle(h,key))}">${icon('minus',16)}</button>`:''}
+    ${extra?`<button type="button" class="plain" data-remove-skill aria-label="Удалить · ${esc(skillTitle(h,key))}">${icon('trash-2',16)}</button>`:''}
     <small role="alert"></small>
   </div>`
 }
@@ -414,6 +437,10 @@ function initSpecializations(editor,h,list,search,{save,render,key}){
       row.toggleAttribute('data-named',!!value)
       const title=skillTitle(h,id)
       level.setAttribute('aria-label',title)
+      for(const btn of row.querySelectorAll('[data-action=redPoint]')){
+        btn.title=pointLabel(btn.dataset.value,title)
+        btn.setAttribute('aria-label',btn.title)
+      }
       if(remove){
         input.setAttribute('aria-label',title+' · название')
         remove.setAttribute('aria-label','Удалить · '+title)
@@ -485,7 +512,7 @@ function skillList(h,d,edit,print=false){
     const title=type?skillTypes[type].first===name?name:skillTypes[type].title:label
     return `<div class="redSkill"${edit&&h.skillNames[name]?' data-named':''}>
       <span>${esc(title)}${cost?' ×2':''}</span><small>${key}</small>
-      ${edit?number(h,name,label,[min,10],'skills'):`<span>${d.levels[name]}</span>`}
+      ${edit?pointControl(label,h.skills[name],min,10,`data-red-number="${esc(name)}" data-group="skills"`):`<span>${d.levels[name]}</span>`}
       ${!edit&&blocked?'<b title="Навык недоступен">—</b>':`<b>${d.bases[name]}</b>`}
       ${type?specialtyInput(h,name,type):''}
     </div>`
@@ -552,7 +579,7 @@ export function editor(h,d,{step}){
   let body
   if(step===0)body=roleEditor(h,d)
   else if(step<3)body=`<div id="redBudget">${budget(h,d,step)}</div>`+(step===1?statEditor(h):
-    '<p>На старте до 6 уровней в каждом навыке. ×2 означает двойную стоимость. Четыре уровня языка культурных корней бесплатны.</p>'+skillList(h,d,true))
+    `<p><span class="redSkillLimit">${skillLimit} </span>×2 означает двойную стоимость. Четыре уровня языка культурных корней бесплатны.</p>`+skillList(h,d,true))
   else if(step===5)body=storyEditor(h,d)
   else body=gearEditor(h,d,step===4)+recordsEditor(h,step)
   return `<div class="redStep"><span>0${step+1} / 06</span><h2>${step===0?'Создание персонажа':labels[step]}</h2></div>
@@ -579,7 +606,8 @@ export function refresh(h,d,input){
   if(funds)funds.innerHTML=balance(h,d)
   const wallet=document.querySelector('#editor [data-gun-wallet]')
   if(wallet)wallet.textContent=h.money
-  if(input.dataset.group==='skills')input.nextElementSibling.textContent=d.bases[input.dataset.redNumber]
+  if(input.dataset.group)syncPointButtons(input)
+  if(input.dataset.group==='skills')input.closest('.redSkill').querySelector('b').textContent=d.bases[key]
 }
 const wallet=h=>`<div class="redWallet">${fact('Деньги',h.money+' eb')}${fact('Очки улучшений',h.ip)}${fact('Репутация',h.reputation)}</div>`
 function printSheet(h,d){
