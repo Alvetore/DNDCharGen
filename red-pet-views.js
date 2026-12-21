@@ -1,6 +1,6 @@
 import {button,icon,esc} from './views.js'
 import {redCheck} from './red.js'
-import {armorHit} from './red-gear.js'
+import {armorHit,consumeGear} from './red-gear.js'
 import {lifestyles} from './red-housing.js'
 import {pets,petCost,petStats,petBill,payPets,petStatus,petSave} from './red-pets.js'
 import {targetTrauma} from './red-trauma-views.js'
@@ -179,7 +179,8 @@ export function changePet(h,d,target,tools){
   if(op==='pay')return done(payPets(h,i)||'Содержание оплачено.')
   if(op==='remove'){
     if(!input('confirm').checked)return tools.show('Удаление питомца','<p>Сначала подтвердите удаление без возврата денег.</p>')
-    if(!--h.kit[p.id])delete h.kit[p.id]
+    const error=consumeGear(h,p.id)
+    if(error)return done(error)
     h.pets.splice(i,1)
     return done('Питомец убран с листа.')
   }

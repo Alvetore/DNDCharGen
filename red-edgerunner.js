@@ -1,5 +1,5 @@
 // «Бегущие по Грани», стр. 25–30, 34. Эпоха не связана с методом создания героя.
-import {equipment,maxMoney} from './red-gear.js'
+import {equipment,maxMoney,changeBackpack,consumeGear} from './red-gear.js'
 import {kitItem} from './red-market.js'
 import {syncTherapy,recoverable} from './red-therapy.js'
 import {changeRedHealth,changeRedHumanity,isRedDead} from './red.js'
@@ -27,7 +27,7 @@ export function setEra(h,mode){
   if(!['red','edge','starter'].includes(mode))return 'Неизвестная эпоха.'
   if(mode==='red'&&h.net.targets?.length)return 'Сначала отключитесь от Нейропортов целей.'
   const edge={...h.edge,enabled:mode!=='red'},kit={...h.kit}
-  let refund=0,creation=h.creation
+  let refund=0,creation=h.creation,granted=h.granted,backpack=h.backpack
   if(mode==='starter'){
     if(kit.neuroport)return 'Нейропорт уже установлен.'
     if(h.missions.active?.loans.link)return 'Сначала верните выданный Нейролинк.'
@@ -36,15 +36,21 @@ export function setEra(h,mode){
       if(creation?.issued.link){
         creation=structuredClone(creation)
         delete creation.issued.link
+      }else if(granted.link){
+        backpack={...backpack}
+        const error=changeBackpack({backpack},'link',1)
+        if(error)return error
+        granted={...granted}
+        delete granted.link
       }else refund=kitItem('link').price
     }
     kit.neuroport=1
     edge.freePort=true
   }
-  const gear=equipment({...h,edge,kit,creation})
+  const gear=equipment({...h,edge,kit,creation,granted})
   if(gear.problem)return gear.problem
   if(h.money+refund>maxMoney)return 'Сумма превышает предел кошелька.'
-  Object.assign(h,{edge,kit,creation,money:h.money+refund})
+  Object.assign(h,{edge,kit,creation,granted,backpack,money:h.money+refund})
   syncTherapy(h,gear)
   return ''
 }
@@ -84,10 +90,6 @@ export function edgeStatusLines(h,d){
 export function edgeEffect(h,d,action,roll=0){
   if(isRedDead(h))return 'Персонаж погиб.'
   const e=h.edge
-  const dose=n=>{
-    if(h.kit.immunoblocker===n)delete h.kit.immunoblocker
-    else h.kit.immunoblocker-=n
-  }
   if(!Number.isInteger(roll))return 'Проверьте бросок.'
   switch(action){
     case 'start':
@@ -116,7 +118,7 @@ export function edgeEffect(h,d,action,roll=0){
       e.bonus=Math.min(roll,recoverable(h,d.gear))
       if(!e.bonus)return 'Человечность уже на пределе терапии.'
       e.doseMonth=h.housing.month
-      dose(1)
+      consumeGear(h,'immunoblocker')
       break
     case 'expire':
       if(!e.doseMonth)return 'Эффект уже закончился.'
@@ -125,7 +127,7 @@ export function edgeEffect(h,d,action,roll=0){
       break
     case 'rescue':
       if(!e.withdrawal||e.rescued||!(h.kit.immunoblocker>=2))return 'Нужны две дозы Иммуноблокаторов.'
-      dose(2)
+      consumeGear(h,'immunoblocker',2)
       e.rescued=true
       break
     case 'tick':

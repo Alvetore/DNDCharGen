@@ -1,4 +1,5 @@
 import {market,sections} from './red-market.js'
+import {implantProblem} from './red-gear.js'
 import {pellets,rangeBands,rangesFor} from './red-ammo.js'
 import {compatibleMounts,mountedWeapon} from './red-mounts.js'
 import {streetDrugs,duration} from './red-street.js'
@@ -93,6 +94,47 @@ const categories=groups({
   'Бытовая техника':'pressureTech an73tr'
 })
 const category=item=>item.street?'Наркотики':categories.get(item.id)||titles[department(item)]
+const cyberTypes=groups({
+  'Оружие':'dart vamp snake popupGun popupBlade popupGrenade talon jazzler gasSprayer',
+  'Защита':'dazzle damper nose binders popupShield shielding cyberLiver reflexCoProcessor optiShield cyberSpine cyberSkull brimstone empCoat reinforced reinforcedEye traumaMatrix intraIce',
+  'Сенсоры':'smell touch chemical radiation stress bugAudio audioRadar audioTracker hearing sonar armScanner cyberScannerArm beaconFinger',
+  'Оптика и свет':'micro night target tele image sparkleIze strobeLamp',
+  'Здоровье':'monitor pain gills contraceptive air stud midnight antibodies medScanner microWaldo autoInjector',
+  'Связь и агенты':'comm audioMusic audioCipher signalJammer vox',
+  'Интерфейсы':'plugs socket chyron grip dynalarPro translationChip',
+  'Нетраннинг':'virtuality armDeck integratedConductor fbcSuit deckUpgrade deckPort megaDisk',
+  'Запись и хранение':'bdRecorder dataChip microvideo audioRecorder pocket holster shoulderCam chipCache',
+  'Усиление тела':'muscle hydraulics berserkEdge',
+  'Передвижение':'grappleHand web skate jump climb zeroG',
+  'Кисти и стопы':'hand foot toolHand quickFingers perfectFit transformFoot',
+  'Расширения':'mount shoulder face array faceplateMount',
+  'Стиль':'lenses watch tattoo hair skinColor thread color plastic real chrome leadNails',
+  'Маскировка':'animalChip poserChip deathTrance vicJammer camouflage gemini'
+})
+function cyberType(item){
+  if(item.base!==undefined)return item.skill?['Основы','Оружие']:'Основы'
+  if(item.speed)return 'Ускорители'
+  if(item.skillChip)return 'Щепки навыков'
+  if(item.skill)return 'Оружие'
+  if(item.skin)return 'Защита'
+  if(item.frame)return 'Усиление тела'
+  if(devices[item.id]?.internal)return 'Связь и агенты'
+  return cyberTypes.get(item.id)||sections[item.section]
+}
+// У основы есть ёмкость, она сама не расходует слот. У пары расход указан
+// для каждой стороны, а потеря человечности и цена уже включают обе.
+export function implantSlots(item){
+  if(item.base!==undefined)return
+  return item.section==='borg'&&!item.parts?0:item.slots
+}
+function fitting(item){
+  const part=item.parts?.[0]
+  if(!part)return
+  if(item.parts.length===2)return item.section==='leg'&&item.pair?['pair','cyber']:'pair'
+  if(part==='mono')return 'mono'
+  if(part.startsWith('eye'))return 'eye'
+  if(item.base===undefined&&/^(arm|leg)/.test(part))return item.flesh&&/[LR]$/.test(part)?['flesh','cyber']:'cyber'
+}
 const classes={lightBlade:'light',blade:'medium',heavyBlade:'heavy',greatBlade:'veryHeavy',
   pistol:'medium',heavyPistol:'heavy',veryHeavyPistol:'veryHeavy',heavySmg:'heavy',mk27:'light'}
 const weights={light:'Лёгкое',medium:'Среднее',heavy:'Тяжёлое',veryHeavy:'Очень тяжёлое',unclassified:'Без указанного класса'}
@@ -113,6 +155,10 @@ const ammoNames=new Map(market.filter(row=>row.section==='ammo').map(row=>[row.i
 const drugTimes=new Map(streetDrugs.map(item=>[item.id,duration(item)]))
 const facets={
   department:['Раздел',department,titles],
+  cyberType:['Назначение',cyberType],
+  loss:['Потеря ЧЕЛ',item=>String(item.loss),item=>'ПЧ '+item.loss],
+  slots:['Занимает слотов',item=>implantSlots(item)?.toString(),{0:'Без слота',1:'1 слот',2:'2 слота',3:'3 слота',4:'4 слота'}],
+  fitting:['Установка',fitting,{pair:'Парные',eye:'На один глаз',mono:'MonoVision',flesh:'Живая конечность',cyber:'Киберконечность'}],
   kind:['Категория',kind,sections],
   category:['Категория',item=>item.agentApp?'Приложения':category(item)],
   app:['Назначение',category],
@@ -148,7 +194,8 @@ function values(id,item){
 const compare=new Intl.Collator('ru',{numeric:true})
 export function gearFacets(slot,items){
   if(items.length<2)return []
-  const ids=slot==='devices'&&items.every(item=>item.section==='devices')?['quality']:layout[slot]||['category']
+  const ids=items[0].cyber?[slot?'cyberType':'department','loss','slots','fitting']:
+    slot==='devices'&&items.every(item=>item.section==='devices')?['quality']:layout[slot]||['category']
   return ids.flatMap(id=>{
     const [label,,names]=facets[id],options=new Map()
     for(const item of items)for(const value of values(id,item))
@@ -164,16 +211,18 @@ export function matchesGearFilters(item,filters={}){
   return Object.entries(filters).every(([id,value])=>!value||!Object.hasOwn(facets,id)||values(id,item).includes(value))
 }
 export const mountSection=category=>category==='mount'||category==='kit:mount'
-export function filterGearRows(h,rows,category,{maxPrice,incompatible,mission,...filters}={}){
+export function filterGearRows(h,rows,category,{maxPrice,incompatible,mission,install,backpack,...filters}={}){
   const compatible=mountSection(category)&&!incompatible?compatibleMounts(h):null
-  if(!compatible&&!maxPrice&&!Object.keys(filters).length)return rows
+  if(!compatible&&!install&&!maxPrice&&!Object.keys(filters).length)return rows
   return rows.flatMap(row=>{
     const choices=[]
     for(const item of row.choices){
       if(maxPrice&&item.price>maxPrice||!matchesGearFilters(item,filters))continue
+      if(install==='installed'&&!(mission?h.missions.active?.loans[item.key]:h.kit[item.key]))continue
+      if(install==='compatible'&&implantProblem(h,item,mission))continue
       if(!compatible||compatible.has(item.key))choices.push(item)
       // Возврат должен оставаться доступен, даже если оружие уже продано.
-      else if(mission?h.missions.active?.loans[item.key]:h.kit[item.key])choices.push({...item,returnOnly:true})
+      else if(!backpack&&(mission?h.missions.active?.loans[item.key]:h.kit[item.key]))choices.push({...item,returnOnly:true})
     }
     return choices.length?[{...row,choices}]:[]
   })

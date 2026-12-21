@@ -133,8 +133,8 @@ export function restoreRedView(editor,state,h,d){
 // или вывести из строя ACPA. Отмена возвращает все последствия этого удара.
 export function sheetHit(h,d,zone,amount,kind,deflect){
   const suit=zone!=='shield'&&kind!=='direct'&&activeAcpa(h)
-  const {damage,wear,trauma,acpa,kit,creation}=h
-  const before=structuredClone({damage,wear,trauma,acpa,kit,creation})
+  const {damage,wear,trauma,acpa,kit,granted,creation}=h
+  const before=structuredClone({damage,wear,trauma,acpa,kit,granted,creation})
   const result=takeHit(h,zone,amount,kind,deflect?d.training.active.deflection:0)
   if(!result)return
   const undo=()=>Object.assign(h,before)

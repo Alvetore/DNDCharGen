@@ -622,7 +622,8 @@ function playSheet(h,d){
     </div>`
 }
 function inventory(h,d){
-  const market=(title,symbol,key)=>`<div class="redMarketBar"><b>${h.money} eb</b>
+  const market=(title,symbol,key)=>`<div class="redMarketBar"><b>${h.money.toLocaleString('ru-RU')} eb</b>
+    ${button('redBackpack','В рюкзак','plus','small',key==='cyber'?'implants':'gear','aria-haspopup="dialog" title="Добавить находку или награду без покупки"')}
     ${button('redShop',title,symbol,'small primary',key,'aria-haspopup="dialog"')}</div>`
   return `<div class="redBagTabs" role="group" aria-label="Вещи">
       ${button('redInventory','Снаряжение','backpack','plain','gear','aria-pressed="true"')}
@@ -631,24 +632,40 @@ function inventory(h,d){
     <div data-bag-page="gear">${market('Ночной рынок','hand-coins','gear')}${loadout(h,d,false,'play')}</div>
     <div data-bag-page="implants" data-part="implants">${market('Установить импланты','component','cyber')}${loadout(h,d,true,'play')}</div>`
 }
+function dossier(h,fold){
+  const records=keys=>keys.filter(key=>h[key].trim()).map(key=>
+    `<div class="redEntry"><h4>${notes[key]}</h4><p>${esc(h[key])}</p></div>`).join('')
+  const edit=(label,step)=>button('step',label,'arrow-right','small',step)
+  const bio=lifeSheet(h)+records(['roots','story','path'])
+  const story=bio?fold('story','Становление и биография',bio+edit('Изменить биографию',5)):
+    button('step','Заполнить биографию','arrow-right','plain redBioLink',5,'data-part="story"')
+  const manual=fields.slice(0,2).map((keys,i)=>{
+    const body=records(keys)
+    return body?body+edit('Изменить · '+labels[i+3],i+3):''
+  }).join('')
+  return story+fold('notes','Ручные записи',manual)
+}
 function extra(h,d){
   const fold=(key,title,body)=>body?`<details class="redFold" data-part="${key}" data-red-panel="${key}">
     <summary>${title}${icon('chevron-down',16)}</summary>${body}</details>`:''
-  const records=keys=>keys.map(key=>textField(h,key,notes[key],'',true)).join('')
-  const group=(title,body)=>`<section class="redGroup"><h3>${title}</h3>${body}</section>`
+  const group=(title,symbol,body)=>`<section class="redGroup"><h3>${icon(symbol,20)}${title}</h3>${body}</section>`
   return `<div class="redExtras">
-    ${group('Досье',fold('story','Становление и биография',(h.edge.enabled?edgeLife(h):'')+lifeSheet(h)+records(['roots','story','path']))+
-      fold('notes','Заметки и ручные записи',records(['notes',...fields[0],...fields[1]]))+
-      wallet(h)+reputationView(h,d)+advancementView(h,d)+skillNames(h))}
-    ${group('Между играми',fold('housing','Образ жизни и жильё',housingView(h,d))+hustle(h,d)+
-      fold('therapy','Терапия и человечность',therapyView(h,d))+upkeepView(h,d)+
-      fold('pets','Питомцы и наноматрица',petView(h,d))+
-      button('redResetLuck','Восстановить удачу','rotate-ccw','small wide','',h.spentLuck?'':'disabled'))}
-    ${group('Команда','<div data-part="mission">'+missionView(h)+'</div>'+hqView(h,d))}
-    ${group('Дополнительные правила',fold('edge','Бегущие по Грани · 2070-е',edgePanel(h,d))+
-      fold('street','Уличные наркотики и зависимости',streetView(h,d))+
-      '<div data-part="chase">'+chaseView(h,d)+'</div><div data-part="acpa">'+acpaView(h,d)+'</div>'+
-      fold('tarot','Таро Найт-Сити',tarotView(h))+agentView(h,d)+gunView(h)+elfView(h,d))}
+    <div class="redExtraBar">${wallet(h)}
+      ${button('redResetLuck','Восстановить удачу','rotate-ccw','small','',h.spentLuck?'':'disabled')}</div>
+    <div class="redExtraColumn">
+      ${group('Досье и развитие','book-user',advancementView(h,d)+skillNames(h)+reputationView(h,d)+dossier(h,fold))}
+      ${group('Команда и миссии','target','<div data-part="mission">'+missionView(h)+'</div>'+hqView(h,d)+
+        '<div data-part="chase">'+chaseView(h,d)+'</div><div data-part="acpa">'+acpaView(h,d)+'</div>')}
+    </div>
+    <div class="redExtraColumn">
+      ${group('Между играми','house',fold('housing','Образ жизни и жильё',housingView(h,d))+hustle(h,d)+
+        fold('therapy','Терапия и человечность',therapyView(h,d))+upkeepView(h,d)+
+        fold('pets','Питомцы и наноматрица',petView(h,d)))}
+      ${group('Дополнительные правила','layers',agentView(h,d)+
+        fold('street','Уличные наркотики и зависимости',streetView(h,d))+
+        fold('edge','Бегущие по Грани · 2070-е',edgePanel(h,d))+
+        fold('tarot','Таро Найт-Сити',tarotView(h))+elfView(h,d))}
+    </div>
   </div>`
 }
 export function sheet(h,d,print=false){

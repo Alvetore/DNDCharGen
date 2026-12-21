@@ -20,12 +20,22 @@ export const maxMoney=999999999
 export const emptyWear=()=>({body:0,head:0,skinBody:0,skinHead:0,shield:0,plateHead:0,plateBody:0})
 const skinKey=zone=>zone==='head'?'skinHead':'skinBody'
 const plateKey=zone=>zone==='head'?'plateHead':'plateBody'
+export const implantCapacity=(h,item)=>item.base*(h.fbc?2:1)
+
+// Личные экземпляры включают покупки и вещи, взятые из рюкзака.
+function personalCount(h,key){
+  if(key==='neuroport'&&h.edge?.freePort)return 0
+  const builtIn=h.fbc?bodies[h.fbc.model].kit[key]||0:0
+  return (h.kit[key]||0)-builtIn-(h.fbc?.refitted?.[key]||0)-(h.creation?.issued[key]||0)-
+    (h.missions?.active?.loans[key]?.count||0)
+}
+export const grantedOnly=(h,key)=>!!h.granted?.[key]&&personalCount(h,key)===h.granted[key]
 
 // Пересчитываем всю комплектацию и при покупке, и при отмене, и при импорте.
 // Слоты считаются независимо от порядка, в котором были куплены компоненты.
 export function equipment(h){
   const count={},worn={},capacity={fashion:7,internal:7,external:7},used={},coating={},chips={}
-  const model=h.fbc&&bodies[h.fbc.model],scale=model?2:1
+  const model=h.fbc&&bodies[h.fbc.model]
   const lines=Object.entries(h.kit).map(([key,n])=>({item:kitItem(key),n,included:model?.kit[key]||0,refitted:h.fbc?.refitted?.[key]||0}))
   let problem='',total=0,style=0,loss=0,limitLoss=0,speed=0,skin=0,hydraulics=0,plates=0,platePenalty=0
   if(model){
@@ -38,9 +48,8 @@ export function equipment(h){
     const {id,section,price,zone,parts}=item
     const added=n-included
     // У выданного снаряжения нет цены возврата. ПЧ при этом учитывается полностью.
-    const loan=h.missions?.active?.loans[item.key]
     const starter=id==='neuroport'&&h.edge?.freePort
-    const paid=starter?0:Math.max(0,added-refitted-(h.creation?.issued[item.key]||0)-(loan?.count||0))
+    const paid=Math.max(0,personalCount(h,item.key)-(h.granted?.[item.key]||0))
     total+=price*paid
     if(item.style)style+=price*paid
     count[id]=(count[id]||0)+n
@@ -61,7 +70,7 @@ export function equipment(h){
     if(item.base!==undefined&&!(id==='link'&&model&&h.kit.neuroport&&n===included)){
       for(const part of parts||[section]){
         if(n>1||Object.hasOwn(capacity,part))problem='Этот основной имплант уже установлен.'
-        capacity[part]=item.base*scale
+        capacity[part]=implantCapacity(h,item)
       }
     }
     if(item.speed)speed+=n
@@ -258,25 +267,102 @@ export function returnsToStorage(h,key){
   const n=h.fbc?.refitted?.[key]
   return !!n&&h.kit[key]===n+(bodies[h.fbc.model].kit[key]||0)
 }
+
+// Сверяем происхождение после чтения стартового комплекта, корпуса и выдачи на миссию.
+export function readBackpack(h,file){
+  const invalid=()=>{throw Error('Некорректный рюкзак Cyberpunk RED.')}
+  for(const field of ['backpack','granted']){
+    const raw=file[field]
+    if(raw===undefined)continue
+    if(!raw||typeof raw!=='object'||Array.isArray(raw))invalid()
+    for(const [key,n] of Object.entries(raw)){
+      if(!items.has(key)||!Number.isInteger(n)||n<1||n>999||field==='granted'&&n>personalCount(h,key))invalid()
+      h[field][key]=n
+    }
+  }
+}
+
+function setCount(counts,key,n){
+  if(n)counts[key]=n
+  else delete counts[key]
+}
+export function changeBackpack(h,key,delta){
+  if(!items.has(key))return 'Неизвестный предмет.'
+  if(!Number.isInteger(delta)||!delta)return 'Недопустимое количество.'
+  const n=(h.backpack[key]||0)+delta
+  if(n<0)return 'В рюкзаке не хватает таких предметов.'
+  if(n>999)return 'В рюкзаке помещается до 999 одинаковых предметов.'
+  setCount(h.backpack,key,n)
+  return ''
+}
+export const equipBackpack=(h,key)=>changeKit(h,key,1,{backpack:true})
+export const unequipBackpack=(h,key)=>changeKit(h,key,-1,{backpack:true})
+
+// Окончательный расход вне рынка (дозы, списание питомца, разрушение брони).
+export function consumeGear(h,key,count=1){
+  const item=items.get(key)
+  if(!item||!(item.unrepairable||item.section==='pet'||key==='immunoblocker'))return 'Предмет нельзя списать напрямую.'
+  if(!Number.isInteger(count)||count<1||!(h.kit[key]>=count))return 'Недопустимое количество.'
+  setCount(h.kit,key,h.kit[key]-count)
+  // Так же, как при отмене покупки, сначала уходит платный экземпляр.
+  if(h.granted?.[key])setCount(h.granted,key,Math.min(h.granted[key],h.kit[key]||0))
+  return ''
+}
 // Раньше в киберконечности могли числиться несколько купленных кистей
 // или стоп. Даем загрузить и исправить старый лист, но не добавлять дубликаты.
 export const duplicateEnd=(h,item)=>item.flesh&&!item.slots&&h.kit[item.key]?
   'На этой конечности уже есть '+item.name.toLowerCase()+'.':''
+function purchaseProblem(h,kit,after){
+  if(after.problem)return after.problem
+  if(h.gloves.some(hand=>!hasGlove(kit,hand)))return 'Сначала снимите перчатку на листе.'
+  const deckError=netProblem(h.net,kit,h.gloves,h.chair)
+  if(deckError)return deckError
+  if(h.netSpent>netLimit({...h,kit},10))return 'Сначала начните новый сетевой ход.'
+  return ''
+}
+// Фильтр совместимости и кнопка установки проверяют один и тот же вариант.
+// Бюджет и наценка учитываются при оплате.
+export function implantProblem(h,item,mission=false){
+  const key=item.key,n=h.kit[key]||0
+  if(!mission&&h.missions.active?.loans[key])return 'Сначала верните выданные экземпляры через раздел миссии.'
+  if(!mission&&item.id==='integratedConductor'&&!h.fbc)return 'Нужно подтверждение полной конверсии тела.'
+  if(n>=999)return 'Недопустимое количество.'
+  const kit={...h.kit,[key]:n+1}
+  return duplicateEnd(h,item)||purchaseProblem(h,kit,equipment({...h,kit}))
+}
 // Покупка в конструкторе обратима. Льготные 800 eb всегда покрывают стиль
 // первыми, так что отмена покупки одежды не превращает их в наличные.
 export function changePurchase(h,key,delta,temporary=false,direct=false){
-  if(!kitItem(key)||![-1,1].includes(delta)||delta===1&&!items.has(key))return 'Неизвестная покупка.'
-  const duplicate=delta>0&&duplicateEnd(h,kitItem(key))
+  return changeKit(h,key,delta,{temporary,direct})
+}
+function changeKit(h,key,delta,{temporary,direct,backpack}){
+  const purchase=kitItem(key)
+  if(!purchase||![-1,1].includes(delta)||delta===1&&!items.has(key))return 'Неизвестная покупка.'
+  const duplicate=delta>0&&duplicateEnd(h,purchase)
   if(duplicate)return duplicate
-  if(direct&&(!h.edge.enabled||temporary||delta<0||kitItem(key).id==='davidSandy'))return 'Прямая покупка недоступна.'
+  if(direct&&(!h.edge.enabled||temporary||delta<0||purchase.id==='davidSandy'))return 'Прямая покупка недоступна.'
   const mission=h.missions?.active
   if(temporary&&(!mission||delta<0&&!mission.loans[key]))return 'Нет такой выдачи.'
   if(!temporary&&mission?.loans[key])return 'Сначала верните выданные экземпляры через раздел миссии.'
+  const discard=delta<0&&writeOff(h,purchase)
+  const grant=backpack||!temporary&&delta<0&&grantedOnly(h,key)
+  let stored=h.backpack,granted=h.granted
+  if(grant){
+    if(delta<0&&!granted[key])return 'Предмет не был получен из рюкзака.'
+    if(backpack&&discard)return 'Использованный предмет можно только списать.'
+    if(delta>0&&purchase.id==='integratedConductor'&&!h.fbc)return 'Необходима полная конверсия тела.'
+    if(!discard){
+      stored={...stored}
+      const error=changeBackpack({backpack:stored},key,-delta)
+      if(error)return error
+    }
+    granted={...granted}
+    setCount(granted,key,(granted[key]||0)+delta)
+  }
   const n=(h.kit[key]||0)+delta
   if(n<0||n>999)return 'Недопустимое количество.'
   const kit={...h.kit}
-  if(n)kit[key]=n
-  else delete kit[key]
+  setCount(kit,key,n)
   normalizeSuit(kit)
   const repack=delta<0&&returnsToStorage(h,key)
   let fbc=h.fbc
@@ -286,21 +372,18 @@ export function changePurchase(h,key,delta,temporary=false,direct=false){
     fbc={...fbc,refitted,packed:{...fbc.packed,[key]:(fbc.packed[key]||0)+1}}
     if(fbc.packed[key]>999)return 'Нет места для снятого импланта.'
   }
-  const before=equipment(h),after=equipment({...h,kit,fbc})
-  if(after.problem)return after.problem
-  if(h.gloves.some(hand=>!hasGlove(kit,hand)))return 'Сначала снимите перчатку на листе.'
-  const deckError=netProblem(h.net,kit,h.gloves,h.chair)
-  if(deckError)return deckError
-  if(h.netSpent>netLimit({...h,kit},10))return 'Сначала начните новый сетевой ход.'
-  const money=temporary||delta<0&&writeOff(h,kitItem(key))?h.money:h.money+before.cashCost-after.cashCost-(direct?kitItem(key).price:0)
+  const before=equipment(h),after=equipment({...h,kit,fbc,granted})
+  const problem=purchaseProblem(h,kit,after)
+  if(problem)return problem
+  if(grant&&delta<0&&!discard&&Object.keys(h.wear).some(part=>h.wear[part]>after.durability[part]))
+    return 'Перед возвратом в рюкзак восстановите повреждённую защиту.'
+  const money=temporary||grant||discard?h.money:h.money+before.cashCost-after.cashCost-(direct?purchase.price:0)
   if(money<0)return 'Не хватает '+(-money)+' eb.'
   if(money>maxMoney)return 'Сумма превышает предел кошелька.'
   if(delta<0){
-    const item=kitItem(key)
-    const error=returnDose(h,item,n)||returnMount(h,item,n)||returnAmmo(h,item,n)
+    const error=returnDose(h,purchase,n)||returnMount(h,purchase,n)||returnAmmo(h,purchase,n)
     if(error)return error
   }
-  const purchase=kitItem(key)
   if(purchase.section==='pet'){
     const error=syncPetPurchase(h,key,delta)
     if(error)return error
@@ -317,6 +400,10 @@ export function changePurchase(h,key,delta,temporary=false,direct=false){
   if(delta<0&&issuedOnly(h,key)&&!--h.creation.issued[key])delete h.creation.issued[key]
   if(delta<0&&h.guns)delete h.guns.names[key+':'+(n+1)]
   h.kit=kit
+  if(grant){
+    h.granted=granted
+    h.backpack=stored
+  }
   if(key==='neuroport'&&!n)h.edge.freePort=false
   h.fbc=fbc
   if(!after.durability.plateBody)h.platesOff=false
@@ -386,7 +473,7 @@ export function takeHit(h,zone,amount,kind,deflection=0){
   if(!h.platesOff)h.wear[plate]=Math.min(durability[plate],h.wear[plate]+wear)
   const armor=gear.worn[zone]
   if(armor?.unrepairable&&h.wear[zone]===armor.sp){
-    delete h.kit[armor.key]
+    consumeGear(h,armor.key)
     if(h.creation)delete h.creation.issued[armor.key]
     h.wear[zone]=0
   }

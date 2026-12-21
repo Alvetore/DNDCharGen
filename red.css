@@ -313,19 +313,36 @@
   .redSheet[data-tab=gear]{max-width:900px;margin-inline:auto}
   .redMarketBar{margin:12px 0}
   .redMarketBar b{color:var(--gold);font:700 16px var(--mono)}
-  .redExtras{display:grid;gap:22px}
-  .redGroup{min-width:0}
-  .redGroup h3{font-size:17px}
-  .redGroup .redWallet{gap:4px;margin-block:8px}
-  .redGroup .redWallet div{padding:6px 2px}
-  .redExtras .redGroup>details,.redGroup>div>details{
-    margin:0;padding:0;background:transparent;border:0;border-top:1px solid var(--line)
+  .redSheet>[data-page=extra]{padding:0;background:none;border:0}
+  .redExtras,.redExtraColumn{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:14px}
+  .redExtraBar{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .redExtraBar .redWallet{flex:1 1 415px;min-width:0}
+  .redExtraBar .redWallet>div{justify-content:center;align-items:center;padding:9px 4px;gap:4px;background:var(--panel)}
+  .redExtraBar .redWallet small{font-size:13px;font-weight:650}
+  .redExtraBar .redWallet strong{color:var(--gold);font-size:18px}
+  .redExtraBar button.small{min-height:44px;flex:auto;font-size:14px}
+  .redGroup{min-width:0;padding:0 clamp(12px,1.4vw,20px);background:var(--panel);border:1px solid var(--line);overflow-wrap:anywhere}
+  .redExtras .redGroup h3{display:flex;align-items:center;gap:10px;margin:0;padding-block:14px;font-size:18px}
+  .redGroup h3 .icon{color:var(--red)}
+  .redExtras .redGroup>details,.redExtras .redGroup>div>details{
+    margin:0;padding:0;background:none;border:0;border-top:1px solid var(--line);font-size:15px;line-height:1.55
   }
-  .redGroup>details[open],.redGroup>div>details[open]{padding-bottom:10px}
-  .redExtras .redGroup>details>summary,.redExtras .redGroup>div>details>summary{font-size:14px;min-height:44px;color:var(--gold)}
-  .redGroup>.redHq{border:none;margin:0}
-  .redGroup>[data-action=redResetLuck]{margin-top:8px;min-height:42px}
-  .redGroup .redFold>div>h4:first-child{display:none}
+  .redExtras .redGroup>details[open],.redExtras .redGroup>div>details[open]{padding-bottom:14px}
+  .redExtras .redGroup :is(button,input:not([type=checkbox],[type=radio]),select){min-height:42px;max-width:100%}
+  .redExtras .redGroup>details>summary,.redExtras .redGroup>div>details>summary,.redExtras .redGroup button.redBioLink{
+    font:700 16px/1.4 Manrope,Arial,sans-serif;min-height:48px;color:var(--gold);padding:10px 0;gap:8px
+  }
+  .redExtras .redBioLink{width:100%;border:0;border-top:1px solid var(--line);flex-direction:row-reverse;justify-content:space-between}
+  .redExtras .redGroup>details[open]>summary,.redExtras .redGroup>div>details[open]>summary{color:var(--text)}
+  .redExtras summary .icon{flex:none}
+  .redExtras .redAgent>summary .icon:first-child{display:none}
+  .redExtras .redGroup>.redHq{border:none;margin:0}
+  .redExtras .redGroup :is(.field,small,.redHint,button.small,input[type=text],select,textarea){font-size:14px;line-height:1.5}
+  .redExtras .redGroup button{white-space:normal;overflow-wrap:anywhere}
+  .redExtras .redGroup :is(.redLifeSummary,.redEntry p){font-size:15px;line-height:1.6}
+  .redExtras .redEntry h4{margin:12px 0 4px;font-size:15px}
+  .redExtras .redEntry p{margin:0 0 12px;color:var(--sub);white-space:pre-wrap}
+  .redExtras .redFold>:is(.redHousing,.redTherapy,.redStreet)>h4:first-child{display:none}
   [data-system=red] .modalBody textarea[data-text=notes]{min-height:40dvh;font-size:16px;line-height:1.55}
   .redSheet .redSkills,.redSkillSaved{columns:295px 2;column-gap:18px}
   .redSheet .redSkills[data-mode=all] section{break-inside:avoid}
@@ -435,7 +452,13 @@
     display:block;position:sticky;top:var(--red-sticky);max-height:calc(100dvh - var(--red-sticky) - 12px);
     overflow:auto;scrollbar-color:var(--edge) transparent;scrollbar-width:thin;padding-top:0
   }
-  .redExtras{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 30px}
+  .redExtras{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .redExtraColumn{gap:16px}
+  .redExtraBar .redWallet>div{flex-direction:row;gap:12px;padding:12px 8px}
+  .redExtraBar .redWallet small{flex:none;font-size:14px}
+  .redExtraBar button.small{flex:none}
+  .redExtras .redAgent>summary small{display:inline}
+  .redExtras .redAgent>summary small::before{content:' · '}
 }
 @media screen and (max-width:987px){
   [data-system=red] .playing #jumpLinks .icon{display:none}

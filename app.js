@@ -30,8 +30,8 @@ import {askRedCheck,spendLuck} from './red-check.js'
 import * as redView from './red-views.js'
 import {captureRedView,restoreRedView,selectRedPage,changeHitZone,sheetHit} from './red-sheet.js'
 import {kitItem} from './red-market.js'
-import {changePurchase,buyOutfit,repairArmor,toggleGlove,toggleChair,writeOff} from './red-gear.js'
-import {shop,refreshShop,receipt,installedZone,stepOutfit,outfitKeys} from './red-gear-views.js'
+import {changePurchase,changeBackpack,equipBackpack,unequipBackpack,grantedOnly,buyOutfit,repairArmor,toggleGlove,toggleChair,writeOff} from './red-gear.js'
+import {shop,backpackShop,refreshShop,receipt,installedZone,stepOutfit,outfitKeys} from './red-gear-views.js'
 import {changeFbc} from './red-fbc-views.js'
 import {clampReserve} from './red-fbc.js'
 import {changeTraining,toggleDrug,attackBase,roleCheck} from './red-abilities.js'
@@ -709,7 +709,19 @@ function finishRequirement(back=modal.querySelector('.modalBody')?.returnAdvance
 }
 function dismissModal(){
   if(modal.querySelector('.modalBody')?.returnAdvance)return finishRequirement()
+  const pack=modal.querySelector('.redShop[data-backpack][data-changed]')
   modal.close()
+  if(pack){
+    const page=pack.dataset.cyber==='true'?'implants':'gear'
+    const panel=$('editor').querySelector(`[data-bag-page="${page}"] .redPack`)
+    if(panel){
+      const row=panel.querySelector(`[data-pack-key="${CSS.escape(pack.dataset.changed)}"]`)
+      const focus=row?.querySelector('summary')||panel
+      focus.focus({preventScroll:true})
+      const destination=row||panel
+      destination.scrollIntoView({block:'nearest'})
+    }
+  }
 }
 modal.addEventListener('cancel',e=>{
   if(modal.querySelector('.modalBody')?.returnAdvance){e.preventDefault();finishRequirement()}
@@ -1630,6 +1642,35 @@ document.addEventListener('click',e=>{
       if(!isRed(h))return
       return refreshRed(target,setChromeUpgrade(h,...v.split('|')))
     }
+    case 'redBackpack':{
+      if(!isRed(h)||ui.step!==8)return
+      const cyber=v==='implants'
+      return show(cyber?'В рюкзак · Киберимпланты':'В рюкзак · Снаряжение',backpackShop(h,d,cyber))
+    }
+    case 'redPackAdd':
+    case 'redPackRemove':
+    case 'redEquip':
+    case 'redUnequip':{
+      if(!isRed(h)||ui.step!==8)return
+      const item=kitItem(v)
+      if(!item)return
+      const pack=target.closest('.redShop[data-backpack]')
+      const error=action==='redEquip'?equipBackpack(h,v):action==='redUnequip'?unequipBackpack(h,v):
+        changeBackpack(h,v,action==='redPackAdd'?1:-1)
+      if(!error)render()
+      if(pack){
+        if(!error)pack.dataset.changed=v
+        return receipt(h,d,target,error)
+      }
+      if(error)return toast(error)
+      const row=$('editor').querySelector(`[data-pack-key="${CSS.escape(v)}"]`)
+      const next=row?.querySelector(`[data-action="${action}"]:enabled`)||row?.querySelector('summary')||
+        $('editor').querySelector(`[data-action=redBackpack][data-value="${item.cyber?'implants':'gear'}"]`)
+      next?.focus({preventScroll:true})
+      if(row)row.scrollIntoView({block:'nearest'})
+      const label=action==='redEquip'?(item.cyber?'Установлено':'В снаряжении'):action==='redUnequip'?'В рюкзаке':'Убрано из рюкзака'
+      return toast(label+' · '+item.name)
+    }
     case 'redShop':{
       if(!isRed(h))return
       const temporary=v==='loanCyber'||v==='loanGear'
@@ -1652,13 +1693,14 @@ document.addEventListener('click',e=>{
       const keys=outfitKeys(card)
       const error=buyOutfit(h,keys,card.closest('.redShop').querySelector('[data-red-direct]')?.checked)
       if(!error)render()
-      return receipt(h,d,target,error,false,keys)
+      return receipt(h,d,target,error,{outfit:keys})
     }
     case 'redBuy':
     case 'redRemove':{
       if(!isRed(h)||!kitItem(v))return
       const discarded=action==='redRemove'&&writeOff(h,kitItem(v))
       const temporary=target.closest('.redShop')?.hasAttribute('data-mission')
+      const stowed=action==='redRemove'&&!temporary&&!discarded&&grantedOnly(h,v)
       const delta=action==='redBuy'?1:-1
       const direct=delta>0&&target.closest('.redShop')?.querySelector('[data-red-direct]')?.checked
       const error=temporary?missionPurchase(h,v,delta):changePurchase(h,v,delta,false,direct)
@@ -1667,8 +1709,8 @@ document.addEventListener('click',e=>{
         const panel=$('editor').querySelector('.redMission')
         if(temporary&&panel)panel.open=true
       }
-      if(dialog)return receipt(h,d,target,error,discarded)
-      return toast(error||(discarded?'Списано без возврата eb · ':'Покупка отменена · ')+kitItem(v).name)
+      if(dialog)return receipt(h,d,target,error,{discarded,stowed})
+      return toast(error||(discarded?'Списано без возврата eb · ':stowed?'В рюкзаке · ':'Покупка отменена · ')+kitItem(v).name)
     }
     case 'redRepair':
       if(!isRed(h)||v!=='fleshweave'&&(!Object.hasOwn(h.wear,v)||!h.wear[v]))return
@@ -2318,7 +2360,6 @@ document.addEventListener('input',e=>{
   if(text){
     h[text]=e.target.value
     if(isRed(h)&&ui.step>=3&&ui.step<=5)redView.refreshRecord(e.target)
-    if(text==='notes'&&isRed(h)&&modal.contains(e.target))$('editor').querySelector('[data-text=notes]').value=h.notes
     if(isPF(h)&&['originLore','originLore2','originLore3','originLore4','skillFocus','secondFocus','lore','loreOne','loreTwo'].includes(text))normalizePF(h)
     if(text==='custom'||text==='extra'){
       d=calculate(h)

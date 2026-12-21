@@ -59,7 +59,10 @@ test('RED gear map links every market choice to its slot, sharing only full suit
   assert.match(html,/data-value="gear"/)
   assert.match(tile(h,'head'),/ОС 0 · Не надето/)
   assert.match(tile(h,'weapon'),/Добавить/)
-  for(const view of [edit(h,true),loadout(h,d,false,'play'),loadout(h,d,false,'print')]){
+  const play=loadout(h,d,false,'play')
+  assert.match(play,/redGearMap/)
+  assert.deepEqual([...play.matchAll(/data-action="redShop" data-value="(kit:\w+)"/g)].map(m=>m[1]),slots)
+  for(const view of [edit(h,true),loadout(h,d,true,'play'),loadout(h,d,false,'print')]){
     assert.doesNotMatch(view,/redGearMap|data-value="kit:/)
   }
   const keys=[]

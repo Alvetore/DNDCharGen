@@ -56,9 +56,10 @@ test('RED ammunition, weapons and cyberdecks reflect the selected model and vari
 test('RED shop and owned equipment display the same cyberware effect exactly once',()=>{
   const hero=createRed(),d=calculateRed(hero)
   const item=items.get('sandevistan')
-  for(const html of [shop(hero,d,true,false,'neural'),info(item,1)]){
+  const card=shop(hero,d,true,false,'neural').split('data-product="sandevistan"')[1].split('</article>')[0]
+  for(const html of [card,info(item,1)]){
     assert.equal(html.split(itemDescription(item)).length,2)
-    assert.match(html,/ПЧ 7/)
+    assert.match(html.replace(/<[^>]+>/g,''),/ПЧ (при создании )?7/)
   }
   assert.match(shop(hero,d,false,false,'armor'),/слот для железа/)
 })

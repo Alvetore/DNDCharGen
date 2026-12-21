@@ -2,10 +2,10 @@ import {itemDescription} from './red-descriptions.js'
 import {icon,button,ib,esc} from './views.js'
 import {gunTitle,typeName} from './red-gun.js'
 import {market,items,kitItem,sections,marketBooks as books} from './red-market.js'
-import {titles,department,fitsSlot,gearFacets,filterGearRows,mountSection,weaponDistance} from './red-gear-filters.js'
+import {titles,department,fitsSlot,gearFacets,filterGearRows,mountSection,weaponDistance,implantSlots} from './red-gear-filters.js'
 import {availability} from './red-edgerunner.js'
 import {chromeUpgrades} from './red-edgerunner-chrome-views.js'
-import {zones,equipment,issuedOnly,writeOff,returnsToStorage,duplicateEnd} from './red-gear.js'
+import {zones,implantCapacity,implantProblem,issuedOnly,grantedOnly,writeOff,returnsToStorage} from './red-gear.js'
 import {cyberMap,forZone,zoneSummary,zoneName} from './red-cyber-map.js'
 import {weaponControls,weaponStats,supplyInfo,printMagazine} from './red-ammo-views.js'
 import {combatWeapon,magazine,matchesAmmo,stock} from './red-ammo.js'
@@ -27,23 +27,31 @@ function sourceLine(item){
 }
 // ПЧ в каталоге фиксирована за всю покупку. В игре броски за две
 // сопряжённые опции независимы, в том числе при округлении половины к6.
-const humanityRoll={2:'1к6 / 2 с округлением вверх',3:'1к6',7:'2к6',14:'4к6',28:'8к6'}
-function humanityCost({loss,pair,id}){
+const humanityRoll={2:'1к6 / 2',3:'1к6',7:'2к6',14:'4к6',28:'8к6'}
+const lossPerImplant=item=>item.pair?item.loss/2:item.loss
+const portNote='бесплатно при создании в 2070-х без ПЧ'
+function humanityCost(item){
+  const {loss,pair,id}=item
   if(!loss)return 'ПЧ 0'
-  const roll=humanityRoll[pair?loss/2:loss]
-  const start='ПЧ '+loss+(id==='neuroport'?' по таблице · бесплатно при создании в 2070-х без ПЧ':' при создании')
+  const cost=lossPerImplant(item)
+  const roll=humanityRoll[cost]+(cost===2?' с округлением вверх':'')
+  const start='ПЧ '+loss+(id==='neuroport'?' по таблице · '+portNote:' при создании')
   return start+' · в игре '+(pair?'дважды по ':'')+roll
 }
 export function info(item,owned=0,compact=false){
   const line=[]
   if(owned&&item.label)line.push(item.label)
   if(item.cyber){
-    if(item.base!==undefined)line.push('Слотов '+item.base+(item.parts?.length===2?' на каждую':''))
-    else if(item.section!=='borg')line.push(item.slots?'Слотов '+item.slots+(item.pair?' на каждый':''):'Без слота')
-    if(item.pair)line.push('за пару')
+    if(!compact){
+      if(item.base!==undefined)line.push('Слотов '+item.base+(item.parts?.length===2?' на каждую':''))
+      else if(item.section!=='borg')line.push(item.slots?'Слотов '+item.slots+(item.pair?' на каждый':''):'Без слота')
+      if(item.pair)line.push('за пару')
+    }
     if(item.flesh)line.push('можно без киберконечности')
-    if(item.skin)line.push('ОС '+item.skin+' · обе зоны')
-    line.push(humanityCost(item))
+    if(item.skin)line.push((compact?'':'ОС '+item.skin+' · ')+'обе зоны')
+    if(!compact)line.push(humanityCost(item))
+    else if(item.id==='neuroport')line.push(portNote)
+    else if(lossPerImplant(item)===2)line.push(item.pair?'каждый бросок округляется вверх':'округление вверх')
   }
   if(item.skill){
     if(item.hands){
@@ -134,9 +142,8 @@ export function marketRows(cyber,category='',query='',source='',mission=false){
     // У щепок, опций перчаток и визора разные источники внутри одной карточки.
     const available=row.choices.filter(item=>(!mission||canIssue(item))&&(!part||forZone(item,part))&&(!slot||fitsSlot(item,slot)))
     let choices=source?available.filter(item=>source==='core'?!item.sources:Object.hasOwn(item.sources||{},source)):available
-    if(!cyber&&term)choices=choices.filter(item=>normalize([item.name,item.label,sections[item.section]].join(' ')).includes(term))
+    if(term)choices=choices.filter(item=>normalize([item.name,item.label,sections[item.section]].join(' ')).includes(term))
     if(!choices.length)continue
-    if(cyber&&term&&!normalize([row.name,sections[row.section],...choices.map(item=>item.label)].join(' ')).includes(term))continue
     rows.push({...row,choices})
   }
   return rows
@@ -145,6 +152,7 @@ function removeButton(h,item){
   if(returnsToStorage(h,item.key))return ib('redRemove','minus','Вернуть в снятые импланты',item.key)
   if(h.fbc&&bodies[h.fbc.model].kit[item.key]===h.kit[item.key]&&h.kit[item.key])return ib('redRemove','minus','Входит в комплектацию',item.key,'disabled')
   if(writeOff(h,item))return button('redRemove','Списать','trash-2','small',item.key,'title="Убрать без возврата eb"')
+  if(grantedOnly(h,item.key))return ib('redRemove','backpack','Вернуть в рюкзак · '+nameOf(item),item.key)
   return ib('redRemove','minus','Отменить покупку · '+nameOf(item),item.key,h.kit[item.key]?'':'disabled')
 }
 function stockControls(h,item,mission){
@@ -152,7 +160,7 @@ function stockControls(h,item,mission){
   if(!mission&&loan)return `<small>Выдано на миссию · ${loan} из ${n}. Для покупок и возврата сначала верните выданные экземпляры в разделе «Ещё» → «Миссии наёмника».</small>`
   if(!mission&&writeOff(h,item)&&item.unrepairable)return `<small>ОС ${item.sp-h.wear[item.zone]} из ${item.sp} · списание без возврата eb</small>${removeButton(h,item)}`
   const fbc=item.id==='integratedConductor'&&!h.fbc&&!mission
-  const reason=item.cyber&&!fbc?duplicateEnd(h,item)||equipment({...h,kit:{...h.kit,[item.key]:n+1}}).problem:''
+  const reason=item.cyber&&!fbc?implantProblem(h,item,mission):''
   const label=item.zone==='both'?'Тело и голова':zones[item.zone]
   const verb=mission?'Получить на миссию':item.cyber?'Установить':'Купить'
   const title=verb+' · '+nameOf(item)
@@ -163,34 +171,55 @@ function stockControls(h,item,mission){
     <div class="row">${minus}<strong>${mission?loan:n}</strong>${item.returnOnly?'':plus}</div>
     ${item.returnOnly?'<small>Сейчас не подходит</small>':''}
     ${!mission&&writeOff(h,item)?`<small>${issuedOnly(h,item.key)||item.id==='neuroport'?'Стартовый комплект':'Использовано'} · без возврата eb</small>`:''}
+    ${!mission&&h.granted[item.key]?`<small>Из рюкзака · ${h.granted[item.key]}</small>`:''}
     ${reason&&!n?`<small class="redReason">${esc(reason)}</small>`:''}
     ${fbc&&!n?'<label class="redDeflect"><input type="checkbox" data-red-fbc>Герой прошёл полную конверсию тела</label>':''}
     </div>`
 }
-function offerLine(h,item,mission,choices=[item]){
-  const armor=item.section==='armor'
-  const facts=info(item,0,!item.cyber),description=itemDescription(item)
-  const details=facts?`<small>${facts}</small>`:''
-  return `<div class="redProductInfo">
-    ${item.cyber?'':shopStats(item)+details}
-    ${description?`<p>${esc(description)}</p>`:''}
-    ${item.cyber?details:''}${sourceLine(item)}
-    <b>${cash(item.price)}${item.style?' · стиль':armor&&choices.length>1?' за зону':''}</b>
-  </div><div class="redPurchase${armor?' redArmorBuy':''}">${(armor?choices:[item]).map(choice=>stockControls(h,choice,mission)).join('')}</div>`
+function packControls(h,item){
+  const n=h.backpack[item.key]||0
+  return `<div class="redStock"><small>В рюкзаке</small><div class="row">
+    ${ib('redPackRemove','minus','Убрать из рюкзака · '+nameOf(item),item.key,n?'':'disabled')}
+    <strong data-backpack-count>${n}</strong>
+    ${ib('redPackAdd','plus','Добавить в рюкзак · '+nameOf(item),item.key,n>=999?'disabled':'')}
+  </div></div>`
 }
-function shopStats(item){
-  const stats=[
+function offerLine(h,item,{mission,backpack},choices=[item]){
+  const armor=item.section==='armor'&&!backpack
+  const facts=info(item,0,true),description=itemDescription(item)
+  const pair=item.cyber&&item.parts?.length===2
+  return `<div class="redProductInfo">
+    ${shopStats(h,item)}
+    ${facts?`<small>${facts}</small>`:''}
+    ${description?`<p>${esc(description)}</p>`:''}
+    ${sourceLine(item)}
+    ${backpack?'':`<b>${cash(item.price)}${item.style?' · стиль':pair?' за пару':armor&&choices.length>1?' за зону':''}</b>`}
+  </div><div class="redPurchase${armor?' redArmorBuy':''}">${backpack?packControls(h,item):(armor?choices:[item]).map(choice=>stockControls(h,choice,mission)).join('')}</div>`
+}
+function shopStats(h,item){
+  const stats=[]
+  if(item.cyber){
+    const pair=item.parts?.length===2,roll=humanityRoll[lossPerImplant(item)]
+    const per=pair?(item.section==='leg'?' на ногу':' на глаз'):''
+    stats.push([pair?'ПЧ за пару':h.fbc||item.id==='neuroport'?'ПЧ по таблице':'ПЧ при создании',item.loss])
+    if(roll)stats.push([item.pair?'В игре дважды по':'В игре',roll])
+    if(item.base!==undefined)stats.push(['Всего слотов'+per,implantCapacity(h,item)])
+    else stats.push(['Слотов'+per,implantSlots(item)])
+    if(item.skin)stats.push(['ОС',item.skin])
+    if(item.frame)stats.push(['ТЕЛО',item.frame])
+  }
+  stats.push(...[
     ['Урон',item.autoOnly?'Авто':item.dice&&item.dice+'к6'],['СКОР',item.rof],['Магазин',item.factoryMag??item.mag],
-    ['До',weaponDistance(item)],
+    ['До',!item.cyber&&weaponDistance(item)],
     ['ОС',item.sp],['ПЗ',item.hp],['В упаковке',item.pack&&item.pack+' шт.']
-  ].filter(([,value])=>value)
+  ].filter(([,value])=>value))
   return stats.length?`<div class="redShopStats">${stats.map(([label,value])=>`<span>${label} <strong>${esc(value)}</strong></span>`).join('')}</div>`:''
 }
 // Черновик живёт до закрытия магазина, отдельно от купленных вещей героя.
 const outfitDrafts=new WeakMap()
 function garment(h,item){
   const key=item.key,n=h.kit[key],loan=h.missions.active?.loans[key]?.count
-  const remove=writeOff(h,item)?removeButton(h,item)+'Без возврата eb':
+  const remove=writeOff(h,item)?removeButton(h,item)+'Без возврата eb':grantedOnly(h,key)?removeButton(h,item)+'В рюкзак':
     button('redRemove','Вернуть 1 шт.','minus','small',key,`title="Отменить покупку · ${esc(nameOf(item))}"`)
   return `<div data-garment="${esc(key)}">
     <div><b>${esc(item.label)}</b><small>${cash(item.price)}${n?' · есть ×'+n:''}</small></div>
@@ -260,20 +289,22 @@ function restoreOutfits(h,d,shop,completed){
   }
   for(const card of shop.querySelectorAll('.redOutfit:has(.picked)'))outfitTotal(card,d)
 }
-function offers(h,d,rows,query,mission,selected){
+function offers(h,d,rows,query,filters,selected){
+  const {mission,backpack}=filters
   return rows.map(({id,name,section,choices})=>{
-    if(section==='clothes'&&!mission)return outfit(h,id,name,choices)
+    if(section==='clothes'&&!mission&&!backpack)return outfit(h,id,name,choices)
     const chosen=choices.find(item=>item.key===selected?.get(id))||
       choices.find(item=>query&&normalize(item.label).includes(query))||
+      choices.find(item=>backpack&&h.backpack[item.key])||
       choices.find(item=>item.cyber&&h.kit[item.key])||
       choices.find(item=>item.cyber&&item.base===undefined&&item.parts?.every(part=>d.gear.capacity[part]))||choices[0]
-    const armor=section==='armor'
+    const armor=section==='armor'&&!backpack
     const select=armor||choices.length===1?'':`<label class="select"><select data-red-variant aria-label="${esc(name)}">
       ${choices.map(item=>`<option value="${esc(item.key)}" ${item===chosen?'selected':''}>${esc(item.label)}</option>`).join('')}
       </select>${icon('chevron-down',15)}</label>`
     return `<article class="redOffer" data-product="${esc(id)}">
       <div class="redOfferTitle"><h4>${esc(select||armor?name:nameOf(chosen))}</h4>${select}</div>
-      <div class="redPrice">${offerLine(h,chosen,mission,choices)}</div></article>`
+      <div class="redPrice">${offerLine(h,chosen,filters,choices)}</div></article>`
   }).join('')||'<p>Совпадений нет. Измените запрос или сбросьте фильтры.</p>'
 }
 function departmentList(rows){
@@ -321,46 +352,58 @@ function slotCatalog(h,d,rows,slot,query,selected,mission){
     const count=h.kit[item.key]
     return `<div class="redPrice">
       <div class="redProductInfo"><details><summary>${esc(nameOf(item))}${icon('chevron-down',15)}</summary>
-        <small>${info(item,count,true)}</small>${sourceLine(item)}</details>${shopStats(item)}
+        <small>${info(item,count,true)}</small>${sourceLine(item)}</details>${shopStats(h,item)}
         ${item.pack?`<small>Запас ${stock(h,item.key).reserve}</small>`:''}<b>${cash(item.price)}</b>
       </div>${stockControls(h,item,mission)}</div>`
   }).join('')}</section>`:''
-  return current+(available.length||!held.length?offers(h,d,available,query,mission,picked):'')
+  return current+(available.length||!held.length?offers(h,d,available,query,{mission},picked):'')
 }
-function gearFilters(category,rows){
+function gearFilters(category,rows,{mission,backpack}){
   const choices=rows.flatMap(row=>row.choices)
   const fields=gearFacets(slotOf(category)||category,choices)
+  if(choices[0]?.cyber)fields.splice(1,0,{id:'install',label:'Все импланты',options:[
+    ['compatible','Совместимые'],['installed',mission?'Выданы на миссию':'Установленные']
+  ]})
   const prices=[...new Set(choices.map(item=>item.price))].sort((a,b)=>a-b)
-  if(prices.length>1)fields.push({id:'maxPrice',label:'Цена до',options:prices.slice(0,-1).map(n=>[n,'До '+cash(n)])})
-  const toggle=mountSection(category)?'<label class="redRepTick"><input type="checkbox" data-red-incompatible>Показывать несовместимое</label>':''
+  if(!backpack&&prices.length>1)fields.push({id:'maxPrice',label:'Цена до',options:prices.slice(0,-1).map(n=>[n,'До '+cash(n)])})
+  const toggle=mountSection(category)?`<label class="redRepTick"><input type="checkbox" data-red-incompatible${backpack?' checked':''}>Показывать несовместимое</label>`:''
   return fields.map(({id,label,options})=>`<label class="select"><select data-red-filter="${id}" aria-label="${esc(label)}">
       <option value="">${esc(label)}</option>${options.map(([value,name])=>`<option value="${esc(value)}">${esc(name)}</option>`).join('')}
     </select>${icon('chevron-down',15)}</label>`).join('')+toggle
 }
-function catalog(h,d,rows,category,query,mission,selected,incompatible=false){
+function catalog(h,d,rows,category,query,filters,selected){
   if(!category&&!query)return departmentList(rows)
+  const {mission,backpack,incompatible}=filters
   if(!rows.length&&mountSection(category)&&!incompatible)return '<p>Подходящих модулей не найдено. Проверьте оружие и фильтры или включите «Показывать несовместимое».</p>'
+  if(backpack)return offers(h,d,rows,query,filters,selected)
   const slot=slotOf(category)
   if(slot&&!mission||mountSection(category))return slotCatalog(h,d,rows,slot||category,query,selected,mission)
   const part=partOf(category)
   const summary=part?zoneSummary(d.gear,part):category==='armor'?armorSummary(d.gear):''
-  return summary+offers(h,d,rows,query,mission,selected)
+  return summary+offers(h,d,rows,query,filters,selected)
 }
-function breadcrumb(category,query,cyber){
+function breadcrumb(category,query){
   if(!category&&!query)return ''
   const name=partOf(category)?zoneName(partOf(category)):gearSlotName(category)||titles[category]||'Поиск'
   return button('redBrowse','Схема','arrow-left','small')+`<strong>${esc(name)}</strong>`+
-    (cyber?'':button('redClearFilters','Сбросить','x','small','','title="Сбросить фильтры и поиск"'))
+    button('redClearFilters','Сбросить','x','small','','title="Сбросить фильтры и поиск"')
 }
 function shopMap(h,d,cyber,category){
   return cyber?cyberMap(d.gear,partOf(category),'redBrowse'):gearMap(h,d.gear,slotOf(category))
 }
 export function shop(h,d,cyber,mission=false,category=''){
+  return marketWindow(h,d,cyber,category,{mission})
+}
+export function backpackShop(h,d,cyber){
+  return marketWindow(h,d,cyber,'',{backpack:true})
+}
+function marketWindow(h,d,cyber,category,filters){
+  const {mission,backpack}=filters
   const all=marketRows(cyber,category,'','',mission)
-  const rows=cyber?all:filterGearRows(h,all,category,{mission})
-  return `<div class="redShop" data-cyber="${cyber}" data-dept="${esc(category)}" ${mission?'data-mission':''}>
-    <div class="redBalance">${balance(h,d,mission)}</div>
-    ${h.edge.enabled&&!mission?`<details class="redDirect"><summary>Доступность в 2070-х и прямая покупка</summary>
+  const rows=filterGearRows(h,all,category,filters)
+  return `<div class="redShop" data-cyber="${cyber}" data-dept="${esc(category)}" ${mission?'data-mission':backpack?'data-backpack':''}>
+    ${backpack?`<p class="redPackHint">Без оплаты. ${cyber?'Установите имплант из рюкзака, когда будете готовы.':'Вещь можно экипировать позже.'}</p>`:`<div class="redBalance">${balance(h,d,mission)}</div>`}
+    ${h.edge.enabled&&!mission&&!backpack?`<details class="redDirect"><summary>Доступность в 2070-х и прямая покупка</summary>
       <small>${availability(d.ranks)} С разрешения ГМ обычный товар можно заказать у производителя. При отмене наценка не возвращается.</small>
       <label class="redRepTick"><input type="checkbox" data-red-direct>Покупать напрямую за двойную цену</label></details>`:''}
     <div class="redFilters">
@@ -372,21 +415,22 @@ export function shop(h,d,cyber,mission=false,category=''){
     <div class="redStore">
       <div class="redClinic">${shopMap(h,d,cyber,category)}</div>
       <div class="redCatalog">
-        <div class="redCrumb">${breadcrumb(category,'',cyber)}</div>
-        ${cyber?'':`<div class="redGearFilters">${category?gearFilters(category,all):''}</div>`}
-        <div class="redOffers">${catalog(h,d,rows,category,'',mission)}</div>
+        <div class="redCrumb">${breadcrumb(category,'')}</div>
+        <div class="redGearFilters">${category?gearFilters(category,all,filters):''}</div>
+        <div class="redOffers">${catalog(h,d,rows,category,'',filters)}</div>
       </div>
     </div>
-    <div class="between redReceipt"><span role="status">${mission?'Временная выдача до конца миссии.':cyber?'Выберите зону на схеме или раздел. ПЧ при создании фиксирована.':slotOf(category)?'Покупка сразу появится на схеме.':'Выберите раздел или найдите товар по названию.'}</span>
+    <div class="between redReceipt"><span role="status">${backpack?'«+» добавляет одну вещь в рюкзак.':mission?'Временная выдача до конца миссии.':cyber?'Выберите зону на схеме или раздел. ПЧ при создании фиксирована.':slotOf(category)?'Покупка сразу появится на схеме.':'Выберите раздел или найдите товар по названию.'}</span>
     ${button('close','Готово','check','primary')}</div>
   </div>`
 }
 export function refreshShop(h,d,shop,input,purchased=false){
   const mission=shop.hasAttribute('data-mission'),cyber=shop.dataset.cyber==='true'
+  const filters={mission,backpack:shop.hasAttribute('data-backpack')}
   if(input.hasAttribute('data-red-direct')){
     for(const card of shop.querySelectorAll('.redOutfit'))outfitTotal(card,d)
   }else if(input.hasAttribute('data-red-variant')){
-    input.closest('.redOffer').querySelector('.redPrice').innerHTML=offerLine(h,items.get(input.value),mission)
+    input.closest('.redOffer').querySelector('.redPrice').innerHTML=offerLine(h,items.get(input.value),filters)
   }else{
     const list=shop.querySelector('.redOffers'),search=shop.querySelector('[data-search=redShop]')
     const browse=input.dataset.action==='redBrowse',reset=input.dataset.action==='redClearFilters'
@@ -395,19 +439,16 @@ export function refreshShop(h,d,shop,input,purchased=false){
     if(reset)shop.querySelector('[data-red-source]').value=''
     const category=shop.dataset.dept,query=normalize(search.value)
     const source=shop.querySelector('[data-red-source]').value
-    const filters={mission}
-    if(!cyber){
-      const panel=shop.querySelector('.redGearFilters')
-      if(browse||reset||!category&&shop.classList.contains('searching')!==!!query){
-        panel.innerHTML=category||query?gearFilters(category,marketRows(false,category,'','',mission)):''
-      }
-      for(const select of panel.querySelectorAll('[data-red-filter]'))if(select.value)filters[select.dataset.redFilter]=select.value
-      filters.incompatible=!!panel.querySelector('[data-red-incompatible]')?.checked
+    const panel=shop.querySelector('.redGearFilters')
+    if(browse||reset||!category&&shop.classList.contains('searching')!==!!query){
+      panel.innerHTML=category||query?gearFilters(category,marketRows(cyber,category,'','',mission),filters):''
     }
+    filters.incompatible=!!panel.querySelector('[data-red-incompatible]')?.checked
+    for(const select of panel.querySelectorAll('[data-red-filter]'))if(select.value)filters[select.dataset.redFilter]=select.value
     const all=marketRows(cyber,category,query,source,mission)
-    const rows=cyber?all:filterGearRows(h,all,category,filters)
+    const rows=filterGearRows(h,all,category,filters)
     const selected=new Map()
-    if(purchased||!cyber&&!browse&&!reset){
+    if(purchased||!browse&&!reset){
       for(const select of list.querySelectorAll('[data-red-variant]'))selected.set(select.closest('.redOffer').dataset.product,select.value)
     }
     if(purchased&&slotOf(category)&&input.dataset.action==='redRemove'){
@@ -422,8 +463,8 @@ export function refreshShop(h,d,shop,input,purchased=false){
     shop.classList.toggle('searching',!!query)
     shop.querySelector('[data-red-count]').textContent=rows.length
     const crumb=shop.querySelector('.redCrumb')
-    crumb.innerHTML=breadcrumb(category,query,cyber)
-    list.innerHTML=catalog(h,d,rows,category,query,mission,selected,filters.incompatible)
+    crumb.innerHTML=breadcrumb(category,query)
+    list.innerHTML=catalog(h,d,rows,category,query,filters,selected)
     restoreOutfits(h,d,shop,input.dataset.action==='redBuyOutfit'?input.dataset.value:'')
     if(!purchased){
       list.scrollTop=0
@@ -433,17 +474,30 @@ export function refreshShop(h,d,shop,input,purchased=false){
   }
   if(!purchased)shop.querySelector('.redReceipt [role=status]').textContent=''
 }
-export function receipt(h,d,target,error,discarded,outfit){
+export function receipt(h,d,target,error,{discarded,outfit,stowed}={}){
   const shop=target.closest('.redShop'),item=kitItem(outfit?outfit[0]:target.dataset.value)
   const mission=shop.hasAttribute('data-mission')
   const status=shop.querySelector('.redReceipt [role=status]')
   status.classList.toggle('redAlert',!!error)
+  if(shop.hasAttribute('data-backpack')){
+    status.textContent=error||(target.dataset.action==='redPackAdd'?'В рюкзаке · ':'Убрано · ')+nameOf(item)
+    if(!error){
+      const controls=target.closest('.redStock')
+      const n=h.backpack[item.key]||0
+      controls.querySelector('[data-backpack-count]').textContent=n
+      controls.querySelector('[data-action=redPackRemove]').disabled=!n
+      controls.querySelector('[data-action=redPackAdd]').disabled=n>=999
+      if(target.disabled)controls.querySelector('button:enabled').focus({preventScroll:true})
+    }
+    return
+  }
   const buy=target.dataset.action==='redBuy'
   status.textContent=error||(outfit?'Куплено · '+item.name+' · '+outfit.length+' шт.':
-    (mission?buy?'Выдано · ':'Возвращено · ':discarded?'Списано без возврата eb · ':buy?item.cyber?'Установлено · ':'Куплено · ':'Отменено · ')+nameOf(item))
+    (mission?buy?'Выдано · ':'Возвращено · ':discarded?'Списано без возврата eb · ':stowed?'В рюкзаке · ':buy?item.cyber?'Установлено · ':'Куплено · ':'Отменено · ')+nameOf(item))
   if(error)return
   if(item.id==='monoVision'&&['zone:eyeR','zone:eyeL','zone:mono'].includes(shop.dataset.dept)){
     shop.dataset.dept=buy?'zone:mono':'zone:eyeR'
+    shop.querySelector('.redGearFilters').innerHTML=gearFilters(shop.dataset.dept,marketRows(true,shop.dataset.dept,'','',mission),{mission})
   }
   shop.querySelector('.redBalance').innerHTML=balance(h,d,mission)
   const before=(outfit?target.closest('.redOutfit'):target).getBoundingClientRect().top
@@ -484,28 +538,29 @@ function wardrobe(h,rows){
     const {item}=group[0]
     const contents=group.map(({item,n})=>{
       const issued=h.creation?.issued[item.key]||0,loan=h.missions.active?.loans[item.key]?.count||0
-      return `<small>${esc(item.label)} ×${n}${issued?' · Стартовый комплект · '+issued:''}${loan?' · На время миссии · '+loan:''}</small>`
+      const granted=h.granted[item.key]
+      return `<small>${esc(item.label)} ×${n}${issued?' · Стартовый комплект · '+issued:''}${loan?' · На время миссии · '+loan:''}${granted?' · Из рюкзака · '+granted:''}</small>`
     }).join('')
     return inventoryRow('clothes:'+item.id,'Одежда · '+item.name+' ×'+group.reduce((sum,row)=>sum+row.n,0),
       contents+`<small>${esc(itemDescription(item))}</small>`+sourceLine(item))
   }).join('')
 }
 function kitRow(h,{item,n,included,refitted},issued,loan,description){
-  const paid=n-included-refitted-issued-loan
+  const granted=h.granted[item.key]||0,paid=n-included-refitted-issued-loan-granted
   const origin=(label,count)=>count>0?label+(count<n?' ×'+count:''):''
   const facts=[
     origin('Стартовый комплект',issued),origin('На время миссии',loan),
-    origin('В комплекте ПКТ',included),origin('Перенесено',refitted),origin('Куплено',paid),
+    origin('В комплекте ПКТ',included),origin('Перенесено',refitted),origin('Из рюкзака',granted),origin('Куплено',paid),
     paid&&item.style&&!h.creation&&'Стиль',
     item.dice&&`<b>${item.dice}к6</b>`,item.rof&&`<b>СКОР ${item.rof}</b>`,
     item.pack&&`<b>Запас ${stock(h,item.key).reserve}</b>`,
     item.sp&&`<b>ОС ${item.sp}</b>`,item.hp&&`<b>${item.hp} ПЗ</b>`,
-    item.cyber&&!h.fbc&&'ПЧ '+(item.id==='neuroport'&&h.edge.freePort?0:item.loss*n)
+    item.cyber&&!h.fbc&&`<b>ПЧ ${item.id==='neuroport'&&h.edge.freePort?0:item.loss*n}</b>`
   ].filter(Boolean).join(' · ')
   let controls=''
   if(loan)controls=button('redShop','Выдача','backpack','small',item.cyber?'loanCyber':'loanGear')
   else if(n>included){
-    const cost=writeOff(h,item)?'Без возврата eb':returnsToStorage(h,item.key)?'Снять':cash(item.price*paid)
+    const cost=writeOff(h,item)?'Без возврата eb':grantedOnly(h,item.key)?'В рюкзак':returnsToStorage(h,item.key)?'Снять':cash(item.price*paid)
     controls=`<div class="row"><small>${cost}</small>${removeButton(h,item)}</div>`
   }
   return `<div class="redItem redKitRow">
@@ -542,6 +597,7 @@ function owned(h,d,rows,mode){
     const description=`${models}${sourceLine(item)}${details?`<small>${details}</small>`:''}
       ${included?`<small>В комплекте ПКТ · ${included}</small>`:''}
       ${issued?`<small>Стартовый комплект · ${issued}</small>`:''}
+      ${h.granted[item.key]?`<small>Из рюкзака · ${h.granted[item.key]}</small>`:''}
       ${loan?`<small>На время миссии · ${loan}</small>`:''}
       ${refitted?`<small>Перенесено без оплаты · ${refitted}</small>`:''}
       ${item.plates?`<small>${h.platesOff?'Пластины сняты':'Пластины закреплены · штраф −'+item.plates}</small>`:''}
@@ -626,12 +682,37 @@ export function combatLoadout(h,d,actions=''){
     (weapons.length?'<div class="redWeaponList"><div class="redWeaponHead"><h4>Оружие</h4><span>Урон</span><span>Заряд</span><span>СКОР</span></div>'+owned(h,d,weapons,'combat')+'</div>':'')+
     (supplies.length?'<div class="redSupplyHead"><h4>Боеприпасы и заряды</h4><span>Запас</span></div>'+owned(h,d,supplies,'play'):'')
 }
+function backpackList(h,cyber,print=false){
+  const keys=Object.keys(print?h.backpack:{...h.granted,...h.backpack})
+    .filter(key=>items.get(key).cyber===cyber)
+  if(!keys.length)return ''
+  if(print)return '<h4>В рюкзаке</h4>'+keys.map(key=>`<p>${esc(nameOf(items.get(key)))} ×${h.backpack[key]}</p>`).join('')
+  return `<section class="redPack" tabindex="-1"><h4>${icon('backpack',18)} Находки и награды</h4>${keys.map(key=>{
+    const item=items.get(key),stored=h.backpack[key]||0,active=h.granted[key]||0
+    const reason=stored&&cyber?implantProblem(h,item):''
+    const equip=cyber?'Установить':item.zone||item.section==='clothes'?'Надеть':'Экипировать'
+    const status=[stored&&'В рюкзаке · '+stored,active&&(cyber?'Установлено · ':'В снаряжении · ')+active].filter(Boolean).join('  /  ')
+    return `<div class="redPackRow" data-pack-key="${esc(key)}">
+      <details data-red-inventory="pack:${esc(key)}">
+        <summary><span>${esc(nameOf(item))}<small>${status}</small></span>${icon('chevron-down',16)}</summary>
+        ${shopStats(h,item)}<small>${esc(itemDescription(item))}</small>${sourceLine(item)}
+      </details>
+      <div class="row wrapRow">
+        ${stored?button('redEquip',equip,cyber?'component':'check','small',key,reason?'disabled':''):''}
+        ${active?(writeOff(h,item)&&grantedOnly(h,key)?removeButton(h,item):button('redUnequip','В рюкзак','backpack','small',key)):''}
+        ${stored?ib('redPackRemove','minus','Убрать из рюкзака · '+nameOf(item),key):''}
+      </div>
+      ${reason?`<small class="redPackReason">${esc(reason)}</small>`:''}
+    </div>`
+  }).join('')}</section>`
+}
 export function loadout(h,d,cyber,mode,correction=''){
   const rows=d.gear.lines.filter(({item,n,included})=>item.cyber===cyber&&(!cyber||n>included||item.skill||item.plates||item.id==='camouflage'))
+  const pack=mode==='edit'?'':backpackList(h,cyber,mode==='print')
   if(!cyber&&mode==='play'){
     const other=rows.filter(row=>!battleItem(row))
     const link=other.length<rows.length?button('jump','Оружие и броня','swords','small','combat'):''
-    return link+owned(h,d,other,mode)
+    return gearMap(h,d.gear)+link+pack+owned(h,d,other,mode)
   }
   const intro=mode==='edit'?`<div class="redBalance">${balance(h,d)}</div>${cyber?'':correction}
     ${button('redShop',cyber?'Установить импланты':'Открыть Ночной рынок',cyber?'component':'hand-coins','primary wide',cyber?'cyber':'gear')}
@@ -639,7 +720,7 @@ export function loadout(h,d,cyber,mode,correction=''){
   const details=cyber?`<p>ПЧ от имплантов <b>${d.gear.loss-h.therapy.restored}</b> · предел после терапии <b>${h.stats.ЭМП*10-d.gear.limitLoss}</b></p>${mode==='edit'?correction:''}
     ${mode==='print'?'':cyberMap(d.gear,'',mode==='play'?'redZoneInfo':'redShop')}`:protection(h,d,false,mode==='edit'?gearMap(h,d.gear):'')
   const list=cyber&&mode==='play'?rows.filter(({item})=>item.plates):rows
-  return intro+details+(cyber&&mode!=='print'?chromeUpgrades(h):'')+(cyber?fbcView(h,d,mode):'')+owned(h,d,list,mode)
+  return intro+details+pack+(cyber&&mode!=='print'?chromeUpgrades(h):'')+(cyber?fbcView(h,d,mode):'')+owned(h,d,list,mode)
 }
 export function installedZone(h,d,v){
   const part=partOf(v)

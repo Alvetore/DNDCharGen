@@ -255,5 +255,6 @@ export function pdfGear(h,d,values,extra,weaponNotes=extra){
   for(const [key,label] of [['weapons','Оружие'],['armor','Броня'],['gear','Снаряжение'],['implants','Киберимпланты']]){
     for(const line of h[key].split(/\r?\n/))if(line.trim())extra.push(join(label,'заметки',line.trim()))
   }
+  for(const [key,n] of Object.entries(h.backpack))extra.push(join('В рюкзаке',amount(title(kitItem(key)),n)))
   return guns
 }

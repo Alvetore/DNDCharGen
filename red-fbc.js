@@ -1,6 +1,6 @@
 import {bodies} from './red-fbc-data.js'
 import {kitItem} from './red-market.js'
-import {equipment,emptyWear,maxHealth,healthFor} from './red-gear.js'
+import {equipment,emptyWear,maxHealth,healthFor,changeBackpack,readBackpack} from './red-gear.js'
 import {netProblem} from './red-net-data.js'
 import {leaveFactory,readPresets} from './red-net.js'
 import {readTrauma,syncTrauma} from './red-trauma.js'
@@ -55,8 +55,9 @@ function reserveBody(h,model,raw){
   const presets=readPresets(raw.presets)
   if(model!=='wiseman'&&Object.keys(presets).length)invalid()
   if(!valid(raw.spent,0,kit.empCoat||0))invalid()
-  return {kit,wear,platesOff,damage:raw.damage,trauma:readTrauma(raw.trauma),spent:raw.spent,presets,
-    refitted:refittings(raw.refitted,model,kit)}
+  const refitted=refittings(raw.refitted,model,kit),granted={}
+  readBackpack({kit,fbc:{model,refitted},granted},{granted:raw.granted})
+  return {kit,wear,platesOff,damage:raw.damage,trauma:readTrauma(raw.trauma),spent:raw.spent,presets,refitted,granted}
 }
 export function readFbc(raw,h,kit){
   if(raw==null)return null
@@ -72,9 +73,9 @@ export function readFbc(raw,h,kit){
   if(Object.keys(packed).some(key=>kitItem(key).fbcOnly))invalid()
   return {model,loss,bio,missed,fed,spent,reserve,packed,refitted:refittings(raw.refitted,model,kit)}
 }
-function saveShell(h,kit,presets){
+function saveShell(h,kit,presets,granted){
   const wear=Object.fromEntries(shellWear.map(k=>[k,h.wear[k]]))
-  return {kit,wear,platesOff:h.platesOff,damage:h.damage,trauma:h.trauma,spent:h.fbc.spent,presets,refitted:h.fbc.refitted}
+  return {kit,wear,platesOff:h.platesOff,damage:h.damage,trauma:h.trauma,spent:h.fbc.spent,presets,refitted:h.fbc.refitted,granted}
 }
 // ПЧ, уже понесённая ранее, сохраняется даже после смены тела. Терапия
 // ограничена только установленным сейчас оборудованием и Биосистемой.
@@ -101,12 +102,23 @@ export function transfer(h,model,bio=14){
   if(h.money<cost)return 'Не хватает '+(cost-h.money)+' eb.'
   const old=equipment(h)
   const next=structuredClone(h),current=next.fbc,prior=current?.reserve[model],body=bodies[model]
-  const removed={}
+  const removed={},granted={}
   for(const {item,n,included} of old.lines){
     const key=item.key
     if(item.id==='neuroport')continue
     if(item.cyber){
-      removed[key]=n
+      // При первой конверсии возвращаем выдачу в рюкзак. Между корпусами
+      // она остаётся вместе с остальными установленными опциями корпуса.
+      const free=next.granted[key]||0
+      if(free){
+        if(current)granted[key]=free
+        else{
+          const error=changeBackpack(next,key,free)
+          if(error)return error
+        }
+        delete next.granted[key]
+      }
+      if(current||n>free)removed[key]=current?n:n-free
       delete next.kit[key]
       if(next.creation)delete next.creation.issued[key]
       // У имплантированного Дугомёта встроенная батарея. Разъединяем её с листом.
@@ -121,7 +133,7 @@ export function transfer(h,model,bio=14){
   }
   const presets=leaveFactory(next.net)
   if(current){
-    current.reserve[current.model]=saveShell(next,removed,presets)
+    current.reserve[current.model]=saveShell(next,removed,presets,granted)
     delete current.reserve[model]
   }else{
     next.fbc={bio,packed:removed,reserve:{},missed:0,fed:false}
@@ -132,7 +144,10 @@ export function transfer(h,model,bio=14){
   fbc.spent=prior?.spent||0
   fbc.loss=4+body.limitLoss
   for(const [key,n] of Object.entries(body.kit))next.kit[key]=(next.kit[key]||0)+n
-  if(prior)Object.assign(next.kit,prior.kit)
+  if(prior){
+    Object.assign(next.kit,prior.kit)
+    Object.assign(next.granted,prior.granted)
+  }
   if(!next.kit[next.net.deck])next.net.deck=''
   next.net.presets=prior?.presets||{}
   next.platesOff=prior?.platesOff||false

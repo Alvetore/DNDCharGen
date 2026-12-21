@@ -9,7 +9,7 @@ import {readChase} from './red-chase.js'
 import {readElf} from './red-elf.js'
 import {readUpkeep} from './red-upkeep.js'
 import {readTherapy,recoverHumanity} from './red-therapy.js'
-import {emptyWear,equipment,maxHealth,readGear,maxMoney} from './red-gear.js'
+import {emptyWear,equipment,maxHealth,readGear,readBackpack,maxMoney} from './red-gear.js'
 import {roleTraining,readTraining} from './red-abilities.js'
 import {readWorkshop} from './red-workshop.js'
 import {readAcpa,acpaPenalty,pilotStats} from './red-acpa.js'
@@ -67,7 +67,7 @@ export function createRed(){
     mounts:{},chromeMods:{},gloves:[],street:readStreet(),advancement:readAdvancement(),pets:[],tarot:readTarot(),agent:readAgent(),
     stats:Object.fromEntries(Object.keys(stats).map(key=>[key,6])),
     skills:Object.fromEntries(skills.map(([name,,min=0])=>[name,min])),skillNames:{},
-    damage:0,loss:0,spentLuck:0,money:2550,ip:0,reputation:0,reputationLog:readReputation(),kit:{},wear:emptyWear(),ammo:readAmmo(),
+    damage:0,loss:0,spentLuck:0,money:2550,ip:0,reputation:0,reputationLog:readReputation(),kit:{},backpack:{},granted:{},wear:emptyWear(),ammo:readAmmo(),
     ...Object.fromEntries(Object.keys(notes).map(key=>[key,'']))}
 }
 export function createFromTemplate(draft){
@@ -203,5 +203,6 @@ export function readRed(file){
   h.spentLuck=number(file.spentLuck,0,spentLimit(h))
   h.acpa=readAcpa(file.acpa,h)
   h.missions=readMissions(file.missions,h)
+  readBackpack(h,file)
   return h
 }

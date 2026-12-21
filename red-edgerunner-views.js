@@ -7,7 +7,7 @@ const btn=(value,title,symbol='',disabled=false)=>button('redEdge',title,symbol,
 export function eraPicker(h){
   const {enabled,freePort}=h.edge
   const era=(value,year,active)=>button('redEdge',year,active?'check':'','',value,`aria-pressed="${active}"`)
-  const swap=h.kit.link&&!h.fbc?(h.creation?.issued.link?' Заменит выданный Нейролинк.':' Заменит Нейролинк с возвратом 500 eb.'):''
+  const swap=h.kit.link&&!h.fbc?(h.granted.link?' Нейролинк вернётся в рюкзак.':h.creation?.issued.link?' Заменит выданный Нейролинк.':' Заменит Нейролинк с возвратом 500 eb.'):''
   return `<div class="redEraPicker">
     <div class="between">
       <strong>Эпоха<small>${enabled?'Бегущие по Грани':'Cyberpunk RED'}</small></strong>
@@ -38,13 +38,14 @@ export function humanityRolls(){
 
 export function edgePanel(h,d){
   const e=h.edge,n=h.kit.immunoblocker||0
+  if(!e.enabled&&!n&&!e.doseMonth&&!e.withdrawal&&!h.kit.berserkEdge&&!h.kit.davidSandy)return ''
   const blocker=e.doseMonth?btn('expire','Завершить эффект · СЛ 21','dices'):
     e.withdrawal?`<p class="redHint">${e.rescued?'Дополнительная потеря предотвращена.':'Две дозы за действие до конца минуты предотвратят потерю 4к6 ЧЕЛ.'}</p>
        <div class="row wrapRow">${e.rescued?'':btn('rescue','Ввести 2 дозы','',n<2)}
        ${btn('tick','Прошёл раунд','',e.withdrawal<=1)}
        ${btn('resolve',e.rescued?'Прошла минута':'Прошла минута · −4к6 ЧЕЛ')}</div>`:
     btn('dose','Ввести дозу · +2к6 ЧЕЛ','dices',!n)
-  return `${eraPicker(h)}${edgeStatus(h,d)}
+  return `${edgeStatus(h,d)}
     ${h.kit.berserkEdge?`<h4>Имплант Берсерк</h4>
       <p class="redHint">20 раундов без штрафов за ранения. Спасброски от смерти остаются.</p>
       <div class="row wrapRow">${e.berserk<0?btn('cool','Прошёл час'):e.berserk?
