@@ -46,6 +46,7 @@ export function fitsSlot(item,slot){
 }
 
 // Подкатегории привязаны к идентификаторам товаров, а не к текстам справочника.
+export const deckCategory='Кибердеки и подключение'
 const categories=groups({
   'Медицина':'airhypo cryo pump scanner medicalBag pumpCharge airTank cyberScanner multiHypo immunoblocker',
   'Яды и биотоксины':'toxinVial poisonVial',
@@ -54,7 +55,7 @@ const categories=groups({
   'Агенты':'agent doubleAgent merlyn gradeA gradePlus',
   'Связь и шифрование':'phone radio cipher agentTool',
   'Компьютеры и память':'computer memory',
-  'Кибердеки и подключение':'deck deck.fighter deck.kestrel deckSwitch',
+  [deckCategory]:'deck deck.fighter deck.kestrel deckSwitch',
   'Аудио и музыка':'headphones drum amp music guitar miniMag',
   'Брейнданс и виртуальность':'bd vr',
   'Носимые устройства':'smartGlasses smartEars smartLens cyberDude xtraDex',

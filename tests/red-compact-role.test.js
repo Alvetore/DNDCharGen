@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createRed,createFromTemplate,calculateRed,roles} from '../red.js'
 import {ability} from '../red-ability-views.js'
+import {sheet} from '../red-views.js'
 import {changeTraining} from '../red-abilities.js'
 import {deckAction} from '../red-net.js'
 import {planProject,recordProject} from '../red-workshop.js'
@@ -52,16 +53,23 @@ test('RED workshop and medicines appear before specializations and show their li
   assert.match(play(med),/class="redPharmacy"[\s\S]*class="redTraining"/)
 })
 
-test('RED opens online Interface automatically even for a previous career and hides purchase controls',()=>{
+test('RED links a previous Interface career to one net tab and hides purchase controls online',()=>{
   const h=createFromTemplate({name:'Дым',role:'netrunner',method:'street',rolls:[6]})
-  assert.match(play(h),/redNetRemoval[\s\S]*Убрать без возврата eb/)
+  assert.match(sheet(h,calculateRed(h)),/redNetRemoval[\s\S]*Убрать без возврата eb/)
   assert.equal(deckAction(h,'enter'),'')
-  assert.match(summary(h),/class="redRoleSummary" open>[\s\S]*В сети · 2 \/ 3/)
+  assert.match(summary(h),/class="redRoleSummary">[\s\S]*В сети · 2 \/ 3/)
   h.role='solo'
   h.previousRoles={netrunner:4}
   const html=play(h)
   assert.match(html,/data-red-career="solo" class="redRoleSummary">/)
-  assert.match(html,/data-red-career="netrunner" class="redRoleSummary" open>[\s\S]*Нетраннер · Интерфейс · 4[\s\S]*В сети · 2 \/ 3/)
-  assert.match(html,/Кибердека[\s\S]*class="redFacts"/)
-  assert.doesNotMatch(html,/refund:|redNetShop|redNetRemoval/)
+  assert.match(html,/data-red-career="netrunner" class="redRoleSummary">[\s\S]*Нетраннер · Интерфейс · 4[\s\S]*В сети · 2 \/ 3/)
+  assert.match(html,/data-action="jump"[^>]+data-value="net"[\s\S]*class="redFacts"/)
+  assert.doesNotMatch(html,/class="redNet"/)
+  const d=calculateRed(h),page=sheet(h,d)
+  assert.equal(page.match(/data-value="quick:/g)?.length,9)
+  assert.match(page,/data-page="net"[\s\S]*В сети[\s\S]*data-value="leave"[\s\S]*Действия · 2 \/ 3/)
+  assert.doesNotMatch(page,/data-value="refund:|redNetShop|redNetRemoval/)
+  const printed=sheet(h,d,true)
+  assert.equal(printed.match(/class="redNet"/g)?.length,1)
+  assert.doesNotMatch(printed,/<button|redDeckDisplay|redNetQuick/)
 })

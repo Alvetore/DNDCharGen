@@ -5,7 +5,7 @@ import {itemDescription} from './red-descriptions.js'
 import {icon,button,ib,esc} from './views.js'
 import {gunTitle,typeName} from './red-gun.js'
 import {market,items,kitItem,sections,marketBooks as books} from './red-market.js'
-import {titles,department,fitsSlot,gearFacets,filterGearRows,mountSection,weaponDistance,implantSlots} from './red-gear-filters.js'
+import {titles,department,fitsSlot,deckCategory,gearFacets,filterGearRows,mountSection,weaponDistance,implantSlots} from './red-gear-filters.js'
 import {availability} from './red-edgerunner.js'
 import {chromeUpgrades} from './red-edgerunner-chrome-views.js'
 import {zones,implantCapacity,implantProblem,issuedOnly,grantedOnly,writeOff,returnsToStorage} from './red-gear.js'
@@ -368,9 +368,9 @@ function slotCatalog(h,d,rows,slot,query,selected,mission){
   }).join('')}</section>`:''
   return current+(available.length||!held.length?offers(h,d,available,query,{mission},picked):'')
 }
-function gearFilter({id,label,options,multiple}){
+function gearFilter({id,label,options,multiple},selected){
   if(!multiple)return `<label class="select"><select data-red-filter="${id}" aria-label="${esc(label)}">
-      <option value="">${esc(label)}</option>${options.map(([value,name])=>`<option value="${esc(value)}">${esc(name)}</option>`).join('')}
+      <option value="">${esc(label)}</option>${options.map(([value,name])=>`<option value="${esc(value)}"${value===selected?' selected':''}>${esc(name)}</option>`).join('')}
     </select>${icon('chevron-down',15)}</label>`
   return `<button type="button" class="redFilterToggle" data-action="redToggleFilter" aria-controls="redOptions-${id}" aria-expanded="false">
       <span>${esc(label)}</span><b></b>${icon('chevron-down',15)}</button>
@@ -378,7 +378,8 @@ function gearFilter({id,label,options,multiple}){
       ${options.map(([value,name])=>`<label><input type="checkbox" data-red-filter="${id}" value="${esc(value)}">${esc(name)}</label>`).join('')}
     </div>`
 }
-function gearFilters(category,rows,{mission,backpack}){
+function gearFilters(category,rows,filters){
+  const {mission,backpack}=filters
   const choices=rows.flatMap(row=>row.choices)
   const fields=gearFacets(slotOf(category)||category,choices)
   if(choices[0]?.cyber)fields.splice(1,0,{id:'install',label:'Все импланты',options:[
@@ -387,7 +388,7 @@ function gearFilters(category,rows,{mission,backpack}){
   const prices=[...new Set(choices.map(item=>item.price))].sort((a,b)=>a-b)
   if(!backpack&&prices.length>1)fields.push({id:'maxPrice',label:'Цена до',options:prices.slice(0,-1).map(n=>[n,'До '+cash(n)])})
   const toggle=mountSection(category)?`<label class="redRepTick"><input type="checkbox" data-red-incompatible${backpack?' checked':''}>Показывать несовместимое</label>`:''
-  return fields.map(gearFilter).join('')+toggle
+  return fields.map(field=>gearFilter(field,filters[field.id])).join('')+toggle
 }
 function readGearFilters(panel,filters){
   for(const select of panel.querySelectorAll('select[data-red-filter]'))if(select.value)filters[select.dataset.redFilter]=select.value
@@ -425,6 +426,7 @@ function shopMap(h,d,cyber,category){
   return cyber?cyberMap(d.gear,partOf(category),'redBrowse'):gearMap(h,d.gear,slotOf(category))
 }
 export function shop(h,d,cyber,mission=false,category=''){
+  if(category==='decks')return marketWindow(h,d,false,'electronics',{mission,category:deckCategory})
   return marketWindow(h,d,cyber,category,{mission})
 }
 export function backpackShop(h,d,cyber){

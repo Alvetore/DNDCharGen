@@ -45,16 +45,6 @@ function programForm(row,to,i,model=''){
     <small>Чёрный лёд занимает два слота, остальные программы по одному. Ручная запись не меняет баланс.</small>`,
     row?'saveProgram:'+to+':'+i:'saveProgram','Сохранить')
 }
-export function netSetup(h,deck,print){
-  const net=h.net
-  const hardware=deck.key==='personal'&&(net.personal.used||net.personal.hardware.length)?
-    `<small>Своё железо · занято слотов ${net.personal.used}${net.personal.hardware.length?' · '+esc(net.personal.hardware.join(', ')):''}</small>`:''
-  if(print||net.online||net.factory)return hardware
-  return hardware+`<div class="row wrapRow">${btn('personalDeck',net.personal?'Настроить свою деку':'Своя кибердека','component')}
-    ${btn('personalProgram:'+(deck.base?'loadout':'reserve'),'Своя программа','plus')}</div>`+
-    (net.loadout.some(p=>p.manual)&&!net.factory?
-      '<small>Ручной учёт вне сети сохраняет текущую ЦЕЛ. При входе программы начнут новый нетран с полной ЦЕЛ.</small>':'')
-}
 export function storageControls(h,row,i,to,rank){
   const item=programInfo(row),out=to==='loadout',controls=[]
   if(row.manual&&out&&rank){

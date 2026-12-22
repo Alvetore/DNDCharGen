@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 256" fill="none">
+  <defs>
+    <linearGradient id="steel" x2=".95" y2=".45">
+      <stop stop-color="#64748a"/><stop offset=".37" stop-color="#252e3d"/><stop offset=".8" stop-color="#0b1019"/><stop offset="1" stop-color="#4e6272"/>
+    </linearGradient>
+    <linearGradient id="carbon" x2=".35" y2="1">
+      <stop stop-color="#424958"/><stop offset="1" stop-color="#0b121e"/>
+    </linearGradient>
+    <linearGradient id="red" x1=".2" y1="0" x2=".55" y2="1">
+      <stop stop-color="#ff6964"/><stop offset=".34" stop-color="#f63540"/><stop offset=".84" stop-color="#b40a25"/><stop offset="1" stop-color="#ff3e42"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".8" y2="1">
+      <stop stop-color="#073745"/><stop offset=".58" stop-color="#0b1c28"/><stop offset="1" stop-color="#125461"/>
+    </linearGradient>
+    <pattern id="grid" width="12" height="12" patternUnits="userSpaceOnUse">
+      <path d="M12 0H0V12" stroke="#52feff" stroke-opacity=".27"/>
+    </pattern>
+    <pattern id="vents" width="6" height="8" patternUnits="userSpaceOnUse">
+      <path d="M0 1h6" stroke="#020507" stroke-width="5"/><path d="M0 4h6" stroke="#548398" stroke-width="1"/>
+    </pattern>
+    <pattern id="hazard" width="10" height="16" patternUnits="userSpaceOnUse" patternTransform="skewX(-35)">
+      <path d="M2 0v16" stroke="#ff444a" stroke-width="5"/>
+    </pattern>
+    <path id="box" d="M0 12 12 0h272l16 16v115l-22 22H14L0 139Z"/>
+    <path id="bolt" d="M0-3a3 3 0 1 1 0 6 3 3 0 1 1 0-6M-1 1l2-2" stroke="#8993a2" fill="#060911" stroke-width="1.5"/>
+    <g id="port">
+      <path d="M0 0h33v16H0z" fill="#020409" stroke="#708696" stroke-width="1.4"/>
+      <path d="M4 5h25" stroke="#364551" stroke-width="4"/><path d="M5 6h23" stroke="#59fffe" stroke-width="1.5"/>
+    </g>
+    <filter id="glow" x="-.4" y="-.4" width="1.8" height="1.8">
+      <feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <!-- Board traces and registration marks -->
+  <g stroke="#57c6d9" stroke-opacity=".42">
+    <path d="M640 37h-92l-32 32h-35m159-24h-89l-32 32h-42m163-20h-77l-41 41H408m232 93h-99l-22-22h-53m174 15h-94l-25-25h-57M59 139h94l45-45h46m-119-54h53l26 26h40M36 147h121l44-44h33m-83 70h56l19 19h94m-35-9H223l-18-18h-26"/>
+    <circle cx="125" cy="40" r="3"/><circle cx="179" cy="165" r="3"/><circle cx="59" cy="139" r="3"/>
+    <path d="M168 54V24h30m328 208h30v-30M419 30h-12m6-6v12M233 206h-12m6-6v12"/>
+  </g>
+  <path d="M640 213h-59l-31-31h-30M480 12h46l26 26h21M120 210h50l40-40" stroke="#fa354b" opacity=".8"/>
+  <g fill="#ff5361"><circle cx="120" cy="210" r="3"/><circle cx="480" cy="12" r="3"/><path d="M569 87h30v5h-30zm0 10h13v3h-13zM153 95h16v3h-16z"/></g>
+  <path d="M53 236h149l26-26h54m181-8h50l46-46h81" stroke="#80fbff" stroke-width="1.4" filter="url(#glow)"/>
+  <!-- Chassis -->
+  <g transform="matrix(.95 .385 -.79 .534 279 17)">
+    <use href="#box" x="32" y="39" fill="#02050a" opacity=".75"/>
+    <use href="#box" x="19.75" y="23.75" fill="#111825" stroke="#627487" stroke-width="2"/>
+    <use href="#box" x="16" y="19" fill="url(#steel)" stroke="#05090c" stroke-width="2"/>
+  </g>
+  <g transform="matrix(.95 .385 0 1 158.13 98.7)">
+    <path d="M14 0h264v27H14z" fill="url(#carbon)" stroke="#02060d" stroke-width="2"/>
+    <path d="M15 22h260" stroke="#657384"/>
+    <use href="#port" x="32" y="4"/><use href="#port" x="71" y="4"/>
+    <path d="M113 6h24v13h-24z" fill="#040a12" stroke="#839cac"/>
+    <path d="M116 9h18" stroke="#ff405c" stroke-width="3"/>
+    <path d="M158 5h91v14h-91z" stroke="#02050b" stroke-width="3" fill="url(#vents)"/>
+    <use href="#bolt" x="21" y="13"/><use href="#bolt" x="262" y="13"/>
+  </g>
+  <g transform="matrix(.79 -.534 0 1 422.23 205.73)">
+    <path d="M0 0 22-4h115v27H22L0 27Z" fill="#0c101b" stroke="#556477"/>
+    <path d="M4 3h26v16H4zm31 0h32v16H35z" fill="#3c0c13" stroke="#ff3549" stroke-width="1.5"/>
+    <path d="M9 10h16m15-1h22m8 0h45" stroke="#58fbff" stroke-width="3" filter="url(#glow)"/>
+    <use href="#bolt" x="126" y="9"/>
+  </g>
+  <g transform="matrix(.95 .385 -.79 .534 279 17)">
+    <use href="#box" fill="url(#carbon)" stroke="#94a7ba" stroke-width="2"/>
+    <path d="M5 16 17 4h141l-16 20h-21L97 48v71l-22 27H16L5 135Z" fill="#590918" stroke="#080f18" stroke-width="5"/>
+    <path d="M5 12 17 0h142l-17 20h-21L97 44v71l-22 27H16L5 131Z" fill="url(#red)" stroke="#ff726b" stroke-width="1.5"/>
+    <path d="M6 97h42l18-18V42l20-21h22l20-21M18 127h54l12-15" stroke="#390c17" stroke-width="2"/>
+    <path d="M27 29h32v40H27Z" fill="url(#vents)" stroke="#771223" stroke-width="5"/>
+    <path d="M9 77h41l-10 10H9Z" fill="#1d1320"/>
+    <path d="M14 81h18" stroke="#ffebba" stroke-width="2"/>
+    <g fill="#fff5df" font-family="monospace" font-weight="bold">
+      <text x="20" y="118" font-size="16" letter-spacing="2">NET</text>
+      <text x="28" y="17" font-size="7" letter-spacing="1.4">INTERFACE</text>
+    </g>
+    <path d="M94 146 119 121h89l11-11h74v19l-17 17Z" fill="#050914" stroke="#738290"/>
+    <path d="M246 5h36l13 13v81h-58V29Z" fill="url(#red)" stroke="#ff7377" stroke-width="1.5"/>
+    <path d="M251 25h34v58h-34z" fill="url(#vents)" stroke="#190d17" stroke-width="4"/>
+    <path d="M162 6h76l-7 12h-79Z" fill="#000912" stroke="#495c6a"/>
+    <path d="M165 12h58" stroke="#6bffff" stroke-dasharray="7 3" stroke-width="4"/>
+    <path d="M104 117V47l22-22h99l6 9v74l-10 9Z" fill="#050813" stroke="#89a3ae" stroke-width="2"/>
+    <path d="M111 111V49l18-17h92l3 5v67l-7 7Z" fill="url(#glass)" stroke="#218b9a" stroke-width="2"/>
+    <path d="M111 111V49l18-17h92l3 5v67l-7 7Z" fill="url(#grid)"/>
+    <g stroke="#7cfaff" stroke-width="1.8" filter="url(#glow)">
+      <path d="m169 42 27 15v31l-27 14-27-14V57Zm0 0v30l27 16m-54 0 27-16m-27-15 27 14 27-14m-27 14v31" opacity=".6"/>
+      <path d="m169 55 15 9v16l-15 9-15-9V64Zm-15 9 15 9 15-9m-15 9v16" fill="#146975" stroke-width="2.6"/>
+      <path d="M117 88v16h14m70-64h16v16m-15 45h14M127 53v19" stroke-width="3"/>
+    </g>
+    <path d="M123 128h56v10h-56Z" fill="url(#hazard)"/>
+    <path d="M218 128h47" stroke="#51e6f4" stroke-dasharray="5 6" stroke-width="6" filter="url(#glow)"/>
+    <use href="#bolt" x="16" y="14"/><use href="#bolt" x="68" y="134"/><use href="#bolt" x="285" y="91"/><use href="#bolt" x="198" y="133"/><use href="#bolt" x="278" y="16"/>
+  </g>
+</svg>

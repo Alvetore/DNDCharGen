@@ -15,6 +15,15 @@ function row(html,key){
   return {summary,details,controls:block.split('</details>')[1]}
 }
 
+test('RED deck shortcut opens the market with the visible connection filter applied',()=>{
+  const h=createRed(),html=shop(h,calculateRed(h),false,false,'decks')
+  assert.match(html,/data-dept="electronics"/)
+  assert.match(html,/data-red-filter="category"[\s\S]*value="Кибердеки и подключение" selected/)
+  const products=[...html.matchAll(/data-product="([^"]+)"/g)].map(m=>m[1])
+  assert.ok(products.includes('deck')&&products.includes('deck.kestrel'))
+  assert.ok(!products.includes('agent'))
+})
+
 test('RED builder shows kit variants and numbers before opening descriptions and keeps removal outside',()=>{
   const h=createFromTemplate({role:'solo',method:'street',rolls:[6]})
   const html=edit(h),armor=row(html,'lightJack.head'),gun=row(html,'assault.normal')

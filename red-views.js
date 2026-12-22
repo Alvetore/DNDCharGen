@@ -18,6 +18,7 @@ import {journalLinks} from './red-journal-views.js'
 import {dossierNotes,noteLimit} from './red-journal.js'
 import {lifeEditor,lifeSheet} from './red-lifepath-views.js'
 import {ability,initiativeTools} from './red-ability-views.js'
+import {netView} from './red-net-views.js'
 import {homeLanguage} from './red-lifepath.js'
 import {traumaView,traumaSummary} from './red-trauma-views.js'
 import {tarotView} from './red-tarot-views.js'
@@ -35,7 +36,7 @@ import {advancementView} from './red-advancement-views.js'
 
 const labels=['Роль','Характеристики','Навыки','Снаряжение','Киберимпланты','Становление']
 const symbols=['scan-face','chart-no-axes-column','list-checks','backpack','component','book-user']
-const tabs={top:['Лист','contact'],skills:['Навыки','dices'],gear:['Вещи','backpack'],extra:['Ещё','layers']}
+const tabs={top:['Лист','contact'],skills:['Навыки','dices'],gear:['Вещи','backpack'],net:['Нетраннинг','binary'],extra:['Ещё','layers']}
 const fields=[['weapons','armor','gear'],['implants','injuries'],['roots','story','path','notes']]
 export const credit='Русский перевод Cyberpunk RED — <a href="https://cyberpunkred.online/" target="_blank" rel="noopener noreferrer">Kr45n1y (Красный)</a>.'
 export function emptySystem(hero){
@@ -713,6 +714,7 @@ export function sheet(h,d,print=false){
     ${page('top',playSheet(h,d))}
     ${page('skills',skillList(h,d,false))}
     ${page('gear',inventory(h,d))}
+    ${page('net',netView(h,d))}
     ${page('extra',extra(h,d))}
   </div>`
 }

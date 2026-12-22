@@ -1,21 +1,22 @@
-import {icon,button,esc} from './views.js'
+import {icon,ib,button,esc} from './views.js'
 import {askRedCheck,checkFormula} from './red-check.js'
-import {netActions} from './red-role-tables.js'
+import {netActions,netLimit} from './red-role-tables.js'
 import {scriptView} from './red-script-views.js'
 import {classes,programs,programInfo,deckInfo,presets} from './red-net-data.js'
 import {decks} from './red-net-market.js'
 import {netSkills} from './red-abilities.js'
-import {netButton as btn,netSetup,personalAction,storageControls,reserveView} from './red-net-personal-views.js'
+import {netButton as btn,personalAction,storageControls,reserveView} from './red-net-personal-views.js'
 import {changeProgram,deckProblem,deckAction,netHit,netBonus,interfaceProblem,destroyProgram,restorePrograms,selectDeck,toggleDeckPort,installed,extraNetAction} from './red-net.js'
 
 const select=(key,label,options)=>`<label class="field"><span>${label}</span>
   <span class="select"><select data-red-deck="${key}">${options}</select>${icon('chevron-down',16)}</span></label>`
-function info(item){
+function info(item,showRez=true){
   const stats=[]
   if(item.target)stats.push('Цель · '+item.target)
   if(item.kind==='ice')stats.push('ВСП '+item.per,'РЕА '+item.speed)
   if(item.kind==='ice'||item.kind==='attack')stats.push('АТК '+item.atk)
-  if(item.rez)stats.push('ЗАЩ '+item.def,'ЦЕЛ '+item.rez)
+  if(item.rez)stats.push('ЗАЩ '+item.def)
+  if(item.rez&&showRez)stats.push('ЦЕЛ '+item.rez)
   if(item.page)stats.push('Interface · стр. '+item.page)
   return `<small>${stats.length?stats.join(' · ')+'<br>':''}${esc(item.tip)}</small>`
 }
@@ -47,15 +48,16 @@ export function restoreNetItem(root,id){
   field.value=id
   root.querySelector('.redNetPreview').innerHTML=preview(programs.get(id))
 }
+const programIcons={boost:'zap',defense:'shield',attack:'sword',ice:'skull',hardware:'component'}
 function card(h,row,i,print,rank){
   const item=programInfo(row)
-  const isIce=item.kind==='ice'
+  const isIce=item.kind==='ice',trackRez=item.rez&&(row.active||row.manual)
   const controls=[]
   const action=(key,title,symbol)=>controls.push(btn(key+':'+i,title,symbol,!!deckProblem(h,key,i)))
   let status=''
   if(row.id==='snakeTrap'&&h.net.trapUsed||row.id==='quickWash'&&h.net.washUsed)status='Использовано за нетран'
   if(!h.net.online&&!h.net.factory&&!print)controls.push(storageControls(h,row,i,'loadout',rank))
-  if(h.net.online&&item.kind!=='hardware'&&rank){
+  if(!print&&h.net.online&&item.kind!=='hardware'&&rank){
     if(row.active){
       status=row.rez?'В работе':'Нецелостна'
       if(row.rez){
@@ -69,10 +71,11 @@ function card(h,row,i,print,rank){
       else action('activate','Запустить','zap')
     }
   }
-  return `<div class="redNetCard ${row.active&&row.rez?'running':''}">
-    <div class="redNetLine"><b>${i+1} · ${esc(item.name)}</b>${row.active||row.manual&&item.rez?`<strong>ЦЕЛ ${row.rez}/${item.rez}</strong>`:''}</div>
+  return `<div class="redNetCard ${row.active&&row.rez?'running':''}" data-kind="${item.kind}">
+    <div class="redNetLine"><b>${print?'':icon(programIcons[item.kind],17)}${i+1} · ${esc(item.name)}</b>${trackRez?`<strong>ЦЕЛ ${row.rez}/${item.rez}</strong>`:''}</div>
     <small>${classes[item.kind]} · ${item.slots===1?'1 слот':'2 слота'}${status?' · '+status:row.active?' · В работе':''}</small>
-    ${info(item)}
+    ${!print&&trackRez?`<meter min="0" max="${item.rez}" value="${row.rez}" aria-label="ЦЕЛ"></meter>`:''}
+    ${info(item,!trackRez)}
     ${!print&&controls.length?`<div class="row wrapRow">${controls.join('')}</div>`:''}</div>`
 }
 function damageControls(net){
@@ -116,54 +119,118 @@ const tips={
   'Контроль':'Управление узлом','Идентификация':'Анализ файлов','Вирус':'Изменения в ядре',
   'Подкат':'Уход от чёрного льда','Плащ':'Скрытие следов','Разряд':'Атака · 1к6'
 }
-export function interfaceButtons(h){
+const skillIcons={
+  'Сканер':'scan-face','Бэкдор':'key-round','Следопыт':'map','Контроль':'component','Идентификация':'search',
+  'Вирус':'dna','Подкат':'orbit','Плащ':'hat-glasses','Разряд':'zap'
+}
+function segments(value,max){
+  return `<div class="redNetMeter" aria-hidden="true">${Array.from({length:max},(_,i)=>i<value?'<i class="lit"></i>':'<i></i>').join('')}</div>`
+}
+function interfacePanel(h,d){
+  const max=netLimit(h),left=Math.max(0,max-h.netSpent),net=h.net
   const rows=Object.entries(tips).map(([skill,tip])=>{
-    const error=h.net.online?interfaceProblem(h,skill):'',bonus=netBonus(h.net,skill)
+    const error=net.online?interfaceProblem(h,skill):'',bonus=netBonus(net,skill)
     const name=skillTitle(h,skill)+(bonus?' +'+bonus:'')
     return `<button type="button" class="small" data-action="redDeck" data-value="quick:${skill}"${error?' disabled':''}>
-      <b>${name}</b><small>${error||tip}</small></button>`
+      ${icon(skillIcons[skill],19)}<b>${name}</b><small>${error||tip}</small></button>`
   })
-  return `<div class="redNetQuick">${rows.join('')}</div>`
+  return `<section class="redNetPanel redConsole" data-part="netInterface">
+    <div class="redNetBar">
+      <h3>${icon('binary',21)}Интерфейс <span>Ранг ${d.ranks.netrunner}</span></h3>
+      ${button('jump','Программы','chevron-down','plain redNetJump','netPrograms')}
+    </div>
+    <div class="redNetTurn">
+      <div><b>Действия · ${left} / ${max}</b>${segments(left,max)}</div>
+      ${ib('redNet','minus','Потратить действие','spend',left?'':'disabled')}
+      ${ib('redNet','plus','Вернуть действие','refund',h.netSpent?'':'disabled')}
+      ${button('redNet','Новый ход','rotate-ccw','small','reset',h.netSpent||net.online?'':'disabled')}
+    </div>
+    <small>${net.online?'Расход действий учитывается автоматически.':'Вне сети отмечайте расход действий вручную.'}</small>
+    <div class="redNetQuick">${rows.join('')}</div>
+    ${net.online?damageControls(net):''}
+  </section>`
+}
+function connection(h,d,deck,entryProblem){
+  const net=h.net
+  if(!deck.base)return button('redShop','Купить кибердеку','hand-coins','primary small','decks')
+  if(!d.ranks.netrunner)return ''
+  if(!net.online)return bootChoice(deck)+btn('enter','Войти в сеть','zap',!!entryProblem,'primary small')+
+    (h.kit.deckPort&&!net.factory?btn('port',net.port?'Отсоединить от Нейропорта':'Подключить к Нейропорту','component'):'')
+  return (net.targets.length?'<small>Выход у каждой цели</small>':btn('leave','Выйти из сети','globe',!!deckProblem(h,'leave'),'primary small'))+
+    btn('react','Реакция · '+reaction(h,d),'dices')+btn('defense','Защита · '+d.ranks.netrunner,'shield')+
+    (d.street.six?btn('six',net.sixUsed?'Шестистволка использована':'Шестистволка · +1 действие за 1 ЧЕЛ','zap',net.sixUsed||net.meat||!h.netSpent||h.loss>=999):'')
+}
+function deckHeader(h,d,deck,name,specs){
+  const net=h.net,labels=[]
+  const entryProblem=d.ranks.netrunner&&deck.base&&!net.online?deckProblem(h,'enter'):''
+  if(!d.ranks.netrunner)labels.push('Для входа в сеть и проверок Интерфейса нужна роль Нетраннер.')
+  if(deck.base){
+    if(net.factory)labels.push('Штатный набор «Мудреца» · Interface, стр. 152. Чтобы изменять программы, выберите личный набор вне сети.')
+    else if(deck.choices.length>1)labels.push('У личных дек общий набор программ и железа.')
+    if(deck.model.tip)labels.push(deck.model.tip)
+    if(deck.suit)labels.push('В костюм помещается один однослотовый модуль железа.')
+    if(d.ranks.netrunner){
+      if(entryProblem)labels.push(entryProblem)
+      if(!deck.virtual)labels.push('Без очков виртуальности или импланта «Виртуальность» в сети вы не воспринимаете физический мир.')
+      if(net.online&&d.street.netSpeed)labels.push('Шестистволка · Реакция в сети '+(d.street.netSpeed>0?'+':'')+d.street.netSpeed+'.')
+    }
+  }
+  return `<div class="redDeckHeader${net.online?' online':''}">
+    <div class="redDeckDisplay">
+      <div class="redDeckStatus">Кибердека <span>${net.online?'В сети':'Вне сети'}</span></div>
+      <h3>${deck.base?esc(name):'Нет кибердеки'}</h3>
+      ${deck.base?`<div class="redDeckMetrics">
+        <div><b>Слоты ${deck.used} / ${deck.slots}</b>${segments(deck.used,deck.slots)}</div>
+        <span>${icon('orbit',17)}до ${deck.range} м</span></div>`:
+        '<p>Выберите готовую модель на Ночном рынке или укажите параметры своей деки.</p>'}
+      ${specs?`<small>${specs}</small>`:''}
+      <div class="redDeckControls">${net.online?'':deckChoice(h,deck)}${connection(h,d,deck,entryProblem)}
+        ${!net.online&&!net.factory?btn('personalDeck',net.personal?'Настроить свою деку':'Своя кибердека','component'):''}</div>
+    </div>
+    ${labels.length?`<p class="redDeckNotes">${icon('circle-alert',16)}${labels.join(' ')}</p>`:''}
+    ${net.online?`<details class="redEmergency"><summary>Аварийный выход ${icon('chevron-down',15)}</summary>
+      <p>${d.street.six?'С Шестистволкой выход безопасен, если его не вызвала программа. В остальных случаях учитывайте эффекты льда.':'Примените эффекты всего встреченного целостного вражеского чёрного льда. Запишите урон по мозгу до отключения.'}</p>
+      ${net.targets.length?'Для нужной цели выберите «Обрыв связи».':btn('unsafe','Прервать соединение')}</details>`:''}
+  </div>`
 }
 export function netView(h,d,print=false){
   const net=h.net,deck=deckInfo(net,h.kit,h.gloves,h.chair),rank=d.ranks.netrunner
-  const setupTools=netSetup(h,deck,print),reserve=reserveView(h,print,info)
-  if(!deck.base)return print?reserve:`<section class="redNet"><p class="redHint">Купите кибердеку на Ночном рынке в разделе «Снаряжение» или добавьте свою.</p>${setupTools}${reserve}</section>`
-  const name=net.factory?'Мудрец · '+presets[net.factory].name:deck.model.name
-  const setup=`<div class="redNetLine"><h4>Кибердека</h4><strong>Слоты ${deck.used} / ${deck.slots}</strong></div>
-    <small>${esc(name)} · до ${deck.range} м${deck.arm?' · киберрука и улучшения +'+deck.extra:''}${deck.suit?' · '+(h.kit.bcLotos?'Lotos':'Bodyweight')+' '+Number(deck.suitUsed)+'/1':''}
-    ${deck.fbcSlots?' · Бодивейт ПКТ '+deck.fromSuit+'/'+deck.fbcSlots:''}${h.kit.megaDisk?' · Мегадиски '+deck.disks+'/'+h.kit.megaDisk:''}
-    ${net.port?' · в Нейропорте':deck.integrated?' · без разъёма':''}</small>`
-  let controls=''
-  if(!print&&!rank)controls=deckChoice(h,deck)+'<small>Настройка доступна всем. Для входа в сеть и проверок Интерфейса нужна роль Нетраннер.</small>'
-  if(!print&&rank){
-    const labels=[]
-    if(net.factory)labels.push('Штатный набор «Мудреца» · Interface, стр. 152. Чтобы изменять программы, выберите личный набор вне сети.')
-    else if(deck.choices.length>1)labels.push('Для выбранной деки используется общий личный набор программ и железа.')
-    if(deck.model.tip)labels.push(deck.model.tip)
-    if(deck.suit)labels.push('В костюм помещается один однослотовый модуль железа.')
-    if(!h.kit.link&&!h.kit.neuroport||!deck.integrated&&deck.plugs<1)labels.push('Для входа нужны нейролинк и свободный интерфейсный разъём.')
-    if(!deck.virtual)labels.push('Без очков виртуальности или импланта «Виртуальность» в сети вы не воспринимаете физический мир.')
-    if(net.online&&d.street.netSpeed)labels.push('Шестистволка · Реакция в сети '+(d.street.netSpeed>0?'+':'')+d.street.netSpeed+'.')
-    const entry=net.online?`<div class="redNetLine"><strong>В сети</strong>
-      ${net.targets.length?'<small>Выход у каждой цели</small>':btn('leave','Выйти',null,!!deckProblem(h,'leave'))}</div>
-      <div class="row wrapRow">${btn('react','Реакция · '+reaction(h,d),'dices')}${btn('defense','Защита · '+d.ranks.netrunner,'shield')}
-        ${d.street.six?btn('six',net.sixUsed?'Шестистволка использована':'Шестистволка · +1 действие за 1 ЧЕЛ','zap',net.sixUsed||net.meat||!h.netSpent||h.loss>=999):''}</div>
-      <details><summary>Аварийный выход ${icon('chevron-down',15)}</summary>
-        <p>${d.street.six?'С Шестистволкой выход безопасен, если его не вызвала программа. В остальных случаях учитывайте эффекты льда.':'Примените эффекты всего встреченного целостного вражеского чёрного льда. Запишите урон по мозгу до отключения.'}</p>
-        ${net.targets.length?'Для нужной цели выберите «Обрыв связи».':btn('unsafe','Прервать соединение')}</details>`:
-      `${bootChoice(deck)}<div class="row wrapRow">${btn('enter','Войти в сеть','zap',!!deckProblem(h,'enter'),'primary small')}</div>`
-    controls=`${net.online?'':deckChoice(h,deck)}${labels.length?`<p class="redHint">${labels.join(' ')}</p>`:''}
-      ${!net.online&&h.kit.deckPort&&!net.factory?btn('port',net.port?'Отсоединить от Нейропорта':'Подключить к Нейропорту','component'):''}
-      ${entry}${h.edge.enabled?scriptView(h,d,deck):''}`
-  }
-  return `<section class="redNet">${setup}${setupTools}${controls}
-    ${net.backup.length?`<div class="redNetCard"><b>Резервный диск</b>
-      <small>Зарезервировано слотов · ${net.backup.length}. ${esc(net.backup.map(p=>programInfo(p).name).join(', '))}</small>
-      ${print?'':btn('restore','Восстановить · мясное действие')}</div>`:''}
-    ${net.loadout.map((row,i)=>card(h,row,i,print,rank)).join('')}${reserve}
-    ${!print&&!net.online&&!net.factory?shop(h):''}
-    ${net.online&&!print&&rank?damageControls(net):''}</section>`
+  const reserve=reserveView(h,print,info)
+  if(print&&!deck.base)return reserve
+  const name=net.factory?'Мудрец · '+presets[net.factory].name:deck.model?.name
+  const specs=[
+    deck.arm&&'Киберрука и улучшения +'+deck.extra,
+    deck.suit&&(h.kit.bcLotos?'Lotos':'Bodyweight')+' '+Number(deck.suitUsed)+'/1',
+    deck.fbcSlots&&'Бодивейт ПКТ '+deck.fromSuit+'/'+deck.fbcSlots,
+    deck.base&&h.kit.megaDisk&&'Мегадиски '+deck.disks+'/'+h.kit.megaDisk,
+    net.port?'В Нейропорте':deck.integrated?'Без разъёма':''
+  ].filter(Boolean).join(' · ')
+  const hardware=deck.key==='personal'&&(net.personal.used||net.personal.hardware.length)?
+    `<small>Своё железо · занято слотов ${net.personal.used}${net.personal.hardware.length?' · '+esc(net.personal.hardware.join(', ')):''}</small>`:''
+  const backup=net.backup.length?`<div class="redNetCard"><b>Резервный диск</b>
+    <small>Зарезервировано слотов · ${net.backup.length}. ${esc(net.backup.map(p=>programInfo(p).name).join(', '))}</small>
+    ${print?'':btn('restore','Восстановить · мясное действие')}</div>`:''
+  const cards=net.loadout.map((row,i)=>card(h,row,i,print,rank)).join('')
+  if(print)return `<section class="redNet"><div class="redNetLine"><h4>Кибердека</h4><strong>Слоты ${deck.used} / ${deck.slots}</strong></div>
+    <small>${esc(name)} · до ${deck.range} м${specs?' · '+specs:''}</small>${hardware}${backup}${cards}${reserve}</section>`
+  const editable=!net.online&&!net.factory
+  return `<section class="redNet">
+    ${deckHeader(h,d,deck,name,specs)}
+    ${rank&&deck.base&&h.edge.enabled?scriptView(h,d,deck):''}
+    <div class="redNetLayout">
+      ${rank?interfacePanel(h,d):''}
+      <section class="redNetPanel redNetPrograms" data-part="netPrograms">
+        <div class="redNetBar"><h3>${icon('layers',20)}Программы и железо</h3>
+          ${rank?button('jump','Проверки','chevron-up','plain redNetJump','netInterface'):''}
+          ${editable?btn('personalProgram:'+(deck.base?'loadout':'reserve'),'Своя программа','plus'):''}</div>
+        ${hardware}${backup}
+        ${editable&&net.loadout.some(p=>p.manual)?'<small>Вне сети ЦЕЛ меняется вручную. При входе программы начнут новый нетран с полной ЦЕЛ.</small>':''}
+        ${cards?`<div class="redNetGrid">${cards}</div>`:
+          `<p class="redNetEmpty">${deck.base?'На деке пока нет программ. Добавьте свою или купите готовую ниже.':'Свои программы можно создать по шаблону и хранить в запасе, пока нет деки.'}</p>`}
+        ${reserve}${editable&&deck.base?shop(h):''}
+      </section>
+    </div>
+  </section>`
 }
 
 // Отменённый бросок (включая дополнительный к10) не должен расходовать действие.

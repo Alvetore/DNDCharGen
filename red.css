@@ -297,8 +297,8 @@
   [data-system=red] .playing #steps #redReadouts button.plain svg{color:inherit;fill:none}
   [data-system=red] .playing #steps #redReadouts button[data-action=redHealth]{color:#ff9097;background:#291a21}
   [data-system=red] .playing #steps #redReadouts button:hover:not(:disabled){background:#253138}
-  [data-system=red] .playing #jumpLinks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0}
-  [data-system=red] .playing #steps #jumpLinks button{min-width:0;font:700 14px Manrope,Arial,sans-serif}
+  [data-system=red] .playing #jumpLinks{display:grid;grid-template-columns:1fr 1.15fr 1fr 1.55fr .85fr;gap:0}
+  [data-system=red] .playing #steps #jumpLinks button{min-width:0;padding-inline:3px;font:700 14px Manrope,Arial,sans-serif}
   [data-system=red] .playing #steps #jumpLinks button[aria-current],[data-system=red] .redBagTabs button[aria-pressed=true]{
     background:var(--red-deep);color:#fff;border-color:transparent;box-shadow:inset 0 -3px var(--red)
   }
@@ -307,7 +307,7 @@
   .redSheet>#hpResult{grid-column:1/-1}
   .redSheet>#hpResult:empty,.redSheet>[data-page],.redSheet [data-bag-page]{display:none}
   .redSheet[data-tab=top]>[data-page=top],.redSheet[data-tab=skills]>[data-page=skills],
-  .redSheet[data-tab=gear]>[data-page=gear],.redSheet[data-tab=extra]>[data-page=extra],
+  .redSheet[data-tab=gear]>[data-page=gear],.redSheet[data-tab=net]>[data-page=net],.redSheet[data-tab=extra]>[data-page=extra],
   .redSheet[data-bag=gear] [data-bag-page=gear],.redSheet[data-bag=implants] [data-bag-page=implants]{display:block}
   .redPart{padding:10px clamp(10px,1.3vw,20px);border:1px solid var(--line);background:var(--panel);min-width:0}
   .redPart h3{margin:0 0 10px}
@@ -325,7 +325,7 @@
   .redSheet[data-tab=gear]{max-width:900px;margin-inline:auto}
   .redMarketBar{margin:12px 0}
   .redMarketBar b{color:var(--gold);font:700 16px var(--mono)}
-  .redSheet>[data-page=extra]{padding:0;background:none;border:0}
+  .redSheet>[data-page=net],.redSheet>[data-page=extra]{padding:0;background:none;border:0}
   .redExtras,.redExtraColumn{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:14px}
   .redExtraBar{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
   .redExtraBar .redWallet{flex:1 1 415px;min-width:0}
@@ -482,7 +482,7 @@
   [data-system=red] .playing #steps{grid-template-columns:minmax(0,1fr);padding:0;gap:0}
   [data-system=red] .playing #steps #redReadouts button.plain{padding-inline:3px}
   [data-system=red] .playing #steps #redReadouts button.square{width:40px;min-height:44px}
-  [data-system=red] .playing #steps #jumpLinks button{font-size:13px}
+  [data-system=red] .playing #steps #jumpLinks button{font-size:clamp(11px,3.35vw,13px);padding-inline:1px}
   [data-system=red] .playing #status{font-size:11px;gap:4px}
   [data-system=red] .playing #siteUpdate:empty{display:none}
 }

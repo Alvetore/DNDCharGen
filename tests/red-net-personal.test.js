@@ -6,7 +6,7 @@ import {deckInfo,programInfo} from '../red-net-data.js'
 import {importLegacyNet,netBonus,netHit,deckAction,changeProgram,destroyProgram,restorePrograms,newNetTurn} from '../red-net.js'
 import {savePersonalDeck,saveProgram,moveProgram,trackProgram} from '../red-net-personal.js'
 import {netView,changeNet} from '../red-net-views.js'
-import {ability} from '../red-ability-views.js'
+import {sheet} from '../red-views.js'
 import {pdfValues} from '../red-pdf-values.js'
 
 const hero=(role='netrunner')=>({...createRed(),role,rank:4,money:30000})
@@ -22,7 +22,7 @@ const old={
 function check(h){
   assert.deepEqual(readRed(JSON.parse(JSON.stringify(h))),h)
 }
-const html=h=>ability(h,calculateRed(h),'play')
+const html=h=>netView(h,calculateRed(h))
 function click(h,value,face=5){
   const output={}
   changeNet(h,calculateRed(h),{dataset:{value},closest:()=>null},{
@@ -66,6 +66,9 @@ test('RED offline manual deck remains available for other roles, with no network
   assert.ok(deckAction(h,'enter'))
   assert.ok(trackProgram(h,0,'minus'))
   assert.deepEqual(click(h,'quick:Сканер'),{})
+  const printed=sheet(h,calculateRed(h),true)
+  assert.equal(printed.match(/class="redNet"/g)?.length,1)
+  assert.match(printed,/Кибердека[\s\S]*Kirama[\s\S]*SeeYa/)
   assert.equal(moveProgram(h,'loadout',1),'')
   assert.equal(changeProgram(h,'sword'),'')
   check(h)

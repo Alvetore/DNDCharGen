@@ -12,8 +12,8 @@ import {chaseSources,newDriver,beginChase,endChase} from '../red-chase.js'
 
 const solo=()=>createFromTemplate({name:'Дым',role:'solo',method:'street',rolls:[6]})
 const hit=(h,amount=14,zone='body',kind='normal')=>sheetHit(h,calculateRed(h),zone,amount,kind,false)
-test('RED play has four distinct pages, one health form and role-specific tools for each career',()=>{
-  const tabs=['top','skills','gear','extra']
+test('RED play has five distinct pages, one health form and role-specific tools for each career',()=>{
+  const tabs=['top','skills','gear','net','extra']
   assert.match(introActions(true),/data-action="redNotes"[^>]+aria-haspopup="dialog"/)
   assert.doesNotMatch(introActions(false),/data-action="redNotes"/)
   for(const role of Object.keys(roles)){
@@ -22,7 +22,7 @@ test('RED play has four distinct pages, one health form and role-specific tools 
     assert.deepEqual([...nav.matchAll(/data-action="jump"[^>]*data-value="([^"]+)"/g)].map(m=>m[1]),tabs)
     const pages=page.split(/(?=data-page=")/).slice(1)
     assert.deepEqual(pages.map(part=>part.split('"')[1]),tabs)
-    const [main,skills,gear,extra]=pages
+    const [main,skills,gear,net,extra]=pages
     assert.deepEqual([...page.matchAll(/data-bag-page="([^"]+)"/g)].map(m=>m[1]),['gear','implants'])
     assert.deepEqual([...gear.matchAll(/data-action="redInventory"[^>]*data-value="([^"]+)"/g)].map(m=>m[1]),['gear','implants'])
     assert.match(gear,/data-bag-page="implants"[^>]+data-part="implants"/)
@@ -42,12 +42,29 @@ test('RED play has four distinct pages, one health form and role-specific tools 
     for(const key of ['role','combat','trauma']){
       assert.ok(main.includes('data-part="'+key+'"'))
     }
-    assert.match(main,/class="redNet"/)
-    assert.equal(main.includes('data-red-role-panel="network"'),role!=='netrunner')
+    assert.match(nav,/data-value="net"[^>]*>[\s\S]*?<span>Нетраннинг<\/span>/)
+    assert.doesNotMatch(main,/class="redNet"|data-red-role-panel="network"/)
+    assert.equal(page.match(/class="redNet"/g)?.length,1)
+    assert.match(net,/class="redNet"[\s\S]*data-value="personalDeck"/)
+    assert.equal((net.match(/data-value="quick:/g)||[]).length,role==='netrunner'?9:0)
+    assert.equal(net.includes('data-action="redNet"'),role==='netrunner')
     for(const [name,owner] of [['redWorkshop','tech'],['redPharmacy','medtech']]){
       assert.equal(main.includes('class="'+name+'"'),role===owner,role+' · '+name)
     }
     assert.doesNotMatch(sheet(h,d,true),/data-page=|data-bag-page=|id="redHit"|redHealHit|redArmorHit|redSkillFilters|redBattleHeader|<button/)
+  }
+})
+test('RED netrunner without a deck can start with the market, a custom deck or offline checks',()=>{
+  const h={...createRed(),role:'netrunner',rank:4}
+  const page=sheet(h,calculateRed(h)).split('data-page="net"')[1].split('data-page="extra"')[0]
+  assert.match(page,/data-action="redShop"[^>]+data-value="decks"/)
+  assert.match(page,/data-value="personalDeck"/)
+  assert.match(page,/data-value="personalProgram:reserve"/)
+  assert.equal(page.match(/data-value="quick:/g)?.length,9)
+  assert.doesNotMatch(page,/data-value="enter"|data-red-deck="item"|undefined|NaN/)
+  for(const part of ['netInterface','netPrograms']){
+    assert.ok(page.includes('data-part="'+part+'"'))
+    assert.ok(page.includes('data-value="'+part+'"'))
   }
 })
 test('RED sheet links to active rules once and keeps inactive tools in Extra',()=>{

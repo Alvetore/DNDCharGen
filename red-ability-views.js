@@ -8,7 +8,7 @@ import {completed} from './red-workshop.js'
 import {teamView} from './red-team-views.js'
 import {fleetView} from './red-fleet-views.js'
 import {fleetVehicles} from './red-fleet.js'
-import {netView,interfaceButtons} from './red-net-views.js'
+import {netView} from './red-net-views.js'
 
 function facts(h,print){
   const entries=roleFacts(h.role,h.rank)
@@ -76,15 +76,7 @@ function actions(h,d){
     case 'fixer':return controls(trigger('deal','Торг · '+(d.bases['Торговля']+h.rank)))
     case 'nomad':return controls(...['Вождение','Пилотирование','Судовождение'].map(name=>button('redCheck',name,'dices','small',name)))
     case 'lawman':return controls(options('Группа подкрепления',[1,3,5,8,9,10].filter(r=>r<=h.rank).reverse().map(r=>[r,backup(r).unit])),trigger('backup','Вызвать'))
-    case 'netrunner':{
-      const max=netLimit(h)
-      return `<div class="redAllocation"><div><b>Осталось действий · ${netRemaining(h)}</b>
-        <small>${h.net.online?'Расход учтён. Кнопки для поправок.':'Отмечайте расход вручную'}</small></div>
-        <div class="row">${ib('redNet','minus','Потратить действие','spend',h.netSpent>=max?'disabled':'')}
-        ${ib('redNet','plus','Вернуть действие','refund',h.netSpent?'':'disabled')}</div></div>`+
-        controls(button('redNet','Новый ход','rotate-ccw','small','reset',h.netSpent||h.net.online?'':'disabled'))+
-        interfaceButtons(h)
-    }
+    case 'netrunner':return controls(button('jump','Открыть нетраннинг','binary','small','net'))
     case 'media':return controls(options('Доказательства',[[0,'Нет'],[1,'Понятное публике · +1'],[2,'Больше четырёх веских · +2'],[3,'Оба условия · +3']]),
       h.kit.ex1?'<label class="redDeflect"><input type="checkbox" data-red-live> Прямой эфир EX-1 · +1</label>':'',trigger('publish','Опубликовать'))+
       controls(options('Активный поиск слухов',['Поиск информации','Общение','Допрос']),trigger('rumor','Искать'))
@@ -95,7 +87,7 @@ function abilityCard(h,d,mode){
   const print=mode==='print',play=mode==='play'
   const work=mode==='edit'?'':h.role==='tech'?workshopView(h,d,print):h.role==='medtech'?pharmacyView(h,print):''
   const fleet=fleetView(h,d,mode)
-  const team=play||print?teamView(h,print)+(h.role==='netrunner'?netView(h,d,print):''):''
+  const team=play||print?teamView(h,print):''
   if(play){
     const trainingBlock=training(h,d,false),buttons=actions(h,d)
     const body=h.role==='solo'?trainingBlock+buttons:buttons+trainingBlock
@@ -148,9 +140,8 @@ export function ability(h,d,mode){
     const hero={...h,role,rank},data={...d,training:d.training.byRole[role]}
     const card=abilityCard(hero,data,mode)
     if(mode==='play'){
-      const online=role==='netrunner'&&h.net.online
       const name=(role===h.role?'':roles[role][0]+' · ')+roles[role][1]+' · '+rank
-      return `<details data-red-career="${role}" class="redRoleSummary"${online?' open':''}>
+      return `<details data-red-career="${role}" class="redRoleSummary">
         <summary><b>${name}</b><span${data.training.over?' class="redAlert"':''}>${esc(roleStatus(hero,data))}</span>${icon('chevron-down',16)}</summary>
         ${card}</details>`
     }
@@ -159,11 +150,7 @@ export function ability(h,d,mode){
     if(mode==='print')return `<h4>${label}</h4>`+card
     return `<details data-red-career="${role}"><summary>${icon(roles[role][2])} ${label} ${icon('chevron-down',16)}</summary>${card}</details>`
   }).join('')
-  if(d.ranks.netrunner||mode==='edit')return cards
-  const deck=netView(h,d,mode==='print')
-  if(mode==='print')return cards+deck
-  return cards+`<details data-red-role-panel="network" class="redRoleSummary">
-    <summary><b>Кибердека</b><span>Программы и железо</span>${icon('chevron-down',16)}</summary>${deck}</details>`
+  return mode==='print'?cards+netView(h,d,true):cards
 }
 export function initiativeTools(d){
   return controls(button('redInitiative','Инициатива · '+initiative(d),'dices','small'),
