@@ -1,6 +1,6 @@
 import {knownLanguage} from './red-skills.js'
 
-// Становление, стр. 45–69. В листе храним индекс выбранного ответа с нуля.
+// Становление, стр. 45–69. Храним индекс из таблицы или собственный текст игрока.
 // Повторяющиеся грани влияют на вероятность, но не дублируют пункты меню.
 function question(key,label,faces,visible=()=>true){
   const options=[...new Set(faces)]
@@ -49,6 +49,7 @@ const common=[
   {title:'Культурные корни и личность',rows:[
     question('region','Культурный регион',regions.map(([name])=>name)),
     ...regions.map(([,languages],i)=>question('language'+i,'Родной язык',languages,l=>l.region===i)),
+    question('languageOther','Родной язык',regions.flatMap(([,langs])=>langs),l=>customAnswer(l.region)),
     question('personality','Характер',['Робость и скрытность','Жестокий бунтарь','Гордость и холодность','Упрямство и вспыльчивость','Суета и придирки',
       'Серьёзность и выдержка','Легкомыслие','Хитрость и обман','Отстранённый интеллектуал','Открытость и дружелюбие']),
     question('style','Стиль одежды',['Generic Chic','Leisurewear','Urban Flash','Businesswear','High Fashion','Bohemian','Bag Lady Chic','Gang Colours','Nomad Leathers','Asia Pop']),
@@ -172,11 +173,20 @@ export function lifeGroups(current,previous={}){
   return [...common,...[current,...Object.keys(previous)].map(role=>({title:'Ролевое становление',role,rows:roleRows[role]}))]
 }
 const catalog=new Map([...common.flatMap(group=>group.rows),...Object.values(roleRows).flat()].map(row=>[row.key,row]))
+export const customAnswer=value=>typeof value?.text==='string'
+export const lifeAnswer=(options,value)=>customAnswer(value)?value.text:options[value]
+export const lifeTextLimit=key=>['friends','enemies','romances'].includes(key)?0:key.startsWith('language')?60:500
 export function homeLanguage(life){
-  const key='language'+life.region
-  return catalog.get(key)?.options[life[key]]
+  const key=customAnswer(life.region)?'languageOther':'language'+life.region
+  const row=catalog.get(key)
+  return row&&lifeAnswer(row.options,life[key])?.trim()
 }
-const valid=(row,index)=>row&&Number.isInteger(index)&&index>=0&&index<row.options.length
+function valid(row,value){
+  if(!row)return false
+  if(!customAnswer(value))return Number.isInteger(value)&&value>=0&&value<row.options.length
+  const max=lifeTextLimit(row.key)
+  return max>0&&Object.keys(value).length===1&&value.text.length<=max&&!/[\u0000-\u001f]/.test(value.text)
+}
 
 export function readLife(raw={}){
   const invalid=()=>{throw Error('Некорректное становление Cyberpunk RED.')}
@@ -184,7 +194,7 @@ export function readLife(raw={}){
   const answers={}
   for(const [key,index] of Object.entries(raw)){
     if(!valid(catalog.get(key),index))invalid()
-    answers[key]=index
+    answers[key]=customAnswer(index)?{text:index.text}:index
   }
   return answers
 }
@@ -193,19 +203,20 @@ export function readLife(raw={}){
 // а ответы для других ролей и скрытых ветвей остаются в листе.
 export function setLife(h,key,choice,roll){
   const bulk=key==='fill'||key==='reroll'
-  if(choice!==undefined&&(bulk||typeof choice!=='string'||!/^\d*$/.test(choice)))return 'Недопустимый вариант становления.'
+  if(choice!==undefined&&(bulk||!customAnswer(choice)&&choice!=='custom'&&(typeof choice!=='string'||!/^\d*$/.test(choice))))return 'Недопустимый вариант становления.'
   const life={...h.life}
   let found=false
   for(const {rows} of lifeGroups(h.role,h.previousRoles)){
     for(const row of rows){
       if((!bulk&&key!==row.key)||!row.visible(life))continue
       found=true
-      if(key==='fill'&&life[row.key]!==undefined)continue
+      if(bulk&&customAnswer(life[row.key])||key==='fill'&&life[row.key]!==undefined)continue
       if(choice===''){
         delete life[row.key]
         continue
       }
-      const index=choice===undefined?row.rolls[roll(row.rolls.length)-1]:Number(choice)
+      const index=choice===undefined?row.rolls[roll(row.rolls.length)-1]:
+        choice==='custom'?{text:''}:customAnswer(choice)?choice:Number(choice)
       if(!valid(row,index))return 'Недопустимый вариант становления.'
       life[row.key]=index
     }

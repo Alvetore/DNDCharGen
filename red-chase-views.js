@@ -1,4 +1,5 @@
 import {button,esc,icon} from './views.js'
+import {neckProtection} from './red-black-actions.js'
 import {askRedCheck,checkFormula} from './red-check.js'
 import {initiative} from './red-abilities.js'
 import {readChase,chaseSources,newDriver,chaseBase,speeds,driving,maneuvers,distance,positioning,
@@ -59,7 +60,8 @@ function rollFields(){
   return line(num('bonus','Поправка',0,-99,99),num('total','Готовый итог',null,-999,999))+
     '<small>Оставьте итог пустым для броска. В готовый итог уже входят все поправки. Помощь пассажира учитывайте в поправке.</small>'
 }
-function controls(s,d,v,i){
+function controls(h,d,v,i){
+  const s=h.chase
   if(!alive(v))return ''
   if(v.pending){
     const ram=v.pending==='ram',failed=v.pending==='failure'
@@ -67,6 +69,7 @@ function controls(s,d,v,i){
       failed?'Манёвр не удался. Рефери выбирает последствие.':'Потеря контроля. Рефери определяет перемещение и столкновение.'}</p>
       ${ram?line(op('impact:'+i,'Урон 6к6','dices'),op('impactNOS:'+i,'Боевой таран с NOS · 8к6','dices'))+
         '<small>Проверьте травмы участников аварии. При лобовом ударе боевой таран защищает свою машину и экипаж. Основная книга, стр. 164, 192.</small>':''}
+      ${v.hero&&!failed?neckProtection(h):''}
       ${failed?line(op('back:'+i,'Назад на клетку'),op('control:'+i,'Потеря контроля')):
         line(op('continue:'+i,'Остаётся в погоне'),op('out:'+i,'Остановить ТС'))}`
   }
@@ -95,7 +98,7 @@ function driver(h,d,i,print){
   const targets=others.length&&alive(v)?select('target','Цель',others,others[0][0],true)+
     `<small data-chase-distance>${range(s,i,others[0][0],d)}</small>`:''
   return section('row-'+i,title,`<div data-chase-row="${i}">${stats}${settings(h,d,v,i,setup)}${targets}
-    ${setup?'':controls(s,d,v,i)}</div>`)
+    ${setup?'':controls(h,d,v,i)}</div>`)
 }
 export function chaseView(h,d,print=false){
   const s=h.chase

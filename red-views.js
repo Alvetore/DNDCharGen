@@ -14,6 +14,8 @@ import {icon,button,ib,esc,nameOf,portrait,textField,stepNav as nav,guideCovers,
 import {balance,loadout,combatLoadout} from './red-gear-views.js'
 import {edgeLife} from './red-edgerunner-life.js'
 import {eraPicker,edgePanel,edgeStatus,humanityRolls} from './red-edgerunner-views.js'
+import {journalLinks} from './red-journal-views.js'
+import {dossierNotes,noteLimit} from './red-journal.js'
 import {lifeEditor,lifeSheet} from './red-lifepath-views.js'
 import {ability,initiativeTools} from './red-ability-views.js'
 import {homeLanguage} from './red-lifepath.js'
@@ -40,7 +42,7 @@ export function emptySystem(hero){
   return `<div class="redCover">
     <div class="redTag">Найт-Сити &nbsp; // &nbsp; 2045 · 2070-е</div>
     <h1>Cyberpunk <em>RED</em></h1>
-    <p>Выбери роль и создай своего персонажа<br> или загрузи готовый лист.</p>
+    <p>Выбери роль и создай своего персонажа<br> или загрузи JSON из Кузницы или старого чарника, включая резервную копию.</p>
     <div class="row wrapRow">${resumeHero(hero)}${button('createRed','Идеал · с нуля','plus','primary')}${button('redTemplate','Герой по шаблону','dices')}${button('import','Импорт JSON','upload')}</div>
     </div><div class="redIndex"><div class="between"><h2>Справочник</h2>${button('reference','Поиск','search','plain')}</div>
     ${guideCovers(prepareRedGuide())}<p class="redCredit">${credit}</p></div>`
@@ -556,14 +558,16 @@ function recordsEditor(h,step){
     <summary><span>${step===5?'Свои дополнения':'Ручные записи'}
       ${keys.map(key=>`<small data-preview="${key}">${esc(excerpt(key,h[key]))}</small>`).join('')}
       </span>${icon('chevron-down',16)}</summary>
-    ${step===5?'':'<p class="redHint">Эти записи не меняют расчёты. Не учитывайте одну покупку или потерю человечности дважды.</p>'}
-    ${keys.map(key=>textField(h,key,notes[key],'',true)).join('')}
+    ${step===3?'<p class="redHint">Это текстовые заметки. Для бросков атаки и учёта защиты создайте предмет через «Добавить вручную» в разделе снаряжения.</p>':
+      step===5?'':'<p class="redHint">Эти записи не меняют расчёты. Не учитывайте одну покупку или потерю человечности дважды.</p>'}
+    ${keys.map(key=>textField(h,key,notes[key],'',true,key==='notes'?noteLimit:undefined)).join('')}
+    ${step===5?journalLinks(h):''}
   </details>`
 }
 function gearEditor(h,d,cyber){
   const correction=cyber?
     adjustment('loss',`Другие потери ЧЕЛ <b data-red-current="loss">${h.loss||''}</b>`,field(h,'loss','Дополнительная потеря человечности')):
-    adjustment('money','Изменить остаток',field(h,'money','Остаток денег, eb'))
+    adjustment('money','Изменить остаток',field(h,'money','Наличные, eb')+field(h,'bank','Банковский счёт, eb',ranges.money))
   return loadout(h,d,cyber,'edit',correction)+(cyber?'':gunView(h))
 }
 function storyEditor(h,d){
@@ -609,6 +613,9 @@ export function refresh(h,d,input){
   if(input.dataset.group)syncPointButtons(input)
   if(input.dataset.group==='skills')input.closest('.redSkill').querySelector('b').textContent=d.bases[key]
 }
+export const bankDialog=h=>`<p>Наличные · ${h.money} eb<br>На счёте · ${h.bank} eb</p>
+  <label class="field"><span>Сумма перевода, eb</span><input id="redAmount" type="number" inputmode="numeric" min="1" max="${ranges.money[1]}" value="1" required></label>
+  <div class="row wrapRow">${button('redTransfer','Внести','plus','primary','in',h.money?'':'disabled')}${button('redTransfer','Снять','minus','','out',h.bank?'':'disabled')}</div>`
 const wallet=h=>`<div class="redWallet">${fact('Деньги',h.money+' eb')}${fact('Очки улучшений',h.ip)}${fact('Репутация',h.reputation)}</div>`
 function printSheet(h,d){
   const part=(key,title,body)=>`<section class="redPart" data-part="${key}"><h3>${title}</h3>${body}</section>`
@@ -622,7 +629,8 @@ function printSheet(h,d){
       chaseView(h,d,true)+agentView(h,d,true)+elfView(h,d,true)+martialView(h,d,true)+records(fields[0]))}
     ${part('trauma','Травмы',traumaView(h,d,true)+tarotView(h,true)+streetView(h,d,true)+records(['injuries']))}
     ${part('implants','Киберимпланты',loadout(h,d,true,'print')+therapyView(h,d,true)+records(['implants']))}
-    ${part('story','Становление',hqView(h,d,true)+housingView(h,d,true)+petView(h,d,true)+lifeSheet(h)+records(fields[2]))}
+    ${part('story','Становление',hqView(h,d,true)+housingView(h,d,true)+petView(h,d,true)+lifeSheet(h)+records(fields[2])+
+      dossierNotes(h).map(line=>'<p>'+esc(line)+'</p>').join(''))}
   </div>`
 }
 function activeTools(h,d){
@@ -679,9 +687,10 @@ function extra(h,d){
   const group=(title,symbol,body)=>`<section class="redGroup"><h3>${icon(symbol,20)}${title}</h3>${body}</section>`
   return `<div class="redExtras">
     <div class="redExtraBar">${wallet(h)}
+      ${button('redBank','Банк · '+h.bank+' eb','landmark','small')}
       ${button('redResetLuck','Восстановить удачу','rotate-ccw','small','',h.spentLuck?'':'disabled')}</div>
     <div class="redExtraColumn">
-      ${group('Досье и развитие','book-user',advancementView(h,d)+skillNames(h)+reputationView(h,d)+dossier(h,fold))}
+      ${group('Досье и развитие','book-user',journalLinks(h)+advancementView(h,d)+skillNames(h)+reputationView(h,d)+dossier(h,fold))}
       ${group('Команда и миссии','target','<div data-part="mission">'+missionView(h)+'</div>'+hqView(h,d)+
         '<div data-part="chase">'+chaseView(h,d)+'</div><div data-part="acpa">'+acpaView(h,d)+'</div>')}
     </div>

@@ -25,18 +25,21 @@ import {selectSpell,refocus} from './pf2-magic.js'
 import {rollDailyGifts} from './pf2-innate.js'
 import {spellPicker,filterSpells,rankPreview} from './pf2-magic-views.js'
 import * as pfView from './pf2-views.js'
-import {isRed,roles,roleLabel,createRed,calculateRed,changeRedHealth,changeRedHumanity} from './red.js'
+import {isRed,bankTransfer,roles,roleLabel,createRed,calculateRed,changeRedHealth,changeRedHumanity} from './red.js'
 import {askRedCheck,spendLuck} from './red-check.js'
 import * as redView from './red-views.js'
 import {captureRedView,restoreRedView,selectRedPage,changeHitZone,sheetHit} from './red-sheet.js'
 import {kitItem} from './red-market.js'
-import {changePurchase,changeBackpack,equipBackpack,unequipBackpack,grantedOnly,buyOutfit,repairArmor,toggleGlove,toggleChair,writeOff} from './red-gear.js'
-import {shop,backpackShop,refreshShop,receipt,installedZone,stepOutfit,outfitKeys} from './red-gear-views.js'
+import {changePurchase,changeBackpack,equipBackpack,unequipBackpack,grantedOnly,buyOutfit,repairArmor,toggleGlove,toggleChair,toggleFrame,writeOff} from './red-gear.js'
+import {useBlackItem} from './red-black-actions.js'
+import {shop,backpackShop,refreshShop,receipt,installedZone,blackCyberAction,stepOutfit,outfitKeys} from './red-gear-views.js'
 import {changeFbc} from './red-fbc-views.js'
 import {clampReserve} from './red-fbc.js'
 import {changeTraining,toggleDrug,attackBase,roleCheck} from './red-abilities.js'
 import {rollInitiative,callBackup,publishStory} from './red-ability-views.js'
 import {netLimit} from './red-role-tables.js'
+import {changeCustom} from './red-custom-views.js'
+import {openJournal} from './red-journal-views.js'
 import {changeLife} from './red-lifepath-views.js'
 import {changeTeam} from './red-team.js'
 import {updateMember} from './red-team-views.js'
@@ -66,7 +69,7 @@ import {changeTherapy} from './red-therapy-views.js'
 import {changeMartial} from './red-martial-views.js'
 import {changeMountRoll} from './red-mount-views.js'
 import {consumeShot,planShot,reload,selectGun,recoverArrows,combatWeapon} from './red-ammo.js'
-import {rollDamage as rollRedDamage,readDodge,readAim,readShotOptions,snagItem,shotResult,smartRetry} from './red-ammo-views.js'
+import {rollDamage as rollRedDamage,readDodge,readAim,readShotOptions,snagItem,shotResult,smartRetry,useBlackWeapon} from './red-ammo-views.js'
 import {newNetTurn} from './red-net.js'
 import {changeNet,rollInterface} from './red-net-views.js'
 import {cropPortrait} from './portrait.js'
@@ -710,6 +713,7 @@ function finishRequirement(back=modal.querySelector('.modalBody')?.returnAdvance
   target.scrollIntoView({block:'nearest'})
 }
 function dismissModal(){
+  if(modal.querySelector('.redJournal')&&!modal.dispatchEvent(new Event('cancel',{cancelable:true})))return
   if(modal.querySelector('.modalBody')?.returnAdvance)return finishRequirement()
   const pack=modal.querySelector('.redShop[data-backpack][data-changed]')
   modal.close()
@@ -875,11 +879,11 @@ function fireRed(weapon,target){
   return rollRedCheck({weapon:shot.weapon,shot,dc:shot.dc,base,title:weapon.name+' · '+(shot.aim?.label||label)})
 }
 function rollRedCheck(check){
-  const {base,title,weapon,attack,shot}=check,penalty=shot?.mode==='retry'?0:d.penalty
+  const {base,title,weapon,attack,shot}=check,penalty=check.independent||shot?.mode==='retry'?0:d.penalty
   const recovery=(weapon||attack)&&d.training.active.recovery
-  askRedCheck(askDice,{title,base,penalty,recovery},result=>{
-    if(shot&&(!shot.mag?.manual||shot.broken)&&shot.mode!=='retry'){
-      consumeShot(h,shot)
+  askRedCheck(askDice,{title,base,penalty,recovery,allowLuck:!check.independent},result=>{
+    if(shot&&shot.mode!=='retry'){
+      consumeShot(h,shot,result.face)
       render()
     }
     if(check.onResult)return check.onResult(result,penalty,recovery)
@@ -1489,10 +1493,12 @@ document.addEventListener('click',e=>{
     case 'redInventory':
       if(isRed(h)&&['gear','implants'].includes(v))selectRedPage(target.closest('.redSheet'),$('jumpLinks'),'gear',v)
       return
+    case 'redCustom':
+      if(isRed(h))return changeCustom(h,d,target,redTools(target))
+      return
+    case 'redJournal':
     case 'redNotes':
-      if(!isRed(h))return
-      show('Заметки',view.textField(h,'notes','Заметки персонажа','Контакты, зацепки, планы…',true)+button('close','Готово','check','primary wide'))
-      modal.querySelector('[data-text=notes]').focus()
+      if(isRed(h))openJournal(h,v,{modal,show,save,render})
       return
     case 'home':return switchSystem(system,{home:true})
     case 'resumeHero':return switchSystem(system)
@@ -1540,6 +1546,20 @@ document.addEventListener('click',e=>{
     case 'redQuickHp':
       if(isRed(h)&&ui.step===8&&Math.abs(i)===1)applyRedHealth(i)
       return
+    case 'redBank':
+      if(!isRed(h)||ui.step!==8)return
+      show('Банковский счёт',redView.bankDialog(h))
+      $('redAmount').select()
+      return
+    case 'redTransfer':{
+      if(!isRed(h)||!dialog||!$('redAmount')||!['in','out'].includes(v))return
+      const amount=positiveAmount($('redAmount'))
+      if(!amount)return
+      const error=bankTransfer(h,v==='in'?amount:-amount)
+      if(error)return toast(error)
+      modal.close()
+      return refreshRed(target)
+    }
     case 'redHumanity':
       if(!isRed(h)||ui.step!==8)return
       show('Человечность',redView.humanityDialog(h,d))
@@ -1574,7 +1594,7 @@ document.addEventListener('click',e=>{
     case 'redLife':
       if(!isRed(h))return
       if(v==='reroll'&&!dialog&&Object.keys(h.life).length)return show('Перебросить становление?',
-        `<p>Общие ответы и ответы для всех освоенных ролей заменятся. Ручные записи сохранятся.</p>
+        `<p>Заменятся ответы из таблиц для всех освоенных ролей. Свои варианты и ручные записи сохранятся.</p>
         <div class="row wrapRow">${button('redLife','Перебросить','dices','primary','reroll')}${button('close','Отмена')}</div>`)
       if(dialog)modal.close()
       return refreshRed(target,changeLife(h,target))
@@ -1611,6 +1631,12 @@ document.addEventListener('click',e=>{
     case 'redElf':
       if(isRed(h))changeElf(h,d,target,redTools(target))
       return
+    case 'redBlack':
+      if(isRed(h))return useBlackItem(h,d,target,redTools(target))
+      return
+    case 'redWeaponUse':
+      if(isRed(h))return useBlackWeapon(h,v,target.dataset.op,redTools(target),d)
+      return
     case 'redGun':
       if(isRed(h))changeGun(h,d,target,redTools(target))
       return
@@ -1625,6 +1651,9 @@ document.addEventListener('click',e=>{
       return
     case 'redMount':
       if(isRed(h))changeMountRoll(h,d,target,kitItem,redTools(target))
+      return
+    case 'redBlackFrame':
+      if(isRed(h))refreshRed(target,toggleFrame(h))
       return
     case 'redGlove':
       if(isRed(h))refreshRed(target,toggleGlove(h,v))
@@ -1691,6 +1720,9 @@ document.addEventListener('click',e=>{
       return
     case 'redZoneInfo':
       if(isRed(h))show('Киберимпланты',installedZone(h,d,v))
+      return
+    case 'redBlackCyber':
+      if(isRed(h))return blackCyberAction(h,d,v,redTools(target))
       return
     case 'redEdgeLife':
       if(isRed(h)&&h.edge.enabled)changeEdgeLife(h,target,redTools(target))
@@ -2374,6 +2406,9 @@ document.addEventListener('click',e=>{
       preparePaper()
       return requestAnimationFrame(()=>android.postMessage('print'))
     case 'import':return $('import').click()
+    case 'redSelectImport':
+      if(dialog&&pendingFile)return previewImport(v==='back'?undefined:{legacyIndex:Number($('redImportChoice').value)})
+      return
     case 'resolveImport':{
       const inputs=[...modal.querySelectorAll('#mapping select')]
       if(inputs.some(el=>!el.reportValidity()))return
@@ -2406,6 +2441,13 @@ document.addEventListener('click',e=>{
   }
 })
 document.addEventListener('input',e=>{
+  if(e.target.hasAttribute('data-red-life-text')&&isRed(h)){
+    const error=changeLife(h,e.target)
+    e.target.setCustomValidity(error)
+    if(error)return e.target.reportValidity()
+    return save()
+  }
+  if(e.target.hasAttribute('data-red-edge-text')&&isRed(h))return changeEdgeLife(h,e.target,redTools(e.target))
   if(e.target.hasAttribute('data-red-agent-note')&&isRed(h)){
     saveProfile(h,d,e.target)
     return save()
@@ -2504,7 +2546,12 @@ document.addEventListener('change',e=>{
   if(el.hasAttribute('data-red-acpa')&&isRed(h))return changeAcpa(h,d,el,redTools(el))
   if(el.hasAttribute('data-red-workshop')&&isRed(h))return changeWorkshop(h,d,el,redTools(el))
   if(el.hasAttribute('data-red-edge-life')&&isRed(h)&&h.edge.enabled)return changeEdgeLife(h,el,redTools(el))
-  if(el.hasAttribute('data-red-life')&&isRed(h))return refreshRed(el,changeLife(h,el))
+  if(el.hasAttribute('data-red-life')&&isRed(h)){
+    const error=changeLife(h,el)
+    refreshRed(el,error)
+    if(!error&&el.value==='custom')$('editor').querySelector('[data-red-life-text="'+el.dataset.redLife+'"]')?.focus()
+    return
+  }
   if(el.hasAttribute('data-red-agent')&&isRed(h))return changeAgent(h,d,el,redTools(el))
   if(el.hasAttribute('data-red-advance')&&isRed(h))return changeAdvancement(h,d,el,redTools(el))
   if(el.hasAttribute('data-red-housing')&&isRed(h))return changeHousing(h,d,el,redTools(el))
@@ -2860,12 +2907,35 @@ function acceptImport(hero,step){
   if(memoryOnly)show('Герой открыт без сохранения','<p>Хранилище недоступно или заполнено. Сохраните изменения в файл до закрытия страницы.</p>'+button('download','Скачать JSON','download','primary wide'))
   else toast('Герой добавлен в библиотеку')
 }
+function redImportPreview(result){
+  if(result.choices){
+    pendingHero=null
+    const {choices,total}=result
+    show('Резервная копия Cyberpunk RED',`<p>Выберите, кого добавить в библиотеку. Каждый персонаж переносится отдельно.</p>
+      ${choices.length<total?'<p class="warning">Не удалось распознать записей · '+(total-choices.length)+'</p>':''}
+      <label class="field"><span>Персонаж</span><select id="redImportChoice">${choices.map(row=>
+        `<option value="${row.index}">${row.index+1}. ${esc(row.name)} · ${esc(row.role)}</option>`).join('')}</select></label>
+      <div class="modalFoot row">${button('redSelectImport','Просмотреть','arrow-right','primary')}${button('close','Отмена','','plain')}</div>`)
+    return
+  }
+  pendingHero=result.hero
+  const hero=result.hero,summary=calculateRed(hero)
+  show('Импорт из старого чарника RED',`<h3>${esc(hero.name)}</h3><p>${esc(roleLabel(hero))}</p>
+    <p>ПЗ ${summary.current}/${summary.hp} · ЧЕЛ ${summary.humanity} · Удача ${summary.luck}<br>
+      Наличные ${hero.money} eb · Банк ${hero.bank} eb</p>
+    <p>Свои предметы · ${hero.custom.length}<br>Контакты · ${hero.dossier.contacts.length}<br>Программы · ${hero.net.loadout.length+hero.net.reserve.length}</p>
+    ${result.warnings.map(w=>`<p class="warning">${esc(w)}</p>`).join('')}
+    <p>В библиотеке появится отдельная копия. Сохраните исходный JSON на случай, если понадобится сверить данные.</p>
+    <div class="modalFoot row">${button('confirmImport','Добавить героя','plus','primary')}
+      ${result.backup?button('redSelectImport','Другой герой','arrow-left','','back'):button('close','Отмена','','plain')}</div>`)
+}
 function previewImport(resolved){
   try{
     const result=importFile(pendingFile,resolved)
     if(result.native){
       return acceptImport(result.hero)
     }
+    if(result.legacyRed)return redImportPreview(result)
     if(result.missing.length){
       show('Сопоставление с LongStoryShort',`<p>Для этих названий нет точного совпадения. Выберите подходящие варианты из Кузницы.</p>
         <div id="mapping">${result.missing.map(({key,label,raw,items})=>view.select(key,label+' · '+(raw||'не указано'),'',[['','Выберите вариант'],...items.map((item,i)=>[i,item.name])])).join('')}</div>
@@ -2883,9 +2953,12 @@ function previewImport(resolved){
       <p>Создадим отдельную копию. Текущий герой останется в библиотеке.</p>
       <div class="modalFoot row">${button('confirmImport','Добавить героя','plus','primary')}${button('close','Отмена','','plain')}</div>`)
   }catch(err){
-    pendingFile=''
+    const backup=Number.isInteger(resolved?.legacyIndex)
+    if(!backup)pendingFile=''
     pendingHero=null
-    show('Не удалось импортировать',`<p>${err instanceof SyntaxError?'Файл не содержит корректный JSON.':esc(err.message)}</p>${button('import','Выбрать другой файл','upload','wide')}`)
+    show('Не удалось импортировать',`<p>${err instanceof SyntaxError?'Файл не содержит корректный JSON.':esc(err.message)}</p>
+      ${backup?button('redSelectImport','Другой герой','arrow-left','wide','back'):''}
+      ${button('import','Выбрать другой файл','upload','wide')}`)
   }
 }
 $('import').onchange=async e=>{

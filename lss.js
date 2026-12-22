@@ -8,6 +8,7 @@ import {backgroundFor,rewardDetails,languageChoices} from './rules.js'
 import {book,featKey} from './book.js'
 import {isPF,readPF} from './pf2.js'
 import {isRed,readRed} from './red.js'
+import {legacyRed} from './red-legacy.js'
 
 const skillKeys={
   'Атлетика':'athletics','Акробатика':'acrobatics','Ловкость рук':'sleight of hand','Скрытность':'stealth',
@@ -1017,5 +1018,5 @@ export function readNative(file){
 export function importFile(raw,resolved){
   const file=JSON.parse(raw.replace(/^\uFEFF/,''))
   if(isRed(file)||isPF(file)||file?.version===1&&file.job!==undefined)return {hero:readNative(file),native:true}
-  return fromLss(file,resolved)
+  return legacyRed(file,resolved?.legacyIndex)??fromLss(file,resolved)
 }

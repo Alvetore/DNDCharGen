@@ -134,7 +134,8 @@ test('RED market variants have unique keys and prices, and a useful search entry
       .map(([,id])=>shop(h,d,cyber,false,id)).join('')
   })
   for(const [key,item] of items){
-    assert.ok(item.price>0,key)
+    if(key==='rockerStones')assert.equal(item.price,0)
+    else assert.ok(item.price>0,key)
     if(item.skill)assert.ok(Number.isInteger(d.bases[item.skill]))
     if(item.cyber)assert.ok(Number.isInteger(item.loss))
     assert.ok(shops[Number(item.cyber)].includes('"'+key+'"'),key)

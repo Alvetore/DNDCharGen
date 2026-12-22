@@ -1,0 +1,48 @@
+@media screen{
+  #modal:has(.redJournal){width:min(720px,100vw)}
+  .redJournal,.redJournalForm,.redJournalEditor,.redJournalPicker>div,.redJournalConfirm{
+    display:grid;grid-template-columns:minmax(0,1fr);gap:10px;overflow-wrap:anywhere;line-height:1.5
+  }
+  .redJournal [hidden],.redJournal [role=alert]:empty,.redJournal [data-people]:empty{display:none}
+  .redJournal nav,.redJournalTools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .redJournalTools h3{margin:0 auto 0 0}
+  .redJournal :is(button,input,textarea,.field,.select,select,summary>span),.redJournalTools button{
+    min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal
+  }
+  .redJournalTools button,.redJournal nav button{min-height:38px;line-height:1.3}
+  .redJournal nav{gap:4px;padding-bottom:10px;border-bottom:1px solid var(--edge)}
+  .redJournal nav button{flex:1 1 74px;padding-inline:5px}
+  .redJournal :is(input:not([type=checkbox]),textarea,select){width:100%;font-size:15px}
+  .redJournal :is(.field,.select,details){margin:0}
+  .redJournal :is(p,h3,h4){margin:0}
+  .redJournal :is(.redPersonal,.redJournalCard,article){border:1px solid var(--edge);background:var(--panel);padding:10px 12px}
+  .redJournal details>summary{display:flex;align-items:center;justify-content:space-between;min-height:30px;gap:6px;font-weight:650;cursor:pointer}
+  .redJournal details[open]>summary{margin-bottom:10px;color:var(--gold)}
+  .redJournal details[open]>summary>.icon{transform:rotate(180deg)}
+  .redJournal .redJournalCard[open]{border-left:3px solid var(--red)}
+  .redJournal .redJournalCard[open]>:not(summary){margin-top:10px}
+  .redJournal .redJournalCard p,.redJournal article p,.redJournalText{white-space:pre-wrap}
+  .redJournal .redJournalCard small,.redJournal article small{display:block;color:var(--sub);font-weight:500;font-size:12px}
+  .redJournalEditor :is([data-tools],[data-preview]){padding:10px;background:var(--page);border:1px solid var(--edge)}
+  .redJournalEditor textarea{min-height:116px;line-height:1.45}
+  [data-system=red] .redJournal .redPersonal textarea[data-text=notes]{min-height:clamp(116px,25dvh,260px)}
+  .redJournalPicker>summary{font-size:14px;color:var(--gold)}
+  .redJournalPicker>summary>span{margin-right:auto}
+  .redJournalPicker>div{max-height:min(28vh,240px);overflow:auto;gap:0}
+  .redJournalPicker label,.redJournalText label{display:flex;align-items:center;gap:8px;cursor:pointer;min-height:38px}
+  .redJournal input[type=checkbox]{flex:none;width:20px;min-height:20px;accent-color:var(--red)}
+  .redJournalText input:checked+span{text-decoration:line-through;color:var(--sub)}
+  .redJournalText blockquote{margin:4px 0;padding-left:9px;border-left:2px solid var(--red);color:var(--sub)}
+  .redJournalText code{color:var(--gold)}
+  .redJournalText>div:empty{height:.8em}
+  .redJournalHeading{display:block;color:var(--gold);margin-block:4px}
+  .redJournalHeading.size1{font-size:1.35em}
+  .redJournalHeading.size2{font-size:1.16em}
+  .redJournalConfirm{border:1px solid var(--red);padding:10px;color:var(--text);font-size:14px}
+  .redJournal [data-j=confirm],.redJournal [data-j=delete],.redJournal [data-j=discard]{color:var(--red)}
+}
+@media screen and (max-width:425px){
+  .redJournal nav button{flex:1 1 auto;padding-inline:4px;font-size:12px}
+  .redJournal nav:has(:nth-child(5)) button{flex-basis:28%}
+  .redJournalEditor :is([data-j=templates],[data-j=format],[data-j=preview]){padding-inline:6px;gap:4px}
+}

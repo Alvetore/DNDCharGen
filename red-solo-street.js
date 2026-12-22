@@ -66,7 +66,7 @@ export function endSolo(h,id,failed){
 
 export function soloEffects(h){
   const {failed,doses,rounds,fear,addicted}=h.street
-  const cyberEye=()=>h.kit.monoVision||Object.keys(h.kit).some(key=>key.startsWith('eye.')||key.startsWith('bugEye.'))
+  const cyberEye=()=>h.kit.monoVision||Object.keys(h.kit).some(key=>key.startsWith('eye.')||key.startsWith('bugEye.')||key.startsWith('sponsoredEye.'))
   return {
     redLace:!!doses.redLace,
     dex:addicted.includes('redLace')&&!doses.redLace&&!doses.whiteLace?-2:0,

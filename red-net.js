@@ -1,4 +1,6 @@
-import {programs,deckInfo,netProblem,presets,factoryIds} from './red-net-data.js'
+import {programs,programInfo,defenseKey,deckInfo,netProblem,presets,factoryIds} from './red-net-data.js'
+import {readPersonal,readProgram,personalSlots,reserveLimit} from './red-net-personal.js'
+export {importLegacyNet} from './red-net-personal.js'
 import {decks} from './red-net-market.js'
 import {streetEffects} from './red-street.js'
 import {netLimit,roleRank} from './red-role-tables.js'
@@ -12,9 +14,9 @@ function issued(row){
   if(row.issued!==true)invalid()
   return {issued:true}
 }
-const fresh=(id,row)=>({id,active:false,rez:programs.get(id).rez,used:false,attacked:false,...issued(row)})
+const fresh=(id,row={id})=>({...readProgram(row),active:false,rez:programInfo(row).rez,used:false,attacked:false,...issued(row)})
 const empty=()=>({online:false,slide:false,washUsed:false,trapUsed:false,sixUsed:false,meat:false,
-  auto:false,deck:'',factory:'',presets:{},loadout:[],backup:[],port:false,remote:false,targets:[],tried:[],locked:[]})
+  auto:false,deck:'',personal:null,reserve:[],factory:'',presets:{},loadout:[],backup:[],port:false,remote:false,targets:[],tried:[],locked:[]})
 const invalid=()=>{throw Error('Некорректная кибердека Cyberpunk RED.')}
 export function readPresets(raw={}){
   if(!raw||typeof raw!=='object'||Array.isArray(raw))invalid()
@@ -29,39 +31,51 @@ export function readPresets(raw={}){
   }
   return missing
 }
-function readLoad(raw,online){
+function readLoad(raw,online,personal){
   const {deck=''}=raw
   // Верхняя граница до проверки реальных слотов в netProblem: дека с
   // улучшениями и до 14 внешних установок «Бодивейта» по 2 слота.
-  const maxSlots=12
-  if(typeof deck!=='string'||deck&&!Object.hasOwn(decks,deck)||
+  const maxSlots=personal?.owned?personalSlots+2:12
+  if(typeof deck!=='string'||deck&&!Object.hasOwn(decks,deck)&&!(deck==='personal'&&personal?.owned)||
     !Array.isArray(raw.loadout)||raw.loadout.length>maxSlots+14*2)invalid()
   const defenses=new Set()
   const loadout=raw.loadout.map(row=>{
-    if(!row||!programs.has(row.id))invalid()
-    const {id,active,used,rez,attacked}=row,item=programs.get(id)
-    if([active,used,attacked].some(v=>typeof v!=='boolean')||
-      !Number.isInteger(rez)||rez<0||rez>item.rez||!active&&rez!==item.rez||
-      active&&(!item.rez||!online)||used&&item.kind==='hardware'||
-      attacked&&item.kind!=='ice'||!online&&(used||attacked))invalid()
+    const data=readProgram(row),item=programInfo(data)
+    const {active,used,rez,attacked}=readState(row,item,online,!!data.manual)
     if(active&&item.kind==='defense'){
-      if(!used||defenses.has(id))invalid()
-      defenses.add(id)
+      const key=defenseKey(item)
+      if(online&&!used||defenses.has(key))invalid()
+      defenses.add(key)
     }
-    return {id,active,rez,used,attacked,...issued(row)}
+    return {...data,active,rez,used,attacked,...issued(row)}
   })
   const {backup=[]}=raw
   if(!Array.isArray(backup)||backup.length>maxSlots)invalid()
   return {deck,loadout,backup:backup.map(row=>{
-    if(!row||!programs.has(row.id)||['hardware','ice'].includes(programs.get(row.id).kind)||
+    const data=readProgram(row)
+    if(['hardware','ice'].includes(programInfo(data).kind)||
       typeof row.used!=='boolean'||row.used&&!online)invalid()
-    return {id:row.id,used:row.used,...issued(row)}
+    return {...data,used:row.used,...issued(row)}
   })}
+}
+function readState({active,used,rez,attacked},item,online,manual){
+  if([active,used,attacked].some(v=>typeof v!=='boolean')||
+    !Number.isInteger(rez)||rez<0||rez>item.rez||!active&&rez!==item.rez&&(!manual||online)||
+    active&&(!item.rez||item.kind==='attack'||!online&&(!manual||!rez))||used&&item.kind==='hardware'||
+    attacked&&item.kind!=='ice'||!online&&(used||attacked))invalid()
+  return {active,used,rez,attacked}
 }
 export function readNet(raw,h){
   if(raw===undefined)return empty()
   if(!raw||typeof raw.online!=='boolean'||typeof raw.slide!=='boolean'||raw.slide&&!raw.online)invalid()
-  const net={...empty(),...readLoad(raw,raw.online),online:raw.online,slide:raw.slide,presets:readPresets(raw.presets)}
+  const personal=readPersonal(raw.personal),{reserve=[]}=raw
+  if(!Array.isArray(reserve)||reserve.length>reserveLimit)invalid()
+  const net={...empty(),...readLoad(raw,raw.online,personal),personal,online:raw.online,slide:raw.slide,presets:readPresets(raw.presets)}
+  net.reserve=reserve.map(row=>{
+    const data=readProgram(row)
+    if(row.active)invalid()
+    return {...data,...readState(row,programInfo(data),false,!!data.manual),...issued(row)}
+  })
   for(const key of ['washUsed','trapUsed','sixUsed','meat','auto','port']){
     if(raw[key]===undefined)continue
     if(typeof raw[key]!=='boolean')invalid()
@@ -74,7 +88,7 @@ export function readNet(raw,h){
     if(h.fbc?.model!=='wiseman'||typeof key!=='string'||!Object.hasOwn(presets,key)||!raw.custom||
       net.deck||net.backup.length)invalid()
     net.factory=key
-    net.custom=readLoad(raw.custom,false)
+    net.custom=readLoad(raw.custom,false,personal)
     const ids=factoryIds(key,net.presets[key])
     if(ids.length!==net.loadout.length||ids.some((id,i)=>net.loadout[i].id!==id))invalid()
   }else if(raw.custom!==undefined)invalid()
@@ -105,7 +119,7 @@ export function toggleDeckPort(h){
   return error
 }
 export function selectDeck(h,key){
-  if(!roleRank(h,'netrunner')||h.net.online)return 'Настройка деки доступна вне сети.'
+  if(h.net.online)return 'Настройка деки доступна вне сети.'
   const next={...h.net}
   restoreCustom(next)
   if(typeof key!=='string')return 'Нет такой кибердеки.'
@@ -117,7 +131,7 @@ export function selectDeck(h,key){
     next.loadout=factoryIds(key,next.presets[key]).map(id=>fresh(id))
     next.backup=[]
   }else{
-    if(key&&(!Object.hasOwn(decks,key)||!h.kit[key]))return 'Нет такой кибердеки.'
+    if(key&&!(key==='personal'&&next.personal?.owned)&&(!Object.hasOwn(decks,key)||!h.kit[key]))return 'Нет такой кибердеки.'
     next.deck=key
   }
   const error=netProblem(next,h.kit,h.gloves,h.chair)
@@ -126,26 +140,28 @@ export function selectDeck(h,key){
   return ''
 }
 
-export function changeProgram(h,id,index){
-  if(!roleRank(h,'netrunner')||h.net.online)return 'Настройка деки доступна вне сети.'
+export function changeProgram(h,id,index,from='loadout'){
+  if(h.net.online)return 'Настройка деки доступна вне сети.'
   if(h.net.factory)return 'Для изменения программ выберите личный набор.'
-  const next=h.net.loadout.slice(),refund=index!==undefined
+  if(!['reserve','loadout'].includes(from))return 'Нет такого хранилища.'
+  const next=h.net[from].slice(),refund=index!==undefined
   if(refund){
     if(!Number.isInteger(index)||!next[index])return 'Нет такой программы.'
     id=next[index].id
     next.splice(index,1)
   }else{
     if(!programs.has(id))return 'Нет такого товара.'
-    if(!deckInfo(h.net,h.kit).base)return 'Купите кибердеку на Ночном рынке.'
+    if(from==='loadout'&&!deckInfo(h.net,h.kit).base)return 'Купите кибердеку на Ночном рынке.'
+    if(from==='reserve'&&next.length>=reserveLimit)return 'В запасе нет места для новых программ.'
     next.push(fresh(id))
   }
-  const item=programs.get(id),money=h.money+(refund?h.net.loadout[index].issued?0:item.price:-item.price)
+  const item=refund?programInfo(h.net[from][index]):programs.get(id),money=h.money+(refund?h.net[from][index].issued?0:item.price:-item.price)
   if(money<0)return 'Не хватает '+(-money)+' eb.'
   if(money>maxMoney)return 'Сумма превышает предел кошелька.'
-  const problem=netProblem({...h.net,loadout:next},h.kit,h.gloves,h.chair)
+  const problem=netProblem({...h.net,[from]:next},h.kit,h.gloves,h.chair)
   if(problem)return problem
   h.money=money
-  h.net.loadout=next
+  h.net[from]=next
   return ''
 }
 
@@ -156,15 +172,15 @@ export function newNetTurn(h){
   h.net.sixUsed=false
   h.net.meat=false
   for(const row of h.net.loadout){
-    if(!programs.get(row.id).once)row.used=false
+    if(!programInfo(row).once)row.used=false
     row.attacked=false
   }
-  for(const row of h.net.backup)if(!programs.get(row.id).once)row.used=false
+  for(const row of h.net.backup)if(!programInfo(row).once)row.used=false
 }
 export const installed=(net,id)=>net.loadout.some(row=>row.id===id)
 export function destroyProgram(h,index,randomEffect=false){
   const net=h.net,row=net.loadout[index]
-  if(!roleRank(h,'netrunner')||!net.online||!Number.isInteger(index)||!row||programs.get(row.id).kind==='hardware')
+  if(!roleRank(h,'netrunner')||!net.online||!Number.isInteger(index)||!row||programInfo(row).kind==='hardware')
     return 'Выберите программу.'
   if(randomEffect&&installed(net,'snakeTrap')&&!net.trapUsed){
     net.trapUsed=true
@@ -177,8 +193,8 @@ export function destroyProgram(h,index,randomEffect=false){
     lost.push(position)
   }
   net.loadout.splice(index,1)
-  if(programs.get(row.id).kind!=='ice'&&net.loadout.some(p=>p.id==='backup')){
-    net.backup.push({id:row.id,used:row.used,...issued(row)})
+  if(programInfo(row).kind!=='ice'&&net.loadout.some(p=>p.id==='backup')){
+    net.backup.push({...readProgram(row),used:row.used,...issued(row)})
     return 'Копия сохранена на резервном диске.'
   }
   return 'Программа уничтожена.'
@@ -194,7 +210,7 @@ export function restorePrograms(h){
   return 'Программы восстановлены.'
 }
 export function netBonus(net,skill){
-  return net.loadout.filter(row=>row.active&&row.rez&&programs.get(row.id).skill===skill).length*2
+  return net.loadout.filter(row=>row.active&&row.rez&&programInfo(row).skill===skill).length*2
 }
 const noActions='Нет сетевых действий. Начните новый ход.'
 export function extraNetAction(h){
@@ -227,7 +243,7 @@ export function deckProblem(h,action,index){
   }else if(!net.online)return 'Сначала войдите в сеть.'
   if(net.targets.length&&['leave','unsafe'].includes(action))return 'Сначала отключитесь от Нейропортов целей.'
   if(action==='unsafe')return ''
-  const row=net.loadout[index],item=row&&programs.get(row.id)
+  const row=net.loadout[index],item=row&&programInfo(row)
   if(action==='attack'&&item?.kind==='ice'){
     if(!row.active||!row.rez)return 'Чёрный лёд неактивен или нецелостен.'
     return row.attacked?'Чёрный лёд уже атаковал в этом раунде.':''
@@ -238,8 +254,9 @@ export function deckProblem(h,action,index){
   if(action==='stop')return row.active?'':'Программа не запущена.'
   if(row.active)return 'Программа уже запущена.'
   if(action!==(item.kind==='attack'?'attack':'activate'))return 'Недоступное действие.'
+  if(action==='activate'&&!item.rez)return 'Укажите ЦЕЛ программы.'
   if(row.used)return item.once?'Копия уже использована в этом нетране.':'Копия уже использована в этом раунде.'
-  if(item.kind==='defense'&&net.loadout.some(p=>p.id===item.id&&p.active))return 'Сначала отключите другую копию этой защиты.'
+  if(item.kind==='defense'&&net.loadout.some(p=>p.active&&defenseKey(programInfo(p))===defenseKey(item)))return 'Сначала отключите другую копию этой защиты.'
   return ''
 }
 
@@ -249,7 +266,7 @@ export function deckAction(h,action,index){
   const error=deckProblem(h,action,index)
   if(error)return error
   const net=h.net,row=net.loadout[index]
-  if(action==='attack'&&programs.get(row.id).kind==='ice'){
+  if(action==='attack'&&programInfo(row).kind==='ice'){
     row.attacked=true
     return ''
   }
@@ -261,7 +278,8 @@ export function deckAction(h,action,index){
       net.auto=true
       net.deck=key
     }
-    if(index)for(const p of net.loadout.filter(p=>p.id===model.start).slice(0,index)){
+    net.loadout=net.loadout.map(p=>p.manual?fresh(p.id,p):p)
+    if(index)for(const p of net.loadout.filter(p=>programInfo(p).id===model.start&&p.rez).slice(0,index)){
       p.active=true
       p.used=true
     }
@@ -275,7 +293,7 @@ export function deckAction(h,action,index){
     for(const row of net.backup)row.used=false
   }else if(action==='stop'){
     row.active=false
-    row.rez=programs.get(row.id).rez
+    row.rez=programInfo(row).rez
   }else{
     row.active=action==='activate'
     row.used=true
@@ -290,10 +308,10 @@ export function netHit(h,target,amount){
     const row=loadout[target]
     if(!row?.active||!row.rez)return 'Программа неактивна или нецелостна.'
     row.rez=Math.max(0,row.rez-amount)
-    return programs.get(row.id).name+' · ЦЕЛ '+row.rez
+    return programInfo(row).name+' · ЦЕЛ '+row.rez
   }
   if(!['program','ice','other'].includes(target))return 'Проверьте источник урона.'
-  const running=id=>loadout.find(p=>p.id===id&&p.active&&p.rez)
+  const running=id=>loadout.find(p=>p.active&&p.rez&&programInfo(p).id===id)
   const shield=running('shield')
   if(target==='program'&&shield){
     shield.rez=0

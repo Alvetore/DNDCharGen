@@ -41,12 +41,12 @@ export function exoticOffers(offer,items){
   offer('ammo','paintball','Пейнтбольные шарики',10,{pack:10,caliber:'paintball'},[
     {code:'paint',label:'Краска'},{code:'acid',label:'Кислота'}
   ])
-  offer('gear','powerPack','Запасной аккумуляторный блок',50,{tip:'Для Визгуна, Микроволновки и Тазера. Зарядка занимает час.'})
+  offer('gear','powerPack','Запасной аккумуляторный блок',50,{pack:1,tip:'Для Визгуна, Микроволновки и Тазера. Зарядка занимает час.'})
 }
 
 // У оружия в перчатке и в Spider свой магазин. ПЧ импланта в устройство не переносится.
-export function optionWeapon({skill,dice,rof,bonus,model,mag,round,caliber,exotic,allAmmo}){
-  return {skill,dice,rof,bonus,model,mag,round,caliber,exotic,allAmmo}
+export function optionWeapon({skill,dice,rof,bonus,model,mag,round,caliber,exotic,allAmmo,ranges,mountSlots,allowedMounts,low}){
+  return {skill,dice,rof,bonus,model,mag,round,caliber,exotic,allAmmo,ranges,mountSlots,allowedMounts,low}
 }
 
 // Перчатка даёт собственные слоты. Купленные опции не имплантируются в тело.
@@ -56,30 +56,32 @@ export function gloveOffers(offer,items,arms){
   offer('gear','cyberDude','Умная перчатка CyberDude',750,{sources:{interface:105},
     tip:'Подкожный захват и 2 слота. Опции пальцев под перчаткой доступны.'},arms)
   offer('gear','xtraDex','Умная перчатка Dynalar Xtra-Dex',1000,{sources:{interface:98},
-    tip:'2 слота и место для пяти модульных пальцев. Нужен интерфейсный разъём. Киберпальцы учитывайте вручную.'},arms)
+    tip:'2 слота и место для пяти модульных пальцев. Нужен интерфейсный разъём. Пальцы устанавливаются в разделе «Киберпальцы для перчатки».'},arms)
   const options=[]
   for(const item of items.values()){
     if(!['arm','limb'].includes(item.section)||item.base!==undefined||item.parts[0]!=='armL')continue
     for(const {code,label} of arms)options.push({code:item.id+'-'+code,price:item.price,
       label:item.name+' · '+label,hand:code,option:item.id,slots:item.externalSlots??item.slots,
-      ...optionWeapon(item),tip:item.tip,sources:item.sources})
+      ...optionWeapon(item),fingers:item.fingers,tip:item.tip,sources:item.sources})
   }
   offer('gear','glovePart','Опции перчатки',0,{},options)
 }
-export const isGlove=id=>['glove','xtraDex','cyberDude'].includes(id)
-export const hasGlove=(kit,hand)=>kit['glove.'+hand]||kit['xtraDex.'+hand]||kit['cyberDude.'+hand]
+export const gloveSlots={glove:3,xtraDex:2,cyberDude:2,mechaGlove:1,tasmanianClaw:1}
+export const isGlove=id=>Object.hasOwn(gloveSlots,id)
+export const hasGlove=(kit,hand)=>Object.keys(gloveSlots).some(id=>kit[id+'.'+hand])
 export function coveredArm(kit,worn,hand,id){
-  return worn.includes(hand)&&!(kit['cyberDude.'+hand]&&['claws','rippers','slice','quickFingers','monoPaw'].includes(id))
+  return worn.includes(hand)&&!(kit['cyberDude.'+hand]&&(id.startsWith('finger')||['claws','rippers','slice','quickFingers','monoPaw'].includes(id)))
 }
 export function freePlugs(kit,worn=[]){
-  return (kit.plugs||0)+(kit.neuroport||0)-(kit.exoOmega?3:0)-worn.filter(hand=>kit['xtraDex.'+hand]).length
+  const frame=kit.exoOmega?3:kit.exoFuma||kit.exoSwat||kit.exoVermilion?2:0
+  return (kit.plugs||0)+(kit.neuroport||0)-frame-worn.filter(hand=>kit['xtraDex.'+hand]).length
 }
 export function armCount(kit,worn,id,chair){
   let count=chair==='spider'?kit['spiderPart.'+id]||0:0
   for(const [key,n] of Object.entries(kit)){
     if(key.startsWith(id+'.')&&!coveredArm(kit,worn,key.split('.')[1],id))count+=n
-    if(id==='grip'&&key.startsWith('cyberDude.')&&worn.includes(key.split('.')[1]))count+=n
-    if(key.startsWith('glovePart.'+id+'-')&&worn.includes(key.split('-')[1]))count+=n
+    if(id==='grip'&&(key.startsWith('cyberDude.')||key.startsWith('mechaGlove.'))&&worn.includes(key.split('.')[1]))count+=n
+    if((key.startsWith('glovePart.'+id+'-')||key.startsWith('gloveFinger.'+id+'-'))&&worn.includes(key.split('-')[1]))count+=n
   }
   return count
 }

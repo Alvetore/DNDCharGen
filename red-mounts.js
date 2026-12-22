@@ -157,13 +157,14 @@ const limit=(weapon,list)=>weapon.mountSlots+Number(list.includes('opticRail'))
 function problem(weapon,list,id){
   const {model:type,fixedMagazine,crossbow,caliber,exotic}=weapon
   const part=parts.get(id)
-  if(!part?.types.includes(type))return 'Приспособление не подходит к оружию.'
+  if(!part?.types.includes(type)||weapon.allowedMounts&&!weapon.allowedMounts.includes(id))
+    return 'Приспособление не подходит к оружию.'
   if(weapon.id==='projectileSystem'&&id!=='smartRebuild')return 'Система запуска снарядов допускает только умное переоснащение.'
   if(part.rebuild&&list.some(key=>parts.get(key).rebuild))return 'Сначала снимите установленное переоснащение.'
   if(part.rebuild==='smart'&&(weapon.smartLink||list.includes('smartLink'))||id==='smartLink'&&list.includes('smartRebuild'))
     return 'Умное переоснащение несовместимо с коннектором смартлинка.'
   if(exotic&&part.rebuild&&!weapon.mountSlots)return 'У экзотического оружия нет свободного слота для переоснащения.'
-  if(exotic&&part.slots&&!part.rebuild&&(!list.includes('opticRail')||!sight(id)))return 'Для экзотики нужны рельса и прицел.'
+  if(exotic&&!weapon.allowedMounts&&part.slots&&!part.rebuild&&(!list.includes('opticRail')||!sight(id)))return 'Для экзотики нужны рельса и прицел.'
   if(id==='opticRail'&&!exotic)return 'Только для экзотического оружия.'
   if(id==='ammoModule'&&(!['medium','heavy','veryHeavy','rifle','slug','shot','magnetic','city','needle'].includes(caliber)||
      ['dragon','flamer'].includes(weapon.id)))return 'Нужны пули или дробь, кроме огнемётов.'

@@ -1,6 +1,6 @@
 import {button,icon} from './views.js'
 import {askRedCheck} from './red-check.js'
-import {fleetVehicles} from './red-fleet.js'
+import {allVehicles} from './red-fleet.js'
 import {petBill} from './red-pets.js'
 import {corporateHomes,homes,housingBill,lifestyles,rentFor,foodFor,sleepPenalty,updateHousing,hasMaintenance} from './red-housing.js'
 
@@ -59,13 +59,13 @@ function sleep(h,d){
   if(h.workshop?.surge===7)return '<small>Всплеск · 24 ч без штрафа за недосып. Завершите сутки в разделе «Травмы».</small>'
   if(h.fbc)return `<small>ПКТ защищает от измотанности из-за тесноты или неудобной постели. Недосып по-прежнему даёт штраф.</small>
     ${row(action('short','Меньше 6 ч · −2','plus',short===999),action('rest','Выспаться','check',!short))}`
-  const cabin=d.ranks.nomad&&fleetVehicles(h.fleet,d.ranks.nomad).find(v=>v.active&&v.current&&v.mods.cabin)
+  const cabin=allVehicles(h,d.ranks.nomad||0).find(v=>v.active&&v.current&&v.mods.cabin)
   return `<label class="redDeflect"><input type="checkbox" data-red-housing="tired" ${tired?'checked':''}>
       Измотанность после неудобного сна · −2</label>
     ${row(action('short','Меньше 6 ч · −2','plus',short===999),action('rest','Выспаться','check',!short&&!tired))}
     <details><summary>Ночёвка · СЛ 15 ${icon('chevron-down',15)}</summary>
       <small>На улице или в машине без кровати нужна Выносливость. В дикой местности проверку может пройти товарищ. Провал даёт измотанность на следующий день.</small>
-      ${cabin?`<small>У транспорта семьи есть жилой отсек · ${cabin.name}.</small>`:''}
+      ${cabin?`<small>${cabin.copy?'У личного транспорта':'У транспорта семьи'} есть жилой отсек · ${cabin.name}.</small>`:''}
       ${d.gear.count.bed?'<small>В снаряжении есть надувная кровать.</small>':''}
       ${row(action('street','Выносливость','dices'),action('wild','Выживание в дикой местности','dices'))}
       <small>В доме тесно, если спящих больше, чем спален плюс один. В кубе помещается один человек. Людей в криостазисе и трупы не считайте.</small>

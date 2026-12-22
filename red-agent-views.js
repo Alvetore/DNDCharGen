@@ -1,3 +1,4 @@
+import {blackControls} from './red-black-actions.js'
 import {icon,button,esc} from './views.js'
 import {devices,apps,qualities,profileFields,assignApp,renewInspirer,courseDays,accessDC,agentCheck} from './red-agents.js'
 import {installed} from './red-net.js'
@@ -33,6 +34,7 @@ export function agentReference(subject){
         related:['red/3/Агент и САИИ','red/3/Проверки Агента','red/'+(m.internal?11:10)+'/'+id]
       })).join('')+
     Object.entries(apps).map(([id,a])=>subject(a.name,`<p>${a.tip} Interface · стр. ${a.page}.</p>`,{
+      ...(a.sources?{source:['Interface Kr45n1y','Чёрный хром'],publication:`Interface Kr45n1y · стр. ${a.page} / Чёрный хром · стр. ${a.sources.black}`,lore:a.lore,alias:a.alias}:{}),
       group:'Приложения',fields:{'Цена':a.price?a.price+' eb':'Бесплатно'},
       related:['red/3/Агент и САИИ',...a.price?['red/10/'+id]:[]]
     })).join('')
@@ -44,13 +46,13 @@ function profileForm(p){
     <label class="field"><span>Характер и привычки</span><textarea rows="2" data-red-agent-note="traits" maxlength="${profileFields.traits}">${esc(p.traits||'')}</textarea></label>
     <small>Профиль сохраняется для этой модели. Шаблон за 10–100 eb учитывайте вручную.</small></details>`
 }
-function applications(h,a){
+function applications(h,a,d){
   const s=h.agent
   const paid=Object.entries(s.apps).map(([id,model])=>{
     const app=apps[id]
     if(model!==a.key)return `<div class="redAgentApp"><b>${app.name}</b><small>На устройстве · ${devices[model].name}</small>
       ${id==='alarmBox'&&a.device.internal?'<small>Нужен внешний Агент.</small>':action('move:'+id,'Перенести сюда','arrow-right')}</div>`
-    let controls=''
+    let controls=app.sources?.black?blackControls(h,d,{id,key:id,agentApp:true}):''
     if(id==='inspirer'){
       const active=a.active.includes(id)
       controls=`<small>Месяц ${h.housing.month} · ${active?'оплачено':'подписка истекла'}</small>`+
@@ -83,7 +85,7 @@ export function agentView(h,d,print=false){
       ${!a.video?'<small>Только звук. Для видео нужен Хирон или внешний экран.</small>':''}
       ${check('outfit','Одежда по совету Агента · +2 к стилю',s.outfit)}
       ${d.gear.count.merlyn?check('watch','Merlyn на запястье · +1 к стилю',s.watch):''}
-      </div>${profileForm(p)}${applications(h,a)}`:
+      </div>${profileForm(p)}${applications(h,a,d)}`:
       '<p>Купите Агент на Ночном рынке или подключите внутреннюю модель. Приложения и настройки сохраняются при смене устройства.</p>'}
     <div class="redAgentRow">${shop('devices','Агенты')}${action('scene','Проверки Агента','dices')}</div>
     <small>${connection}</small></details>`

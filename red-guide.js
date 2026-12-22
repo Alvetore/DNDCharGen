@@ -1,3 +1,7 @@
+import {addBlackMarkets} from './red-black-markets.js'
+import {blackGearLore} from './red-black-gear.js'
+import {blackWeaponLore} from './red-black-weapons.js'
+import {blackCyberLore} from './red-black-cyber.js'
 import {redGuide} from './book.js'
 import {addSkills} from './red-guide-skills.js'
 import {addRoles,addLifepaths} from './red-guide-roles.js'
@@ -16,6 +20,7 @@ import {equipmentLore,equipmentExamples} from './red-lore-equipment.js'
 import {interfaceLore,interfaceExamples,interfacePages} from './red-lore-interface.js'
 import {edgeLore,edgeExamples} from './red-lore-edge.js'
 
+const blackLore={...blackGearLore,...blackWeaponLore,...blackCyberLore}
 const sections=['Роли','Создание','Таро Найт-Сити','Всё об Агентах','Навыки','Проверки и бой',
   'Соло удачи 2045','Штаб и снаряжение','Стили боевых искусств','Оружие','Снаряжение','Киберимпланты','Бегущие по Грани','Нетраннинг','Транспорт']
 const sectionOrder=[0,1,4,5,9,10,11,13,14,12,8,2,3,6,7]
@@ -82,7 +87,7 @@ function supplement(add,book){
 
 function describe(entry){
   const key=agentItems[entry.key]||entry.key
-  entry.lore=guideLore[key]||equipmentLore[key]||interfaceLore[key]||edgeLore[key]
+  entry.lore=entry.lore||guideLore[key]||equipmentLore[key]||interfaceLore[key]||edgeLore[key]||blackLore[key.split('/')[2]]
   entry.loreExample=guideExamples.has(key)||equipmentExamples.has(key)||interfaceExamples.has(key)||edgeExamples.has(key)
   // Show handbook prose once. The old synopsis still supplies search terms.
   entry.loreOnly=entry.source===guideTitle&&!!entry.lore
@@ -133,10 +138,12 @@ export function prepareRedGuide(){
   }
   addSkills(add)
   for(const row of market){
+    if(row.choices[0].vehicle)continue // В каталоге автопарка уже есть карточка с характеристиками.
     const entry=equipment(row)
     add(entry.type,entry.name,entry.brief,entry,row.id)
   }
   addCatalogs(add)
+  addBlackMarkets(add,book)
   supplement(add,book)
   for(const type of sectionOrder){
     const entries=[...book.values()].filter(e=>e.type===type)

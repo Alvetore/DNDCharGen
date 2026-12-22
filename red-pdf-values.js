@@ -1,6 +1,7 @@
 import {roles,calculateRed} from './red.js'
 import {skills,legacyMartial,martialSkills,skillLabel} from './red-skills.js'
-import {lifeGroups,homeLanguage} from './red-lifepath.js'
+import {dossierNotes} from './red-journal.js'
+import {lifeGroups,homeLanguage,lifeAnswer} from './red-lifepath.js'
 import {housingBill,homes,lifestyles,rentFor} from './red-housing.js'
 import {injuries} from './red-trauma.js'
 import {streetDrugs} from './red-street.js'
@@ -62,7 +63,7 @@ function lifeValues(h,v,extra){
   for(const {role,rows} of lifeGroups(h.role,h.previousRoles)){
     const lines=[]
     for(const {key,label,options,visible} of rows){
-      const answer=options[h.life[key]]
+      const answer=lifeAnswer(options,h.life[key])
       if(!answer||!visible(h.life))continue
       if(role)lines.push(label+' — '+answer)
       else story[key]=answer
@@ -83,7 +84,7 @@ function lifeValues(h,v,extra){
     v['Роман_'+i]=story['romance'+i]
     const key='enemy'+i
     const hurt=story[key+'Hurt']
-    v['Враг_'+i]=[story[key+'Who'],hurt&&(hurt==='Ты'?'Пострадал герой':'Пострадал враг')].filter(Boolean).join('\n')
+    v['Враг_'+i]=[story[key+'Who'],hurt==='Ты'?'Пострадал герой':hurt==='Враг'?'Пострадал враг':hurt].filter(Boolean).join('\n')
     v['Почему_враг_'+i]=story[key+'Why']
     v['Ресурсы_враг_'+i]=story[key+'Resources']
     v['Действие_враг_'+i]=story[key+'Revenge']
@@ -118,7 +119,9 @@ export function pdfValues(h,options={}){
   lifeValues(h,v,extra)
   const weaponNotes=[]
   const guns=pdfGear(h,d,v,extra,weaponNotes)
-  const pages=pdfPages(h,d,guns,v,options)
+  if(h.bank)extra.push('Банковский счёт · '+h.bank+' eb')
+  const pages=pdfPages(h,d,guns,v,options,extra)
   if(!pages.weapons)extra.push(...weaponNotes)
+  extra.push(...dossierNotes(h))
   return {values:Object.fromEntries(Object.entries(v).filter(([,x])=>x!=null&&x!=='')),extra,pages}
 }

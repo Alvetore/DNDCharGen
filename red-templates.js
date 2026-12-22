@@ -42,7 +42,7 @@ export function applyTemplate(h,{method,role,rolls,skills,choices={},name='',foc
 export function readCreation(raw,h){
   const invalid=()=>{throw Error('Некорректный стартовый комплект Cyberpunk RED.')}
   const net=h.net.custom||h.net
-  const free=[...net.loadout,...net.backup].filter(p=>p.issued)
+  const free=[...net.loadout,...net.backup,...h.net.reserve].filter(p=>p.issued)
   if(h.net.factory&&h.net.loadout.some(p=>p.issued))invalid()
   if(raw==null){
     if(free.length)invalid()

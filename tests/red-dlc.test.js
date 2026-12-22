@@ -33,7 +33,7 @@ test('RED market keeps unique keys and filters individual variants by book and t
   for(const item of variants){
     assert.equal(items.get(item.key),item)
     for(const [book,page] of Object.entries(item.sources||{})){
-      assert.ok(['interface','danger','edge','chrome'].includes(book))
+      assert.ok(['interface','danger','edge','chrome','black'].includes(book))
       assert.ok(Number.isInteger(page)&&page>0)
     }
   }
@@ -49,10 +49,11 @@ test('RED market keeps unique keys and filters individual variants by book and t
   assert.deepEqual(chips('interface').map(c=>c.label),[...dlcStyles.keys()])
   assert.equal(marketRows(true,'chip','Бокс','core').length,0)
   assert.deepEqual(marketRows(true,'eye','Антиослепление','interface')[0].choices.map(c=>c.key),['dazzle.mono'])
-  assert.equal(marketRows(false,'dlcWeapon','','interface').length,25)
+  assert.equal(marketRows(false,'dlcWeapon','','interface').length,70)
   assert.equal(marketRows(false,'dlcWeapon','','danger').length,15)
   assert.equal(marketRows(false,'dlcWeapon','','edge').length,13)
-  assert.equal(marketRows(false,'dlcWeapon').length,44)
+  assert.equal(marketRows(false,'dlcWeapon','','black').length,45)
+  assert.equal(marketRows(false,'dlcWeapon').length,89)
 })
 
 test('RED sheets with four forms migrate without changing training or chips and hide unlearned DLC forms',()=>{

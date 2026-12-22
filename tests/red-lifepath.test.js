@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createRed,readRed,roles} from '../red.js'
-import {lifeGroups,readLife,setLife} from '../red-lifepath.js'
+import {pdfValues} from '../red-pdf-values.js'
+import {lifeGroups,readLife,setLife,homeLanguage} from '../red-lifepath.js'
 import {lifeEditor,lifeSheet,changeLife} from '../red-lifepath-views.js'
 
 const first=()=>1,last=sides=>sides
@@ -127,4 +128,39 @@ test('RED lifepath rejects malformed data including forged choices for inactive 
     assert.ok(choose(h,key,value))
     assert.deepEqual(h.life,{})
   }
+})
+
+test('RED custom answers survive random generation, escaping, reload and PDF export',()=>{
+  const h=createRed()
+  assert.equal(choose(h,'region','custom'),'')
+  assert.match(lifeEditor(h),/data-red-life-text="region"/)
+  const enter=(key,value)=>changeLife(h,{dataset:{redLifeText:key},value})
+  assert.equal(enter('region','Луна'),'')
+  assert.equal(enter('languageOther','Говор <колонии>'),'')
+  assert.equal(enter('personality','<img src=x>'),'')
+  assert.equal(choose(h,'enemies',1),'')
+  assert.equal(enter('enemy1Hurt','Оба'),'')
+  assert.equal(homeLanguage(h.life),'Говор <колонии>')
+  assert.doesNotMatch(lifeEditor(h)+lifeSheet(h),/<img src=x>|<колонии>/)
+  assert.match(lifeSheet(h),/&lt;img src=x&gt;/)
+  assert.equal(pdfValues(h).values['Враг_1'],'Оба')
+  roll(h,'fill')
+  roll(h,'reroll',last)
+  const saved=readRed(JSON.parse(JSON.stringify(h)))
+  assert.deepEqual(saved.life,h.life)
+  assert.equal(saved.life.region.text,'Луна')
+  assert.equal(pdfValues(saved).values['Личность'],'<img src=x>')
+  assert.match(pdfValues(saved).values['Культурные_корни'],/Говор <колонии>/)
+  roll(h,'personality')
+  assert.equal(h.life.personality,0)
+})
+
+test('RED free text respects limits, counters, and languages learned as extra skills',()=>{
+  for(const raw of [{friends:{text:'2'}},{region:{text:'a'.repeat(501)}},{languageOther:{text:'a'.repeat(61)}},
+    {region:{text:'Кри',other:1}},{goal:{text:'две\nстроки'}}])assert.throws(()=>readLife(raw))
+  const h=createRed()
+  h.skillNames={'language.1':'Кри'}
+  assert.equal(choose(h,'region','custom'),'')
+  assert.match(setLife(h,'languageOther',{text:'КРИ'}),/уже изучается/)
+  assert.equal(h.life.languageOther,undefined)
 })

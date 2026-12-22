@@ -149,6 +149,8 @@ export function sheetHit(h,d,zone,amount,kind,deflect){
       parts.push('ПЗ '+d.current+' → '+next.current)
       if(kind!=='direct')parts.push(zones[zone]+' · ОС '+d.gear.sp[zone]+' → '+next.gear.sp[zone])
       if(h.trauma.pending[zone]>before.trauma.pending[zone])parts.push('Добавьте травму')
+      if(zone==='head'&&result.damage&&d.gear.count.budgetSocket&&d.gear.used.chip)
+        parts.push('Щепки в бюджетных разъёмах вылетают на расстояние до 30 м. Бросьте по 1к10 в разделе «Щепки». На 1 щепка уничтожена.')
     }
     if(result.absorbed&&zone!=='shield')parts.push('Поглощено '+result.absorbed)
     if(result.deflected)parts.push('Отражено '+result.deflected)

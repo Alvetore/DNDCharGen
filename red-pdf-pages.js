@@ -1,8 +1,8 @@
 import {pellets,rangesFor} from './red-ammo.js'
 import {items} from './red-market.js'
 import {roleRank} from './red-role-tables.js'
-import {fleetVehicles,upgrades} from './red-fleet.js'
-import {deckInfo,programs} from './red-net-data.js'
+import {allVehicles,upgrades,vehicleChecks} from './red-fleet.js'
+import {classes,deckInfo,programs,programInfo} from './red-net-data.js'
 import {edgeSheet} from './red-pdf-gear.js'
 
 const join=(...parts)=>parts.filter(Boolean).join(' · ')
@@ -33,29 +33,35 @@ function weaponFields(d,{weapon,name,damage,ammo,round,note,concealable},row,onb
   return fields
 }
 
-const types={auto:'Автомобиль',bike:'Мотоцикл',air:'Воздушный транспорт',sea:'Водный транспорт'}
+const types={auto:'Автомобиль',bike:'Мотоцикл',board:'Ховерборд',air:'Воздушный транспорт',sea:'Водный транспорт'}
 const tuning={armor:'Бронированное_шоссе',glass:'Пуленеробиваемое_стекло',avEngine:'Улучшение двигателя AV-4'}
 const mounted={
   gun:{...items.get('assault.normal'),autoOnly:true,mag:30},
   flame:items.get('flamer'),rocket:{...items.get('rocket.normal'),mag:3},blade:items.get('greatBlade.normal')
 }
 function vehicleFields(d,v){
-  const [drive,repair]=v.type==='air'?['Пилотирование','Авиатехника']:
-    v.type==='sea'?['Судовождение','Судоремонт']:['Вождение','Автомеханика']
+  const [drive,repair]=vehicleChecks[v.type]
   const fields={
-    'Название_транспорта':join('№'+v.num,v.name,v.active&&'в распоряжении'),
+    'Название_транспорта':join(v.copy?'Личный №'+v.copy:'№'+v.num,v.name,v.active&&!v.copy&&'в распоряжении'),
     'Тяжёлое_ранение 2':v.seats,'Тип_транспорта':types[v.type],
     'Навык_управления':join(drive,d.bases[drive]),'Навык_ремонта':join(repair,d.bases[repair]),
     'ПСП_1':v.current,'ПСП':v.hp,'ОС_транспорта_1':v.sp,'ОС_транспорта':v.armor,
     'Скорость_боевая':v.speed,'Скорость_повествовательная':v.km+' км/ч'
   }
   let row=0
+  if(v.id==='bcMegaHauler')fields['Тип_транспорта']+=' · замки без камуфляжа'
+  if(v.folded)fields['Тип_транспорта']+=' · сложен'
+  if(v.detached)fields['Тип_транспорта']+=' · без повозки'
+  if(v.open)fields['Тип_транспорта']+=' · открытый козырёк'
+  if(v.racing)fields['Тип_транспорта']+=' · перегрузка '+v.overloads
+  if(v.nitro)fields['Тип_транспорта']+=' · Nitro Ultra9, таран 12к6'
   for(const [key,n] of Object.entries(v.mods)){
+    if(v.detached&&key==='seats'||v.open&&key==='glass')continue
     const label=upgrades[key][0]
     fields[tuning[key]||label.replaceAll(' ','_')]=n
-    const weapon=mounted[key]
+    const weapon=key==='turret'&&v.includes?.bmg500Standard?items.get('bmg500Standard'):mounted[key]
     if(!weapon)continue
-    const name=label+(n>1?' ×'+n:'')
+    const name=key==='turret'?weapon.name:label+(n>1?' ×'+n:'')
     if(++row>2){
       fields['Тип_транспорта']+=' · '+name
       continue
@@ -77,7 +83,9 @@ function deckFields(h,deck){
       'СЕТь '+range+' м',h.net.port&&'Нейропорт '+targetRange+' м',diskSlots&&'Мегадиски '+disks+'/'+diskSlots)
   }
   let software=0
-  for(const {id} of h.net.loadout){
+  for(const row of h.net.loadout){
+    const {id}=programInfo(row)
+    if(id==='manual'){software+=programInfo(row).slots;continue}
     const program=programs.get(id)
     const field=deckNames[id]||program.name.replaceAll(' ','_')
     fields[field]=(fields[field]||0)+1
@@ -95,9 +103,24 @@ function deckFields(h,deck){
   return fields
 }
 
+function deckNotes(h,deck,extra){
+  const {personal,loadout,reserve}=h.net
+  if(deck.key==='personal'&&(personal.used||personal.hardware.length))
+    extra.push(join('Кибердека',personal.name,'Занято железом слотов '+personal.used,...personal.hardware))
+  for(const [label,rows] of [['В деке',loadout],['В запасе',reserve]]){
+    for(const row of rows){
+      const p=programInfo(row)
+      if(!row.manual&&rows===loadout)continue
+      extra.push(join(label,p.name,classes[p.kind],row.active&&'в работе',
+        p.kind==='ice'&&'ВСП '+p.per+' · РЕА '+p.speed,
+        p.kind!=='hardware'&&'АТК '+p.atk+' · ЗАЩ '+p.def,p.rez&&'ЦЕЛ '+row.rez+'/'+p.rez,p.tip))
+    }
+  }
+}
+
 // Отсутствие настройки означает автоподбор, true разрешает и пустой лист.
-export function pdfPages(h,d,guns,values,options){
-  const fleet=fleetVehicles(h.fleet,roleRank(h,'nomad'))||[]
+export function pdfPages(h,d,guns,values,options,extra=[]){
+  const fleet=allVehicles(h,roleRank(h,'nomad'))
   const deck=deckInfo(h.net,h.kit,h.gloves,h.chair)
   const weapons=options.weapons??(guns.length>3||guns.some(gun=>gun.modified)||Object.keys(h.chromeMods||{}).length>0)
   const pages={
@@ -112,5 +135,6 @@ export function pdfPages(h,d,guns,values,options){
   if(pages.weapons)guns.forEach((gun,i)=>put(weaponFields(d,gun,i%4+1),Math.floor(i/4)))
   if(pages.transport)fleet.forEach((vehicle,i)=>put(vehicleFields(d,vehicle),i))
   if(pages.deck&&deck.model)put(deckFields(h,deck),0)
+  if(options.deck!==false)deckNotes(h,deck,extra)
   return pages
 }

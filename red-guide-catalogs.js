@@ -1,7 +1,7 @@
 import {marketBooks as books,kitItem} from './red-market.js'
 import {classes,programs} from './red-net-data.js'
 import {netActions} from './red-role-tables.js'
-import {vehicles,upgrades,fits} from './red-fleet.js'
+import {vehicles,fleetModels,upgrades,fits,vehicleChecks} from './red-fleet.js'
 import {rooms,morale,tenancies} from './red-hq.js'
 import {acpaModels,frames,shells,factoryMods} from './red-acpa-data.js'
 import {acpaParts} from './red-acpa.js'
@@ -95,10 +95,7 @@ function deckCatalog(add){
   }
 }
 
-const transportTypes={
-  auto:['Автомобили','Вождение','Автомеханика'],bike:['Мотоциклы','Вождение','Автомеханика'],
-  air:['Воздушный транспорт','Пилотирование','Авиатехника'],sea:['Морской транспорт','Судовождение','Судоремонт']
-}
+const transportTypes={auto:'Автомобили',bike:'Мотоциклы',board:'Ховерборды',air:'Воздушный транспорт',sea:'Морской транспорт'}
 // Цена покупки и назначение, стр. 190–191. Технические параметры берём из семейного автопарка.
 const models={
   car:[30000,'Обычный четырёхместный автомобиль на CHOOH². Можно установить тяжёлое шасси и превратить машину в кемпер.'],
@@ -148,10 +145,11 @@ const roadLinks={
 
 function transport(add){
   add(14,'Мото и семейный автопарк','Кочевник добавляет ранг Мото к проверкам управления и ремонта транспорта. На каждом ранге выберите машину либо тюнинг ранее полученного транспорта.',{
-    ...about('Правила',books.core,'161–165'),
+    group:'Правила',detail:'Правила',source:[books.core,books.black],publication:books.core+' · стр. 161–165 / '+books.black+' · стр. 9',
     full:'Ранг доступности не может превышать ранг Мото на момент выбора. До 10-го ранга можно использовать одну семейную машину одновременно. Если семья рядом, сменить её можно к утру. С 10-го ранга доступен весь автопарк сразу, новые машины покупаются по рыночной цене, а тюнинг стоит 1 000 eb за единицу.\n'+
       'Текущий ремонт выполняет Кочевник. Уничтоженный транспорт семья восстановит за неделю за 500 eb. Если денег нет, семья может простить долг ценой репутации.\n'+
-      'Вне семьи тюнинг редко продаётся. Для ранга 1 категория цены «Очень дорого», для более высоких рангов — «Роскошь».',
+      'Вне семьи тюнинг редко продаётся. Для ранга 1 категория цены «Очень дорого», для более высоких рангов — «Роскошь».\n'+
+      'В «Чёрном хроме» достаточно ранга Мото самой модели. За один выбор Кочевник получает весь заводской тюнинг, даже если его ранг выше. На следующих рангах можно улучшать машину по обычным правилам с учётом уже установленного оборудования.',
     related:['red/0/nomad','red/14/combat','red/7/Погоня · Hot Pursuit','red/10/metrocar']
   },'fleet')
   add(14,'Управление транспортом в бою','Посадка, запуск и остановка требуют по действию. Высадка входит в перемещение. Для управления нужна одна свободная рука или интерфейсный разъём.',{
@@ -163,20 +161,37 @@ function transport(add){
       'Выстрел в слабое место получает −8. Удвойте урон, прошедший через ОС. У обычных окон нет ПЗ, они не дают укрытия. При 0 ПСП транспорт уничтожен, не движется и не служит укрытием до ремонта.',
     related:['red/14/fleet','red/14/upgrade-ram','red/14/upgrade-glass','red/5/Прицельный выстрел','red/7/Погоня · Hot Pursuit']
   },'combat')
-  for(const [id,v] of Object.entries(vehicles)){
-    const [group,drive,repair]=transportTypes[v.type], [price,brief]=models[id]
-    const fields={[v.perRoom?'Цена за комнату':'Цена']:money(price),'Мото':String(v.rank)+'+','ПСП':String(v.hp),
+  for(const [id,v] of Object.entries(fleetModels)){
+    const group=transportTypes[v.type],[drive,repair]=vehicleChecks[v.type],[price,brief]=models[id]||[v.price,v.tip]
+    const fields={[v.perRoom?'Цена за комнату':'Цена']:money(price),'Мото':v.rank?v.rank+'+':'Нет доступа','ПСП':String(v.hp),
       'Места':v.perRoom?v.perRoom+' за комнату, минимум '+v.seats:String(v.seats),'СКО в бою':String(v.speed),'В пути':v.km+' км/ч'}
     const related=['red/14/fleet','red/14/combat','red/4/'+drive,'red/4/'+repair]
-    let full='Управление — РЕФ + '+drive+' + 1к10. Ремонт — ТЕХ + '+repair+' + 1к10. Кочевник добавляет Мото к обеим проверкам.'
+    let full=v.type==='board'?'Манёвры — ЛВК + Атлетика + 1к10. Ремонт — ТЕХ + '+repair+' + 1к10.':
+      'Управление — РЕФ + '+drive+' + 1к10. Ремонт — ТЕХ + '+repair+' + 1к10. Кочевник добавляет Мото к обеим проверкам.'
     if(v.perRoom)full+='\nМинимум комнат — '+v.seats/v.perRoom+'. Базовая стоимость — '+money(price*v.seats/v.perRoom)+'.'
-    const available=Object.keys(upgrades).filter(key=>fits({...v,id,mods:{}},key,10))
-    full+='\nЭтот тюнинг доступен без предварительных улучшений.\nМото\tТюнинг\n'+
+    if(v.stock){
+      if(v.chassis)fields['Базовая модель']=vehicles[v.chassis].name
+      fields['Стенд']=v.stand
+      if(v.stock.armor)fields['ОС']='13'
+      if(v.stock.glass)fields['ПЗ окна']=String(v.stock.glass*15)
+      const stock=Object.entries(v.stock).map(([key,n])=>{
+        if(id==='bcMegaHauler'&&key==='security')return 'Биометрические замки без камуфляжа'
+        return upgrades[key][0]+(n>1?' ×'+n:'')
+      })
+      if(stock.length)fields['Заводской тюнинг']=stock.join(', ')
+      if(v.chassis)related.push('red/14/vehicle-'+v.chassis,...Object.keys(v.stock).map(k=>'red/14/upgrade-'+k))
+      if(v.includes)related.push(...Object.keys(v.includes).map(k=>(kitItem(k).skill?'red/9/':'red/10/')+k))
+      if(v.rank)full+='\nКочевник может получить эту модель со всей комплектацией за один выбор при Мото '+v.rank+' или выше.'
+    }
+    const available=Object.keys(upgrades).filter(key=>fits({...v,id,mods:{...v.stock}},key,10))
+    if(available.length)full+='\nЭтот тюнинг доступен без предварительных улучшений.\nМото\tТюнинг\n'+
       unique(available.map(key=>upgrades[key][1])).sort((a,b)=>a-b).map(rank=>
         rank+'+\t'+available.filter(key=>upgrades[key][1]===rank).map(key=>upgrades[key][0]).join(', ')).join('\n')
     const metro=id==='metrocar'
     if(metro)related.push('red/10/metrocar')
-    const source=metro?about(group,books.interface,99):about(group,books.core,'162, '+(v.type==='air'?191:190))
+    const source=v.stock?{group,detail:group,source:[books.interface,books.black],alias:v.alias,lore:v.lore,
+      publication:books.interface+' · стр. '+v.sources.interface+' / '+books.black+' · стр. '+v.sources.black}:
+      metro?about(group,books.interface,99):about(group,books.core,'162, '+(v.type==='air'?191:190))
     add(14,v.name+(metro?' в семейном автопарке':''),brief,{...source,fields,related,full},'vehicle-'+id)
   }
   for(const [id,[name,rank,tip,,repeat]] of Object.entries(upgrades)){

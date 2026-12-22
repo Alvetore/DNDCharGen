@@ -21,7 +21,7 @@ test('RED cyberware departments and body zones offer only relevant filters and s
   const h=createRed(),d=calculateRed(h),home=shop(h,d,true)
   assert.doesNotMatch(home,/data-red-filter=/)
   const categories=[...home.matchAll(/data-action="redBrowse" data-value="([^"]+)"/g)].map(m=>m[1])
-  assert.equal(categories.filter(id=>!id.startsWith('zone:')).length,11)
+  assert.equal(categories.filter(id=>!id.startsWith('zone:')).length,12)
   for(const category of [...categories,'zone:mono','zone:arm3','zone:eye1']){
     const html=shop(h,d,true,false,category)
     const rows=marketRows(true,category)
@@ -54,7 +54,7 @@ test('RED filters intersect the exact implant variant, price, location, book and
 test('RED compatible options follow both eyes and remaining slots without spending or mutating state',()=>{
   const h=createRed()
   h.money=0
-  assert.deepEqual(keys(h,'zone:eyeR',compatible,'киберглаз'),['eye.eyeR'])
+  assert.deepEqual(keys(h,'zone:eyeR',compatible,'киберглаз'),['eye.eyeR','sponsoredEye.eyeR'])
   assert.deepEqual(keys(h,'zone:eyeR',compatible,'хирон'),[])
   h.money=2550
   buy(h,'eye.eyeR')

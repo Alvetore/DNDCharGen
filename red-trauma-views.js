@@ -1,4 +1,5 @@
 import {icon,button} from './views.js'
+import {neckProtection} from './red-black-actions.js'
 import {askRedCheck} from './red-check.js'
 import {hasMaintenance} from './red-housing.js'
 import {injuries,traumaZones,addInjury,treatInjury,deathSave,stabilizationDC,stabilize,endDay,injuryScale,dailyRecovery} from './red-trauma.js'
@@ -53,6 +54,7 @@ function injuryPicker(h){
       const count=h.trauma.pending[zone]
       return action('roll:'+zone,label+' · 2к6'+(count?' · осталось '+count:''),'dices',!rows.length,count)
     }))}
+    ${neckProtection(h)}
     ${controls(choose('injury','Выбрать травму вручную',choices),action('add','Добавить','plus',Object.keys(h.trauma.wounds).length===injuries.size))}
     <label class="redTraumaSkip"><input type="checkbox" data-red-trauma="skip">Потеря 5 ПЗ уже учтена</label>`
 }

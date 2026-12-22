@@ -1,0 +1,29 @@
+@media screen{
+  .redCustom{margin:14px 0;padding:12px 0;border-block:1px solid var(--line)}
+  .redCustom h4{margin:0 0 8px}
+  .redCustomActions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0}
+  .redCustomActions button{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+  .redCustomActions+h4{margin-top:16px}
+  .redCustomRow summary span,.redCustomNote{overflow-wrap:anywhere;min-width:0}
+  .redCustomRow [data-red-inventory] summary small{display:block;color:var(--sub);font-weight:500;line-height:1.55}
+  .redCustomNote{white-space:pre-wrap}
+  .redCustomRow summary>b:first-of-type{overflow-wrap:anywhere;white-space:normal}
+  .redCustomRow [data-red-inventory] summary>b{max-width:40%;text-align:right}
+  .redCustomForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px}
+  .redCustomForm label{display:grid;gap:5px;font-weight:600;min-width:0;align-content:end}
+  .redCustomForm :is(input,textarea,select){min-width:0;width:100%;font:inherit}
+  .redCustomForm .redCustomCheck{display:flex;gap:8px;align-items:center;cursor:pointer}
+  .redCustomForm input[type=checkbox]{width:20px;height:20px;accent-color:var(--gold)}
+  .redCustomForm .redCustomCheck input{padding:0;min-height:0;margin:6px 0}
+  .redCustomForm details{margin:0}
+  .redCustomForm details summary{font-weight:600;min-height:40px}
+  .redCustomForm .full{grid-column:1/-1}
+  .redCustomForm small:not(.redAlert){color:var(--sub)}
+  .redCustomForm [role=alert]:empty{display:none}
+  @media(max-width:420px){
+    .redCustomForm label{font-size:13px}
+    .redCustomForm input{padding-inline:6px}
+    .redCustomForm select{padding-inline:6px 21px}
+    .redCustomForm .select .icon{right:4px}
+  }
+}

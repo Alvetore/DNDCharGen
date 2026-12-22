@@ -4,26 +4,29 @@ import {optionWeapon} from './red-exotics.js'
 export const chairs={mercurius:'Mercurius',spider:'Spider'}
 const devices=[
   {id:'smartLens',part:'lensPart',title:'умной линзы',slots:1,sections:['eye'],sides:[['eyeL','левый глаз'],['eyeR','правый глаз']]},
+  {id:'bcTactical',part:'bcTacticalPart',title:'смарт-очков тактической брони',slots:2,sections:['eye'],glasses:true},
   {id:'smartEars',part:'earsPart',title:'умных ушей',slots:2,sections:['audio']},
   {id:'spider',part:'spiderPart',title:'кресла Spider',slots:4,sections:['arm','leg','limb']}
 ]
 
 export function accessoryOffers(offer,items){
-  for(const {id,part,title,slots,sections,sides} of devices){
+  for(const {id,part,title,slots,sections,sides,glasses} of devices){
     const choices=[]
     const seen=new Set()
     for(const item of items.values()){
       // Визор MonoVision снимает требование пары только внутри самого визора.
       if(!sections.includes(item.section)||item.base!==undefined||item.parts?.includes('mono')||
-        item.pair&&id==='smartLens'||seen.has(item.id)||item.slots>slots||item.battery)continue
+        item.pair&&id==='smartLens'||seen.has(item.id)||item.slots>slots||item.battery||item.fingers)continue
       seen.add(item.id)
       for(const [side,label] of sides||[['','']]){
         const parent=id+(side?'.'+side:'')
-        const cost=(item.externalSlots??item.slots)*(item.pair?2:1)
+        // Очки обслуживают оба глаза одной опцией. В цене парного импланта
+        // уже учтены две покупки, а слоты указаны для одного глаза.
+        const cost=(item.externalSlots??item.slots)*(item.pair&&!glasses?2:1)
         if(cost>slots)continue
         choices.push({code:item.id+(side?'-'+side:''),label:item.name+(side?' · '+label:''),
-          price:item.price,device:parent,partId:item.id,slots:cost,
-          ...optionWeapon(item),tip:item.tip,sources:items.get(parent).sources})
+          price:glasses&&item.pair?item.price/2:item.price,device:parent,partId:item.id,slots:cost,
+          ...optionWeapon(item),tip:item.tip,sources:items.get(parent).sources,stand:items.get(parent).stand})
       }
     }
     offer('gear',part,'Опции '+title,0,{},choices)

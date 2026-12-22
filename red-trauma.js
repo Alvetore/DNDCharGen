@@ -80,7 +80,8 @@ export function injuryScale(h,key){
     if(parts.every(part=>h.kit?.['reinforced.'+part]))return 0
   }
   if(key==='body.10'&&h.kit?.cyberSpine)return 0
-  if(key==='head.2'&&h.kit?.monoVision&&!Object.keys(h.kit).some(k=>k.startsWith('eye.')||k.startsWith('bugEye.')))return 2
+  if(key==='head.8'&&h.kit?.racerBracer)return 0
+  if(key==='head.2'&&h.kit?.monoVision&&!Object.keys(h.kit).some(k=>k.startsWith('eye.')||k.startsWith('bugEye.')||k.startsWith('sponsoredEye.')))return 2
   return 1
 }
 export function traumaEffects(h){
@@ -125,12 +126,19 @@ export function deathSave(h,d,face){
   state.stable=false
   return {penalty,failed:state.failed}
 }
-export function addInjury(h,d,key,applyDamage=true){
+export function canInflate(h){
+  return !!h.kit?.bcAirRider&&!h.black.airRider&&!!injuryScale(h,'head.8')
+}
+export function addInjury(h,d,key,applyDamage=true,cause=''){
   const row=injuries.get(key),state=h.trauma
   if(!row)return 'Выберите травму.'
   if(Object.hasOwn(state.wounds,key))return 'Эта травма уже есть. Перебросьте 2к6.'
   if(state.pending[row.zone]>0)state.pending[row.zone]--
   if(!injuryScale(h,key))return ''
+  if(key==='head.8'&&cause==='crash'&&canInflate(h)){
+    h.black.airRider='inflated'
+    return ''
+  }
   state.wounds[key]=false
   if(applyDamage&&!h.street?.doses.berserker){
     h.damage=Math.min(d.hp,h.damage+5)

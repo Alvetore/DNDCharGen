@@ -132,7 +132,7 @@ test('RED paid applications are single purchases with reversible costs and trans
   const h=hero('gradeA','doubleAgent','audio','drake')
   h.agent.selected='gradeA'
   const paid={sendMe:10,moreAI:100,inspirer:50,elfTracker:50,husTool:20,roach:20,alarmBox:50,
-    palmScanner:20,retinaScanner:50,shiningFinger:50}
+    palmScanner:20,retinaScanner:50,shiningFinger:50,bcGladiator:20,bcFortify:100,bcNcpd:500,bcMedScan:20,bcCity:100}
   assert.deepEqual(market.filter(row=>row.section==='apps').map(row=>row.id).sort(),Object.keys(paid).sort())
   const initial=h.money
   for(const [id,price] of Object.entries(paid)){

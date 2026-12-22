@@ -42,7 +42,9 @@ test('RED play has four distinct pages, one health form and role-specific tools 
     for(const key of ['role','combat','trauma']){
       assert.ok(main.includes('data-part="'+key+'"'))
     }
-    for(const [name,owner] of [['redNet','netrunner'],['redWorkshop','tech'],['redPharmacy','medtech']]){
+    assert.match(main,/class="redNet"/)
+    assert.equal(main.includes('data-red-role-panel="network"'),role!=='netrunner')
+    for(const [name,owner] of [['redWorkshop','tech'],['redPharmacy','medtech']]){
       assert.equal(main.includes('class="'+name+'"'),role===owner,role+' · '+name)
     }
     assert.doesNotMatch(sheet(h,d,true),/data-page=|data-bag-page=|id="redHit"|redHealHit|redArmorHit|redSkillFilters|redBattleHeader|<button/)

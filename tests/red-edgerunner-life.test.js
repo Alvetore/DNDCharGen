@@ -69,12 +69,14 @@ test('RED Edgerunners preview is separate from the core lifepath, only add appen
   const ui=panel()
   let html,saves=0
   const tools={show:(_,text)=>{html=text},done:()=>saves++}
-  for(const action of ['open','reroll']){
-    changeEdgeLife(h,ui.target(action),tools)
-    assert.match(html,/data-red-edge-life="enemies2Circle"/)
-    assert.match(html,/data-value="add"/)
-    assert.doesNotMatch(html,/undefined|NaN|data-red-life=/)
-  }
+  changeEdgeLife(h,ui.target('open'),tools)
+  assert.match(html,/data-red-edge-life="enemies2Circle"/)
+  assert.match(html,/data-value="add"/)
+  assert.doesNotMatch(html,/undefined|NaN|data-red-life=/)
+  const random=panel()
+  changeEdgeLife(h,random.target('reroll'),tools)
+  assert.match(random.preview.innerHTML,/Становление · Бегущие по Грани/)
+  assert.doesNotMatch(random.preview.innerHTML,/undefined|NaN/)
   const friends=ui.target().closest().querySelectorAll().find(el=>el.dataset.redEdgeLife==='friends')
   friends.value='0'
   changeEdgeLife(h,ui.target(),tools)
@@ -102,4 +104,16 @@ test('RED Edgerunners story respects the 6000-character import limit without tru
   changeEdgeLife(h,ui.target('add'),{done(){}})
   assert.equal(h.story.length,6000)
   assert.deepEqual(readRed(h),h)
+})
+
+test('RED 2070s personal answers are escaped and retained on reroll before adding to biography',()=>{
+  const h=hero(),ui=panel()
+  const t=ui.target('reroll'),root=t.closest()
+  root.querySelectorAll().find(el=>el.dataset.redEdgeLife==='region').value='custom'
+  const original=root.querySelector
+  root.querySelector=key=>key.includes('data-red-edge-text')?{value:'Купол <7>'}:original(key)
+  changeEdgeLife(h,t,{})
+  assert.match(ui.preview.innerHTML,/Купол &lt;7&gt;/)
+  changeEdgeLife(h,ui.target('add'),{done(){}})
+  assert.match(h.story,/Купол <7>/)
 })

@@ -19,11 +19,13 @@ const gearDepartments=groups({
   tools:'grapple tape multitool picks cuffs paint techBag techScanner twoPartCompound ionCuffs masterMechanic c9 miniC9 c9Switch authPort',
   medical:'airhypo cryo pump scanner medicalBag toxinVial poisonVial chem pumpCharge airTank cyberScanner greenLight multiHypo distillation osmotic delaying',
   surveillance:'binoculars camera bugs recorder radar tracker trackerBug camoSleeve printGlove laserMic ghostsuit nymph parabolicMic makeupKit retinalLens ex1 magViewer thermalDecoy',
-  protection:'cuddleCostume suit respirator rainLining heatLining coldLining rainUmbrella brandedSuit tankCommander husafell faceplate exoOmega zeroTank dragoonSpare',
+  protection:'cuddleCostume suit respirator rainLining heatLining coldLining rainUmbrella brandedSuit tankCommander husafell faceplate exoOmega zeroTank dragoonSpare exoFuma exoSwat exoVermilion exoElephant',
   transport:'derbySkates metrocar mercurius spider bicycle skates observer suzumebachi spiderPart'
 })
 export function department(row){
   const item=row.choices?.[0]||row
+  if(item.vehicle)return 'transport'
+  if(item.department)return item.department
   return item.upgradeFor?'upgrades':item.section==='gear'?gearDepartments.get(item.id)||'electronics':item.section
 }
 function kind(item){
@@ -56,7 +58,7 @@ const categories=groups({
   'Аудио и музыка':'headphones drum amp music guitar miniMag',
   'Брейнданс и виртуальность':'bd vr',
   'Носимые устройства':'smartGlasses smartEars smartLens cyberDude xtraDex',
-  'Опции устройств':'glovePart lensPart earsPart',
+  'Опции устройств':'glovePart lensPart earsPart bcTacticalPart',
   'Аксессуары для оружия':'modBallKit powerPack batteryBrick',
   'Магазины':'drumMag extended',
   'Прицелы и оптика':'opticRail scope nightSight',
@@ -93,10 +95,10 @@ const categories=groups({
   'Кухня и кофе':'koffPopper koffPops instantCoffee smartOven',
   'Бытовая техника':'pressureTech an73tr'
 })
-const category=item=>item.street?'Наркотики':categories.get(item.id)||titles[department(item)]
+const category=item=>item.street?'Наркотики':item.category||categories.get(item.id)||titles[department(item)]
 const cyberTypes=groups({
   'Оружие':'dart vamp snake popupGun popupBlade popupGrenade talon jazzler gasSprayer',
-  'Защита':'dazzle damper nose binders popupShield shielding cyberLiver reflexCoProcessor optiShield cyberSpine cyberSkull brimstone empCoat reinforced reinforcedEye traumaMatrix intraIce',
+  'Защита':'dazzle damper nose binders popupShield shielding cyberLiver reflexCoProcessor racerBracer optiShield cyberSpine cyberSkull brimstone empCoat reinforced reinforcedEye traumaMatrix intraIce',
   'Сенсоры':'smell touch chemical radiation stress bugAudio audioRadar audioTracker hearing sonar armScanner cyberScannerArm beaconFinger',
   'Оптика и свет':'micro night target tele image sparkleIze strobeLamp',
   'Здоровье':'monitor pain gills contraceptive air stud midnight antibodies medScanner microWaldo autoInjector',
@@ -148,7 +150,7 @@ export function weaponDistance(item){
   const count=pellets(weapon)?1:rangesFor(weapon,weapon.autoOnly?'auto':'single')?.length
   if(count)return rangeBands[count-1].split('–')[1]+' м'
 }
-const specialCalibers={needle:'Игольник',city:'Cityhunter',rave:'Рейв-граната',janus:'Janus Hex',
+const specialCalibers={grenade:'Граната',net:'Сетка',rock:'Камни',coating:'Состав для катаны',demolition:'Взрывчатка',throwing:'Метательное оружие',needle:'Игольник',city:'Cityhunter',rave:'Рейв-граната',janus:'Janus Hex',
   modBall:'ModBall',molotov:'Коктейль Молотова',liquid:'Воздушка Кочевников',magnetic:'ElectroMag',
   paintball:'Пейнтбол',miniC9:'Мини-заряд C9',c9:'Заряд C9'}
 const ammoNames=new Map(market.filter(row=>row.section==='ammo').map(row=>[row.id,row.name]))

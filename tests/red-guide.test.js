@@ -120,7 +120,7 @@ test('RED search indexes abilities, rules and full card text, recents and bookma
 test('RED guide includes market variants and filters skills and implants without a hero',()=>{
   for(const row of market){
     const type=row.choices[0].cyber?11:guide.book.has('red/9/'+row.id)?9:10
-    const item=entryFor('red/'+type+'/'+row.id)
+    const item=entryFor(row.choices[0].vehicle?'red/14/vehicle-'+row.id:'red/'+type+'/'+row.id)
     assert.equal(item.name,row.name)
     assert.ok(item.fields.Цена.includes('eb'))
     for(const choice of row.choices)if(row.choices.length>1&&choice.label)assert.ok(item.full.includes(choice.label))

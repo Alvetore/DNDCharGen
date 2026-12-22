@@ -1,5 +1,6 @@
-import {armorHit} from './red-gear.js'
+import {armorHit,consumeGear} from './red-gear.js'
 import {roleRank} from './red-role-tables.js'
+import {blackVehicles} from './red-black-fleet.js'
 
 // Стр. 161–165, 189–192. У транспорта с каютами берём минимум комнат.
 // Цифры после типа: ранг Мото, ПСП, места, СКО, км/ч, места за комнату.
@@ -24,7 +25,15 @@ export const vehicles={
   yacht:vehicle('Яхта','sea',9,100,16,10,24,4)
 }
 
-const large=v=>v.type!=='bike'&&v.id!=='gyro'&&v.id!=='jet'
+export const fleetModels={...vehicles}
+for(const [id,v] of Object.entries(blackVehicles))fleetModels[id]={...vehicles[v.chassis],...v}
+// Управление и ремонт должны совпадать на листе, в погоне, в справочнике и при печати.
+export const vehicleChecks={
+  auto:['Вождение','Автомеханика'],bike:['Вождение','Автомеханика'],
+  air:['Пилотирование','Авиатехника'],sea:['Судовождение','Судоремонт'],
+  board:['Атлетика','Автомеханика']
+}
+const large=v=>v.type!=='bike'&&!['gyro','jet'].includes(v.chassis||v.id)
 const ground=v=>v.type==='auto'||v.type==='bike'
 const heavy=v=>large(v)&&v.mods.heavy
 const rooms=v=>v.perRoom||v.type==='auto'&&v.mods.cabin
@@ -49,12 +58,54 @@ export const upgrades={
   plugs:['Улучшенная интеграция с интерфейсным разъёмом',5,'С разъёмом и РЕФ 8 можно уклоняться от пуль',v=>v.type==='bike'],
   spikes:['Выдвижная шипованная лента',1,'Вождение СЛ17 или 4к6 по слабому месту',v=>v.type==='auto',()=>true],
   cabin:['Жилой отсек',1,'Спальное место или ещё одна комната',
-    v=>v.perRoom||v.id==='av4'||v.type==='auto'&&(v.id==='supercar'||v.mods.heavy)]
+    v=>v.perRoom||(v.chassis||v.id)==='av4'||v.type==='auto'&&(v.id==='supercar'||v.mods.heavy)]
 }
 export function fits(v,key,rank){
+  if(v.type==='board'||v.blocked?.includes(key))return false
   if(v.id==='metrocar'&&['heavy','seats'].includes(key))return false
   const [,min,,allowed,repeat]=upgrades[key]
   return rank>=min&&(!allowed||allowed(v))&&(!v.mods[key]||!!repeat?.(v))
+}
+
+function instance(slot,num){
+  const base=fleetModels[slot.id]
+  return {...base,...slot,num,mods:{...base.stock},rooms:base.perRoom?base.seats/base.perRoom:0,armor:base.stock?.armor?13:0}
+}
+function applyCondition(v,active){
+  v.current=Math.max(0,v.hp-v.damage)
+  v.sp=Math.max(0,v.armor-v.wear)
+  v.active=active
+  if(v.racing){v.speed=vehicles.superbike.speed;v.km=vehicles.superbike.km}
+  if(v.nitro)v.speed+=5
+  if(v.detached)v.seats-=2
+  return v
+}
+export function privateVehicles(h){
+  const list=[]
+  for(const [id,count] of Object.entries(h.kit||{})){
+    if(!Object.hasOwn(blackVehicles,id))continue
+    for(let copy=1;copy<=count;copy++){
+      const num=id+'.'+copy
+      const slot={id,copy,damage:0,wear:0,...h.fleet.owned?.[num]}
+      list.push(applyCondition(instance(slot,num),true))
+    }
+  }
+  return list
+}
+export function allVehicles(h,rank){
+  return [...fleetVehicles(h.fleet,rank),...privateVehicles(h)]
+}
+
+// Количество хранится в снаряжении, а состояние — отдельно для каждого экземпляра.
+export function syncVehicle(h,key,delta){
+  if(delta>0)return ''
+  const num=key+'.'+h.kit[key],slot=h.fleet.owned?.[num]
+  if(!slot)return ''
+  if(slot.damage||slot.wear)return 'Перед возвратом восстановите транспорт и его броню.'
+  if(slot.overloads)return 'Сначала завершите перегрузку и дождитесь следующего дня.'
+  delete h.fleet.owned[num]
+  if(!Object.keys(h.fleet.owned).length)delete h.fleet.owned
+  return ''
 }
 
 // Место транспорта в истории выдачи служит постоянным адресом его тюнинга.
@@ -65,9 +116,9 @@ export function fleetVehicles(fleet,rank){
     const num=i+1
     if(!slot)continue
     if(slot.id){
-      const base=vehicles[slot.id]
-      if(base.rank>num)return null
-      list.push({...base,...slot,num,mods:{},rooms:base.perRoom?base.seats/base.perRoom:0,armor:0})
+      const required=fleetModels[slot.id].rank
+      if(required===null||required>num)return null
+      list.push(instance(slot,num))
     }else{
       const v=list.find(x=>x.num===slot.target)
       if(!v||!fits(v,slot.mod,num))return null
@@ -79,24 +130,34 @@ export function fleetVehicles(fleet,rank){
     }
   }
   const active=list.find(v=>v.num===fleet.active)||list[0]
-  for(const v of list){
-    v.current=Math.max(0,v.hp-v.damage)
-    v.sp=Math.max(0,v.armor-v.wear)
-    v.active=rank===10||v===active
-  }
+  for(const v of list)applyCondition(v,rank===10||v===active)
   return list
 }
-export function readFleet(raw={slots:[],active:0}){
+const stateKeys={bcArtemis:['open','overloads','racing'],bcBellhop:['folded'],bcRickshaw:['detached']}
+export function readFleet(raw={slots:[],active:0},kit={}){
   const invalid=()=>{throw Error('Некорректный семейный автопарк Cyberpunk RED.')}
+  function readState(slot,id,owned){
+    if(!slot||typeof slot!=='object'||Array.isArray(slot))invalid()
+    const {damage,wear}=slot,extra=['nitro',...stateKeys[id]||[]]
+    const keys=['damage','wear',...extra]
+    if(!owned)keys.push('id')
+    if(Object.keys(slot).some(key=>!keys.includes(key))||
+      !Number.isInteger(damage)||damage<0||!Number.isInteger(wear)||wear<0)invalid()
+    for(const key of extra){
+      if(slot[key]===undefined)continue
+      if(key==='overloads'?![1,2].includes(slot[key]):typeof slot[key]!=='boolean')invalid()
+    }
+    if(slot.racing&&!slot.overloads)invalid()
+    return {...slot}
+  }
   if(!raw||Array.isArray(raw)||!Array.isArray(raw.slots)||raw.slots.length>10||!Number.isInteger(raw.active))invalid()
   const slots=raw.slots.map(slot=>{
     if(slot===null)return null
     if(typeof slot!=='object'||Array.isArray(slot))invalid()
-    const {id,damage,wear,target,mod}=slot
+    const {id,target,mod}=slot
     if(id!==undefined){
-      if(typeof id!=='string'||!Object.hasOwn(vehicles,id)||!Number.isInteger(damage)||damage<0||
-        !Number.isInteger(wear)||wear<0||target!==undefined||mod!==undefined)invalid()
-      return {id,damage,wear}
+      if(typeof id!=='string'||!Object.hasOwn(fleetModels,id))invalid()
+      return readState(slot,id,false)
     }
     if(!Number.isInteger(target)||typeof mod!=='string'||!Object.hasOwn(upgrades,mod))invalid()
     return {target,mod}
@@ -104,6 +165,17 @@ export function readFleet(raw={slots:[],active:0}){
   const fleet={slots,active:raw.active},list=fleetVehicles(fleet,10)
   if(!list||list.some(v=>v.damage>v.hp||v.wear>v.armor))invalid()
   if(list.length?!list.some(v=>v.num===raw.active):raw.active!==0)invalid()
+  if(raw.owned!==undefined){
+    if(!raw.owned||typeof raw.owned!=='object'||Array.isArray(raw.owned))invalid()
+    fleet.owned={}
+    for(const [num,slot] of Object.entries(raw.owned)){
+      const [id,copy]=num.split('.')
+      if(!Object.hasOwn(blackVehicles,id)||!/^\d+$/.test(copy)||num!==id+'.'+Number(copy)||!(copy>0&&copy<=kit[id]))invalid()
+      const state=readState(slot,id,true),base=blackVehicles[id]
+      if(state.damage>base.hp||state.wear>(base.stock.armor?13:0))invalid()
+      fleet.owned[num]=state
+    }
+  }
   return fleet
 }
 
@@ -111,8 +183,9 @@ function assign(h,num,value){
   const slots=h.fleet.slots.slice(),old=slots[num-1]
   if(old?.id===value)return ''
   if(old?.damage||old?.wear)return 'Сначала восстановите транспорт и его броню.'
+  if(old?.overloads)return 'Сначала завершите перегрузку и дождитесь следующего дня.'
   let next=null
-  if(Object.hasOwn(vehicles,value))next={id:value,damage:0,wear:0}
+  if(Object.hasOwn(fleetModels,value))next={id:value,damage:0,wear:0}
   else if(value){
     const [target,mod]=value.split(':')
     if(!Object.hasOwn(upgrades,mod))return 'Неизвестный тюнинг.'
@@ -125,15 +198,15 @@ function assign(h,num,value){
   if(!list)return 'Проверьте ранг Мото и совместимость тюнинга, в том числе на следующих рангах.'
   if(list.some(v=>v.damage>v.hp||v.wear>v.armor))return 'Сначала устраните повреждения.'
   const active=list.some(v=>v.num===h.fleet.active)?h.fleet.active:list[0]?.num||0
-  h.fleet={slots,active}
+  h.fleet={...h.fleet,slots,active}
   return ''
 }
 
 export function changeFleet(h,el){
   const invalid='Недоступный транспорт или действие.'
   const rank=roleRank(h,'nomad')
-  if(!rank)return invalid
   const key=el.dataset.redFleet
+  if(key!==undefined&&!rank)return invalid
   const list=fleetVehicles(h.fleet,rank)
   if(key==='active'){
     if(rank===10||!list.some(v=>v.num===Number(el.value)))return invalid
@@ -146,14 +219,29 @@ export function changeFleet(h,el){
     return assign(h,num,el.value)
   }
   const [action,index]=el.dataset.value.split(':')
-  const v=list.find(x=>x.num===Number(index)&&x.active)
+  const v=list.find(x=>String(x.num)===index&&x.active)||privateVehicles(h).find(x=>x.num===index)
   if(!v)return invalid
-  const slot=h.fleet.slots[v.num-1]
-  if(action==='restore'&&!v.current){
+  const slot=v.copy?{damage:0,wear:0,...h.fleet.owned?.[index]}:h.fleet.slots[v.num-1]
+  if(action==='restore'&&!v.current&&!v.copy){
     if(h.money<500)return 'Для восстановления семьёй нужно 500 eb.'
     h.money-=500
     slot.damage=slot.wear=0
-  }else if(action==='armor'&&v.sp<v.armor)slot.wear--
+  }else if(action==='fuel'&&v.current&&!v.folded&&!v.nitro){
+    const error=consumeGear(h,'bcNitro')
+    if(error)return error
+    slot.nitro=true
+  }else if(action==='empty'&&v.nitro)delete slot.nitro
+  else if(action==='fold'&&v.id==='bcBellhop'&&v.current)slot.folded=!slot.folded
+  else if(action==='cart'&&v.id==='bcRickshaw'&&v.current)slot.detached=!slot.detached
+  else if(action==='visor'&&v.id==='bcArtemis'&&v.current)slot.open=!slot.open
+  else if(action==='race'&&v.id==='bcArtemis'&&v.current&&!v.racing&&v.overloads!==2){
+    slot.racing=true
+    slot.overloads=(v.overloads||0)+1
+  }else if(action==='finish'&&v.racing){
+    delete slot.racing
+    if(v.overloads===2)slot.damage=v.hp
+  }else if(action==='day'&&v.overloads&&!v.racing)delete slot.overloads
+  else if(action==='armor'&&v.sp<v.armor)slot.wear--
   else if(action==='hit'||action==='repair'){
     const panel=el.closest('.redFleetVehicle')
     const amount=Number(panel.querySelector('[name=fleetAmount]').value)
@@ -167,5 +255,9 @@ export function changeFleet(h,el){
       slot.wear+=result.wear
     }
   }else return invalid
+  if(v.copy){
+    h.fleet.owned??={}
+    h.fleet.owned[index]=slot
+  }
   return ''
 }

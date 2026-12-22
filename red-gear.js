@@ -9,9 +9,11 @@ import {returnMount} from './red-mounts.js'
 import {returnDose,validateInjector} from './red-street.js'
 import {syncTherapy} from './red-therapy.js'
 import {syncPetPurchase} from './red-pets.js'
+import {syncVehicle} from './red-fleet.js'
+import {syncBlackItem,usedBlackItem} from './red-black-gear.js'
 import {agentInfo,assignApp} from './red-agents.js'
 import {chairs,validateAccessories} from './red-accessories.js'
-import {armCount,freePlugs,hasGlove,isGlove} from './red-exotics.js'
+import {armCount,freePlugs,gloveSlots,hasGlove,isGlove} from './red-exotics.js'
 import {techSkills} from './red-abilities.js'
 import {traumaEffects,mortalHit,syncTrauma} from './red-trauma.js'
 
@@ -38,6 +40,13 @@ export function equipment(h){
   const model=h.fbc&&bodies[h.fbc.model]
   const lines=Object.entries(h.kit).map(([key,n])=>({item:kitItem(key),n,included:model?.kit[key]||0,refitted:h.fbc?.refitted?.[key]||0}))
   let problem='',total=0,style=0,loss=0,limitLoss=0,speed=0,skin=0,hydraulics=0,plates=0,platePenalty=0
+  for(const item of h.custom||[]){
+    if(item.kind!=='armor'||!item.ready)continue
+    const {zone}=item
+    if(worn[zone])problem='Эта зона уже защищена. Сначала снимите другую броню.'
+    worn[zone]={...item,key:'custom.'+item.id,custom:true,price:item.cost||Infinity,tip:item.note,
+      ...(zone==='shield'?{hp:item.sp,sp:0}:{})}
+  }
   if(model){
     if(Object.entries(model.kit).some(([key,n])=>!(h.kit[key]>=n)))problem='Нельзя снять штатную комплектацию корпуса.'
     capacity.internal=capacity.external=14
@@ -56,11 +65,19 @@ export function equipment(h){
     if(isGlove(id)){
       const key='glove.'+parts[0]
       if(n>1||capacity[key])problem='На каждую руку подходит одна перчатка.'
-      capacity[key]=id==='glove'?3:2
+      capacity[key]=gloveSlots[id]
+    }
+    // У каждой модульной кисти и у внешней перчатки свои сменные пальцы.
+    // Пока слот не занят купленной опцией, в нём остаётся штатный палец.
+    if(item.fingers||id==='xtraDex'){
+      const key=item.hand?'gloveFinger.'+item.hand:(id==='xtraDex'?'gloveFinger.':'finger.')+parts[0]
+      if(n>1||capacity[key])problem='На этой руке уже есть модульная кисть.'
+      capacity[key]=item.fingers||5
     }
     if(zone){
       for(const part of zone==='both'?['body','head']:[zone]){
-        if(worn[part]||n>1)problem='Сначала отмените покупку другой защиты в этой зоне.'
+        if(worn[part]?.custom)problem='Эта зона уже защищена. Снимите свою броню в разделе «Снаряжение».'
+        else if(worn[part]||n>1)problem='Сначала отмените покупку другой защиты в этой зоне.'
         worn[part]=item
       }
     }
@@ -86,7 +103,10 @@ export function equipment(h){
   }
   problem||=chromeProblem(h)
   if(speed>1)problem='Доступен только один имплант-ускоритель.'
-  if((count.sigma||0)+(count.beta||0)+(count.omega||0)>1)problem='Доступен только один эндоскелет.'
+  const internal=(count.endoFuma||0)+(count.endoSwat||0)+(count.endoVermilion||0)
+  const wired=(count.exoFuma||0)+(count.exoSwat||0)+(count.exoVermilion||0)
+  if(internal+(count.sigma||0)+(count.beta||0)+(count.omega||0)>1)problem='Доступен только один эндоскелет.'
+  if(wired+(count.exoElephant||0)+(count.exoOmega||0)>1)problem='Доступен только один экзоскелет.'
   if(count.cyberSkull>1||count.exoOmega>1||count.gemini>1||count.brimstone>1)problem='Эта модификация уже установлена.'
   if(h.fbc?.spent>(count.empCoat||0))problem='Потраченное покрытие уже защищало от ЭМИ.'
   if((count.dragoonArmor||0)+(count.dragoonMetal||0)>1)problem='Доступен только один комплект брони Драгуна.'
@@ -94,6 +114,10 @@ export function equipment(h){
   if(!model&&(count.dragoonArmor||count.dragoonMetal)&&!count.omega)problem='Для брони Драгуна нужны ТЕЛО 16 или ПКТ.'
   if(!model&&count.heavySkin&&equippedBody(h,true,false)<10)problem='Для тяжёлой подкожной брони нужны ТЕЛО 10 или ПКТ.'
   if(['shoulder','face','array'].some(id=>count[id]>1))problem='Это расширение уже установлено.'
+  if(count.budgetAudio)count.audio=1
+  if(count.sponsoredEye)count.chyron=(count.chyron||0)+count.sponsoredEye
+  if(count.neoArm)count.arm=(count.arm||0)+count.neoArm
+  if(count.budgetSocket)count.socket=(count.socket||0)+count.budgetSocket
   if(count.array&&!count.audio)problem='Сенсорный массив требует набор кибераудио.'
   if(count.array)capacity.audio+=5
   if(count.neuroport){
@@ -103,12 +127,15 @@ export function equipment(h){
     count.socket=(count.socket||0)+2
   }
   if(count.socket)capacity.chip=count.socket
+  if(count.healthTracker&&!count.monitor)problem='Для отслеживания здоровья нужен Биомонитор.'
+  if(count.internalShield>1)problem='Все внутренние импланты уже защищены.'
   if(count.monoVision&&(capacity.eyeL||capacity.eyeR))problem='MonoVision заменяет оба основных глаза.'
   if((count.deckSwitch||0)+(count.integratedConductor||0)>1)problem='Доступен только один Киберпроводник.'
   if(['battleJaw','cyberSpine','faceplateMount'].some(id=>count[id]>1))problem='Этот имплант уже установлен.'
   if(count.romanova&&count.talon)problem='У Romanova уже есть несъёмные когтистые стопы.'
   if(count.skydivers&&count.jump)problem='У Скайдайверов уже есть прыжковые усилители.'
   const body=equippedBody(h,false,false)
+  if(!model&&internal&&(body<8||(count.muscle||0)<2))problem='Для этого эндоскелета нужны ТЕЛО 8 и два комплекта мышц с усиленными костями.'
   if(!model&&count.sigma&&(body<6||!count.muscle))problem='Для Сигмы нужны ТЕЛО 6 и искусственные мышцы с усиленными костями.'
   if(!model&&count.beta&&(body<8||(count.muscle||0)<2))problem='Для Беты нужны ТЕЛО 8 и два комплекта мышц с усиленными костями.'
   if(!model&&count.omega&&(body<10||(count.muscle||0)<3))problem='Для Омеги нужны ТЕЛО 10 и три комплекта мышц с усиленными костями.'
@@ -120,6 +147,16 @@ export function equipment(h){
   }
   for(const {item,n} of lines){
     const {id,section,parts,base,slots,flesh}=item
+    if(item.protects&&n>(h.kit[item.protects]||0))problem='Сначала установите выбранный компонент боргирования без экранирования.'
+    if(section==='finger'||id==='gloveFinger'){
+      const key=item.hand?'gloveFinger.'+item.hand:'finger.'+parts[0]
+      if(!capacity[key])problem||=item.hand?'Нужна перчатка Xtra-Dex или перчатка с модульной кистью.':'Сначала установите модульную кисть · '+locations[parts[0]]
+      used[key]=(used[key]||0)+slots*n
+      if(used[key]>capacity[key])problem||='На модульной кисти не хватает мест для киберпальцев.'
+      continue
+    }
+    if((item.option||item.partId||id)==='extraJoint'&&n>1)problem='На конечности уже есть дополнительное крепление.'
+    if(id==='modularHand'&&h.kit['hand.'+parts[0]]&&!capacity[parts[0]])problem='Модульная кисть должна быть единственным имплантом в живой руке.'
     if(id==='deckUpgrade'&&n>(h.kit['armDeck.'+parts[0]]||0))problem='Сначала установите кибердеку в эту руку.'
     if((item.option||item.partId)==='deckUpgrade'&&n>(h.kit[item.key.replace('deckUpgrade','armDeck')]||0))
       problem='Для обновления нужна кибердека в этом устройстве.'
@@ -168,7 +205,8 @@ export function equipment(h){
   problem||=validateAccessories(h,lines)
   if(count.traumaMatrix&&!count.weaving&&!count.subdermal&&!count.heavySkin)problem='Для Наноматрицы нужна Плетёная кожа (Бронеткань) или Подкожная броня.'
   problem||=validateInjector(h.street,h.kit)
-  if(freePlugs(h.kit,h.gloves)<0)problem=count.exoOmega?'Для экзоскелета Омега нужны три свободных интерфейсных разъёма.':'Для каждой надетой Xtra-Dex нужен интерфейсный разъём.'
+  if(freePlugs(h.kit,h.gloves)<0)problem=count.exoOmega?'Для экзоскелета Омега нужны три свободных интерфейсных разъёма.':
+    wired?'Для экзоскелета нужны два свободных интерфейсных разъёма.':'Для каждой надетой Xtra-Dex нужен интерфейсный разъём.'
   if(activeAcpa(h))problem||=acpaProblem(h)
   if(h.edge?.enabled&&!count.neuroport&&lines.some(({item})=>item.cyber&&!item.medical))
     problem='В 2070-х сначала нужен Нейропорт. При создании его можно получить бесплатно в разделе «Роль».'
@@ -184,7 +222,7 @@ export function equipment(h){
   const armorPenalty=Math.max(builtIn,worn.head?.penalty||0,worn.body?.penalty||0)
   const refPenalty=Math.max(builtIn,worn.head?.refPenalty??worn.head?.penalty??0,worn.body?.refPenalty??worn.body?.penalty??0)
   const bonuses={}
-  for(const id of ['grip','medScanner','armScanner','chrome','armDeck','microWaldo','watchMan','quickFingers']){
+  for(const id of ['grip','medScanner','armScanner','chrome','armDeck','microWaldo','watchMan','quickFingers','extraJoint','fingerLaser']){
     const active=armCount(h.kit,h.gloves,id,h.chair)
     if(active)count[id]=active
     else delete count[id]
@@ -195,9 +233,10 @@ export function equipment(h){
   for(const {item,n} of lines)if(item.partId&&item.device!=='spider'){
     count[item.partId]=(count[item.partId]||0)+n
   }
+  if(count.bcHelmet){count.chyron=(count.chyron||0)+1;count.night=(count.night||0)+1}
   if(count.translationChip&&!count.chyron)problem||='Для Чипа перевода нужен Хирон.'
   if(count.hair&&count.skinColor)add(2,'Уход за собой')
-  if((count.tattoo||0)+(count.leadNails||0)>=3)add(2,'Гардероб и стиль')
+  if((count.tattoo||0)+(count.leadNails||0)+Number(!!count.bcJacket)+Number(!!h.kit['bcGuitar.open'])>=3)add(2,'Гардероб и стиль')
   if(count.chrome)add(2,'Гардероб и стиль')
   if(count.stress)add(2,'Проницательность','Допрос')
   if(count.binders)add(2,'Сопротивление пыткам/наркотикам')
@@ -209,6 +248,17 @@ export function equipment(h){
   if(agent.search)add(agent.search,'Поиск информации')
   if(agent.style)add(agent.style,'Гардероб и стиль')
   if(count.cyberSpine)add(1,'Акробатика')
+  if(count.extraJoint)add(2*Math.min(count.extraJoint,4),'Акробатика')
+  if(count.endoFuma||!h.frameOff&&count.exoFuma)add(2,'Скрытность')
+  if(count.endoVermilion||!h.frameOff&&count.exoVermilion){
+    count.jump||=1
+    count.skate||=1
+  }
+  if(count.endoSwat||!h.frameOff&&count.exoSwat){
+    count.climb||=1
+    count.web||=1
+  }
+  if(!h.frameOff&&count.exoElephant)count.multitool=(count.multitool||0)+2
   if(count.quickFingers>=2)add(1,'Скрытие/обнаружение объекта','Первая помощь','Фальсификация','Парамедицина','Взлом замков','Карманная кража')
   const budget=h.creation?0:800,allowance=Math.min(budget,style)
   return {problem,lines,capacity,used,count,body:equippedBody(h,true,false),loss,limitLoss,bonuses,chips,agent,
@@ -219,7 +269,9 @@ export function readGear(h,file){
   // Старые листы содержат только текстовые поля и остаток денег.
   const invalid=()=>{throw Error('Некорректное снаряжение Cyberpunk RED.')}
   if(file.kit===undefined&&file.wear===undefined){
+    if(h.custom?.length)invalid()
     if(chromeProblem(h)||h.edge?.berserk)invalid()
+    if(file.frameOff!==undefined&&file.frameOff!==false)invalid()
     if(h.fbc)invalid()
     if(file.gloves!==undefined&&(!Array.isArray(file.gloves)||file.gloves.length))invalid()
     return
@@ -232,6 +284,10 @@ export function readGear(h,file){
     h.kit[key]=n
   }
   normalizeSuit(h.kit)
+  if(file.frameOff!==undefined){
+    if(typeof file.frameOff!=='boolean'||file.frameOff&&!Object.keys(h.kit).some(key=>kitItem(key).externalFrame))invalid()
+    h.frameOff=file.frameOff
+  }
   if(file.platesOff!==undefined){
     if(typeof file.platesOff!=='boolean'||file.platesOff&&!h.kit.dragoonArmor&&!h.kit.dragoonMetal)invalid()
     h.platesOff=file.platesOff
@@ -261,7 +317,8 @@ function normalizeSuit(kit){
 
 export const issuedOnly=(h,key)=>!!h.creation?.issued[key]&&h.creation.issued[key]===h.kit[key]-(h.fbc?bodies[h.fbc.model].kit[key]||0:0)
 export const writeOff=(h,item)=>!!(item.id==='neuroport'&&h.edge?.freePort||issuedOnly(h,item.key)||item.unrepairable&&h.wear[item.zone]||
-  item.prefilled&&h.ammo.mags[item.key+':'+h.kit[item.key]]||
+  item.sources?.black&&usedBlackItem(h,item.key)||
+  (item.prefilled||item.includedRound)&&h.ammo.mags[item.key+':'+h.kit[item.key]]||
   item.id==='inspirer'&&h.agent.paidMonth&&(h.agent.paidMonth<h.housing.month||h.agent.therapyRoll||h.agent.usedInspirer))
 export function returnsToStorage(h,key){
   const n=h.fbc?.refitted?.[key]
@@ -301,9 +358,10 @@ export const unequipBackpack=(h,key)=>changeKit(h,key,-1,{backpack:true})
 // Окончательный расход вне рынка (дозы, списание питомца, разрушение брони).
 export function consumeGear(h,key,count=1){
   const item=items.get(key)
-  if(!item||!(item.unrepairable||item.section==='pet'||key==='immunoblocker'))return 'Предмет нельзя списать напрямую.'
+  if(!item||!(item.consumable||item.unrepairable||item.section==='pet'||key==='immunoblocker'))return 'Предмет нельзя списать напрямую.'
   if(!Number.isInteger(count)||count<1||!(h.kit[key]>=count))return 'Недопустимое количество.'
   setCount(h.kit,key,h.kit[key]-count)
+  if(key==='bcScent'&&!h.kit[key])delete h.black.bcScent
   // Так же, как при отмене покупки, сначала уходит платный экземпляр.
   if(h.granted?.[key])setCount(h.granted,key,Math.min(h.granted[key],h.kit[key]||0))
   return ''
@@ -389,10 +447,17 @@ function changeKit(h,key,delta,{temporary,direct,backpack}){
     if(error)return error
   }
   if(delta>0&&purchase.factory)h.mounts[key+':'+n]=[...purchase.factory]
+  if(key==='bcDoberman'&&delta>0&&!before.agent.key)return 'Подключите Агент для привязки дрона.'
   if(purchase.agentApp){
     const error=assignApp(h,before.agent,key,delta>0?'buy':'remove')
     if(error)return error
   }
+  if(purchase.vehicle){
+    const error=syncVehicle(h,key,delta)
+    if(error)return error
+  }
+  if(purchase.sources?.black)syncBlackItem(h,key,n,delta,before.agent.key)
+  if(purchase.externalFrame&&!n)h.frameOff=false
   if(!kit.merlyn)h.agent.watch=false
   if(!h.agent.selected&&after.agent.key)h.agent.selected=after.agent.key
   if(!after.agent.key)h.agent.outfit=false
@@ -447,6 +512,12 @@ export function toggleGlove(h,hand){
   const next=h.gloves.includes(hand)?h.gloves.filter(key=>key!==hand):[...h.gloves,hand]
   return changeWorn(h,next,h.chair)
 }
+// Питание и физическое подключение различаются. Занятые разъёмы освобождаются при снятии рамы.
+export function toggleFrame(h){
+  if(!Object.keys(h.kit).some(key=>kitItem(key).externalFrame))return 'Нет подключённого экзоскелета.'
+  h.frameOff=!h.frameOff
+  return ''
+}
 
 // Стр. 170, 175, 183–186. Защита в одной зоне, до личных эффектов.
 export function armorHit(sp,amount,kind,weak=false,multiplier=2){
@@ -489,8 +560,9 @@ export function repairArmor(h,part){
     return
   }
   if(!Object.hasOwn(h.wear,part)||!h.wear[part])return
-  if(equipment(h).worn[part]?.unrepairable)return
-  const parts=(h.kit.bodyweight||h.kit.esporma)&&['body','head'].includes(part)?['body','head']:[part]
+  const armor=equipment(h).worn[part]
+  if(armor?.unrepairable)return
+  const parts=armor?.zone==='both'?['body','head']:[part]
   for(const key of parts)if(h.wear[key])h.wear[key]--
 }
 export const healthFor=(body,will)=>10+5*Math.ceil((body+will)/2)

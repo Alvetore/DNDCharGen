@@ -1,4 +1,14 @@
 @media screen{
+  .redNetQuick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(144px,100%),1fr));gap:6px;margin-block:10px}
+  .redNetQuick>button.small{white-space:normal;overflow-wrap:anywhere;display:grid;align-content:center;justify-items:start;text-align:left;gap:4px;line-height:1.3;padding:9px 10px}
+  .redNetQuick b{color:var(--gold);font-size:13px}
+  .redNetQuick small{color:var(--sub);font-size:12px}
+  .redNetForm .field{display:grid;grid-template-columns:minmax(0,1fr);margin:0;gap:4px}
+  .redNetForm .redNetPair:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(118px,100%),1fr));gap:8px}
+  .redNetForm .redNetPair[hidden]{display:none}
+  .redNetForm :is(input:not([type=checkbox]),textarea,select){min-width:0;width:100%}
+  .redNet.redNetForm{display:grid;gap:12px;margin:0;padding-top:12px}
+  .redNetForm [role=alert]:empty{display:none}
   .redNet{margin-top:16px;border-top:2px solid var(--red);font-size:13px;overflow-wrap:anywhere}
   .redNet .redNetLine,.redNet .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:9px 0}
   .redNetLine{justify-content:space-between}

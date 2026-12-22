@@ -1,12 +1,12 @@
 // Interface Kr45n1y v2.0, Hot Pursuit, стр. 28–31. У каждой машины своя
 // координата. Решения о перемещении применяются одновременно в конце раунда.
-import {vehicles,fleetVehicles} from './red-fleet.js'
+import {vehicles,allVehicles,vehicleChecks} from './red-fleet.js'
 import {initiative} from './red-abilities.js'
 import {rangeBands} from './red-ammo.js'
 
 export const speeds=[60,40,20,15,10,8]
 const difficulties=[13,15,17,21,24,29]
-export const driving=['Вождение','Пилотирование','Судовождение']
+export const driving=[...new Set(Object.values(vehicleChecks).map(([skill])=>skill))]
 export const maneuvers={
   nos:['NOS',13],pit:['Полицейский манёвр PIT',15],pass:['Выход вперёд',17],
   close:['Подтянуться ближе',13],ram:['Таран',17],
@@ -52,9 +52,16 @@ export function readChase(raw={rows:[],round:0,phase:'setup',log:[]}){
 
 export function chaseSources(h,d){
   const list=[]
-  const add=(name,v)=>list.push({name,skill:v.type==='air'?driving[1]:v.type==='sea'?driving[2]:driving[0],
-    hp:v.current??v.hp,max:v.hp,speed:v.speed,nos:v.mods?.nos||0})
-  for(const v of fleetVehicles(h.fleet,d.ranks.nomad||0)||[])if(v.active&&v.current)add('Семья №'+v.num+' · '+v.name,v)
+  const add=(name,v)=>{
+    // У Hot Pursuit нет строк 25, 45 и 65. Начальную ступень можно выбрать при подготовке погони.
+    const speed=v.nitro&&!speeds.includes(v.speed)?v.speed-5:v.speed
+    if(v.nitro)name=name.slice(0,45)+' · Nitro СКО '+v.speed
+    list.push({name,skill:vehicleChecks[v.type][0],
+      hp:v.current??v.hp,max:v.hp,speed,nos:v.mods?.nos||0})
+  }
+  for(const v of allVehicles(h,d.ranks.nomad||0)){
+    if(v.active&&v.current&&!v.folded)add((v.copy?'Личный №'+v.copy:'Семья №'+v.num)+' · '+v.name,v)
+  }
   if(h.hq?.access&&h.hq.rooms.garage)add('ШК · Компактный автомобиль',vehicles.car)
   for(const v of Object.values(vehicles))add(v.name,v)
   return list

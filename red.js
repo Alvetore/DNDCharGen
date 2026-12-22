@@ -25,7 +25,10 @@ import {readNet} from './red-net.js'
 import {readAmmo} from './red-ammo.js'
 import {readMounts} from './red-mounts.js'
 import {readPets} from './red-pets.js'
-import {readAgent} from './red-agents.js'
+import {readAgent,devices} from './red-agents.js'
+import {readCustom} from './red-custom.js'
+import {readDossier,noteLimit} from './red-journal.js'
+import {readBlack} from './red-black-gear.js'
 import {readReputation} from './red-reputation.js'
 import {readTarot} from './red-tarot.js'
 import {readStreet,streetEffects} from './red-street.js'
@@ -62,12 +65,12 @@ export const notes={
 export function createRed(){
   return {system:'red',version:1,name:'',portrait:'',portraitHidden:false,role:'rockerboy',rank:4,creation:null,
     previousRoles:{},training:{},recipes:[],edge:readEdge(),netSpent:0,team:[],life:{},fleet:readFleet(),trauma:readTrauma(),net:readNet(),
-    housing:readHousing(),therapy:readTherapy(),workshop:readWorkshop(),acpa:readAcpa(),missions:readMissions(),chair:'',fbc:null,platesOff:false,
+    housing:readHousing(),therapy:readTherapy(),workshop:readWorkshop(),acpa:readAcpa(),missions:readMissions(),chair:'',fbc:null,platesOff:false,frameOff:false,
     hq:readHQ(),chase:readChase(),elf:readElf(),upkeep:readUpkeep(),guns:readGuns(),
-    mounts:{},chromeMods:{},gloves:[],street:readStreet(),advancement:readAdvancement(),pets:[],tarot:readTarot(),agent:readAgent(),
+    mounts:{},chromeMods:{},gloves:[],street:readStreet(),advancement:readAdvancement(),pets:[],tarot:readTarot(),agent:readAgent(),black:{},custom:[],dossier:readDossier(),
     stats:Object.fromEntries(Object.keys(stats).map(key=>[key,6])),
     skills:Object.fromEntries(skills.map(([name,,min=0])=>[name,min])),skillNames:{},
-    damage:0,loss:0,spentLuck:0,money:2550,ip:0,reputation:0,reputationLog:readReputation(),kit:{},backpack:{},granted:{},wear:emptyWear(),ammo:readAmmo(),
+    damage:0,loss:0,spentLuck:0,money:2550,bank:0,ip:0,reputation:0,reputationLog:readReputation(),kit:{},backpack:{},granted:{},wear:emptyWear(),ammo:readAmmo(),
     ...Object.fromEntries(Object.keys(notes).map(key=>[key,'']))}
 }
 export function createFromTemplate(draft){
@@ -98,7 +101,8 @@ export function calculateRed(h){
   pilotStats(h,effective)
   for(const key of ['РЕФ','ЛВК','СКО'])effective[key]=Math.max(0,effective[key]-(key==='РЕФ'?gear.refPenalty:gear.armorPenalty))
   const mortal=current&&!street.mortal||ignoreWounds?0:street.berserk?3:6
-  if(effective.СКО>0)effective.СКО=Math.max(1,effective.СКО-trauma.move-mortal)
+  const airbag=h.black?.airRider==='inflated'?5:0
+  if(effective.СКО>0)effective.СКО=Math.max(1,effective.СКО-trauma.move-mortal-airbag)
   const groups=skillGroups(h)
   const all=groups['Специализации']?[...skills,...groups['Специализации']]:skills
   const levels=Object.fromEntries(all.map(([name])=>[name,Math.max(h.skills[name],gear.chips[name]||0)]))
@@ -110,6 +114,14 @@ export function calculateRed(h){
   return {hp,current,threshold,humanity,blocker,luck:Math.max(0,УДЧ-h.spentLuck),penalty,woundPenalty,sleep,fatigue,trauma,street,effective,levels,bases,statPoints,skillPoints,starting,gear,ranks,training,tarot:h.tarot,groups}
 }
 export const ranges={rank:[1,10],money:[0,maxMoney],ip:[0,maxIP],reputation:[0,10],loss:[0,999]}
+
+export function bankTransfer(h,deposit){
+  if(!Number.isSafeInteger(deposit)||!deposit||deposit>h.money||-deposit>h.bank)return 'Проверьте сумму и доступный остаток.'
+  if(h.bank+deposit>maxMoney||h.money-deposit>maxMoney)return 'Превышен допустимый остаток.'
+  h.money-=deposit
+  h.bank+=deposit
+  return ''
+}
 
 export const isRedDead=h=>h.trauma.failed||h.fbc?.missed===2
 
@@ -145,7 +157,7 @@ export function readRed(file){
   h.reputationLog=readReputation(file.reputationLog,h.housing.month)
   for(const key of ['name','portrait',...Object.keys(notes)]){
     const value=file[key]
-    if(typeof value!=='string'||value.length>(key==='portrait'?400000:key==='name'?100:6000))invalid()
+    if(typeof value!=='string'||value.length>(key==='portrait'?400000:key==='name'?100:key==='notes'?noteLimit:6000))invalid()
     h[key]=value
   }
   if(h.portrait&&!/^data:image\/(?:jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(h.portrait))invalid()
@@ -162,6 +174,7 @@ export function readRed(file){
     h.skills[name]=number(file.skills?.[name],min,10)
   }
   for(const [key,range] of Object.entries(ranges))h[key]=number(file[key],...range)
+  if(file.bank!==undefined)h.bank=number(file.bank,0,maxMoney)
   readTraining(h,file)
   h.workshop=readWorkshop(file.workshop)
   h.life=readLife(file.life)
@@ -172,7 +185,6 @@ export function readRed(file){
     if(Object.hasOwn(skillTypes,type)&&!Object.hasOwn(h.skillNames,key))invalid()
   }
   h.team=readTeam(file.team)
-  h.fleet=readFleet(file.fleet)
   h.trauma=readTrauma(file.trauma)
   if(file.chair!==undefined){
     if(typeof file.chair!=='string'||file.chair&&(!Object.hasOwn(chairs,file.chair)||!file.kit?.[file.chair]))invalid()
@@ -181,9 +193,13 @@ export function readRed(file){
   h.fbc=readFbc(file.fbc,h,file.kit)
   h.edge=readEdge(file.edge,file.kit||{},h.housing.month)
   if(file.chromeMods!==undefined)h.chromeMods=structuredClone(file.chromeMods)
+  h.custom=readCustom(file.custom)
+  h.dossier=readDossier(file.dossier)
   readGear(h,file)
+  h.fleet=readFleet(file.fleet,h.kit)
   h.pets=readPets(file.pets,h)
   h.agent=readAgent(file.agent,h)
+  h.black=readBlack(file.black,h.kit,devices)
   h.tarot=readTarot(file.tarot)
   h.mounts=readMounts(file.mounts,h.kit)
   h.guns=readGuns(file.guns,h.kit)

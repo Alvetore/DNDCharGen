@@ -1,3 +1,5 @@
+import {blackApps} from './red-black-gear.js'
+
 // Interface Kr45n1y v2.0, стр. 68–69, 131–139, 270. Одна конфигурация на модель,
 // включая варианты, установленные в перчатку, кресло или умные уши.
 export const qualities=['Плохое','Стандартное','Отличное']
@@ -15,6 +17,7 @@ export const devices={
   neuron:{name:'Rocklin Augmentics Neuron',price:1000,quality:2,internal:true,screen:true,tip:'Проекция в поле зрения без Хирона.'}
 }
 export const apps={
+  ...blackApps,
   askSasha:{name:'Сразу Спроси Сашу',page:135,tip:'Устанавливается при первом подключении к CitiNet. Через этот поисковик САИИ Агента собирает сведения для отчётов и отвечает на запросы.'},
   babel:{name:'Вавилон Чат',page:135,tip:'Мессенджер для сообщений и видеозвонков. Предустановлен на Агентах. Темы, эмоции и эффекты камеры приобретаются отдельно.'},
   garden:{name:'Garden',page:136,tip:'Читайте публикации и оставляйте комментарии в Дата Пуле. Собственная страница Garden Patch позволяет публиковать материалы от своего имени.'},
@@ -40,7 +43,7 @@ export function agentOffers(offer,implants){
   }
   offer('devices','agentTool','Взломщик',500,{sources:{interface:135},tip:'Специальный инструмент для проверки Электроники/безопасности. Функции обычного Агента недоступны.'})
   for(const [id,a] of Object.entries(apps))if(a.price)
-    offer('apps',id,a.name,a.price,{agentApp:true,sources:{interface:a.page},tip:a.tip})
+    offer('apps',id,a.name,a.price,{agentApp:true,sources:a.sources||{interface:a.page},tip:a.tip,alias:a.alias,category:a.category})
 }
 
 export const profileFields={name:60,voice:100,traits:320}

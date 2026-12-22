@@ -25,7 +25,9 @@ export function zoneInfo(gear,part){
   const used=gear.used[part]||0
   const capacity=gear.capacity[part]??(members.some(({item})=>item.flesh)?1:null)
   const names=members.sort((a,b)=>Number(b.item.base!==undefined)-Number(a.item.base!==undefined))
-    .map(({item,n})=>item.name+(n>1?' ×'+n:''))
+    .map(({item,n})=>item.name+(item.protects?' · '+item.label:'')+(n>1?' ×'+n:''))
+  const fingers='finger.'+part
+  if(gear.capacity[fingers])names.push('Киберпальцы · '+(gear.used[fingers]||0)+'/'+gear.capacity[fingers])
   const status=capacity!==null?capacity?used+'/'+capacity:'Без слотов':
     part==='chip'?'Нет разъёма':part==='borg'||part==='limb'?(names.length?'Установлено':'Нет имплантов'):'Нет основы'
   return {names,status,capacity,used}

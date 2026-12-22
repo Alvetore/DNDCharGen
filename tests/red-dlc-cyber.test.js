@@ -27,11 +27,11 @@ function blocked(h,...keys){
 
 test('RED DLC cyberware has distinct listings, print references and variant prices',()=>{
   const rows=market.filter(row=>row.choices[0].cyber&&row.choices[0].sources)
-  assert.equal(rows.length,67)
+  assert.equal(rows.length,99)
   assert.equal(rows.filter(row=>row.choices[0].sources.edge).length,10)
   assert.equal(new Set(rows.map(row=>row.name)).size,rows.length)
   const both=rows.filter(({choices:[v]})=>v.sources.interface&&v.sources.danger)
-  assert.deepEqual(both.map(row=>row.id).sort(),['fleshweave','microWaldo','optiShield','watchMan'])
+  assert.deepEqual(both.map(row=>row.id).sort(),['fleshweave','microWaldo','optiShield','reflexCoProcessor','watchMan'])
   for(const row of rows)for(const item of row.choices){
     assert.ok(item.tip&&item.sources&&Number.isInteger(item.loss),item.key)
     assert.equal(items.get(item.key),item)

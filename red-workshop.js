@@ -128,7 +128,7 @@ export function forgetProject(h,index){
 }
 
 export const synthesisCost=200
-const maxDoses=999
+export const maxDoses=999
 export function planSynthesis(h,d,id){
   const check=has(drugs,id)&&roleCheck(h,d,'synthesis',id)
   if(!check)return {error:'Выберите изученный препарат.'}

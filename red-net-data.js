@@ -61,6 +61,21 @@ add('whistle','Свисток для Обработки','hardware',100,'С Вз
 add('snakeTrap','Змееловка','hardware',500,'Раз за нетран блокирует первое уничтожение случайной программы программой или чёрным льдом. Копии не суммируются.',{page:158})
 add('quickWash','Быстрая мойка','hardware',500,'Плащ можно использовать один раз за нетран. Бросьте дважды за одно действие и выберите лучший результат.',{slots:2,page:158})
 
+// Программа, внесённая вручную, не является покупкой. Сопоставляем лишь
+// известные эффекты и броски, оставляя характеристики из исходного листа.
+const aliases=new Map([
+  ['eraser','eraser'],['seeya','see'],['speedy gonzalvez','speed'],['speedy gonzalez','speed'],
+  ['worm','worm'],['armor','armor'],['shield','shield'],['sword','sword'],['deckkrash','krash'],['hellhound','hellhound']
+])
+for(const p of programs.values())if(p.kind!=='hardware')aliases.set(p.name.toLowerCase(),p.id)
+export function programInfo(row){
+  if(row.id!=='manual')return programs.get(row.id)
+  const p=row.manual,known=programs.get(aliases.get(p.name.trim().toLowerCase()))
+  const base=known?.kind===p.kind?known:null
+  return {...base,...p,id:base?.id||'manual',price:0,slots:p.kind==='ice'?2:1,once:p.kind==='defense'||!!base?.once}
+}
+export const defenseKey=item=>item.id==='manual'?'manual:'+item.name.trim().toLowerCase():item.id
+
 // Interface, стр. 152. Комплекты «Мудреца» используют одно и то же железо покрытия.
 const shared=['hardened','insulated','barrier','snakeTrap','range']
 export const presets={
@@ -78,8 +93,12 @@ export const factoryIds=(preset,missing=[])=>[
 export function deckInfo(net,kit,gloves=[],chair){
   const preset=presets[net.factory]
   const choices=Object.keys(decks).filter(key=>kit[key])
+  if(net.personal?.owned){
+    const index=choices.findIndex(key=>decks[key].slots<net.personal.slots-net.personal.used)
+    choices.splice(index<0?choices.length:index,0,'personal')
+  }
   const key=preset?.deck||net.deck||choices[0]
-  const model=choices.includes(key)?decks[key]:null
+  const model=choices.includes(key)?(key==='personal'?net.personal:decks[key]):null
   const base=model?.slots||0
   const keys=Object.keys(kit)
   const plugs=freePlugs(kit,gloves)
@@ -87,8 +106,8 @@ export function deckInfo(net,kit,gloves=[],chair){
   const arm=!!(base&&!net.port&&(integrated||plugs>0&&armCount(kit,gloves,'armDeck',chair)))
   const upgrade=arm&&armCount(kit,gloves,'deckUpgrade',chair)>0
   const extra=Number(arm)+Number(upgrade)+(preset?.tuning||0)
-  const suit=!!(base&&!kit.fbcSuit&&keys.some(k=>k==='bodyweight'||k.startsWith('bodyweight.')))
-  const load=net.loadout.map(p=>programs.get(p.id))
+  const suit=!!(base&&!kit.fbcSuit&&keys.some(k=>k==='bcLotos'||k==='bodyweight'||k.startsWith('bodyweight.')))
+  const load=net.loadout.map(programInfo)
   const gear=load.filter(item=>item.kind==='hardware')
   // Отсек обычного костюма принимает только однослотовое железо (корник, стр. 356).
   // Покрытия ПКТ дают по два слота и исключают преимущества костюма (Interface, стр. 156).
@@ -98,12 +117,12 @@ export function deckInfo(net,kit,gloves=[],chair){
   const fromSuit=fbcSlots?Math.min(fbcSlots,gearSlots):Number(suitUsed)
   const disks=base&&kit.neuroport?Math.min(kit.megaDisk||0,gearSlots-fromSuit):0
   const slots=base+extra
-  const used=load.reduce((n,item)=>n+item.slots,0)-fromSuit-disks
+  const used=load.reduce((n,item)=>n+item.slots,model?.used||0)-fromSuit-disks
   const badGear=!!(net.port||model?.start)&&gearSlots-fromSuit-disks>extra
-  const virtual=!!kit.vr||!!kit.neuroport||keys.some(k=>k.startsWith('virtuality.'))
+  const virtual=!!kit.vr||!!kit.neuroport||!!kit['bcTacticalPart.virtuality']||keys.some(k=>k.startsWith('virtuality.'))
   const targetRange=net.port?50:gear.some(item=>item.id==='range')?8:6
   const range=net.port?20:preset?10:targetRange
-  const starts=model?.start?Math.min(model.max,load.filter(item=>item.id===model.start).length):0
+  const starts=model?.start?Math.min(model.max,load.filter(item=>item.id===model.start&&item.rez).length):0
   return {key,model,choices,base,slots,used,suit,suitUsed,arm,extra,virtual,range,targetRange,disks,plugs,integrated,fbcSlots,fromSuit,badGear,starts}
 }
 
@@ -119,7 +138,7 @@ export function netProblem(net,kit,gloves=[],chair){
     const side=presets[net.factory].arm
     if(!base||(kit.fbcSuit||0)<3||!kit['armDeck.'+side]||!kit['deckUpgrade.'+side]||
       coveredArm(kit,gloves,side,'armDeck'))return 'Недоступна штатная дека «Мудреца».'
-    const error=netProblem(net.custom,kit,gloves,chair)
+    const error=netProblem({...net.custom,personal:net.personal},kit,gloves,chair)
     if(error)return error
   }
   if(badGear)return 'Штатные слоты этой модели предназначены только для программ. Для железа нужен дополнительный слот.'

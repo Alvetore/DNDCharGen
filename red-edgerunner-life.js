@@ -1,5 +1,6 @@
 import {button,ib,esc,icon} from './views.js'
 import {dice} from './rules.js'
+import {customAnswer,lifeAnswer,lifeTextLimit} from './red-lifepath.js'
 
 // «Бегущие по Грани», стр. 19–24. Повторяющиеся грани объединяются
 // только в списке выбора. Регион определяется суммой двух независимых к6.
@@ -86,14 +87,14 @@ export function rollEdgeLife(roll=dice,previous={},reroll){
   const answers={}
   for(const group of groups)if(active(group,answers))for(const {key,options,draw} of group.rows){
     const index=previous[key]
-    answers[key]=key!==reroll&&Number.isInteger(index)&&options[index]!==undefined?index:draw(roll)
+    answers[key]=key!==reroll&&(Number.isInteger(index)&&options[index]!==undefined||lifeTextLimit(key)&&customAnswer(index))?index:draw(roll)
   }
   return answers
 }
 export function edgeLifeText(answers){
   const lines=['Становление · Бегущие по Грани']
   for(const group of groups)if(active(group,answers)){
-    const values=group.rows.map(({key,label,options})=>label+' · '+options[answers[key]])
+    const values=group.rows.map(({key,label,options})=>label+' · '+lifeAnswer(options,answers[key]))
     if(group.contact)lines.push(group.title+' — '+values.join(', '))
     else lines.push(...values)
   }
@@ -110,8 +111,10 @@ function field({key,label,options,die},answers,title){
     <span class="select"><select data-red-edge-life="${key}" aria-label="${esc(name)}">
       ${answers[key]===undefined?'<option value="" selected disabled hidden></option>':''}
       ${options.map((text,i)=>`<option value="${i}" ${i===answers[key]?'selected':''}>${esc(text)}</option>`).join('')}
+      ${lifeTextLimit(key)?'<option value="custom">Свой вариант</option>':''}
     </select>${icon('chevron-down',15)}</span></label>
-    ${ib('redEdgeLife','dices','Перебросить · '+name,key)}</div>`
+    ${ib('redEdgeLife','dices','Перебросить · '+name,key)}
+    ${lifeTextLimit(key)?`<input hidden data-red-edge-text="${key}" maxlength="${lifeTextLimit(key)}" aria-label="${esc(name)} · свой вариант" placeholder="Свой вариант">`:''}</div>`
 }
 function preview(h,answers){
   const text=edgeLifeText(answers)
@@ -137,13 +140,17 @@ function dialog(h,answers){
 export function changeEdgeLife(h,target,tools){
   if(!h.edge?.enabled)return
   const action=target.dataset.value
-  if(action==='open'||action==='reroll')return tools.show('Становление 2070-х',dialog(h,rollEdgeLife()))
+  if(action==='open')return tools.show('Становление 2070-х',dialog(h,rollEdgeLife()))
   const panel=target.closest('[data-edge-story]')
   if(!panel)return
   const previous={}
   const fields=panel.querySelectorAll('[data-red-edge-life]')
   // Сохранённые в диалоге ответы вернутся при увеличении числа друзей или врагов.
-  for(const el of fields)if(el.value!=='')previous[el.dataset.redEdgeLife]=Number(el.value)
+  for(const el of fields)if(el.value!==''){
+    const key=el.dataset.redEdgeLife
+    if(el.value==='custom')previous[key]={text:panel.querySelector('[data-red-edge-text="'+key+'"]').value}
+    else if(action!=='reroll')previous[key]=Number(el.value)
+  }
   const answers=rollEdgeLife(dice,previous,action)
   const {story,html}=preview(h,answers)
   if(action==='add'&&story.length<=6000){
@@ -154,7 +161,12 @@ export function changeEdgeLife(h,target,tools){
   for(const el of fields){
     const index=answers[el.dataset.redEdgeLife]
     el.closest('section').hidden=index===undefined
-    if(index!==undefined)el.value=String(index)
+    if(index!==undefined)el.value=customAnswer(index)?'custom':String(index)
+    const input=el.closest('.redLifeRow')?.querySelector?.('[data-red-edge-text]')
+    if(input){
+      input.hidden=!customAnswer(index)
+      if(!input.hidden&&el===target)input.focus()
+    }
   }
   panel.querySelector('[data-edge-preview]').innerHTML=html
   panel.querySelector('[data-value="add"]').disabled=story.length>6000

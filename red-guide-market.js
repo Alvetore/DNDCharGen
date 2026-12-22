@@ -23,7 +23,7 @@ const specificPages={paintball:'355',deck:'371–372',pumpCharge:'359',trackerBu
 function sourcesFor(item){
   if(!item.sources)return {core:specificPages[item.id]||corePages[item.section]}
   // These core cards include options from Interface v2.0 in addition to the base item.
-  if(item.sources.interface){
+  if(item.sources.interface&&!item.sources.black){
     if(item.id==='skillChip')return {interface:'66–73'}
     if(item.id==='glovePart')return {interface:interfacePages['red/11/'+item.option]}
     if(item.section==='eye'&&item.parts?.includes('mono'))return {interface:interfacePages['red/11/monoVision']}
@@ -48,6 +48,10 @@ const introduction={
   spiderPart:'Четыре слота кресла Spider общие для опций рук и ног. Они действуют, пока вы в кресле, и не снижают Человечность.'
 }
 const links={
+  bcAirRider:['red/11/racerBracer','red/5/head.8'],racerBracer:['red/10/bcAirRider','red/5/head.8'],
+  bcTactical:['red/10/bcTacticalPart','red/10/smartGlasses'],bcTacticalPart:['red/10/bcTactical'],
+  bcLotos:['red/10/deck','red/13/access'],bcDoberman:['red/10/bcScent','red/10/agent'],bcScent:['red/10/bcDoberman'],
+  bcSonic:['red/10/bcTyphoid'],bcTyphoid:['red/10/bcSonic'],bcCase:['red/10/bcChipVault'],
   deck:['red/13/access','red/13/combat','red/11/plugs','red/11/deckPort'],
   'deck.fighter':['red/13/combat','red/13/program-armor'],
   'deck.kestrel':['red/13/combat','red/13/program-speed'],
@@ -93,6 +97,7 @@ function relatedItems(item){
     if(section==='chip')related.push('red/11/socket')
     if(section==='audio')related.push('red/11/audio')
     if(section==='neural'&&!['deckPort','megaDisk','intraIce'].includes(id))related.push('red/11/link')
+    if(section==='finger')related.push('red/11/modularHand','red/11/enthusiastHand')
     if(section==='arm'||section==='leg')related.push('red/11/'+section)
   }
   if(item.loss)related.push('red/5/Терапия человечности')
@@ -117,7 +122,7 @@ function attack(item,fields,related){
   if(!weapon.autoOnly){
     const label=weapon.thrown?'Бросок':id==='projectileSystem'?'Граната':caliber==='slug'?'Жакан':shot?'По площади':'Выстрел'
     columns.push([label,shot?[13]:rangesFor(weapon)])
-    if(id==='projectileSystem')columns.push(['Ракета',rangesFor(weapon,'single',{caliber:'rocket'})])
+    if(id==='projectileSystem'||weapon.rocketMode)columns.push(['Ракета',rangesFor(weapon,'single',{caliber:'rocket'})])
     if(caliber==='slug'&&!weapon.slugOnly&&(weapon.model||id)==='shotgun')fields['Дробь']='0–6 м · СЛ 13 · атака по площади'
   }
   if(auto){
@@ -177,6 +182,7 @@ export function equipment(row){
   const group=first.upgradeFor?'Улучшения киберимплантов':departments[section]
   const prices=[...new Set(choices.map(item=>item.price))]
   const fields={'Цена':prices.length===1?money(prices[0]):money(Math.min(...prices))+' – '+money(Math.max(...prices))}
+  if(first.stand)fields['Стенд']=first.stand
   const refs=choices.flatMap(item=>Object.entries(sourcesFor(item)))
   const volumes=unique(refs.map(([k])=>k))
   const source=volumes.map(k=>books[k])
@@ -188,6 +194,13 @@ export function equipment(row){
   const related=relatedItems(first)
   const lines=[]
   if(first.skill)lines.push(attack(first,fields,related))
+  if(first.modes){
+    lines.push('Другие режимы\nРежим\tНавык\tУрон\tСКОР\tМагазин')
+    for(const mode of Object.values(first.modes)){
+      lines.push([mode.name,mode.skill,mode.dice?mode.dice+'к6':'—',mode.rof||'—',mode.shared?'Общий':mode.mag||'—'].join('\t'))
+      related.push('red/4/'+mode.skill)
+    }
+  }
   if(facts.length===1)fields['Параметры']=facts[0]
   if(id==='neuroport')lines.push('При создании героя 2070-х стартовый Нейропорт бесплатен, без ПЧ и снижения предела терапии. При поздней установке действуют обычная цена и ПЧ.')
   if(id==='bicycle'){
@@ -196,6 +209,6 @@ export function equipment(row){
   }
   if(choices.length>1)lines.push(variants(choices,prices,facts,descriptions,optic))
   else if(first.label)fields['Вариант']=first.label
-  return {type,name,detail:group,brief,fields,group,full:lines.filter(Boolean).join('\n'),related:unique(related),
+  return {type,name,alias:first.alias,detail:group,brief,fields,group,full:lines.filter(Boolean).join('\n'),related:unique(related),
     foldHeading:optic&&choices.length>2?locationsTitle:undefined,source,publication:sources.join(' / ')}
 }

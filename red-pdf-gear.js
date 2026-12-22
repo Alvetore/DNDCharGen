@@ -1,5 +1,6 @@
 import {kitItem,locations,sections} from './red-market.js'
 import {itemDescription} from './red-descriptions.js'
+import {blackStock,dogModes} from './red-black-gear.js'
 import {gunTitle,typeName} from './red-gun.js'
 import {combatWeapon,damageProfile,magazine,stock} from './red-ammo.js'
 import {capacity,mountedWeapon,mountOptions} from './red-mounts.js'
@@ -8,6 +9,8 @@ import {factoryMods,factoryMounts} from './red-acpa-data.js'
 import {bodies} from './red-fbc-data.js'
 import {doseCount} from './red-street.js'
 import {isGlove} from './red-exotics.js'
+import {customDamage,currentWear,storage,weaponDetails,customSlots} from './red-custom.js'
+import {zones} from './red-gear.js'
 
 const join=(...parts)=>parts.filter(Boolean).join(' · ')
 const amount=(name,n)=>name+(n>1?' ×'+n:'')
@@ -69,7 +72,8 @@ function cyberware(h,gear,values,extra,write){
       const data=join(!parts&&item.label,part==='mono'&&base===undefined&&'MonoVision',
         section==='borg'&&box&&locations[part],part==='chip'&&'щепка',
         id==='intraIce'&&'СЛ '+(4+2*n),
-        base!==undefined?'слотов '+gear.capacity[part]:group!=='borg'&&('сл. '+slots*n),
+        base!==undefined?'слотов '+gear.capacity[part]:section==='finger'?'мест на кисти '+slots*n:group!=='borg'&&('сл. '+slots*n),
+        id==='sponsoredEye'&&'Хирон',item.fingers&&('пальцы '+(gear.used['finger.'+part]||0)+'/'+item.fingers),
         item.plates&&h.platesOff?'снята':item.skin&&'ОС '+item.skin,
         id==='empCoat'&&'ост. '+(n-h.fbc.spent),
         included&&'ПКТ'+(included<n?' ×'+included:''),refitted&&'перенос ×'+refitted,
@@ -164,7 +168,7 @@ function rounds(weapon,mag){
 function personalWeapons(h,lines,guns){
   // Отдельно показываем экземпляры с собственным магазином или модулями.
   // Все одинаковые нетронутые экземпляры помещаются в одну строку.
-  const distinct=new Set([...Object.keys(h.mounts),...Object.keys(h.ammo.mags),...Object.keys(h.guns.names)].map(slot=>slot.replace(/:sub$/,'')))
+  const distinct=new Set([...Object.keys(h.mounts),...Object.keys(h.ammo.mags),...Object.keys(h.guns.names)].map(slot=>slot.split(':',2).join(':')))
   for(const {item,n} of lines){
     if(!item.skill)continue
     const current=combatWeapon(h,item.key)
@@ -172,7 +176,7 @@ function personalWeapons(h,lines,guns){
     const selected=h.ammo.active[item.key]||1
     const copies=[]
     let spare=0
-    if(!item.thrown&&item.caliber)for(let i=1;i<=n;i++){
+    if(!item.thrown&&(item.caliber||item.power))for(let i=1;i<=n;i++){
       if(distinct.has(item.key+':'+i))copies.push(i)
       else if(!spare||i===selected)spare=i
     }
@@ -185,14 +189,22 @@ function personalWeapons(h,lines,guns){
       const mag=weapon.caliber&&magazine(h,weapon,slot)
       const {ammo,note,round}=rounds(weapon,mag)
       const sub=h.ammo.mags[slot+':sub']
+      const status=[]
+      if(item.power)status.push('заряд '+(h.ammo.mags[slot+':power']?.qty??item.power)+'/'+item.power)
+      if(h.ammo.mags[slot+':jam'])status.push('клин')
+      if(h.ammo.mags[slot+':heat'])status.push('выстрелов за минуту '+h.ammo.mags[slot+':heat'].qty)
+      for(const [key,mode] of Object.entries(item.modes||{})){
+        const mag=h.ammo.mags[slot+':'+key]
+        if(mag!==undefined)status.push(join(mode.name,mag?mag.qty+'/'+mode.mag:'ручной учёт',roundName(mag?.key)))
+      }
       const mounts=mountOptions(h,weapon,slot,true)
       const modules=mounts?.attached.map(m=>m.name).join(', ')
       const count=item.thrown?1:i===spare||copies.length===1?n-copies.length+1:1
       const gun=h.guns.names[slot]
       const name=amount((gun?gunTitle(gun):weapon.name)+(copies.length>1&&count===1?' №'+i:''),count)
       guns.push({weapon,name,ammo,round,concealable:mounts?.concealable,modified:!!(gun||modules),
-        note:join(gun&&typeName(gun.type),weapon.bonus&&'атака +1',(weapon.low||item.key.endsWith('.low'))&&'низкое качество',
-        item.cyber&&item.label,note,modules,sub===undefined?'':join('подствольный',sub?sub.qty+' '+roundName(sub.key):'ручной учёт'))})
+        note:join(gun&&typeName(gun.type),weapon.bonus&&('атака '+(weapon.bonus>0?'+':'−')+Math.abs(weapon.bonus)),(weapon.low||item.key.endsWith('.low'))&&'низкое качество',
+        item.cyber&&item.label,note,...status,modules,sub===undefined?'':join('подствольный',sub?sub.qty+' '+roundName(sub.key):'ручной учёт'))})
     }
   }
 }
@@ -201,7 +213,7 @@ function weapons(guns,values,extra){
   guns.forEach((gun,i)=>{
     const {weapon,name,ammo,round,note}=gun,row=i+1
     const {dice}=damageProfile(weapon,round)
-    const damage=weapon.autoOnly?'2к6×1–'+(weapon.autoMax||5):dice?dice+'к6':'—'
+    const damage=gun.damage??(weapon.autoOnly?'2к6×1–'+(weapon.autoMax||5):dice?dice+'к6':'—')
     gun.damage=damage
     if(i<3){
       values['Оружие_'+row]=name
@@ -212,6 +224,16 @@ function weapons(guns,values,extra){
       if(i===2&&note)extra.push(join('Оружие',name,note))
     }else extra.push(join('Оружие',name,damage,'СКА '+weapon.rof,ammo||ammo===0?'боепр. '+ammo:'',note))
   })
+}
+
+function inventoryStatus(h,id){
+  switch(id){
+    case 'bcDrinkMaster':return 'напитков '+blackStock(h,id)
+    case 'bcScent':return 'меток '+blackStock(h,id)
+    case 'bcCase':return 'дымовых гранат '+blackStock(h,id)
+    case 'bcCity':return h.black.cities?.join(', ')
+    case 'bcDoberman':return h.black.dogs.map(({hp,sp,mode},i)=>join('№'+(i+1),dogModes[mode],'ПЗ '+hp+'/25','ОС '+sp+'/11')).join(', ')
+  }
 }
 
 export function pdfGear(h,d,values,extra,weaponNotes=extra){
@@ -228,7 +250,28 @@ export function pdfGear(h,d,values,extra,weaponNotes=extra){
   if(gear.model)add('ПКТ · '+gear.model.name,join('Биосистема · ПЧ '+h.fbc.bio,'ПКТ · ПЧ '+h.fbc.loss,
     h.fbc.missed&&'пропуск питания ×'+h.fbc.missed,gear.model.tip))
   protection(h,gear,active,values,add)
+  if(h.black.airRider)extra.push(h.black.airRider==='inflated'?'AirRider · подушки надуты, СКО −5 (минимум 1). Сдуть действием.':'AirRider · замените баллон CO₂ за 20 eb.')
+  for(const [key,n] of Object.entries(h.black.designs||{}))extra.push(join(title(kitItem(key)),'доп. образов '+n))
   personalWeapons(h,gear.lines,guns)
+  for(const item of h.custom||[]){
+    const {name,note,kind,ready}=item
+    const text=join(note,item.cost&&item.cost+' eb')
+    if(kind==='weapon'){
+      const ammo=item.mag?item.ammo+'/'+item.mag:''
+      const details=join(weaponDetails(item),text)
+      if(ready)guns.push({weapon:{...item,id:'custom',dice:customDamage(item.damage)?.count||0},
+        name,ammo,damage:item.damage,note:details,modified:true})
+      else add(name,join('В рюкзаке',item.damage,'СКОР '+item.rof,ammo,details))
+    }else if(kind==='armor'){
+      if(!ready)add(name,join('В рюкзаке',zones[item.zone],(item.zone==='shield'?'ПЗ ':'ОС ')+(item.sp-currentWear(h,item))+'/'+item.sp,
+        item.penalty&&'штраф −'+item.penalty,text))
+      else if(text)extra.push(join(zones[item.zone],name,text))
+    }else{
+      const label=item.qty?amount(name,item.qty):name+' ×0'
+      if(item.slot==='ammo'&&item.storage==='carried')supply.push(join(label,text))
+      else add(label,join(customSlots[item.slot],storage[item.storage],text))
+    }
+  }
   weapons(guns,values,weaponNotes)
   cyberware(h,gear,values,extra,write)
   for(const {item,n,included} of gear.lines){
@@ -241,8 +284,9 @@ export function pdfGear(h,d,values,extra,weaponNotes=extra){
     }else if(item.section==='clothes'){
       if(!style.has(item.name))style.set(item.name,[])
       style.get(item.name).push(amount(item.label,n))
-    }else if(!item.cyber&&!item.zone&&(!item.skill||item.option||item.device)){
+    }else if(!item.cyber&&!item.zone&&(!item.skill||item.option||item.device||item.externalFrame||isGlove(item.id))){
       add(amount(item.name,n),join(item.label,included&&'ПКТ',item.pack&&'в запасе '+stock(h,item.key).reserve+' шт.',item.street&&'доз '+doseCount(h.street,h.kit,item.id),
+        inventoryStatus(h,item.id),item.externalFrame&&(h.frameOff?'выключен':'включён'),
         isGlove(item.id)&&(h.gloves.includes(item.parts[0])?'надета':'снята'),h.chair===item.id&&'в кресле',
         itemDescription(item)))
     }

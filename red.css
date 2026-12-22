@@ -71,7 +71,7 @@
   [data-system=red] .modalBar h2:before{content:"//";color:var(--red);font-family:var(--mono);margin-right:8px}
   [data-system=red] :is(.libraryActions,.modalFoot){background:var(--panel)}
   [data-system=red] .modalBody{scrollbar-color:var(--edge) transparent}
-  [data-system=red] :is(div.portrait,.portrait img){border-radius:2px;border-color:var(--edge)}
+  [data-system=red] :is(div.portrait,span.portrait){border-radius:50%;overflow:hidden;border-color:var(--edge)}
   [data-system=red] div.portrait{display:grid;place-items:center;background:#101316;color:var(--gold);box-shadow:none}
   [data-system=red] footer{color:var(--muted);padding-block:22px}
   [data-system=red] #footerLinks a{border-radius:2px}
@@ -188,6 +188,9 @@
   .redLifeGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,268px),1fr));gap:12px 16px}
   .redLifeRow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:6px}
   .redLifeRow button{min-height:40px}
+  .redLifeRow input{grid-column:1/-1;width:100%;min-width:0}
+  .redLifeGrid{align-items:start}
+  .redLifeSummary p{overflow-wrap:anywhere}
   .redLifeGroup h4,.redLifeSummary h4{margin:18px 0 12px;border-left:3px solid var(--red);background:#252933;padding:6px 10px}
   .redLifeSummary{font-size:13px;margin-bottom:18px}
   .redDeflect{display:flex;align-items:center;gap:8px;grid-column:1/-1;font-size:13px}

@@ -1,3 +1,7 @@
+import {blackFleetOffers} from './red-black-fleet.js'
+import {blackWeapons} from './red-black-weapons.js'
+import {blackCyber} from './red-black-cyber.js'
+import {blackGear,blackReprints} from './red-black-gear.js'
 import {skills,legacyMartial,martialSkills,dlcStyles} from './red-skills.js'
 import {dlcMoves} from './red-martial-dlc.js'
 import {dlcGear} from './red-dlc-gear.js'
@@ -24,15 +28,21 @@ export const sections={
   armor:'Броня',gear:'Снаряжение',street:'Уличные наркотики',clothes:'Одежда',
   games:'Игры и приставки',furniture:'Обстановка и техника',
   fashion:'Стилевые',neural:'Нейроимпланты',chip:'Щепки',eye:'Кибероптика',audio:'Кибераудио',
-  internal:'Внутренние',external:'Внешние',arm:'Киберруки',leg:'Киберноги',limb:'Покрытия и защита',borg:'Боргирование'
+  internal:'Внутренние',external:'Внешние',arm:'Киберруки',finger:'Киберпальцы',leg:'Киберноги',limb:'Покрытия и защита',borg:'Боргирование'
 }
-export const marketBooks={core:'Основная книга',interface:'Interface Kr45n1y',danger:'Досье Danger Gal',edge:'Бегущие по Грани',chrome:'Улучшения киберимплантов'}
+export const marketBooks={core:'Основная книга',interface:'Interface Kr45n1y',danger:'Досье Danger Gal',edge:'Бегущие по Грани',chrome:'Улучшения киберимплантов',black:'Чёрный хром'}
 export const market=[],items=new Map()
 function offer(section,id,name,price,details={},variants=[{}]){
   const choices=variants.map(({code,label='',...variant})=>{
     const key=code?id+'.'+code:id
     const item={key,id,name,label,section,price,style:section==='clothes'||section==='fashion',
       cyber:details.loss!==undefined,...details,...variant}
+    const edition=blackReprints[id]
+    if(edition){
+      item.sources={...item.sources,interface:edition.interface,black:edition.black}
+      item.alias=edition.alias
+      item.stand=edition.stand
+    }
     items.set(key,item)
     return item
   })
@@ -263,8 +273,12 @@ dlcCyber(offer,implants,items,sides,eye,arm)
 netOffers(offer)
 hornetOffers(offer,implants)
 fbcOffers(offer,implants)
+blackCyber(offer,implants,items,sides,eye,arm)
 petOffers(offer,implants)
 agentOffers(offer,implants)
+blackGear(offer)
+blackFleetOffers(offer)
+blackWeapons(offer,items,sides(arm))
 gloveOffers(offer,items,sides(arm))
 accessoryOffers(offer,items)
 edgeCyber(offer,items)
@@ -273,6 +287,8 @@ offer('street','immunoblocker','Иммуноблокаторы',100,{sources:{ed
 export function equippedBody(h,includeFrame=true,lining=true){
   if(includeFrame&&(h.kit.omega||lining&&h.kit.exoOmega))return 16
   if(includeFrame&&h.kit.beta)return items.get('beta').frame
+  if(includeFrame&&(h.kit.endoFuma||h.kit.endoSwat||h.kit.endoVermilion||
+    lining&&!h.frameOff&&(h.kit.exoFuma||h.kit.exoSwat||h.kit.exoVermilion||h.kit.exoElephant)))return 12
   if(includeFrame&&h.kit.sigma)return items.get('sigma').frame
   return Math.min(10,h.stats.ТЕЛО+(h.kit.muscle||(lining&&h.kit.husafell?1:0))*2)
 }

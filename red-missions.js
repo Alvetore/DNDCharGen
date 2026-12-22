@@ -21,7 +21,7 @@ const contract=({title,tier,away,budget,pay})=>({title:title.trim(),tier,away,bu
 
 // Приложения, питомцы и наркотики имеют своё состояние, которое остаётся
 // после задания. Расходы на них можно провести отдельной строкой.
-export const canIssue=item=>!!item&&!['pet','apps','street'].includes(item.section)&&!item.agentApp&&
+export const canIssue=item=>!!item&&!item.vehicle&&!item.consumable&&!['pet','apps','street'].includes(item.section)&&!item.agentApp&&
   !(item.mount&&permanentMount(item.mountId||item.id))&&
   !item.unrepairable&&!item.disposable&&!item.prefilled&&!item.fbcOnly
 export function remaining(h,mission=h.missions.active){

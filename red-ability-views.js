@@ -2,13 +2,13 @@ import {icon,button,ib,esc} from './views.js'
 import {roles} from './red.js'
 import {backup,netLimit,roleFacts,rolePages,credibility,roleRank,teammates} from './red-role-tables.js'
 import {martialSkills} from './red-skills.js'
-import {specialties,drugs,attackSkills,techSkills,netSkills,initiative,medicineLevel} from './red-abilities.js'
+import {specialties,drugs,attackSkills,techSkills,initiative,medicineLevel} from './red-abilities.js'
 import {workshopView,pharmacyView,medicineEffects} from './red-workshop-views.js'
 import {completed} from './red-workshop.js'
 import {teamView} from './red-team-views.js'
 import {fleetView} from './red-fleet-views.js'
 import {fleetVehicles} from './red-fleet.js'
-import {netView} from './red-net-views.js'
+import {netView,interfaceButtons} from './red-net-views.js'
 
 function facts(h,print){
   const entries=roleFacts(h.role,h.rank)
@@ -83,7 +83,7 @@ function actions(h,d){
         <div class="row">${ib('redNet','minus','Потратить действие','spend',h.netSpent>=max?'disabled':'')}
         ${ib('redNet','plus','Вернуть действие','refund',h.netSpent?'':'disabled')}</div></div>`+
         controls(button('redNet','Новый ход','rotate-ccw','small','reset',h.netSpent||h.net.online?'':'disabled'))+
-        controls(options('Способность',h.edge.enabled?netSkills.map(s=>s==='Бэкдор'?[s,'Взлом']:s):netSkills),trigger('interface','Интерфейс'))
+        interfaceButtons(h)
     }
     case 'media':return controls(options('Доказательства',[[0,'Нет'],[1,'Понятное публике · +1'],[2,'Больше четырёх веских · +2'],[3,'Оба условия · +3']]),
       h.kit.ex1?'<label class="redDeflect"><input type="checkbox" data-red-live> Прямой эфир EX-1 · +1</label>':'',trigger('publish','Опубликовать'))+
@@ -144,7 +144,7 @@ function roleStatus(h,d){
   }
 }
 export function ability(h,d,mode){
-  return Object.entries(d.ranks).map(([role,rank])=>{
+  const cards=Object.entries(d.ranks).map(([role,rank])=>{
     const hero={...h,role,rank},data={...d,training:d.training.byRole[role]}
     const card=abilityCard(hero,data,mode)
     if(mode==='play'){
@@ -159,6 +159,11 @@ export function ability(h,d,mode){
     if(mode==='print')return `<h4>${label}</h4>`+card
     return `<details data-red-career="${role}"><summary>${icon(roles[role][2])} ${label} ${icon('chevron-down',16)}</summary>${card}</details>`
   }).join('')
+  if(d.ranks.netrunner||mode==='edit')return cards
+  const deck=netView(h,d,mode==='print')
+  if(mode==='print')return cards+deck
+  return cards+`<details data-red-role-panel="network" class="redRoleSummary">
+    <summary><b>Кибердека</b><span>Программы и железо</span>${icon('chevron-down',16)}</summary>${deck}</details>`
 }
 export function initiativeTools(d){
   return controls(button('redInitiative','Инициатива · '+initiative(d),'dices','small'),
