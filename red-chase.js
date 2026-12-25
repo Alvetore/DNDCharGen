@@ -54,13 +54,15 @@ export function chaseSources(h,d){
   const list=[]
   const add=(name,v)=>{
     // У Hot Pursuit нет строк 25, 45 и 65. Начальную ступень можно выбрать при подготовке погони.
-    const speed=v.nitro&&!speeds.includes(v.speed)?v.speed-5:v.speed
+    if(!v.speed)return
+    const move=v.nitro&&!speeds.includes(v.speed)?v.speed-5:v.speed
+    const speed=speeds.find(n=>n<=move)??speeds.at(-1)
     if(v.nitro)name=name.slice(0,45)+' · Nitro СКО '+v.speed
-    list.push({name,skill:vehicleChecks[v.type][0],
+    list.push({name:name.slice(0,60).trim(),skill:vehicleChecks[v.type][0],
       hp:v.current??v.hp,max:v.hp,speed,nos:v.mods?.nos||0})
   }
   for(const v of allVehicles(h,d.ranks.nomad||0)){
-    if(v.active&&v.current&&!v.folded)add((v.copy?'Личный №'+v.copy:'Семья №'+v.num)+' · '+v.name,v)
+    if(v.active&&v.current&&!v.folded)add((v.copy?'Личный №'+v.ordinal:'Семья №'+v.num)+' · '+v.name,v)
   }
   if(h.hq?.access&&h.hq.rooms.garage)add('ШК · Компактный автомобиль',vehicles.car)
   for(const v of Object.values(vehicles))add(v.name,v)

@@ -12,8 +12,8 @@ import {chaseSources,newDriver,beginChase,endChase} from '../red-chase.js'
 
 const solo=()=>createFromTemplate({name:'Дым',role:'solo',method:'street',rolls:[6]})
 const hit=(h,amount=14,zone='body',kind='normal')=>sheetHit(h,calculateRed(h),zone,amount,kind,false)
-test('RED play has five distinct pages, one health form and role-specific tools for each career',()=>{
-  const tabs=['top','skills','gear','net','extra']
+test('RED play has six distinct pages, one health form and role-specific tools for each career',()=>{
+  const tabs=['top','skills','gear','garage','net','extra']
   assert.match(introActions(true),/data-action="redNotes"[^>]+aria-haspopup="dialog"/)
   assert.doesNotMatch(introActions(false),/data-action="redNotes"/)
   for(const role of Object.keys(roles)){
@@ -22,7 +22,8 @@ test('RED play has five distinct pages, one health form and role-specific tools 
     assert.deepEqual([...nav.matchAll(/data-action="jump"[^>]*data-value="([^"]+)"/g)].map(m=>m[1]),tabs)
     const pages=page.split(/(?=data-page=")/).slice(1)
     assert.deepEqual(pages.map(part=>part.split('"')[1]),tabs)
-    const [main,skills,gear,net,extra]=pages
+    const [main,skills,gear,garage,net,extra]=pages
+    assert.match(garage,/data-part="garage"[\s\S]*data-action="redGarage"[^>]+data-value="catalog"/)
     assert.deepEqual([...page.matchAll(/data-bag-page="([^"]+)"/g)].map(m=>m[1]),['gear','implants'])
     assert.deepEqual([...gear.matchAll(/data-action="redInventory"[^>]*data-value="([^"]+)"/g)].map(m=>m[1]),['gear','implants'])
     assert.match(gear,/data-bag-page="implants"[^>]+data-part="implants"/)

@@ -11,6 +11,7 @@ import {homes,lifestyles} from './red-housing.js'
 import {items} from './red-market.js'
 import {changeBackpack,equipBackpack} from './red-gear.js'
 import {importCustom} from './red-custom.js'
+import {importVehicle} from './red-garage.js'
 import {importLegacyNet} from './red-net.js'
 import {importDossier,noteLimit} from './red-journal.js'
 
@@ -210,8 +211,11 @@ function extras(h,old,keep,append,warnings){
     if(h.housing.home&&Number.isFinite(old.rentDueEb))warnings.push('Аренда в Кузнице · '+rent+' eb. В прежнем листе к оплате · '+old.rentDueEb+' eb.')
   }
   if(old.lifestyle&&!h.housing.lifestyle)keep('Образ жизни · '+old.lifestyle)
-  for(const v of old.vehicles||[])keep([v.name,v.model,'ПСП '+v.sdpCurrent+'/'+v.sdpMax,'ОС '+v.armorSp,v.speedCombat,v.speedNarrative,
-    v.seats&&'мест '+v.seats,v.costEb&&v.costEb+' eb',...(v.upgrades||[]),v.notes].filter(Boolean).join(' · '))
+  for(const v of old.vehicles||[]){
+    if(!importVehicle(h,v))continue
+    keep(['Транспорт'+(v.name?' «'+v.name+'»':''),v.model,'ПСП '+(v.sdpCurrent??'—')+'/'+(v.sdpMax??'—'),'ОС '+(v.armorSp??0),v.speedCombat,v.speedNarrative,
+      v.seats&&'мест '+v.seats,v.costEb&&v.costEb+' eb',...(Array.isArray(v.upgrades)?v.upgrades:[]),v.notes].filter(Boolean).join(' · '))
+  }
   if(old.wishlist?.length)keep('Список желаний · '+old.wishlist.join(', '))
   if(old.favorites?.length)keep('Избранное · '+old.favorites.join(', '))
   for(const row of old.shortcuts||[])keep('Быстрый бросок · '+row.name+(row.base===undefined?'':' · основа '+row.base))

@@ -52,6 +52,7 @@ function cyberware(h,gear,values,extra,write){
     if(!item.cyber)continue
     const {id,section,parts,base,slots}=item
     for(const part of parts||[section]){
+      if(gear.techSlots[part]===item.key)extra.push(join(title(item),'Модификация Техника +1 слот','всего '+gear.capacity[part],locations[part]))
       const box=implants[part]?.[0]
       if(base!==undefined&&box){
         values[prefix+'Флажок '+box]=true

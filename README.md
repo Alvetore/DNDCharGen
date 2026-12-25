@@ -4,13 +4,13 @@
 
 <p align="center">
   <strong>Конструктор персонажей, интерактивный лист и справочник на русском языке</strong><br>
-  <a href="https://github.com/Alvetore/DNDCharGen/releases/tag/v3.1.14">Версия 3.1.14</a> · Без регистрации · Работает офлайн
+  <a href="https://github.com/Alvetore/DNDCharGen/releases/tag/v3.1.15">Версия 3.1.15</a> · Без регистрации · Работает офлайн
 </p>
 
 <p align="center">
   <a href="https://alvetore.github.io/DNDCharGen/"><img src="docs/web.svg" height="44" alt="Открыть в браузере"></a>
-  <a href="https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.14/Kuznitsa-Geroev-3.1.14-Windows-x64.zip"><img src="docs/windows.svg" height="44" alt="Скачать ZIP для Windows x64"></a>
-  <a href="https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.14/Kuznitsa-Geroev-3.1.14-Android.apk"><img src="docs/android.svg" height="44" alt="Скачать APK для Android"></a>
+  <a href="https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.15/Kuznitsa-Geroev-3.1.15-Windows-x64.zip"><img src="docs/windows.svg" height="44" alt="Скачать ZIP для Windows x64"></a>
+  <a href="https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.15/Kuznitsa-Geroev-3.1.15-Android.apk"><img src="docs/android.svg" height="44" alt="Скачать APK для Android"></a>
 </p>
 
 [![Выбор вида и портрета Элиры Вейл в конструкторе D&D](docs/builder.jpg)](https://alvetore.github.io/DNDCharGen/)
@@ -29,14 +29,18 @@
 | Где играть | Как запустить |
 | --- | --- |
 | [В браузере](https://alvetore.github.io/DNDCharGen/) | Перед игрой без сети дождитесь надписи «Доступно офлайн». |
-| [Windows 10 и 11 · x64](https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.14/Kuznitsa-Geroev-3.1.14-Windows-x64.zip) | Распакуйте ZIP целиком и запустите `Kuznitsa-Geroev.exe`. Нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). У EXE нет подписи издателя, поэтому SmartScreen может показать предупреждение. |
-| [Android 8.0 и новее](https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.14/Kuznitsa-Geroev-3.1.14-Android.apk) | Установите APK поверх текущей версии, чтобы сохранить героев. Нужен актуальный Android System WebView. |
+| [Windows 10 и 11 · x64](https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.15/Kuznitsa-Geroev-3.1.15-Windows-x64.zip) | Распакуйте ZIP целиком и запустите `Kuznitsa-Geroev.exe`. Нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). У EXE нет подписи издателя, поэтому SmartScreen может показать предупреждение. |
+| [Android 8.0 и новее](https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.15/Kuznitsa-Geroev-3.1.15-Android.apk) | Установите APK поверх текущей версии, чтобы сохранить героев. Нужен актуальный Android System WebView. |
 
 **Сохранения остаются на устройстве.** У сайта, Windows и Android отдельные библиотеки. Перед обновлением или сменой устройства выберите **«Экспорт» → «JSON Кузницы героев»**. На другом устройстве откройте **«Мои герои» → «Импорт JSON»**.
 
 В конструкторах **D&D, World of Warcraft и Pathfinder 2e** используйте кнопки **«−»** и **«+»** рядом с характеристиками и навыками. При переносе повышения выберите, откуда его взять или куда направить.
 
 ## Cyberpunk RED
+
+В Cyberpunk RED откройте **«Лист» → [«Гараж»](GUIDE.md#гараж)**. Здесь можно выбрать одну из 59 моделей или создать свою, установить тюнинг, отметить повреждения и начать погоню. При импорте из старого чарника транспорт переносится в гараж.
+
+На шаге **«Характеристики»** переключатель **«Снять ограничения по правилам»** позволяет задать нулевые значения. В **«Киберимплантах»** выберите основу на схеме и нажмите **«Техник · +1 слот»**, чтобы отметить улучшение.
 
 На вкладке **«Нетраннинг»** любого персонажа можно настроить кибердеку и программы. У Нетраннера здесь же доступны проверки Интерфейса, счётчик действий и управление подключением. [Как пользоваться листом](GUIDE.md#как-пользоваться-листом).
 
@@ -90,6 +94,6 @@
 
 ## Помощь и обратная связь
 
-- [Руководство](GUIDE.md) · [Что изменилось в 3.1.14](https://github.com/Alvetore/DNDCharGen/releases/tag/v3.1.14) · [Контрольные суммы файлов](https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.14/SHA256SUMS.txt)
+- [Руководство](GUIDE.md) · [Что изменилось в 3.1.15](https://github.com/Alvetore/DNDCharGen/releases/tag/v3.1.15) · [Контрольные суммы файлов](https://github.com/Alvetore/DNDCharGen/releases/download/v3.1.15/SHA256SUMS.txt)
 - [Проверки и ограничения PF2e](PF2-AUDIT.md) · [Источники и лицензии](SOURCES.md)
 - [Сообщить об ошибке или предложить идею в Telegram](https://t.me/AlvetorChat) · [Поддержать разработку на Boosty](https://boosty.to/alvetor)

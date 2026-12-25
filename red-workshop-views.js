@@ -21,6 +21,7 @@ const duration=(p,q,success)=>p.kind==='field'?'1 действие':success?q.ti
 function projectCard(p,i,print){
   const done=completed(p),q=quoteProject(p)
   const controls=print?'':`${done?'':row(action('retry:'+i,'Повторить · СЛ'+q.dc))}
+    ${done&&p.mod==='slot'&&p.skill==='Кибертехника'?row(button('redShop','Отметить +1 слот на схеме имплантов','component','small','cyber')):''}
     <details>${summary('Убрать запись')}<small>Материалы и деньги не возвращаются.</small>
       ${row(action('delete:'+i,'Удалить из журнала','trash-2'))}</details>`
   return `<div class="redProject">

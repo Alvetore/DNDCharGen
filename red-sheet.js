@@ -2,6 +2,7 @@ import {takeHit,zones} from './red-gear.js'
 import {activeAcpa,suitInfo} from './red-acpa.js'
 import {captureWorkshop,restoreWorkshop} from './red-workshop-views.js'
 import {restoreNetItem} from './red-net-views.js'
+import {filterGarage} from './red-garage-views.js'
 import {changeMartial} from './red-martial-views.js'
 import {changeMission} from './red-mission-views.js'
 
@@ -84,6 +85,8 @@ export function captureRedView(editor,source){
     field.name?selector('name',field.name):selector('data-red-martial',field.dataset.redMartial),valueOf(field)
   ])
   return {panels,guns,martial,drafts:otherDrafts(editor,source),workshop:captureWorkshop(editor),
+    garage:source?.dataset?.action==='redGarage'&&/^(add:|buy:|create|purchase|save:)/.test(source.dataset.value)?null:
+      sheet?.querySelector('.redGarageFilters [aria-pressed=true]')?.dataset.value,
     skillEditor:search&&{query:search.value,mode:search.dataset.mode,
       expanded:styles.dataset.beforeSearch===undefined?styles.open:styles.dataset.beforeSearch==='true'},
     focus:editor.querySelector('[data-focus-type]')?.value,
@@ -114,6 +117,10 @@ export function restoreRedView(editor,state,h,d){
   restoreField(editor.querySelector('[data-focus-type]'),state.focus)
   for(const [key,value] of state.names)restoreField(editor.querySelector(selector('data-focus-name',key)),value)
   if(state.item)restoreNetItem(editor,state.item)
+  if(state.garage&&state.garage!=='filter:all'){
+    const button=editor.querySelector('.redGarageFilters '+selector('data-value',state.garage))
+    if(button)filterGarage(button)
+  }
   editor.querySelectorAll('[data-red-option]').forEach((el,i)=>restoreField(el,state.options[i]))
   const form=editor.querySelector('#redHit')
   if(form&&state.hit){

@@ -54,6 +54,26 @@ test('RED previous single-character export survives native JSON and transfers re
   assert.match(extra.join(' '),/1200 eb/)
 })
 
+test('RED previous export opens each vehicle in the garage and reports unparseable records',()=>{
+  const old=character()
+  old.vehicles=[
+    {catalogId:'veh-ground-15',name:'Кавказ',model:'Волков',sdpCurrent:38,sdpMax:55,armorSp:0,
+      speedCombat:'20 СКО',speedNarrative:'161 км/ч',seats:4,costEb:41000,upgrades:['NOS'],notes:'Под мостом'},
+    {name:'Аэрозеп',category:'Air',sdpMax:96,seats:'2 на комнату',speedCombat:'20 СКО',upgrades:['Лебёдка']},
+    {name:'Фургон',sdpMax:0,notes:'Параметры у рефери'}
+  ]
+  const {hero:h,warnings}=importFile(JSON.stringify(old))
+  assert.equal(warnings.length,1)
+  assert.match(warnings[0],/заметках.*Транспорт «Фургон»/)
+  assert.match(h.notes,/Фургон.*Параметры у рефери/)
+  assert.equal(h.money,old.cashEb)
+  const [a,b]=h.fleet.garage
+  assert.deepEqual([a.id,a.notes,a.damage,a.spec.hp,a.tuning],['bcVolkov','Под мостом',17,55,['nos']])
+  assert.deepEqual([b.spec.seats,b.spec.type,b.tuning],['2 на комнату','air',[{text:'Лебёдка'}]])
+  assert.equal(pdfValues(h).pages.transport,2)
+  assert.deepEqual(importFile(JSON.stringify(h)).hero,h)
+})
+
 test('RED backup selection uses original indices, every role and separate copies',()=>{
   const list=[null,...Object.keys(roles).map(role=>({...character(),role:role[0].toUpperCase()+role.slice(1)}))]
   const data=JSON.stringify(list),result=importFile(data)

@@ -1,11 +1,11 @@
 // Bump the revision when publishing changed app files.
 const prefix='forge24:'+self.registration.scope+':'
-const version=prefix+'3.1.14-1'
+const version=prefix+'3.1.15-1'
 const root=new URL(self.registration.scope)
 const files=[
   'dnd-spells.js','dnd-dice.js','dnd-spirits.js','dnd-check.js',
   './','style.css','app.js','views.js','book.js','book-data.js','catalog.js',
-  'red.js','red-views.js','red-sheet.js','red.css','assets/red-mark.svg','assets/red-city.webp','assets/red-deck.svg',
+  'red.js','red-views.js','red-sheet.js','red.css','assets/red-mark.svg','assets/red-city.webp','assets/red-deck.svg','assets/red-garage.svg',
   'local-file.js','assets/pdf-lib.js','assets/red-sheet.pdf','red-pdf.js','red-pdf-font.js','red-pdf-values.js','red-pdf-gear.js','red-pdf-export.js',
   'red-black-markets.js','red-black-actions.js','red-black-gear.js','red-black-cyber.js','red-black-weapons.js','red-black-fleet.js',
   'red-legacy.js','red-custom.js','red-custom-views.js','red-custom.css','red-journal.js','red-journal-views.js','red-journal.css',
@@ -42,7 +42,7 @@ const files=[
   'red-abilities.js','red-ability-views.js','red-role-tables.js','red-team.js','red-team-views.js',
   'red-lifepath.js','red-lifepath-views.js',
   'red-ammo.js','red-ammo-views.js','red-net.js','red-net-data.js','red-net-views.js','red-net.css',
-  'red-fleet.js','red-fleet-views.js','red-fleet.css','red-trauma.js','red-trauma-views.js','red-trauma.css',
+  'red-fleet.js','red-fleet-views.js','red-fleet.css','red-garage-data.js','red-garage.js','red-garage-views.js','red-trauma.js','red-trauma-views.js','red-trauma.css',
   'rules.js','species.js','lss.js','lss-cards.js','portrait.js',
   'dnd-facts.js','dnd-atlas.js','dnd-glossary.js','dnd-options.js','dnd-reference.js','assets/portraits-expansion.webp',
   'dnd-career.js','dnd-effects.js','dnd-session.js','dnd-summons.js','dnd-azeroth.js','dnd-table.js','dnd-skills.js',

@@ -26,3 +26,93 @@
   #paper .redFleetVehicle :is(h4,ul){margin-block:5px}
   #paper .redFleetVehicle .redSlots span{display:inline-block;margin-right:10px}
 }
+
+@media screen{
+  .redGarage{container:garage / inline-size;font-size:14px;overflow-wrap:anywhere}
+  .redGarageHead{
+    position:relative;isolation:isolate;padding:22px 24px;border:1px solid #444753;border-left:3px solid var(--red);clip-path:var(--cut);
+    background:linear-gradient(100deg,#11151c 28%,transparent 85%),radial-gradient(ellipse at 74% 77%,#12363b,transparent 58%),
+      linear-gradient(#85e6ff10 1px,transparent 1px) 0 0/24px 24px,linear-gradient(90deg,#85e6ff10 1px,transparent 1px) 0 0/24px 24px,#26131b
+  }
+  .redGarageHead::before{content:"";position:absolute;inset:0 0 0 auto;width:51%;background:url(assets/red-garage.svg) right center/contain no-repeat;z-index:-1}
+  .redGarageHead::after{content:"";position:absolute;inset:0 0 auto auto;width:80px;height:5px;background:var(--stripes)}
+  .redGarageHead>*,.redGarageHead>.row{max-width:57%}
+  .redGarageBalance,.redGarageTotals{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
+  .redGarageBalance{font:700 14px var(--mono);letter-spacing:1.6px;text-transform:uppercase;color:#ff666c}
+  .redGarageBalance span,.redGarageTotals b{color:var(--gold);font:700 15px var(--mono);letter-spacing:0;text-transform:none}
+  .redGarageHead h3{margin:8px 0 10px;font:800 clamp(22px,2.5cqi,32px)/1.15 Manrope,Arial,sans-serif;letter-spacing:-.7px}
+  .redGarageHead h3::before{display:none}
+  .redGarageHead h3 span{color:var(--gold);white-space:nowrap}
+  .redGarageHead p,.redGarageTotals,.redGarageShortcuts small{margin:0;line-height:1.5;color:var(--sub)}
+  .redGarageHead>.row{margin-top:16px}
+  .redGarageShortcuts,.redGarage .redFleet{padding:16px;margin-top:12px;background:var(--panel);border:1px solid var(--line)}
+  .redGarageShortcuts>div,.redGarageCards,.redGarage .redFleet{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:12px;align-items:start}
+  .redGarageShortcuts>div{grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));margin:12px 0}
+  .redGarageShortcuts button{justify-content:space-between}
+  .redGarage .redFleet>:not(.redFleetVehicle){grid-column:1/-1;margin:0}
+  .redGarage .redFleetVehicle{background:var(--panel);margin:0;border-left:1px solid var(--line);border-top:2px solid var(--red);padding:16px}
+  .redGarage .redFleetActive{border-top-color:#4bcbd6}
+  .redGarage .redFleetVehicle h4{font:800 18px/1.35 Manrope,Arial,sans-serif;color:var(--text);margin:6px 0}
+  .redGarage .redFleetVehicle small,.redGarageType{font:700 13px/1.4 var(--mono);color:var(--gold)}
+  .redGarage .redFleetVehicle progress{display:block;width:100%;height:6px;appearance:none;background:#373d4a;border:none;accent-color:var(--gold);margin-block:10px}
+  .redGarage progress::-webkit-progress-bar{background:#373d4a}
+  .redGarage progress::-webkit-progress-value{background:var(--gold)}
+  .redGarage progress.damaged::-webkit-progress-value{background:var(--red)}
+  .redGarage .redFleetVehicle .redSlots span{flex-wrap:wrap;max-width:100%}
+  .redGarage .redFleetVehicle .redSlots b{white-space:normal}
+  .redGarage .redFleetVehicle details{border-top:1px solid var(--line);margin-top:8px}
+  .redGarage .redFleetVehicle summary{cursor:pointer;min-height:38px;color:var(--gold);font-size:13px;font-weight:700}
+  .redGarage .redFleetVehicle p,.redGarageDialog p{font-size:13px;line-height:1.55;white-space:pre-line}
+  .redGarage .redFleetVehicle li{font-size:13px;line-height:1.45}
+  .redGarageAdjust{display:flex;gap:5px;align-items:center;justify-content:space-between}
+  .redGarageAdjust button.small{padding-inline:6px}
+  .redGarageAdjust b{font:700 14px var(--mono);color:var(--gold);text-align:center;min-width:76px}
+  .redGarageActions{border-top:1px solid var(--line);padding-top:10px}
+  .redGarage .redFleetTools .row:empty{display:none}
+  .redGarage .redFleetDamage{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
+  .redGarage :is(.select,.field),.redGarageDialog :is(.select,.field,input,textarea,select){min-width:0;max-width:100%}
+  .redGarageFilters,.redGarageDialog .row{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-block:12px}
+  .redGarageFilters button.small,.redGarageDialog button.small,.redGarageHead button.small,.redGarageShortcuts button.small{font-size:13px;min-height:40px;white-space:normal}
+  [data-system=red] .redGarageFilters button[aria-pressed=true]{color:var(--gold);background:#10292e;border-color:#33999f}
+  #modal:has(.redGarageDialog){width:min(720px,96vw)}
+  .redGarageDialog{font-size:14px;overflow-wrap:anywhere}
+  .redGarageSearch{position:sticky;top:0;background:var(--panel);padding:2px 0 1px;z-index:1}
+  .redGarageSearch input{flex:1 1 200px}
+  .redGarageSearch b,.redGarageOffer strong{color:var(--gold);font:700 14px var(--mono)}
+  .redGarageDialog .redAlert:empty{display:none}
+  .redGarageOffer{border:1px solid var(--line);background:#0e1016;margin-top:7px;padding:0 12px}
+  .redGarageOffer[open]{border-color:#328c95}
+  .redGarageOffer summary{display:grid;grid-template-columns:minmax(0,1fr) auto 16px;align-items:center;gap:8px;padding:12px 0;cursor:pointer}
+  .redGarageOffer small,.redGarageDialog small{display:block;margin-top:4px;color:var(--sub);font-size:12px;line-height:1.4}
+  .redGarageOffer .row button,.redGarageDialog .row .field{flex:auto}
+  .redGarageDialog .field{display:grid;grid-template-columns:minmax(0,1fr);margin:0;gap:5px}
+  .redGarageDialog .field :is(input,textarea,select){width:100%}
+  .redGarageFields{display:grid;align-items:end;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .redGarageDialog>.field{margin:12px 0}
+  .redGarageInstalled{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:6px 0}
+  @container garage (max-width:760px){
+    .redGarageHead{padding:16px}
+    .redGarageHead::before{background-position:right 8px;max-height:142px}
+    .redGarageHead>.row{max-width:none}
+    .redGarageHead>.row button,.redGarageFilters button{flex:auto}
+  }
+  @container garage (max-width:510px){
+    .redGarageHead{padding:13px}
+    .redGarageHead h3{font-size:clamp(17px,5cqi,20px)}
+    .redGarageHead::before{background-position:left 36px;background-size:108% auto;width:49%}
+    .redGarageHead p,.redGarageTotals{font-size:13px}
+    .redGarage .redFleet,.redGarage .redFleetVehicle,.redGarageShortcuts{padding:10px}
+    .redGarageShortcuts>div{grid-template-columns:1fr 1fr;gap:6px}
+    .redGarageShortcuts button{padding-inline:6px}
+    .redGarageFilters button.small{padding-inline:8px}
+    .redGarage .redFleetDamage{grid-template-columns:minmax(0,1fr) minmax(0,1.45fr)}
+    .redGarage .redFleetDamage button{padding-inline:5px}
+  }
+  @media (max-width:520px){
+    .redGarageSearch{position:static}
+    .redGarageFilters button.small,.redGarageDialog .row button{flex:auto;padding-inline:8px}
+    .redGarageOffer summary{grid-template-columns:minmax(0,1fr) 16px}
+    .redGarageOffer summary .icon{grid-area:1/2}
+    .redGarageFields{gap:9px}
+  }
+}

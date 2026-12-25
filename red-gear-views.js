@@ -43,12 +43,18 @@ function humanityCost(item){
   const start='ПЧ '+loss+(id==='neuroport'?' по таблице · '+portNote:' при создании')
   return start+' · в игре '+(pair?'дважды по ':'')+roll
 }
-export function info(item,owned=0,compact=false){
+function baseSlots(h,item,label='Слотов'){
+  if(item.parts?.length===2&&item.parts.some(part=>h.techSlots?.[part]===item.key)){
+    return item.parts.map(part=>[zoneName(part)+' · слотов',implantCapacity(h,item,part)])
+  }
+  return [[label+(item.parts?.length===2?' на ногу':''),implantCapacity(h,item)]]
+}
+export function info(item,owned=0,compact=false,h={}){
   const line=[]
   if(owned&&item.label)line.push(item.label)
   if(item.cyber){
     if(!compact){
-      if(item.base!==undefined)line.push('Слотов '+item.base+(item.parts?.length===2?' на каждую':''))
+      if(item.base!==undefined)line.push(...baseSlots(h,item).map(([label,n])=>label+' '+n))
       else if(item.section!=='borg')line.push(item.slots?'Слотов '+item.slots+(item.pair?' на каждый':''):'Без слота')
       if(item.pair)line.push('за пару')
     }
@@ -213,7 +219,7 @@ function shopStats(h,item){
     const per=pair?(item.section==='leg'?' на ногу':' на глаз'):''
     stats.push([pair?'ПЧ за пару':h.fbc||item.id==='neuroport'?'ПЧ по таблице':'ПЧ при создании',item.loss])
     if(roll)stats.push([item.pair?'В игре дважды по':'В игре',roll])
-    if(item.base!==undefined)stats.push(['Всего слотов'+per,implantCapacity(h,item)])
+    if(item.base!==undefined)stats.push(...baseSlots(h,item,'Всего слотов'))
     else stats.push(['Слотов'+per,implantSlots(item)])
     if(item.skin)stats.push(['ОС',item.skin])
     if(item.frame)stats.push(['ТЕЛО',item.frame])
@@ -637,7 +643,7 @@ function owned(h,d,rows,mode){
     if(mode==='play'&&item.option==='fingerLaser'&&h.gloves.includes(item.hand))controls=laserControl(d)
     const chair=Object.hasOwn(chairs,item.id)
     if(chair&&mode==='play')controls=button('redChair',h.chair===item.id?'Встать':'Сесть','check','small',item.id)
-    const details=info(starter?{...item,loss:0}:item,n)
+    const details=info(starter?{...item,loss:0}:item,n,false,h)
     const remaining=item.street?doseCount(h.street,h.kit,item.id):0
     const name=item.name+(n>1?' ×'+n:'')
     const description=`${models}${sourceLine(item)}${details?`<small>${details}</small>`:''}
@@ -761,7 +767,7 @@ function backpackList(h,cyber,print=false){
 export function loadout(h,d,cyber,mode,correction=''){
   const rows=d.gear.lines.filter(({item,n,included})=>item.cyber===cyber&&(!cyber||n>included||item.skill||item.plates||item.id==='camouflage'))
   const pack=mode==='edit'?'':backpackList(h,cyber,mode==='print')
-  const fleet=cyber?'':privateFleetView(h,d,mode)
+  const fleet=cyber?'':mode==='play'?button('jump','Гараж','car','small','garage'):privateFleetView(h,d,mode)
   const custom=cyber?'':customInventory(h,mode)
   if(!cyber&&mode==='play'){
     const other=rows.filter(row=>!battleItem(row)||row.item.externalFrame||isGlove(row.item.id))
@@ -772,6 +778,7 @@ export function loadout(h,d,cyber,mode,correction=''){
     ${button('redShop',cyber?'Установить импланты':'Открыть Ночной рынок',cyber?'component':'hand-coins','primary wide',cyber?'cyber':'gear')}
     <p class="redHint">${h.creation?'Стартовый комплект выдан бесплатно. При списании деньги не возвращаются. Все новые покупки оплачиваются из кошелька.':cyber?'При создании ПЧ фиксирована. Сопряжённые опции оплачиваются сразу за пару.':'Из 800 eb на стиль сначала оплачиваются одежда и стилевые импланты. Остальное списывается из кошелька. Броня надевается сразу.'}</p>`:''
   const details=cyber?`<p>ПЧ от имплантов <b>${d.gear.loss-h.therapy.restored}</b> · предел после терапии <b>${h.stats.ЭМП*10-d.gear.limitLoss}</b></p>${mode==='edit'?correction:''}
+    ${mode!=='print'&&Object.keys(d.gear.slotBases).length?'<p class="redHint">Чтобы отметить +1 слот от Техника, выберите на схеме установленную основу.</p>':''}
     ${mode==='print'?'':cyberMap(d.gear,'',mode==='play'?'redZoneInfo':'redShop')}`:protection(h,d,false,mode==='edit'?gearMap(h,d.gear):'')
   const list=cyber&&mode==='play'?rows.filter(({item})=>item.plates):rows
   return intro+details+custom+fleet+pack+(cyber&&mode!=='print'?chromeUpgrades(h):'')+(cyber?fbcView(h,d,mode):'')+owned(h,d,list,mode)

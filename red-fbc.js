@@ -41,10 +41,12 @@ export function clampReserve(h){
 function reserveBody(h,model,raw){
   if(!record(raw)||!record(raw.wear)||typeof raw.platesOff!=='boolean')invalid()
   const kit=implants(raw.kit),wear={},platesOff=raw.platesOff
+  if(raw.techSlots!==undefined&&!record(raw.techSlots))invalid()
+  const techSlots={...raw.techSlots}
   // Нейропорт остаётся у владельца. Проверяем совместимость опций снятого
   // корпуса с портом, а реальное подключение и слоты — при переходе в него.
-  const test={...h,edge:undefined,chromeMods:{},fbc:{model,loss:4+bodies[model].loss},platesOff,
-    kit:{...bodies[model].kit,...kit,neuroport:1},wear:emptyWear()}
+  const test={...h,edge:undefined,chromeMods:{},techSlots,fbc:{model,loss:4+bodies[model].loss},platesOff,
+    kit:{...bodies[model].kit,...kit,...(techSlots.neural!=='link'&&{neuroport:1})},wear:emptyWear()}
   const g=equipment(test)
   if(g.problem||platesOff&&!g.durability.plateBody||!valid(raw.damage,0,maxHealth(test,g)))invalid()
   for(const key of shellWear){
@@ -57,7 +59,7 @@ function reserveBody(h,model,raw){
   if(!valid(raw.spent,0,kit.empCoat||0))invalid()
   const refitted=refittings(raw.refitted,model,kit),granted={}
   readBackpack({kit,fbc:{model,refitted},granted},{granted:raw.granted})
-  return {kit,wear,platesOff,damage:raw.damage,trauma:readTrauma(raw.trauma),spent:raw.spent,presets,refitted,granted}
+  return {kit,techSlots,wear,platesOff,damage:raw.damage,trauma:readTrauma(raw.trauma),spent:raw.spent,presets,refitted,granted}
 }
 export function readFbc(raw,h,kit){
   if(raw==null)return null
@@ -75,7 +77,7 @@ export function readFbc(raw,h,kit){
 }
 function saveShell(h,kit,presets,granted){
   const wear=Object.fromEntries(shellWear.map(k=>[k,h.wear[k]]))
-  return {kit,wear,platesOff:h.platesOff,damage:h.damage,trauma:h.trauma,spent:h.fbc.spent,presets,refitted:h.fbc.refitted,granted}
+  return {kit,techSlots:h.techSlots,wear,platesOff:h.platesOff,damage:h.damage,trauma:h.trauma,spent:h.fbc.spent,presets,refitted:h.fbc.refitted,granted}
 }
 // ПЧ, уже понесённая ранее, сохраняется даже после смены тела. Терапия
 // ограничена только установленным сейчас оборудованием и Биосистемой.
@@ -139,6 +141,11 @@ export function transfer(h,model,bio=14){
     next.fbc={bio,packed:removed,reserve:{},missed:0,fed:false}
   }
   const fbc=next.fbc
+  // Модификации принадлежат конкретному корпусу. Нейропорт переезжает с владельцем.
+  const portSlot=next.techSlots.neural==='neuroport'
+  next.techSlots=prior?.techSlots||{}
+  if(next.kit.neuroport||next.techSlots.neural==='neuroport')delete next.techSlots.neural
+  if(portSlot)next.techSlots.neural='neuroport'
   fbc.model=model
   fbc.refitted=prior?.refitted||{}
   fbc.spent=prior?.spent||0

@@ -4,6 +4,7 @@ import {roleRank} from './red-role-tables.js'
 import {allVehicles,upgrades,vehicleChecks} from './red-fleet.js'
 import {classes,deckInfo,programs,programInfo} from './red-net-data.js'
 import {edgeSheet} from './red-pdf-gear.js'
+import {garageTypes} from './red-garage.js'
 
 const join=(...parts)=>parts.filter(Boolean).join(' · ')
 // Имя для каждого экземпляра поля на повторных страницах. Первую оставляем
@@ -33,7 +34,7 @@ function weaponFields(d,{weapon,name,damage,ammo,round,note,concealable},row,onb
   return fields
 }
 
-const types={auto:'Автомобиль',bike:'Мотоцикл',board:'Ховерборд',air:'Воздушный транспорт',sea:'Водный транспорт'}
+
 const tuning={armor:'Бронированное_шоссе',glass:'Пуленеробиваемое_стекло',avEngine:'Улучшение двигателя AV-4'}
 const mounted={
   gun:{...items.get('assault.normal'),autoOnly:true,mag:30},
@@ -42,11 +43,11 @@ const mounted={
 function vehicleFields(d,v){
   const [drive,repair]=vehicleChecks[v.type]
   const fields={
-    'Название_транспорта':join(v.copy?'Личный №'+v.copy:'№'+v.num,v.name,v.active&&!v.copy&&'в распоряжении'),
-    'Тяжёлое_ранение 2':v.seats,'Тип_транспорта':types[v.type],
+    'Название_транспорта':join(v.copy?'Личный №'+v.ordinal:'№'+v.num,v.name,v.active&&!v.copy&&'в распоряжении'),
+    'Тяжёлое_ранение 2':v.seats,'Тип_транспорта':join(garageTypes[v.type],v.model&&v.model!==v.name&&v.model,...(v.tuning||[]).map(t=>t.text)),
     'Навык_управления':join(drive,d.bases[drive]),'Навык_ремонта':join(repair,d.bases[repair]),
     'ПСП_1':v.current,'ПСП':v.hp,'ОС_транспорта_1':v.sp,'ОС_транспорта':v.armor,
-    'Скорость_боевая':v.speed,'Скорость_повествовательная':v.km+' км/ч'
+    'Скорость_боевая':v.speedNote?'—':v.speedText&&!v.nitro?v.speedText:v.speed,'Скорость_повествовательная':v.speedNote||v.kmText||v.km+' км/ч'
   }
   let row=0
   if(v.id==='bcMegaHauler')fields['Тип_транспорта']+=' · замки без камуфляжа'

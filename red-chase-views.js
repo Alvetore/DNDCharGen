@@ -51,7 +51,7 @@ function settings(h,d,v,i,setup){
     line(num('base','Основа другого водителя',v.base),num('ref','РЕФ с бонусами',v.ref),
       num('init','Итог инициативы',v.init,-99,199))+
     line(op('save:'+i,'Применить','check'),setup?op('remove:'+i,'Убрать ТС','minus'):op('out:'+i,v.out?'Вернуть в погоню':'Выбыть','flag'))+
-    '<small>Смена водителя сохраняет позицию. Изменения ПСП и NOS остаются в погоне, семейный автопарк не меняется.</small>'+
+    '<small>Смена водителя сохраняет позицию. ПСП и NOS меняются только в погоне. Для нестандартной СКО проверьте начальную ступень скорости.</small>'+
     (setup?line(text('crew','Пассажир'),num('passRef','РЕФ с бонусами',6),num('passInit','Итог инициативы',null,-99,199),op('crew:'+i,'Добавить пассажира','plus')):'')+
     v.crew.map((p,j)=>line(`<span>${esc(p.name)} · ${p.init??'РЕФ '+p.ref}</span>`,setup?op('drop:'+i+':'+j,'Убрать','minus'):'')).join('')
   return section('settings-'+i,'Транспорт и экипаж',controls)

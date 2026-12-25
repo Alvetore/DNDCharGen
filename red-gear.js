@@ -22,7 +22,22 @@ export const maxMoney=999999999
 export const emptyWear=()=>({body:0,head:0,skinBody:0,skinHead:0,shield:0,plateHead:0,plateBody:0})
 const skinKey=zone=>zone==='head'?'skinHead':'skinBody'
 const plateKey=zone=>zone==='head'?'plateHead':'plateBody'
-export const implantCapacity=(h,item)=>item.base*(h.fbc?2:1)
+export const implantCapacity=(h,item,part=item.parts?.[0]||item.section)=>
+  item.base*(h.fbc?2:1)+(item.base&&h.techSlots?.[part]===item.key?1:0)
+
+// «Модификация», стр. 148. Оплаченный проект может выполнить и другой Техник.
+// Каждая основа занимает одну зону. У парных ног независимые наборы опций.
+export function toggleTechSlot(h,part){
+  const {slotBases,used,capacity}=equipment(h)
+  if(!Object.hasOwn(slotBases,part))return 'Нужен основной киберимплант со слотами для опций.'
+  const techSlots={...h.techSlots}
+  if(techSlots[part]){
+    if(used[part]>=capacity[part])return 'Сначала освободите дополнительный слот.'
+    delete techSlots[part]
+  }else techSlots[part]=slotBases[part]
+  h.techSlots=techSlots
+  return ''
+}
 
 // Личные экземпляры включают покупки и вещи, взятые из рюкзака.
 function personalCount(h,key){
@@ -37,6 +52,7 @@ export const grantedOnly=(h,key)=>!!h.granted?.[key]&&personalCount(h,key)===h.g
 // Слоты считаются независимо от порядка, в котором были куплены компоненты.
 export function equipment(h){
   const count={},worn={},capacity={fashion:7,internal:7,external:7},used={},coating={},chips={}
+  const slotBases={},techSlots=h.techSlots||{}
   const model=h.fbc&&bodies[h.fbc.model]
   const lines=Object.entries(h.kit).map(([key,n])=>({item:kitItem(key),n,included:model?.kit[key]||0,refitted:h.fbc?.refitted?.[key]||0}))
   let problem='',total=0,style=0,loss=0,limitLoss=0,speed=0,skin=0,hydraulics=0,plates=0,platePenalty=0
@@ -87,7 +103,8 @@ export function equipment(h){
     if(item.base!==undefined&&!(id==='link'&&model&&h.kit.neuroport&&n===included)){
       for(const part of parts||[section]){
         if(n>1||Object.hasOwn(capacity,part))problem='Этот основной имплант уже установлен.'
-        capacity[part]=implantCapacity(h,item)
+        capacity[part]=implantCapacity(h,item,part)
+        if(item.base>0)slotBases[part]=item.key
       }
     }
     if(item.speed)speed+=n
@@ -100,6 +117,9 @@ export function equipment(h){
     if(starter||model&&['link','arm','leg','eye','audio','cyberSkull','sigma','beta','omega'].includes(id))continue
     loss+=item.loss*(added-refitted)
     if(item.loss)limitLoss+=(id==='omega'?8:section==='borg'||item.borg?4:2)*(item.pair?2:1)*added
+  }
+  for(const [part,key] of Object.entries(techSlots)){
+    if(!Object.hasOwn(slotBases,part)||slotBases[part]!==key)problem||='Сначала отмените модификацию Техника на заменяемом импланте.'
   }
   problem||=chromeProblem(h)
   if(speed>1)problem='Доступен только один имплант-ускоритель.'
@@ -261,15 +281,19 @@ export function equipment(h){
   if(!h.frameOff&&count.exoElephant)count.multitool=(count.multitool||0)+2
   if(count.quickFingers>=2)add(1,'Скрытие/обнаружение объекта','Первая помощь','Фальсификация','Парамедицина','Взлом замков','Карманная кража')
   const budget=h.creation?0:800,allowance=Math.min(budget,style)
-  return {problem,lines,capacity,used,count,body:equippedBody(h,true,false),loss,limitLoss,bonuses,chips,agent,
+  return {problem,lines,capacity,used,slotBases,techSlots,count,body:equippedBody(h,true,false),loss,limitLoss,bonuses,chips,agent,
     sp,worn,durability,armorPenalty,refPenalty,model,hydraulics,styleLeft:budget-allowance,cashCost:total-allowance}
 }
 
 export function readGear(h,file){
   // Старые листы содержат только текстовые поля и остаток денег.
   const invalid=()=>{throw Error('Некорректное снаряжение Cyberpunk RED.')}
+  if(file.techSlots!==undefined){
+    if(!file.techSlots||Object.getPrototypeOf(file.techSlots)!==Object.prototype)invalid()
+    h.techSlots={...file.techSlots}
+  }
   if(file.kit===undefined&&file.wear===undefined){
-    if(h.custom?.length)invalid()
+    if(h.custom?.length||Object.keys(h.techSlots||{}).length)invalid()
     if(chromeProblem(h)||h.edge?.berserk)invalid()
     if(file.frameOff!==undefined&&file.frameOff!==false)invalid()
     if(h.fbc)invalid()
@@ -430,7 +454,8 @@ function changeKit(h,key,delta,{temporary,direct,backpack}){
     fbc={...fbc,refitted,packed:{...fbc.packed,[key]:(fbc.packed[key]||0)+1}}
     if(fbc.packed[key]>999)return 'Нет места для снятого импланта.'
   }
-  const before=equipment(h),after=equipment({...h,kit,fbc,granted})
+  const techSlots=!n&&purchase.base?Object.fromEntries(Object.entries(h.techSlots||{}).filter(([,base])=>base!==key)):h.techSlots
+  const before=equipment(h),after=equipment({...h,kit,fbc,granted,techSlots})
   const problem=purchaseProblem(h,kit,after)
   if(problem)return problem
   if(grant&&delta<0&&!discard&&Object.keys(h.wear).some(part=>h.wear[part]>after.durability[part]))
@@ -452,7 +477,7 @@ function changeKit(h,key,delta,{temporary,direct,backpack}){
     const error=assignApp(h,before.agent,key,delta>0?'buy':'remove')
     if(error)return error
   }
-  if(purchase.vehicle){
+  if(purchase.vehicle||key==='metrocar'||key==='bicycle'){
     const error=syncVehicle(h,key,delta)
     if(error)return error
   }
@@ -465,6 +490,7 @@ function changeKit(h,key,delta,{temporary,direct,backpack}){
   if(delta<0&&issuedOnly(h,key)&&!--h.creation.issued[key])delete h.creation.issued[key]
   if(delta<0&&h.guns)delete h.guns.names[key+':'+(n+1)]
   h.kit=kit
+  h.techSlots=techSlots
   if(grant){
     h.granted=granted
     h.backpack=stored

@@ -221,6 +221,14 @@
   .redPoints.over progress{--gold:var(--red)}
   .redStats{grid-template-columns:repeat(10,minmax(0,1fr));gap:6px}
   .redStats>*,.redWallet{text-align:center}
+  .redStatSwitch.plain{display:inline-flex;align-items:center;text-align:left;gap:10px;padding:4px 0;min-height:44px;font-size:14px}
+  .redStatSwitch::before{
+    content:"";flex:none;width:34px;height:20px;box-sizing:border-box;border:1px solid var(--edge);border-radius:11px;
+    background:radial-gradient(circle at 9px,#d2d6e0 6px,transparent 7px) #303645
+  }
+  .redStatSwitch[aria-checked=true]::before{
+    border-color:var(--gold);background:radial-gradient(circle at 23px,var(--gold) 6px,transparent 7px) #10424a
+  }
   .redStats.redEdit{grid-template-columns:repeat(auto-fit,minmax(max(128px,18%),1fr))}
   .redStats.redEdit>div{padding:10px 4px 5px;gap:9px}
   .redStats label{display:grid;gap:3px;margin-bottom:auto}
@@ -297,7 +305,7 @@
   [data-system=red] .playing #steps #redReadouts button.plain svg{color:inherit;fill:none}
   [data-system=red] .playing #steps #redReadouts button[data-action=redHealth]{color:#ff9097;background:#291a21}
   [data-system=red] .playing #steps #redReadouts button:hover:not(:disabled){background:#253138}
-  [data-system=red] .playing #jumpLinks{display:grid;grid-template-columns:1fr 1.15fr 1fr 1.55fr .85fr;gap:0}
+  [data-system=red] .playing #jumpLinks{display:grid;grid-template-columns:.94fr 1.12fr .94fr 1fr 1.5fr .8fr;gap:0}
   [data-system=red] .playing #steps #jumpLinks button{min-width:0;padding-inline:3px;font:700 14px Manrope,Arial,sans-serif}
   [data-system=red] .playing #steps #jumpLinks button[aria-current],[data-system=red] .redBagTabs button[aria-pressed=true]{
     background:var(--red-deep);color:#fff;border-color:transparent;box-shadow:inset 0 -3px var(--red)
@@ -307,7 +315,7 @@
   .redSheet>#hpResult{grid-column:1/-1}
   .redSheet>#hpResult:empty,.redSheet>[data-page],.redSheet [data-bag-page]{display:none}
   .redSheet[data-tab=top]>[data-page=top],.redSheet[data-tab=skills]>[data-page=skills],
-  .redSheet[data-tab=gear]>[data-page=gear],.redSheet[data-tab=net]>[data-page=net],.redSheet[data-tab=extra]>[data-page=extra],
+  .redSheet[data-tab=gear]>[data-page=gear],.redSheet[data-tab=garage]>[data-page=garage],.redSheet[data-tab=net]>[data-page=net],.redSheet[data-tab=extra]>[data-page=extra],
   .redSheet[data-bag=gear] [data-bag-page=gear],.redSheet[data-bag=implants] [data-bag-page=implants]{display:block}
   .redPart{padding:10px clamp(10px,1.3vw,20px);border:1px solid var(--line);background:var(--panel);min-width:0}
   .redPart h3{margin:0 0 10px}
@@ -325,7 +333,7 @@
   .redSheet[data-tab=gear]{max-width:900px;margin-inline:auto}
   .redMarketBar{margin:12px 0}
   .redMarketBar b{color:var(--gold);font:700 16px var(--mono)}
-  .redSheet>[data-page=net],.redSheet>[data-page=extra]{padding:0;background:none;border:0}
+  .redSheet>[data-page=garage],.redSheet>[data-page=net],.redSheet>[data-page=extra]{padding:0;background:none;border:0}
   .redExtras,.redExtraColumn{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:14px}
   .redExtraBar{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
   .redExtraBar .redWallet{flex:1 1 415px;min-width:0}
@@ -472,8 +480,10 @@
   .redExtras .redAgent>summary small{display:inline}
   .redExtras .redAgent>summary small::before{content:' · '}
 }
-@media screen and (max-width:987px){
+@media screen and (max-width:1030px){
   [data-system=red] .playing #jumpLinks .icon{display:none}
+  [data-system=red] .playing #jumpLinks{grid-template-columns:repeat(6,auto)}
+  [data-system=red] .playing #steps #jumpLinks button{font-size:13px;padding-inline:1px}
 }
 @media screen and (max-width:800px){
   [data-system=red] .playing{--red-sticky:92px}
@@ -482,7 +492,7 @@
   [data-system=red] .playing #steps{grid-template-columns:minmax(0,1fr);padding:0;gap:0}
   [data-system=red] .playing #steps #redReadouts button.plain{padding-inline:3px}
   [data-system=red] .playing #steps #redReadouts button.square{width:40px;min-height:44px}
-  [data-system=red] .playing #steps #jumpLinks button{font-size:clamp(11px,3.35vw,13px);padding-inline:1px}
+  [data-system=red] .playing #steps #jumpLinks button{font-size:clamp(11px,3.25vw,13px);padding-inline:1px}
   [data-system=red] .playing #status{font-size:11px;gap:4px}
   [data-system=red] .playing #siteUpdate:empty{display:none}
 }

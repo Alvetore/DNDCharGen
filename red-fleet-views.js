@@ -1,13 +1,14 @@
-import {button,icon} from './views.js'
+import {button,icon,esc} from './views.js'
 import {vehicles,upgrades,fleetVehicles,privateVehicles,fits,vehicleChecks} from './red-fleet.js'
 import {blackVehicles} from './red-black-fleet.js'
 import {items} from './red-market.js'
+import {garageGroup,garageTypes} from './red-garage.js'
 
 function picker(title,key,body){
   return `<label class="field"><span>${title}</span><span class="select"><select data-red-fleet="${key}">${body}</select>${icon('chevron-down',16)}</span></label>`
 }
 const option=(value,label,current)=>`<option value="${value}" ${value===current?'selected':''}>${label}</option>`
-const displayName=v=>'№'+(v.copy||v.num)+' · '+v.name
+const displayName=v=>'№'+(v.ordinal||v.num)+' · '+v.name
 function choice(fleet,num){
   const slot=fleet.slots[num-1],prev=fleetVehicles(fleet,num-1)
   const current=slot?.id||(slot?slot.target+':'+slot.mod:'')
@@ -40,11 +41,18 @@ function controls(v,d,h){
     }
   }
   if(v.nitro)special+=command('empty','Прошло 24 часа · снять Nitro','clock')
-  else if(v.current&&!v.folded&&h.kit.bcNitro)special+=command('fuel','Залить Nitro Ultra9 · −1 канистра','zap')
+  else if(v.type!=='bicycle'&&v.current&&!v.folded&&h.kit.bcNitro)special+=command('fuel','Залить Nitro Ultra9 · −1 канистра','zap')
+  const tool=(name,title,ico)=>button('redGarage',title,ico,'small',name+':'+v.num)
   return `<div class="redFleetTools">
+    <div class="redGarageAdjust">
+      ${command('minus5','−5','',!v.current)}${command('minus1','−1','',!v.current)}
+      <b>ПСП ${v.current}</b>
+      ${command('plus1','+1','',!v.damage)}${command('plus5','+5','',!v.damage)}
+    </div>
     <div class="row wrapRow">
       ${v.current&&!v.folded?button('redCheck',drive+' · '+d.bases[drive],'dices','small',drive):''}
       ${button('redCheck',repair+' · '+d.bases[repair],'dices','small',repair)}
+      ${v.current&&!v.folded?tool('ram','Таран · '+(v.type==='bicycle'?3:6)+'к6','target'):''}
     </div>
     ${special?`<div class="row wrapRow">${special}</div>`:''}
     <div class="redFleetDamage">
@@ -55,13 +63,21 @@ function controls(v,d,h){
         <option value="direct">Прямой по ПСП</option></select>${icon('chevron-down',15)}</span>
       ${command('hit','Урон','target',!v.current)}${command('repair','Ремонт ПСП','plus',!v.damage)}
     </div>
-    ${v.sp<v.armor?command('armor','Ремонт ОС +1','plus'):''}
+    <div class="row wrapRow">
+      ${v.damage?command('full','Восстановить все ПСП','rotate-ccw'):''}
+      ${v.sp<v.armor?command('armor','Ремонт ОС +1','plus'):''}
+    </div>
+    ${v.copy?`<div class="row wrapRow redGarageActions">
+      ${!['bicycle','board'].includes(v.type)||v.tuning?.length?tool('tune','Тюнинг','settings-2'):''}
+      ${tool('edit','Изменить','pencil')}
+      ${v.personal?tool('remove','Удалить','trash-2'):button('jump','В снаряжение','backpack','small','gear')}
+    </div>`:''}
     ${!v.current&&!v.copy?`<p>Восстановление семьёй займёт неделю. Денег ${money.toLocaleString('ru-RU')} eb.</p>
       ${command('restore','Восстановить за 500 eb','hand-coins',money<500)}`:''}
   </div>`
 }
-function vehicleCard(v,h,d,mode){
-  const facts=[['ПСП',v.current+' / '+v.hp],['ОС',v.sp],['Места',v.seats],['СКО',v.speed],['км/ч',v.km]]
+export function vehicleCard(v,h,d,mode){
+  const facts=[['ПСП',v.current+' / '+v.hp],['ОС',v.sp],['Места',v.seats],['СКО',v.speedNote?'—':v.speedText&&!v.nitro?v.speedText:v.speed],[v.kmText?'В пути':'км/ч',v.speedNote?'—':v.kmText||v.km]]
   if(v.rooms)facts.push(['Комнаты',v.rooms])
   if(v.mods.glass&&!v.open)facts.push(['ПЗ окна',15*v.mods.glass])
   if(v.id==='bcArtemis')facts.push(['Козырёк',v.open?'открыт':'закрыт'],['Перегрузок',v.overloads||0])
@@ -76,12 +92,19 @@ function vehicleCard(v,h,d,mode){
     const item=items.get(id)
     return `<li><b>${item.name}${count>1?' ×'+count:''}</b> · ${item.tip}</li>`
   }).join(''):''
-  return `<section class="redFleetVehicle ${v.active?'redFleetActive':''}">
-    <h4>${displayName(v)}${!v.current?' · уничтожен':v.folded?' · в кейсе':v.detached?' · без повозки':v.racing?' · перегрузка':!v.copy&&v.active&&h.rank<10?' · в работе':''}</h4>
-    <div class="redSlots">${facts.map(([name,value])=>`<span>${name} <b>${value}</b></span>`).join('')}</div>
+  const tag=garageGroup(v.type)
+  const description=[v.tip,v.lore,v.notes].filter(Boolean).map(line=>`<p>${esc(line)}</p>`).join('')
+  for(const entry of v.tuning||[])if(entry.text)mods.push(`<li>${esc(entry.text)}</li>`)
+  return `<section class="redFleetVehicle ${v.active?'redFleetActive':''}" data-vehicle="${v.num}" data-vehicle-group="${tag}">
+    <div class="redGarageType">${garageTypes[v.type]}${v.price?' · '+v.price.toLocaleString('ru-RU')+' eb':''}${v.copy&&!v.personal?' · Снаряжение':''}</div>
+    <h4>${esc(displayName(v))}${!v.current?' · уничтожен':v.folded?' · в кейсе':v.detached?' · без повозки':v.racing?' · перегрузка':!v.copy&&v.active&&h.rank<10?' · в работе':''}</h4>
+    ${v.model&&v.model!==v.name?`<small>${esc(v.model)}</small>`:''}
+    ${mode==='play'?`<progress value="${v.current}" max="${v.hp}" aria-label="ПСП" class="${v.current*2<v.hp?'damaged':''}"></progress>`:''}
+    <div class="redSlots">${facts.map(([name,value])=>`<span>${name} <b>${esc(value)}</b></span>`).join('')}</div>
+    ${v.speedNote?`<p>${esc(v.speedNote)}</p>`:''}
     ${mods.length?`<ul>${mods.join('')}</ul>`:''}
     ${v.nitro?'<p class="redAlert">Nitro Ultra9 · 24 часа. СКО +5 уже учтена. При таране этот транспорт получает 12к6 вместо 6к6. Для погони согласуйте ступень скорости с ГМ.</p>':''}
-    ${v.blocked||['bcRickshaw','bcArtemis','bcJetBoy','bcVolkov'].includes(v.id)?`<p>${v.tip}</p>`:''}
+    ${description?`<details data-red-role-panel="vehicle-${v.num}" ${mode==='print'?'open':''}><summary>Описание и заметки ${icon('chevron-down',15)}</summary>${description}</details>`:''}
     ${bundle?`<details ${mode==='print'?'open':''}><summary>В комплекте</summary><ul>${bundle}</ul></details>`:''}
     ${v.active&&mode==='play'?controls(v,d,h):''}
   </section>`

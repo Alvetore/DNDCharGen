@@ -1,5 +1,5 @@
 import {locations,sections} from './red-market.js'
-import {esc,icon} from './views.js'
+import {button,esc,icon} from './views.js'
 
 const labels={neural:'Нейролинк',audio:'Кибераудио',...locations}
 export const zoneName=part=>labels[part]||sections[part]
@@ -25,7 +25,7 @@ export function zoneInfo(gear,part){
   const used=gear.used[part]||0
   const capacity=gear.capacity[part]??(members.some(({item})=>item.flesh)?1:null)
   const names=members.sort((a,b)=>Number(b.item.base!==undefined)-Number(a.item.base!==undefined))
-    .map(({item,n})=>item.name+(item.protects?' · '+item.label:'')+(n>1?' ×'+n:''))
+    .map(({item,n})=>item.name+(gear.techSlots[part]===item.key?' · Техник +1':'')+(item.protects?' · '+item.label:'')+(n>1?' ×'+n:''))
   const fingers='finger.'+part
   if(gear.capacity[fingers])names.push('Киберпальцы · '+(gear.used[fingers]||0)+'/'+gear.capacity[fingers])
   const status=capacity!==null?capacity?used+'/'+capacity:'Без слотов':
@@ -53,7 +53,12 @@ export function cyberMap(gear,selected='',action='redShop'){
   </div>`
 }
 export function zoneSummary(gear,part){
-  const {names,status,capacity}=zoneInfo(gear,part)
+  const {names,status,capacity,used}=zoneInfo(gear,part)
+  const upgraded=!!gear.techSlots[part],locked=upgraded&&used>=capacity
+  const change=gear.slotBases[part]?`<div class="redTechSlot">
+    ${button('redTechSlot',upgraded?'Отменить +1 слот':'Техник · +1 слот',upgraded?'minus':'plus','small','zone:'+part,locked?'disabled':'')}
+    <small>${locked?'Для отмены освободите один слот.':upgraded?'Модификация Техника установлена.':'Отметьте готовую модификацию. Проверка и материалы учитываются отдельно.'}</small>
+  </div>`:''
   return `<div class="redZoneSummary"><b>${zoneName(part)}</b> · ${capacity?'Занято слотов ':''}${status}
-    ${names.length?`<small>${names.map(esc).join(' · ')}</small>`:''}</div>`
+    ${names.length?`<small>${names.map(esc).join(' · ')}</small>`:''}${change}</div>`
 }

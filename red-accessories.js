@@ -51,10 +51,14 @@ export function validateAccessories(h,lines){
   return ''
 }
 
+export function bicycleMotion(body){
+  // В таблице перевода строки для 7 нет. Для неё значение выбирает рефери.
+  if(body>=11||body===7)return null
+  return body<4?[8,19]:body<7?[10,32]:[15,48]
+}
 export function bicycleSpeed(body){
   if(body>=11)return 'Для стандартного велосипеда ТЕЛО слишком велико.'
-  // В таблице перевода строки для 7 нет. Для неё значение выбирает рефери.
   if(body===7)return 'Для ТЕЛО 7 скорость определяет рефери.'
-  const [move,km]=body<4?[8,19]:body<7?[10,32]:[15,48]
+  const [move,km]=bicycleMotion(body)
   return 'СКО '+move+' · '+km+' км/ч'
 }

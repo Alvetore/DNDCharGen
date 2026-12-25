@@ -86,7 +86,7 @@ function actions(h,d){
 function abilityCard(h,d,mode){
   const print=mode==='print',play=mode==='play'
   const work=mode==='edit'?'':h.role==='tech'?workshopView(h,d,print):h.role==='medtech'?pharmacyView(h,print):''
-  const fleet=fleetView(h,d,mode)
+  const fleet=play&&h.role==='nomad'?button('jump','Открыть гараж','car','small','garage'):fleetView(h,d,mode)
   const team=play||print?teamView(h,print):''
   if(play){
     const trainingBlock=training(h,d,false),buttons=actions(h,d)

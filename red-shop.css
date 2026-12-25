@@ -93,6 +93,9 @@
   .redArmorNow{display:flex;flex-wrap:wrap;gap:8px}
   .redArmorNow>div{flex:1 1 98px}
   .redZoneSummary small,.redArmorNow span{display:block;font-size:12px;color:var(--sub);margin-top:3px}
+  .redTechSlot{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;margin-top:8px}
+  .redTechSlot button.small{min-height:40px}
+  .redTechSlot small{flex:1 1 175px;margin:0;line-height:1.45}
   .redSlotOwned{padding:10px 12px;border-left:3px solid var(--gold);background:#0a141b;overflow-wrap:anywhere}
   .redSlotOwned h4{color:var(--gold);margin:0}
   .redSlotOwned .redPrice{padding-block:8px}

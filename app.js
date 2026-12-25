@@ -25,12 +25,12 @@ import {selectSpell,refocus} from './pf2-magic.js'
 import {rollDailyGifts} from './pf2-innate.js'
 import {spellPicker,filterSpells,rankPreview} from './pf2-magic-views.js'
 import * as pfView from './pf2-views.js'
-import {isRed,bankTransfer,roles,roleLabel,createRed,calculateRed,changeRedHealth,changeRedHumanity} from './red.js'
+import {isRed,bankTransfer,roles,roleLabel,createRed,calculateRed,toggleFreeStats,changeRedHealth,changeRedHumanity} from './red.js'
 import {askRedCheck,spendLuck} from './red-check.js'
 import * as redView from './red-views.js'
 import {captureRedView,restoreRedView,selectRedPage,changeHitZone,sheetHit} from './red-sheet.js'
 import {kitItem} from './red-market.js'
-import {changePurchase,changeBackpack,equipBackpack,unequipBackpack,grantedOnly,buyOutfit,repairArmor,toggleGlove,toggleChair,toggleFrame,writeOff} from './red-gear.js'
+import {changePurchase,changeBackpack,equipBackpack,unequipBackpack,grantedOnly,buyOutfit,repairArmor,toggleGlove,toggleChair,toggleFrame,toggleTechSlot,writeOff} from './red-gear.js'
 import {useBlackItem} from './red-black-actions.js'
 import {shop,backpackShop,refreshShop,receipt,installedZone,blackCyberAction,stepOutfit,outfitKeys} from './red-gear-views.js'
 import {changeFbc} from './red-fbc-views.js'
@@ -44,6 +44,7 @@ import {changeLife} from './red-lifepath-views.js'
 import {changeTeam} from './red-team.js'
 import {updateMember} from './red-team-views.js'
 import {changeFleet} from './red-fleet.js'
+import {garageAction,filterGarage} from './red-garage-views.js'
 import {syncTrauma} from './red-trauma.js'
 import {changeTrauma,pendingTraumaLinks} from './red-trauma-views.js'
 import {changeTarot,tarotView} from './red-tarot-views.js'
@@ -1518,6 +1519,14 @@ document.addEventListener('click',e=>{
       render()
       $('editor').querySelector('[data-action=redRole][aria-pressed=true]').focus({preventScroll:true})
       return
+    case 'redFreeStats':{
+      if(!isRed(h)||ui.step!==1)return
+      const error=toggleFreeStats(h)
+      if(error)return toast(error)
+      render()
+      $('editor').querySelector('[data-action=redFreeStats]').focus({preventScroll:true})
+      return
+    }
     case 'redPoint':{
       const input=target.closest('.redStepper').querySelector('input')
       input.stepUp(i)
@@ -1600,6 +1609,9 @@ document.addEventListener('click',e=>{
       return refreshRed(target,changeLife(h,target))
     case 'redTeam':
       if(isRed(h))changeTeam(h,target,askDice,msg=>refreshRed(target,msg))
+      return
+    case 'redGarage':
+      if(isRed(h))garageAction(h,d,target,redTools(target))
       return
     case 'redFleet':
       if(isRed(h))refreshRed(target,changeFleet(h,target))
@@ -1721,6 +1733,17 @@ document.addEventListener('click',e=>{
     case 'redZoneInfo':
       if(isRed(h))show('Киберимпланты',installedZone(h,d,v))
       return
+    case 'redTechSlot':{
+      if(!isRed(h)||!v.startsWith('zone:'))return
+      const error=toggleTechSlot(h,v.slice(5))
+      if(error)return toast(error)
+      render()
+      const shop=target.closest('.redShop')
+      if(shop)refreshShop(h,d,shop,target,true)
+      else show('Киберимпланты',installedZone(h,d,v))
+      modal.querySelector('[data-action=redTechSlot]')?.focus({preventScroll:true})
+      return
+    }
     case 'redBlackCyber':
       if(isRed(h))return blackCyberAction(h,d,v,redTools(target))
       return
@@ -2461,6 +2484,7 @@ document.addEventListener('input',e=>{
   }
   const {text,search,pfNumber,fort}=e.target.dataset
   if(e.target.matches('.scoreTable input[data-number]'))return syncScoreButtons(e.target)
+  if(search==='redGarage')return filterGarage(e.target)
   if(search==='redShop')return refreshShop(h,d,e.target.closest('.redShop'),e.target)
   if(e.target.hasAttribute('data-red-number'))return updateRedNumber(e.target,false)
   if(fort==='name'||fort==='notes'){

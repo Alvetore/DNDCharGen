@@ -1,4 +1,4 @@
-import {roles,roleLabel,stats,notes,ranges,isRedDead} from './red.js'
+import {roles,roleLabel,stats,statRange,notes,ranges,isRedDead} from './red.js'
 import {recoverable} from './red-therapy.js'
 import {legacyMartial,martialForms,martialSkills,dlcGroup,skillTypes,skillType,skillLabel,extraSkill,nextSkillKey,nameSkill,removeSkillName} from './red-skills.js'
 import {prepareRedGuide} from './red-guide.js'
@@ -19,6 +19,7 @@ import {dossierNotes,noteLimit} from './red-journal.js'
 import {lifeEditor,lifeSheet} from './red-lifepath-views.js'
 import {ability,initiativeTools} from './red-ability-views.js'
 import {netView} from './red-net-views.js'
+import {garageView} from './red-garage-views.js'
 import {homeLanguage} from './red-lifepath.js'
 import {traumaView,traumaSummary} from './red-trauma-views.js'
 import {tarotView} from './red-tarot-views.js'
@@ -36,7 +37,7 @@ import {advancementView} from './red-advancement-views.js'
 
 const labels=['Роль','Характеристики','Навыки','Снаряжение','Киберимпланты','Становление']
 const symbols=['scan-face','chart-no-axes-column','list-checks','backpack','component','book-user']
-const tabs={top:['Лист','contact'],skills:['Навыки','dices'],gear:['Вещи','backpack'],net:['Нетраннинг','binary'],extra:['Ещё','layers']}
+const tabs={top:['Лист','contact'],skills:['Навыки','dices'],gear:['Вещи','backpack'],garage:['Гараж','car'],net:['Нетраннинг','binary'],extra:['Ещё','layers']}
 const fields=[['weapons','armor','gear'],['implants','injuries'],['roots','story','path','notes']]
 export const credit='Русский перевод Cyberpunk RED — <a href="https://cyberpunkred.online/" target="_blank" rel="noopener noreferrer">Kr45n1y (Красный)</a>.'
 export function emptySystem(hero){
@@ -89,7 +90,8 @@ const skillLimit='На старте до 6 уровней в каждом нав
 const points=(title,used,max)=>`<div class="redPoints ${used>max?'over':''}"><div class="between">${title}<b>${used} / ${max}</b></div><progress aria-label="${title}" value="${used}" max="${max}"></progress></div>`
 function budget(h,d,step){
   const changes=h.creation&&templateChanges(h,d)
-  const scores=changes?`<small>ХАР · ${h.creation.rolls.join(' / ')} на к10${changes.stats?' · изменены вручную':''}</small>`:points('Характеристики',d.statPoints,62)
+  const scores=h.freeStats?`<small>Характеристики · ${d.statPoints} · свободный режим</small>`:
+    changes?`<small>ХАР · ${h.creation.rolls.join(' / ')} на к10${changes.stats?' · изменены вручную':''}</small>`:points('Характеристики',d.statPoints,62)
   if(step===1)return scores
   const warning=changes?.skills?'Начальные навыки отличаются от шаблона.':
     Object.values(d.starting).some(v=>v>6)?'Есть навыки выше стартового предела 6.':''
@@ -165,12 +167,15 @@ function statList(values){
   return `<div class="redStats">${Object.keys(stats).map(key=>fact(key,values[key])).join('')}</div>`
 }
 function statEditor(h){
+  const toggle=`<button type="button" class="plain redStatSwitch" role="switch" aria-checked="${h.freeStats}" data-action="redFreeStats" aria-describedby="redStatRules">Снять ограничения по правилам</button>`
   const form=`<div class="redStats redEdit">${Object.entries(stats).map(([key,title])=>
     `<div><label for="redStat-${key}"><b>${key}</b><small>${title}</small></label>
-      ${pointControl(title,h.stats[key],2,8,`data-red-number="${key}" data-group="stats" id="redStat-${key}"`)}</div>`).join('')}</div>`
-  if(!h.creation)return '<p>Распредели 62 очка. Каждая характеристика от 2 до 8.</p>'+form
-  return `<div class="redTemplateStats">
-    ${adjustment('base-stats','Изменить вручную','<p class="redHint">Изменения характеристик шаблона согласуйте с рефери.</p>'+form)}
+      ${pointControl(title,h.stats[key],...statRange(h,key),`data-red-number="${key}" data-group="stats" id="redStat-${key}"`)}</div>`).join('')}</div>`
+  if(h.freeStats)return toggle+'<p class="redHint" id="redStatRules">От 0 до 10, для ТЕЛО до 20. Общего лимита очков нет.</p>'+form
+  if(!h.creation)return toggle+'<p id="redStatRules">Распредели 62 очка. Каждая характеристика от 2 до 8.</p>'+form
+  return toggle+`<div class="redTemplateStats">
+    <p class="redHint" id="redStatRules">Изменения характеристик шаблона согласуйте с рефери.</p>
+    ${adjustment('base-stats','Изменить вручную',form)}
     <div data-red-base-stats>${statList(h.stats)}</div>
   </div>`
 }
@@ -604,7 +609,7 @@ export function refresh(h,d,input){
   const key=input.dataset.redNumber
   const current=input.closest('.redAdjustment')?.querySelector(`[data-red-current="${key}"]`)
   if(current)current.textContent=key==='loss'&&!h.loss?'':h[key]
-  if(input.dataset.group==='stats'&&h.creation)document.querySelector('[data-red-base-stats]').innerHTML=statList(h.stats)
+  if(input.dataset.group==='stats'&&h.creation&&!h.freeStats)document.querySelector('[data-red-base-stats]').innerHTML=statList(h.stats)
   if(input.dataset.redNumber==='rank')document.getElementById('redRoleEditor').innerHTML=ability(h,d,'edit')
   if(points)points.innerHTML=budget(h,d,input.dataset.group==='stats'?1:2)
   const funds=document.querySelector('#editor .redBalance')
@@ -714,6 +719,7 @@ export function sheet(h,d,print=false){
     ${page('top',playSheet(h,d))}
     ${page('skills',skillList(h,d,false))}
     ${page('gear',inventory(h,d))}
+    ${page('garage',garageView(h,d))}
     ${page('net',netView(h,d))}
     ${page('extra',extra(h,d))}
   </div>`

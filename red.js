@@ -57,6 +57,17 @@ export const stats={
   ИНТ:'Интеллект',РЕФ:'Рефлексы',ЛВК:'Ловкость',ТЕХ:'Техника',КРУТ:'Крутость',
   ВОЛЯ:'Сила воли',УДЧ:'Удача',СКО:'Скорость',ТЕЛО:'Телосложение',ЭМП:'Эмпатия'
 }
+const standardStats=[2,8]
+export const statRange=(h,key)=>h.freeStats?[0,key==='ТЕЛО'?20:10]:standardStats
+export function toggleFreeStats(h){
+  if(h.freeStats){
+    const [min,max]=standardStats
+    const outside=Object.keys(stats).filter(key=>h.stats[key]<min||h.stats[key]>max)
+    if(outside.length)return 'Для возврата к правилам задайте от 2 до 8 · '+outside.join(', ')
+  }
+  h.freeStats=!h.freeStats
+  return ''
+}
 export const notes={
   weapons:'Оружие и боеприпасы',armor:'Броня и щит',gear:'Снаряжение',
   implants:'Киберимпланты',injuries:'Критические травмы и зависимости',
@@ -67,8 +78,8 @@ export function createRed(){
     previousRoles:{},training:{},recipes:[],edge:readEdge(),netSpent:0,team:[],life:{},fleet:readFleet(),trauma:readTrauma(),net:readNet(),
     housing:readHousing(),therapy:readTherapy(),workshop:readWorkshop(),acpa:readAcpa(),missions:readMissions(),chair:'',fbc:null,platesOff:false,frameOff:false,
     hq:readHQ(),chase:readChase(),elf:readElf(),upkeep:readUpkeep(),guns:readGuns(),
-    mounts:{},chromeMods:{},gloves:[],street:readStreet(),advancement:readAdvancement(),pets:[],tarot:readTarot(),agent:readAgent(),black:{},custom:[],dossier:readDossier(),
-    stats:Object.fromEntries(Object.keys(stats).map(key=>[key,6])),
+    mounts:{},chromeMods:{},techSlots:{},gloves:[],street:readStreet(),advancement:readAdvancement(),pets:[],tarot:readTarot(),agent:readAgent(),black:{},custom:[],dossier:readDossier(),
+    freeStats:false,stats:Object.fromEntries(Object.keys(stats).map(key=>[key,6])),
     skills:Object.fromEntries(skills.map(([name,,min=0])=>[name,min])),skillNames:{},
     damage:0,loss:0,spentLuck:0,money:2550,bank:0,ip:0,reputation:0,reputationLog:readReputation(),kit:{},backpack:{},granted:{},wear:emptyWear(),ammo:readAmmo(),
     ...Object.fromEntries(Object.keys(notes).map(key=>[key,'']))}
@@ -97,7 +108,7 @@ export function calculateRed(h){
   if(street.frost)effective.РЕФ=Math.max(Math.min(effective.РЕФ,6),effective.РЕФ-2)
   effective.КРУТ=Math.max(0,effective.КРУТ+street.cool)
   effective.ВОЛЯ+=street.will
-  if(street.six)for(const stat of ['РЕФ','СКО'])effective[stat]=Math.max(1,effective[stat]-2)
+  if(street.six)for(const stat of ['РЕФ','СКО'])effective[stat]=Math.max(h.stats[stat]?1:0,effective[stat]-2)
   pilotStats(h,effective)
   for(const key of ['РЕФ','ЛВК','СКО'])effective[key]=Math.max(0,effective[key]-(key==='РЕФ'?gear.refPenalty:gear.armorPenalty))
   const mortal=current&&!street.mortal||ignoreWounds?0:street.berserk?3:6
@@ -165,7 +176,9 @@ export function readRed(file){
     if(!Number.isInteger(value)||value<min||value>max)invalid()
     return value
   }
-  for(const key of Object.keys(stats))h.stats[key]=number(file.stats?.[key],2,8)
+  if(file.freeStats!==undefined&&typeof file.freeStats!=='boolean')invalid()
+  h.freeStats=file.freeStats===true
+  for(const key of Object.keys(stats))h.stats[key]=number(file.stats?.[key],...statRange(h,key))
   const base=martialSkills.slice(0,baseMartialForms.length),dlc=martialSkills.slice(base.length)
   const missing=list=>list.every(name=>file.skills?.[name]===undefined)
   const legacy=missing(dlc)?new Set(missing(base)?martialSkills:dlc):new Set()

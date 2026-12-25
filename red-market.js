@@ -290,5 +290,7 @@ export function equippedBody(h,includeFrame=true,lining=true){
   if(includeFrame&&(h.kit.endoFuma||h.kit.endoSwat||h.kit.endoVermilion||
     lining&&!h.frameOff&&(h.kit.exoFuma||h.kit.exoSwat||h.kit.exoVermilion||h.kit.exoElephant)))return 12
   if(includeFrame&&h.kit.sigma)return items.get('sigma').frame
+  // Предел усиления мышц не понижает вручную заданное ТЕЛО.
+  if(h.stats.ТЕЛО>=10)return h.stats.ТЕЛО
   return Math.min(10,h.stats.ТЕЛО+(h.kit.muscle||(lining&&h.kit.husafell?1:0))*2)
 }
