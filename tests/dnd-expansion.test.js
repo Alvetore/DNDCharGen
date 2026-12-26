@@ -133,7 +133,7 @@ test('pinned items respect class, attunement and inventory limits even when attu
   assert.match(card(cloak),/уже 100 магических предметов/)
 })
 test('reference snapshot, optional Warcraft search and usable stats',()=>{
-  assert.deepEqual(sectionCounts,[444,195,197,14,32,70,91,789,566,155,29,673,6,216])
+  assert.deepEqual(sectionCounts,[444,195,197,14,32,70,91,789,566,155,29,698,6,239])
   for(const k of Object.keys(conditions))assert.ok(book.has('glossary/'+k),k)
   for(const e of book.values()){
     if(e.cr){
@@ -143,7 +143,7 @@ test('reference snapshot, optional Warcraft search and usable stats',()=>{
     if(e.local)assert.ok(e.source&&!e.source.includes('undefined'),e.key)
   }
   const wow='class/wow/death-knight'
-  assert.equal(findEntries(ALL,'').length,book.size-216)
+  assert.equal(findEntries(ALL,'').length,book.size-239)
   assert.ok(findEntries(ALL,'Рыцарь смерти',{},new Set(),dndGuide,true).some(e=>e.key===wow))
   assert.equal(findEntries(SAVED,'',{},new Set([wow]))[0].key,wow)
   assert.equal(findEntries(8,'ring of protection',{attune:'true'})[0].key,ring)

@@ -1,3 +1,4 @@
+import {guide14} from './dnd-14-book.js'
 import {azerothFeats} from './dnd-azeroth.js'
 import {addSkills} from './dnd-skills.js'
 import {options,expandBook} from './dnd-reference.js'
@@ -5,6 +6,7 @@ import {pfGuide,foldPF} from './pf2-base.js'
 import {classes, spells, equipment, backgrounds, feats, specialOptions} from './catalog.js'
 import {species} from './species.js'
 import {articles} from './book-data.js'
+import {spellAliases} from './lss-cards.js'
 
 export const sections=['Заклинания','Черты','Снаряжение','Классы','Виды','Предыстории','Подклассы','Умения','Магические предметы','Глоссарий','Механики','Бестиарий','Ведущему','World of Warcraft']
 export const sectionOrder=[0,3,4,2,1,7,6,5,8,9,10,11,12,13]
@@ -31,6 +33,8 @@ function add(type,key,name,detail,source=key,related=[]){
 for(const s of spells){
   const entry=add(0,'spells/'+s.id,s.name,[s.en,s.level?s.level+' ур.':'Заговор',s.school].join(' · '))
   entry.spell=s
+  entry.searchNames=spellAliases[s.id]
+  if(s.en==='Shatter')entry.searchNames=[...(entry.searchNames||[]),'Shutter']
 }
 for(const f of feats)add(1,'feats/'+f.id,f.name,kinds[f.kind]+' · '+f.level+' ур.').kind=f.kind
 for(const e of equipment)add(2,'equipment/'+e.id,e.name,e.price==null?'По договорённости':e.price+' ЗМ').category=gearCategory(e.group)
@@ -79,6 +83,10 @@ for(const b of backgrounds){
 
 expandBook(book)
 addSkills(book)
+// Divine Aid is a monster bonus action, not an alias for Aid or Divine Favor.
+const divineAidNames=['Божественная помощь','Divine Aid']
+export const divineAidEntries=[...book.values()].filter(e=>e.type===11&&e.full?.includes('Божественная помощь ('))
+for(const entry of divineAidEntries)entry.searchNames=divineAidNames
 export const sectionCounts=sections.map((_,i)=>[...book.values()].filter(e=>e.type===i).length)
 const classFilter=['job','Все классы',classes.map(c=>c.name)]
 const filterValue=(e,k)=>k==='cr'&&e.spirit?'По заклинанию':e.spell?.[k]??e[k]
@@ -104,17 +112,31 @@ export const filters={
   12:[groupFor(12)],13:[groupFor(13)]
 }
 const normalize=s=>s.toLowerCase().replaceAll('ё','е').replace(/[-_./\s]+/g,' ').trim()
+// LSS labels can include both languages, e.g. «Разбивающий звук [Shatter]».
+const normalize24=s=>normalize(s.replace(/[()[\]]/g,' ').replaceAll('’',"'"))
+const divineAidQueries=[...divineAidNames,divineAidNames.join(' ')].map(normalize24)
+export const isDivineAid=query=>divineAidQueries.includes(normalize24(query))
+export function spellSearch(query=''){
+  if(!query.trim())return ()=>true
+  const terms=normalize24(query).split(' ')
+  return s=>{
+    const entry=book.get('spells/'+s.id)
+    const names=entry?.spell?index(entry).names:[normalize24(s.name),normalize24(s.en||'')]
+    return terms.every(t=>names.some(n=>n.includes(t)))
+  }
+}
 export const dndGuide={book,sections,sectionOrder,sectionCounts,filters}
 // RED builds its index from the character and market tables on first use.
 export const redGuide={book:new Map()}
-export const guideFor=key=>key.startsWith('pf/')?pfGuide:key.startsWith('red/')?redGuide:dndGuide
+export const guideFor=key=>key.startsWith('pf/')?pfGuide:key.startsWith('red/')?redGuide:key.startsWith('14/')?guide14:dndGuide
 export const entryFor=key=>guideFor(key).book.get(key)
 const indexes=new WeakMap()
 function index(e){
   if(!indexes.has(e)){
-    const fold=e.pf?foldPF:normalize
-    const names=[e.name,e.spell?.en,e.en,e.packName,e.otherName,e.lookupName].filter(Boolean).map(fold)
-    const text=fold([e.name,e.detail,e.key,e.job,categories[e.category],...(e.spell?.classes||[]),
+    const fold=e.pf?foldPF:guideFor(e.key)===dndGuide?normalize24:normalize
+    const names=[e.name,e.spell?.en,e.en,e.packName,e.otherName,e.lookupName,...(e.searchNames||[])].filter(Boolean).map(fold)
+    if(e.spell&&e.key.startsWith('spells/'))names.push(fold(e.name+' '+e.spell.en))
+    const text=fold([e.name,e.detail,e.key,e.job,categories[e.category],...(e.spell?.classes||[]),...(e.searchNames||[]),
       ...(e.pf||e.local?[e.en,e.otherName,e.lookupName,e.alias,e.brief,e.full,e.lore,e.publication,e.packName,...Object.values(e.fields)]:[])].join(' '))
     // Keep spell names by rank so a staff with a 3rd-rank fireball and another
     // 5th-rank spell doesn't match a search for a 5th-rank fireball.
@@ -134,7 +156,7 @@ function index(e){
 }
 export const ALL=-1, SAVED=-2
 export function findEntries(type,q,filter={},saved=new Set(),guide=dndGuide,includeWow=false){
-  const query=guide===pfGuide?foldPF(q):normalize(q),terms=query.split(' ')
+  const query=guide===pfGuide?foldPF(q):guide===dndGuide?normalize24(q):normalize(q),terms=query.split(' ')
   const filters=Object.entries(filter).filter(([,v])=>v!=null&&v!=='')
   const hits=[[],[],[],[]]
   const entries=guide.byType?.[type]||guide.all||guide.book.values()

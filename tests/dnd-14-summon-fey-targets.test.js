@@ -1,0 +1,92 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {act,row,summon} from './dnd-14-summon-fixture.js'
+import {calculate14} from '../dnd-14.js'
+import {advance14} from '../dnd-14-effects.js'
+import {fromLss,toLss} from '../lss.js'
+
+const cast=(h,op,victim,data={})=>act(h,'fey:0:0:'+op,{modifier:0,mode:'normal',distance:20,confirmed:true,victim,...data})
+const charm=(h,name,kind='beast',charmed=0)=>cast(h,'charm',name,{kind,charmed})
+
+test('Fey Charm combines written targets and unlisted counts by type, independently for each dryad',()=>{
+  const h=summon('dryad')
+  assert.match(charm(h,'Заяц').roll(14),/иммунитет/)
+  assert.equal(row(h).targets,undefined)
+  assert.match(charm(h,'  Лесной   волк ').roll(13),/Цель на карточке/)
+  assert.equal(row(h).targets[0].name,'Лесной волк')
+  assert.equal(row(h).targets[0].kind,'charm')
+  assert.equal(row(h).targets[0].type,'beast')
+  assert.equal(row(h).targets[0].left,14400)
+  assert.equal(row(h,1).targets,undefined)
+  assert.equal(typeof charm(h,'лесной волк'),'string')
+  assert.match(charm(h,'Медведь','beast',2),/предела/)
+  assert.match(charm(h,'Медведь','beast',1).roll(8),/очарована/)
+  assert.match(charm(h,'Эльф','humanoid').roll(2),/очарована/)
+  assert.match(charm(h,'Гном','humanoid'),/предела/)
+  assert.match(act(h,'edit:0:0'),/Гуманоиды · 0 · Звери · 1/)
+  charm(h,'Ёж').roll(1)
+  assert.match(charm(h,''),/предела/)
+  assert.deepEqual(row(h).targets.map(x=>x.type),['beast','beast','humanoid','beast'])
+  assert.deepEqual(fromLss(toLss(h)).hero.conjuration,h.conjuration)
+})
+
+test('Cancelled and stale charm rolls cannot overwrite a later choice or restore a released group',()=>{
+  const h=summon('dryad')
+  const stale=charm(h,'Медведь')
+  assert.equal(row(h).targets,undefined)
+  const saved=charm(h,'Кот')
+  calculate14(h)
+  saved.roll(3)
+  assert.equal(stale.roll(2),undefined)
+  assert.equal(saved.roll(2),undefined)
+  assert.deepEqual(row(h).targets.map(x=>x.name),['Кот'])
+  const detached=charm(h,'Лось')
+  h.focus=null
+  calculate14(h)
+  assert.equal(detached.roll(1),undefined)
+  assert.equal(h.conjuration,null)
+})
+
+test('Scare tracks a named failed save with the spent use and never spends on a rejected name',()=>{
+  const h=summon('quasit')
+  assert.match(act(h,'edit:0:0'),/name="victim"/)
+  assert.equal(typeof cast(h,'scare','а'.repeat(61)),'string')
+  const roll=cast(h,'scare','<Маг>')
+  assert.equal(roll.roll(21),undefined)
+  assert.equal(row(h).scare,undefined)
+  assert.equal(row(h).targets,undefined)
+  const result=roll.roll(9)
+  assert.match(result,/&lt;Маг&gt;/)
+  assert.doesNotMatch(result,/<Маг>/)
+  assert.equal(row(h).scare,true)
+  assert.equal(row(h).targets[0].kind,'fear')
+  assert.equal(row(h).targets[0].left,10)
+  const copy=fromLss(toLss(h)).hero
+  assert.deepEqual(row(copy),row(h))
+  advance14(copy,10)
+  assert.equal(row(copy).targets,undefined)
+  assert.equal(row(copy).scare,true)
+  const success=summon('quasit')
+  cast(success,'scare','Бард').roll(10)
+  assert.equal(row(success).scare,true)
+  assert.equal(row(success).targets,undefined)
+})
+
+test('Horrific Appearance refreshes a named fear only on a completed failure. Instant actions do not track',()=>{
+  const h=summon('sea-hag')
+  assert.equal((act(h,'edit:0:0').match(/name="victim"/g)||[]).length,1)
+  cast(h,'appearance','   ').roll(1)
+  cast(h,'glare','Маг').roll(1)
+  assert.equal(row(h).targets,undefined)
+  cast(h,'appearance','Маг').roll(10)
+  advance14(h,2)
+  const again=cast(h,'appearance','Маг')
+  assert.equal(row(h).targets[0].left,8)
+  again.roll(1)
+  assert.equal(row(h).targets.length,1)
+  assert.equal(row(h).targets[0].left,10)
+  const sprite=summon('sprite')
+  assert.doesNotMatch(act(sprite,'edit:0:0'),/name="victim"/)
+  assert.match(cast(sprite,'heart','Вампир',{kind:'undead'}),/Автоматический провал/)
+  assert.equal(row(sprite).targets,undefined)
+})

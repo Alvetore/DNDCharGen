@@ -1,3 +1,43 @@
+import {create14,is14,calculate14,change14,inventory14,rest14} from './dnd-14.js'
+import {craftItem} from './rules.js'
+import {takeForm,exchangeWild} from './dnd-forms.js'
+import {changeCompanion} from './dnd-companions.js'
+import {craftNames,brewDie,tickCrafted} from './dnd-crafted.js'
+import {craftedMenu} from './dnd-crafted-views.js'
+import {classes14} from './dnd-14-classes.js'
+import {guide14} from './dnd-14-book.js'
+import {changeSpell14,cast14,methods14,rollsFor14} from './dnd-14-magic.js'
+import * as classicView from './dnd-14-views.js'
+import {action14} from './dnd-14-actions.js'
+import {featAction14,rollContext14,greatWeaponFollow14} from './dnd-14-feat-actions.js'
+import {recovery14} from './dnd-14-recovery.js'
+import {rage14,relentless14} from './dnd-14-rage.js'
+import {strike14,strikeOptions14,criticalDice14,maneuver14} from './dnd-14-strike.js'
+import {initiative14,hitDie14,portentButtons14,usePortent14,talent14,bonusButtons14} from './dnd-14-talents.js'
+import {divine14} from './dnd-14-divine.js'
+import {shape14} from './dnd-14-shape-views.js'
+import {projectWard14} from './dnd-14-ward.js'
+import {empowerMenu14,resetMeta14,overchannelDice14,maximumDamage14} from './dnd-14-metamagic.js'
+import {advance14,breakInvisibility14} from './dnd-14-effects.js'
+import {heal14,harvest14,harvestOptions14} from './dnd-14-healing.js'
+import {stone14} from './dnd-14-stone-views.js'
+import {alchemyAction14} from './dnd-14-alchemy-views.js'
+import {wingsAction14,presenceAction14} from './dnd-14-draconic-views.js'
+import {support14} from './dnd-14-support.js'
+import {weaponFollow14} from './dnd-14-weapon-rolls.js'
+import {luckyTest14,luckyDefense14} from './dnd-14-luck.js'
+import {chaosRoll14} from './dnd-14-wild.js'
+import {undeadAction14} from './dnd-14-undead-views.js'
+import {servantAction14,servantInput14} from './dnd-14-servant-views.js'
+import {servantPlan14} from './dnd-14-servants.js'
+import {beastFollow14} from './dnd-14-beast.js'
+import {webAttack14} from './dnd-14-web.js'
+import {conjurationAction14} from './dnd-14-conjuration-views.js'
+import {illusionAction14} from './dnd-14-illusion-views.js'
+import {enchantmentAction14} from './dnd-14-enchantment-views.js'
+import {wordAction14} from './dnd-14-word.js'
+import {controlAction14} from './dnd-14-control-views.js'
+import {wildAction14} from './dnd-14-wild-views.js'
 import * as dictionary from './pf2-dictionary.js'
 import {classes, backgrounds, equipment} from './catalog.js'
 import {readEncounter,nextCombatant,advanceBastion,bastionOrders,pfEnemy} from './dnd-table.js'
@@ -5,11 +45,11 @@ import {jobFor,jobCatalog,raceCatalog,wowJobs,wowFolk,toggleWarcraft} from './dn
 import {readFaces,faceRoller} from './dnd-dice.js'
 import {heroSpell,spellRolls,hasSpellRolls} from './dnd-spells.js'
 import {setCustomSpell,deathSave,needsDeathSave,setCondition} from './rules.js'
-import {customBackground,campaignReward,featAvailable,castingOptions,castSpell,convertSorcery,useClassPower,resolveFocus,recoverSlots,changeLevel} from './rules.js'
+import {customBackground,campaignReward,featAvailable,castingOptions,castSpell,convertSorcery,useClassPower,soulStrike,restoreInitiativeFragment,restoreInitiativeTrinket,spend,resolveFocus,recoverSlots,changeLevel} from './rules.js'
 import {stopFocus,timedSpell,spellEffects,extraDamage,readBuff,buffKey,buffDuration,endInvisibility} from './dnd-session.js'
 import {activeSummon,summonSpells,summonPreset,spiritPreset,summonStats,changeSummonHP,saveSummon} from './dnd-summons.js'
 import {damageAfter,damageTypes,durations,tickEffects} from './dnd-effects.js'
-import {changeMagicItem,changeSpell,createHero, calculate, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, scoreChoices, shopPrice, d20Test, damageRoll, coinLabels, coinValue, proficiencyOptions, skillLabel, setHitPoints, changeHitPoints} from './rules.js'
+import {changeMagicItem,changeSpell,createHero, calculate, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, scoreChoices, changeGear, d20Test, damageRoll, coinLabels, coinTransaction, proficiencyOptions, skillLabel, setHitPoints,changeHitPoints,isDead} from './rules.js'
 import * as view from './views.js'
 import {importFile, readNative, toLss} from './lss.js'
 import {kinds,configurePartner,changePartnerHealth,partnerInfo,partnerChecks,chooseMember} from './pf2-companions.js'
@@ -102,12 +142,13 @@ function storedKeys(name,book){
 }
 const shelves=new Map()
 function loadShelf(catalog){
-  const scope=catalog===pfGuide?'pf2e.':catalog===redGuide?'red.':''
+  const scope=catalog===pfGuide?'pf2e.':catalog===redGuide?'red.':catalog===guide14?'14.':''
   const saved=new Set(storedKeys(scope+'bookmarks',catalog.book))
   const recent=storedKeys(scope+'recent',catalog.book).slice(0,3)
   shelves.set(catalog,{catalog,scope,saved,recent})
 }
 loadShelf(dndGuide)
+loadShelf(guide14)
 $('pfLoading').oncancel=e=>e.preventDefault()
 async function loadPathfinder(resume){
   const loading=$('pfLoading')
@@ -340,7 +381,7 @@ function updateGuide(count=batch){
   results.innerHTML=''
   if(home)results.innerHTML=view.referenceHome(ref.recent,ref.saved,ref.catalog,pfScope,wow)
   else if(matches.length)showEntries(results,matches,count,query)
-  else results.innerHTML=view.noResults(refType,query,refType===SAVED&&!ref.saved.size)
+  else results.innerHTML=view.noResults(refType,query,refType===SAVED&&!ref.saved.size,ref.catalog)
 }
 function section(type,clear=false){
   refType=type
@@ -362,7 +403,8 @@ function openGuide(catalog,type=ALL){
   if(catalog===redGuide&&!shelves.has(catalog))loadShelf(prepareRedGuide())
   ref=shelves.get(catalog)
   guide.classList.toggle('redBook',catalog===redGuide)
-  guide.innerHTML=view.reference(catalog===pfGuide?'pf2e':catalog===redGuide?'red':'dnd5e24')
+  guide.classList.toggle('book14',catalog===guide14)
+  guide.innerHTML=view.reference(catalog===pfGuide?'pf2e':catalog===redGuide?'red':catalog===guide14?'dnd5e14':'dnd5e24')
   section(type,true)
   if(!guide.open)guide.showModal()
   if(matchMedia('(pointer:fine)').matches)$('refQuery').focus()
@@ -425,15 +467,16 @@ function save(){
   $('status').innerHTML=memoryOnly?icon('cloud-off',16)+'Не сохранено · скачайте JSON':icon('cloud-check',17)+(localApp?'Сохранено на устройстве':'Сохранено в браузере')
 }
 const lastHeroes=new Map(),positions=new Map()
-const systemOf=hero=>isRed(hero)?'red':isPF(hero)?'pf2e':'dnd5e24'
-const activeGuide=()=>system==='pf2e'?pfGuide:system==='red'?redGuide:dndGuide
+const systemOf=hero=>isRed(hero)?'red':isPF(hero)?'pf2e':is14(hero)?'dnd5e14':'dnd5e24'
+const activeGuide=()=>system==='pf2e'?pfGuide:system==='red'?redGuide:system==='dnd5e14'?guide14:dndGuide
 const siteTitle=document.title
 function setSystem(key){
   system=key
-  const red=key==='red',mark=red?'./assets/red-mark.svg':'./assets/mark.svg'
+  const red=key==='red',classic=key==='dnd5e14'
+  const mark=red?'./assets/red-mark.svg':classic?'./assets/dnd14-mark.svg':'./assets/mark.svg'
   document.documentElement.dataset.system=key
   document.title=red?'Cyberpunk RED · Кузница героев':siteTitle
-  document.querySelector('meta[name=theme-color]').content=red?'#0a0b0e':'#0c1019'
+  document.querySelector('meta[name=theme-color]').content=red?'#0a0b0e':classic?'#0d191b':'#0c1019'
   document.querySelector('link[rel=icon]').href=mark
   document.querySelector('.brand img').src=mark
   $('system').innerHTML=view.systemSwitch(key)
@@ -493,7 +536,7 @@ function use(id,hero,step=0){
   setSystem(systemOf(h))
   lastHeroes.set(system,current)
   document.querySelector('main').classList.remove('noHero')
-  screenView=isRed(h)?redView:isPF(h)?pfView:view
+  screenView=isRed(h)?redView:isPF(h)?pfView:is14(h)?classicView:view
   ui.pfAssist=false
   if(isPF(h))try{ui.pfAssist=localStorage.getItem(prefix+'pfAssist.'+current)==='1'}catch{}
   ui.builderStep=0
@@ -534,7 +577,7 @@ function render(keepView=true,redSource){
   const folk=search&&{query:search.value,rarity:$('pfRarity').value,scroll:$('editor').querySelector('.pfGallery').scrollTop}
   const scroll=$('results')?.scrollTop||0
   const side=keepView?($('jumpLinks')||$('steps')).scrollLeft:0
-  d=isRed(h)?calculateRed(h):isPF(h)?calculatePF(ui.pfAssist?h:sheetHero(h)):calculate(h)
+  d=isRed(h)?calculateRed(h):isPF(h)?calculatePF(ui.pfAssist?h:sheetHero(h)):is14(h)?calculate14(h,ui.step===8):calculate(h)
   if(h.coins&&d.coins!==h.coins)h.coins=null
   const playing=ui.step===8
   if(playing)renderSheetNav(keepView)
@@ -582,7 +625,7 @@ function go(step,group=''){
   document.querySelector('main').classList.toggle('playing',playing)
   const heading=document.querySelector('.intro h1')
   if(isRed(h))heading.innerHTML='Cyberpunk <em>RED</em>'
-  else heading.textContent=isPF(h)?(playing?'Лист · PF2e':'Создание · PF2e'):(playing?'Лист персонажа':'Создание персонажа')
+  else heading.textContent=isPF(h)?(playing?'Лист · PF2e':'Создание · PF2e'):(playing?'Лист персонажа':'Создание персонажа')+(is14(h)?' · 5e14':'')
   $('steps').setAttribute('aria-label',playing?'Разделы листа':'Этапы создания')
   $('tools').innerHTML=isRed(h)?redView.introActions(playing):view.introActions(playing,isPF(h))
   for(const btn of $('nav').querySelectorAll('button')){
@@ -613,7 +656,7 @@ function jumpToPart(key){
   if(isRed(h))return openRedPart(key)
   const part=markPart(key)
   if(!part)return
-  if(key==='states')part.querySelector('details').open=true
+  if(key==='states'&&part.querySelector('details'))part.querySelector('details').open=true
   const active=$('jumpLinks').querySelector('[aria-current]')
   if(active)active.scrollIntoView({block:'nearest',inline:'nearest'})
   part.tabIndex=-1
@@ -643,7 +686,7 @@ function changeState(target){
   const level=Number(target.closest('.stateChip')?.dataset.level)
   const value=action==='stateToggle'?Number(target.getAttribute('aria-pressed')!=='true'):
     action==='stateOff'?0:level+(action==='stateMore'?1:-1)
-  const pending=['hpAmount','damageType','hpCritical','pfDamageType','pfCritical','pfWard','pfBlock']
+  const pending=['hpAmount','damageType','hpCritical','armorHit24','pfDamageType','pfCritical','pfWard','pfBlock']
     .map($).filter(Boolean)
   if(isPF(h))setPFCondition(h,key,value)
   else setCondition(h,key,value)
@@ -808,18 +851,40 @@ function showExport(){
     <p>В разделе <a href="https://longstoryshort.app/characters/list/" target="_blank" rel="noopener noreferrer">Мои персонажи ${icon('external-link',14)}</a> нажмите «.json» → «Загрузить .json» и выберите скачанный файл.</p>
     <p>Заклинания без карточек LSS попадут в лист текстом. Оба JSON содержат заметки${h.portrait?' и загруженное фото':''}.${h.portraitHidden?' Чтобы исключить фото из файла, нажмите «Удалить фото» в редакторе портрета.':''} Для резервной копии используйте JSON Кузницы.</p>`)
 }
-function askDice(label,groups,done,allowLuck=false){
+function askDice(label,groups,done,allowLuck=false,{html='',keep,toggle14}={}){
   if(!groups.length)return done(dice)
   // Keep the initiating form or reference card intact on cancel.
   const dialog=document.createElement('dialog')
   dialog.id='diceChoice'
   dialog.setAttribute('aria-labelledby','diceTitle')
   const lucky=allowLuck&&isRed(h)&&d.luck>0
-  dialog.innerHTML=view.diceChoice(label,groups,lucky?redView.luckChoice(d.luck):'')
+  dialog.innerHTML=view.diceChoice(label,groups,lucky?redView.luckChoice(d.luck):html)
   document.body.append(dialog)
   const close=()=>{dialog.close();dialog.remove()}
-  dialog.oncancel=e=>{e.preventDefault();close()}
-  dialog.querySelector('[data-cancel]').onclick=close
+  const cancel=()=>{close();keep?.()}
+  dialog.oncancel=e=>{e.preventDefault();cancel()}
+  dialog.querySelector('[data-cancel]').onclick=cancel
+  if(toggle14)for(const choice of dialog.querySelectorAll('[data-context14]'))choice.onclick=()=>{
+    close()
+    toggle14(choice.dataset.context14)
+  }
+  if(keep){
+    const accept=dialog.querySelector('[data-keep]')
+    accept.onclick=cancel
+    accept.autofocus=true
+    dialog.querySelector('[data-cancel]').setAttribute('aria-label','Закрыть и оставить исходную кость')
+  }
+  for(const choice of dialog.querySelectorAll('[data-portent]'))choice.onclick=()=>{
+    close()
+    // Let the player cancel any bonus dice before consuming the prediction.
+    askDice(label+' · Знамение',groups.slice(1),next=>{
+      const face=usePortent14(h,d,Number(choice.dataset.portent))
+      if(!face)return
+      const before=d
+      done(Object.assign(sides=>next(sides),{portent14:face}))
+      if(d===before)render()
+    })
+  }
   const submit=(roll,faces)=>{
     const points=lucky?Number(dialog.querySelector('[data-red-luck]').value):0
     close()
@@ -907,26 +972,42 @@ function refreshRed(target,message){
   if(message)toast(message)
 }
 const redTools=target=>({askDice,show,rollRedCheck,done:message=>refreshRed(target,message)})
-function askTest(label,test,done){
+function luckTools14(){
+  const before=d
+  return {askDice,show,save,refresh:()=>{if(d===before)render()}}
+}
+function askTest(label,test,done,base=d){
+  const context=base.classic?rollContext14(base,test):{stats:base,html:''}
+  const chaos=chaosRoll14(h,context.stats,test)
+  const stats=chaos?.stats||context.stats
+  const html=context.html+(chaos?'<button type="button" class="small'+(chaos.spend?' picked':'')+'" data-context14="chaos14" aria-pressed="'+!!chaos.spend+'">Поток хаоса · преимущество</button>':'')
+  const complete=next=>{
+    const before=d
+    const spent=chaos?.spend?.(next)
+    done(next,stats)
+    if(spent&&d===before)render()
+  }
   const groups=[]
   // d20Test is pure. Get the dice required by current conditions and buffs without rolling.
-  const preview=d20Test(d,test.kind,test.key,(sides,name)=>{
+  const preview=d20Test(stats,test.kind,test.key,(sides,name)=>{
     if(!name&&groups.length===1)groups[0].count++
     else groups.push({sides,count:1,label:name||'Бросок к20'})
     return 2
   })
-  if(preview.autoFail)return done(dice)
+  if(preview.autoFail)return done(dice,base)
   groups[0].bonus=preview.modifier
   if(groups[0].count===2)groups[0].label=preview.notes.includes('Преимущество')?'Преимущество · лучший из двух':'Помеха · худший из двух'
+  const finish=next=>stats.classic?luckyTest14(h,stats,label,test,next,complete,luckTools14()):complete(next)
   return askDice(label,groups,(next,faces)=>{
     if(faces&&['halfling','kithkin'].includes(d.r.id)&&faces[0].includes(1)){
       return askDice('Удача · переброс единицы',[{count:1,sides:20}],reroll=>{
         let i=0
-        done(sides=>i++===groups[0].count?reroll(sides):next(sides))
+        finish(sides=>i++===groups[0].count?reroll(sides):next(sides))
       })
     }
-    done(next)
-  })
+    finish(next)
+  },false,{html:html+(stats.classic&&!stats.sheep&&test.kind!=='deathSave'?portentButtons14(h,d):''),
+    toggle14:html?key=>askTest(label,{...test,[key]:!test[key]},done,base):null})
 }
 function rollAbilities(){
   askDice('Характеристики · введите все четыре кости, младшая отбросится автоматически',abilities.map(label=>({label,count:4,sides:6})),next=>{
@@ -935,57 +1016,120 @@ function rollAbilities(){
     render()
   })
 }
-function roll(label,sides,modifier,count,test,extras=[],follow){
-  const finish=next=>showRoll(label,sides,modifier,count,test,extras,follow,next)
-  if(test)return askTest(label,test,finish)
-  const groups=count?[{count,sides,bonus:modifier}]:[]
+function roll(label,sides,modifier,count,test,extras=[],follow,maximum=false){
+  if(test?.kind==='attack'&&d?.classic){
+    test=webAttack14(h,d,test)
+    if(!test)return
+  }
+  const finish=(next,stats)=>showRoll(label,sides,modifier,count,test,extras,follow,next,stats)
+  if(test)return askTest(label,test,finish,test.stats14)
+  const groups=count&&!maximum?[{count,sides,bonus:modifier}]:[]
   for(const [name,n,k,num=1] of extras)groups.push({label:(k<0?'Вычесть · ':'')+name,count:num,sides:n})
+  if(maximum)return askDice(label,groups,next=>{
+    // Only the spell's own damage is maximized. Hex still uses real dice,
+    // including the second die on a critical hit.
+    let remaining=count
+    const fixed=n=>remaining-- > 0?sides:next(n)
+    showRoll(label+' · максимум',sides,modifier,count,null,extras,follow,fixed,d,true)
+  })
   return askDice(label,groups,finish)
 }
-function rollDamage(label,{sides,count,bonus},extras,critical,follow){
+function rollAttackDamage(a,critical,prior=0,marked){
+  const parts=damageRoll(a.damage)
+  if(!parts&&!marked)return
+  const extras=extraDamage(d,a)
+  if(marked)extras.push(marked)
+  const total=prior?(_,result,raw)=>modal.querySelector('.diceResult').insertAdjacentHTML('afterend',
+    `<p class="rollBadge" role="status">Всего за попадание · ${prior} ${raw<0?'−':'+'} ${Math.abs(raw)} = <b>${Math.max(0,prior+raw)}</b></p>`):null
+  const weapon=d.classic&&weaponFollow14(d,a,critical,prior,{modal,askDice,h,render})||total
+  const bonusAttack=d.classic&&(greatWeaponFollow14(h,d,a,critical)+beastFollow14(h,d,d.attacks.indexOf(a),critical))
+  const follow=bonusAttack?(...args)=>{
+    weapon?.(...args)
+    modal.querySelector('.rollActions').insertAdjacentHTML('beforeend',bonusAttack)
+  }:weapon
+  return rollDamage('Урон · '+a.name,parts||{count:0,sides:0,bonus:Number(a.damage)},extras,critical,follow,a)
+}
+function rollDamage(label,{sides,count,bonus,maximum},extras,critical,follow,attack){
   if(critical){
     count*=2
     for(const e of extras)e[3]=(e[3]||1)*2
+    if(d.classic&&attack&&sides)extras.push(...criticalDice14(d,attack,sides))
   }
-  return roll(label,sides,bonus,count,null,extras,follow)
+  return roll(label,sides,bonus,count,null,extras,follow,maximum)
 }
-function showRoll(label,sides,modifier,count,test,extras,follow,next){
-  const check=test&&d20Test(d,test.kind,test.key,next)
+function showRoll(label,sides,modifier,count,test,extras,follow,next,stats=d,maximum=false){
+  const check=test&&d20Test(stats,test.kind,test.key,next)
   if(check?.autoFail)return show(label,'<p>Автоматический провал из-за состояния.</p>'+button('close','Закрыть','check','primary'))
+  if(test?.commit14){
+    if(!test.commit14())return
+    render()
+  }
   const values=check?check.rolls:Array.from({length:count},()=>next(sides))
   const bonus=check?check.modifier:modifier
   let result=check?check.total:values.reduce((a,b)=>a+b,modifier)
   const notes=[...(check?.notes||[])]
+  if(test?.kind==='initiative'&&d.classic){
+    const restored=initiative14(h,d,result)
+    if(restored.length){notes.push(...restored);render()}
+  }else if(test?.kind==='initiative'&&d.c?.demonHunter&&restoreInitiativeFragment(h,d)){
+    notes.push('Раскалывание души · восстановлен 1 фрагмент')
+    render()
+  }else if(test?.kind==='initiative'&&restoreInitiativeTrinket(h,d)){
+    notes.push('Притяжение смерти · получен 1 сувенир усопшего')
+    render()
+  }else if(test?.kind==='initiative'&&d.wildShape?.level===20){
+    const pool=d.resources.find(r=>r.action==='shape')
+    if(pool?.left===0){
+      spend(h,pool,-1)
+      notes.push('Архидруид · восстановлено 1 применение Дикого облика')
+      render()
+    }
+  }
+  if(!count&&bonus&&extras.length)notes.push('Базовый урон · '+bonus)
   for(const [name,n,k,num=1] of extras){
     const rolls=Array.from({length:num},()=>next(n))
     const add=k*rolls.reduce((a,b)=>a+b,0)
     result+=add
     notes.push(name+' · '+num+'к'+n+' '+sign(add)+(num>1?' ('+rolls.join(' + ')+')':''))
   }
+  const rawResult=result
   if(extras.length)result=Math.max(0,result)
   const attack=test?.kind==='attack'?d.attacks[test.key]:test?.kind==='cantrip'?d.cantrips[test.key]:null
-  const damage=attack&&damageRoll(attack.damage)
+  const belowAC=test?.ac14!=null&&!check.critical&&check.total<test.ac14
+  const damage=attack&&!test.charge14&&!belowAC&&!(d.classic&&check.miss)&&damageRoll(attack.damage)
   const onHit=!follow&&test?.kind==='spellAttack'&&extraDamage(d,{spell:true})
   const face=check?.face??(sides===20&&count===1?values[0]:null)
   const highlight=check?.critical?'Критическое попадание · '+face+' на к20':
     check?.miss?'Автоматический промах · 1 на к20':face===20?'Натуральная 20':face===1?'Натуральная 1':''
   const damageAction=onHit?.length?'hitBonus':test?.kind==='attack'?'damageRoll':'spellDamage'
   if((attack||test?.kind==='spellAttack'||test?.kind==='strike')&&d.effects.invisible){
-    endInvisibility(h)
+    if(d.classic)breakInvisibility14(h)
+    else endInvisibility(h)
     render()
   }
-  show(label,`<div class="diceResult row" role="status"><b>${result}</b><div>${count?values.length+'к'+sides+' '+(bonus?sign(bonus):'')+' · '+values.join(check?' / ':' + '):extras.length?'Дополнительный урон':'Фиксированный урон'}
+  const faces=values.join(check?' / ':' + ')
+  const diceFaces=d?.classic&&!test?'<span class="rolledFaces14">'+faces+'</span>':faces
+  const spellHit=test?.cast14&&!check.miss?classicView.spellHit14(h,d,test.cast14,check.critical):''
+  show(label,`<div class="diceResult row" role="status"><b>${result}</b><div>${count?values.length+'к'+sides+' '+(bonus?sign(bonus):'')+' · '+diceFaces:extras.length?'Дополнительный урон':'Фиксированный урон'}
     ${notes.length?`<small>${esc(notes.join(' · '))}</small>`:''}</div></div>
     ${highlight?`<div class="rollBadge ${face===1?'rollMiss':'rollCrit'}" role="status">${icon(face===1?'x':'sparkles',18)}${highlight}</div>`:''}
-    <div class="rollActions row">${button('reroll','Бросить ещё','dices','primary')}
+    ${test?.note14?'<small>'+esc(test.note14)+'</small>':''}
+    ${test?.after14?.(check)||''}
+    <div class="rollActions row">${maximum||test?.web14?button('close','Закрыть','check','primary'):test?.feat14?button('feat14','К действиям черты','','primary',test.feat14):button('reroll','Бросить ещё','dices','primary')}
+    ${d?.classic&&test?bonusButtons14(h,d,test.kind,result):''}
     ${check?.critical&&(damage||onHit?.length)?button(damageAction,'Крит. урон','dice-5','picked',test.key,'data-critical'):''}
     ${onHit?.length?button('hitBonus','Дополнительный урон','dice-5','',test.key):''}
+    ${d?.classic&&test?.kind==='attack'&&check.critical?greatWeaponFollow14(h,d,attack,true):''}
+    ${d?.classic&&test?.kind==='attack'&&!check.miss&&!belowAC?beastFollow14(h,d,test.key,check.critical):''}
     ${damage?button(test.kind==='attack'?'damageRoll':'spellDamage','Урон · '+attack.damage,'dice-5','',test.key):''}</div>
+    ${spellHit||(d?.classic&&['attack','spellAttack'].includes(test?.kind)&&!check.miss?
+      strikeOptions14(h,d,test.kind==='spellAttack'?'spell':test.key,check.critical,check.total,test.charge14?5:0,belowAC):'')}
     <h4>Другие кости</h4>${test||!count?view.diceControls():view.diceControls(count,clamp(modifier,-99,99))}`)
   const reroll=modal.querySelector('[data-action=reroll]')
-  reroll.onclick=()=>roll(label,sides,modifier,count,test,extras,follow)
-  if(follow)follow(values,result)
-  reroll.focus({preventScroll:true})
+  if(reroll)reroll.onclick=()=>roll(label,sides,modifier,count,test,extras,follow)
+  if(follow)follow(values,result,rawResult)
+  const primary=reroll||modal.querySelector('.rollActions button')
+  primary.focus({preventScroll:true})
 }
 function activeGroup(){
   return d.magic.groups.find(g=>g.key===ui.group)||d.magic.groups[0]
@@ -1039,6 +1183,14 @@ function refreshManualScores(){
   save()
 }
 function update(key,value){
+  if(is14(h)){
+    if(key==='levelFilter14')ui.spellLevel=value
+    else if(key==='gearFilter14')ui.queryFilter=value
+    else change14(h,d,key,value)
+    render()
+    if(key.startsWith('path.'))$('editor').querySelector('.track14')?.setAttribute('open','')
+    return
+  }
   if(isPF(h)){editPF(h,key,value);return render()}
   const [field,index]=key.split('.')
   if(field==='filter'){ui.filter=value;render();return}
@@ -1097,7 +1249,52 @@ function changeBg(i){
 }
 function showResults(){
   const el=$('results')
-  if(el) el.innerHTML=ui.step===6?view.shopRows(d,ui):view.spellRows(activeGroup(),ui)
+  if(el) el.innerHTML=el.closest('.dndShop')?view.shopRows(d,ui):view.spellRows(activeGroup(),ui)
+}
+function tradeGear(target,action,index){
+  if(screenView!==view)return
+  const error=changeGear(h,d,index,action)
+  if(error){
+    if(reader.open)target.textContent=error
+    else $('shopError').textContent=error
+    return
+  }
+  const shop=document.querySelector('#modal[open] .dndShop')
+  const scroll=shop?.querySelector('#results').scrollTop
+  render()
+  if(shop){
+    shop.querySelector('#shopContents').innerHTML=view.shopContents(h,d)
+    shop.querySelector('#shopError').textContent=''
+    showResults()
+    shop.querySelector('#results').scrollTop=scroll
+  }
+  if(reader.open){
+    target.textContent='Взято бесплатно · '+h.loot.filter(i=>i===index).length+' шт.'
+  }else{
+    const next=document.querySelector('.dndShop [data-action="'+action+'"][data-value="'+index+'"]')
+    next?.focus({preventScroll:true})
+  }
+}
+function previewMoney(form,mode=form.dataset.mode){
+  const previous=form.dataset.mode
+  form.dataset.mode=mode
+  const values={}
+  for(const key of Object.keys(coinLabels)){
+    const input=form.elements.namedItem(key)
+    if(previous!==mode&&(previous==='set'||mode==='set'))input.value=mode==='set'?Math.max(0,d.coins[key]):''
+    values[key]=input.validity.valid?Number(input.value):NaN
+  }
+  const result=coinTransaction(h,d,mode,values)
+  for(const tab of form.querySelectorAll('[data-action=purseMode]'))tab.setAttribute('aria-pressed',String(tab.dataset.value===mode))
+  for(const cell of form.querySelectorAll('[data-after]'))cell.textContent=(result.coins||d.coins)[cell.dataset.after]
+  $('coinOperation').textContent=mode==='set'?'Остаток':view.coinModes[mode]
+  $('coinResult').textContent='Баланс · '+d.gold+' ЗМ'+(result.error?'':' → '+result.gold+' ЗМ')+
+    (result.exchanged?' · с разменом':'')
+  $('purseError').textContent=Object.values(values).some(n=>n!==0)?result.error||'':''
+  const submit=form.querySelector('[type=submit]')
+  submit.disabled=!!result.error
+  submit.textContent=mode==='set'?'Сохранить остаток':view.coinModes[mode]+(result.error?'':' · '+result.amount+' ЗМ')
+  return result
 }
 function showEdit(){show('Персонаж',view.editHero(h)+button('close','Готово','check','primary wide'))}
 // A correction belongs to this result only. Rendering a new sheet expires it.
@@ -1165,11 +1362,11 @@ function applyRedHumanity(delta){
     h.therapy.restored=restored
   },'redHumanity')
 }
-function applyDeathSave(mark,next){
+function applyDeathSave(mark,next,stats=d){
   if(!needsDeathSave(h,d))return
-  if(mark==='roll'&&!next)return askTest('Спасбросок от смерти · Сл 10',{kind:'deathSave'},roll=>applyDeathSave(mark,roll))
+  if(mark==='roll'&&!next)return askTest('Спасбросок от смерти · Сл 10',{kind:'deathSave'},(roll,current)=>applyDeathSave(mark,roll,current))
   const {damage,deathSuccesses,deathFails,massiveDamage}=h
-  const outcome=deathSave(h,d,mark,next)
+  const outcome=deathSave(h,stats,mark,next)
   if(!outcome)return
   const {test,label}=outcome
   const rolled=test&&test.rolls.join(' / ')
@@ -1178,27 +1375,48 @@ function applyDeathSave(mark,next){
   healthFeedback(message,()=>Object.assign(h,{damage,deathSuccesses,deathFails,massiveDamage}),
     test?.critical?'rollCrit':test?.face===1?'rollMiss':'')
 }
-function applyHealth(delta,critical=false,type='',next){
+function applyHealth(delta,critical=false,type='',next,source){
   const initial=delta
-  if(delta<0&&type){
+  if(delta<0&&type&&!d.classic){
     if(!next&&type==='Холод'&&d.magicGear.warmth&&!d.wards.immune.includes(type))
       return askDice('Кольцо тепла · снижение урона',[{count:2,sides:8}],roll=>applyHealth(delta,critical,type,roll))
-    delta=-damageAfter(d,-delta,type,next)
+    delta=-damageAfter(d,-delta,type,next,source)
     if(!delta){$('hpResult').textContent=type+' · урон 0';return}
   }
   const {damage,temp,deathSuccesses,deathFails,massiveDamage}=h
   const {focus,summons}=structuredClone({focus:h.focus,summons:h.summons})
-  if(!changeHitPoints(h,d,delta,critical))return
-  const failures=h.deathFails-(deathSuccesses===3?0:deathFails)
-  const changes=[
-    type&&initial<0&&type+' '+(-initial)+' → '+(-delta),
-    temp!==h.temp&&'Временные '+sign(h.temp-temp),
-    damage!==h.damage&&'Хиты '+sign(damage-h.damage),
-    failures>0&&'Провалы '+sign(failures),
-    h.massiveDamage&&'Мгновенная смерть'
-  ].filter(Boolean)
-  healthFeedback(changes.join(' · '),()=>Object.assign(h,{damage,temp,deathSuccesses,deathFails,massiveDamage,focus,summons}))
-  if(h.focus?.checks.length>focus?.checks.length)show('Концентрация',view.focusCheck(h))
+  const classic=d.classic?{rage:h.rage,exhaustion:h.exhaustion,martial:{...h.martial},shape:structuredClone(h.shape),wild:structuredClone(h.wild),
+    prey:structuredClone(h.prey),conjuration:structuredClone(h.conjuration),illusion:structuredClone(h.illusion),enchantment:structuredClone(h.enchantment),
+    spent:{...h.spent},choices:{...h.choices},portent:[...h.portent]}:{}
+  const lastHit=d.classic&&delta<0?$('lastHit14')?.value:null
+  const target=h
+  if(lastHit==='relentless'&&relentless14(h,d,delta,critical,type,source,askTest,apply))return
+  apply(lastHit)
+  function apply(choice){
+    if(h!==target)return
+    if(!changeHitPoints(h,d,delta,critical,type,source,choice)){
+      if(delta<0&&d.classic&&!isDead(h,d))$('hpResult').textContent=(type||'Урон')+' · 0'
+      return
+    }
+    const ward=d.classic?(h.spent.ward||0)-(classic.spent.ward||0):0
+    const form=classic.shape?classic.shape.hp-(h.shape?.hp||0):0
+    const sheep=classic.wild?.sheepHp?classic.wild.sheepHp-(h.wild?.sheepHp||0):0
+    if(d.classic&&initial<0)delta=-damageAfter(d,-initial-ward,type,undefined,source)
+    const failures=h.deathFails-(deathSuccesses===3?0:deathFails)
+    const changes=[
+      (type||source==='spell'||source?.trap)&&initial<0&&(source?.trap?'Ловушка'+(type?' · '+type:''):type||'Заклинание')+' '+(-initial)+' → '+(-delta),
+      ward&&'Магическая защита −'+ward,
+      choice?.message||lastHit&&lastHit!=='relentless'&&classic.spent[lastHit]!==h.spent[lastHit]&&d.resources.find(r=>r.key===lastHit)?.name+' · 1 хит',
+      form&&'Облик '+sign(-form)+(h.shape?'':' · возврат в свой облик'),
+      sheep&&'Овца '+sign(-sheep)+(h.wild.sheepHp?'':' · превращение завершено'),
+      temp!==h.temp&&'Временные '+sign(h.temp-temp),
+      damage!==h.damage&&'Хиты '+sign(damage-h.damage),
+      failures>0&&'Провалы '+sign(failures),
+      h.massiveDamage&&'Мгновенная смерть'
+    ].filter(Boolean)
+    healthFeedback(changes.join(' · '),()=>Object.assign(h,{damage,temp,deathSuccesses,deathFails,massiveDamage,focus,summons,...classic}))
+    if(h.focus?.checks.length>focus?.checks.length)show('Концентрация',view.focusCheck(h))
+  }
 }
 function pfHealthChange(action,i){
   const {damage,temp,dying,wounded,dead,reaction,shieldHP,quickBlockSpent}=h
@@ -1264,14 +1482,23 @@ function freeRoll(value){
 function changeResource(key,delta){
   if(key==='hp')return applyHealth(-delta)
   const res=d.resources.find(r=>r.key===key)
-  h.spent[key]=clamp(res.max-res.left+delta,0,res.max)
+  if(!res||res.dormant)return
+  spend(h,res,delta)
   render()
+}
+function finishAction14(message){
+  modal.close()
+  render()
+  if(message)toast(message)
 }
 function refreshGiftSpells(form){
   const {spellSearch,spellChoice}=form.elements
   const ids=new FormData(form).getAll('spell')
   spellChoice.innerHTML=view.rewardSpellOptions(spellSearch.value,ids,form.elements.spellClass.value,form.elements.spellLevel.value,h.wow)
   form.querySelector('[data-action=addGiftSpell]').disabled=!spellChoice.value
+  const hint=$('giftSpellHint')
+  hint.innerHTML=spellChoice.value?'':view.spellSearchHint(spellSearch.value)
+  hint.hidden=!hint.innerHTML
   if(!spellChoice.value)spellChoice.innerHTML='<option value="">Нет совпадений</option>'
 }
 function showSpellRolls(sourceKey,spell,level,cast=false,after,feedback='',weaponIndex=0){
@@ -1326,7 +1553,8 @@ function performCast(token,method,options){
     const spell=cast.spell.id
     const index=activeSummon(h,spell)
     show('Новое существо',view.summonEditor(h,d,index,{spell,level:pool?.level||cast.spell.level,slotted:!!pool?.level,
-      recast:index>=0,wildCompanion:cast.wildCompanion,phantom:choice.phantom,sourceKey:cast.sourceKey}))
+      recast:index>=0,wildCompanion:cast.wildCompanion,phantom:choice.phantom,sourceKey:cast.sourceKey,minuteDragon:options?.minuteDragon,
+      shadowBeast:cast.shadowBeast,minuteBeast:options?.minuteBeast}))
   }else if(message)showSpellRolls(cast.sourceKey,cast.spell,pool?.level||choice.level||cast.spell.level,true)
 }
 function chooseForm(form){
@@ -1381,6 +1609,7 @@ document.addEventListener('click',e=>{
     case 'equip':
     case 'wandBonus':
     case 'rodBonus':
+    case 'itemBonus':
     case 'attune':{
       if(!h||isPF(h))return
       if(!changeMagicItem(h,v,action==='removeMagic'?'remove':action,Number(target.dataset.bonus))){
@@ -1419,7 +1648,7 @@ document.addEventListener('click',e=>{
       return render()
     }
     case 'pfPin':{
-      if(!h||isPF(h)!==v.startsWith('pf/')||!entryFor(v))return
+      if(!h||guideFor(v)!==activeGuide()||!entryFor(v))return
       if(h.refs.includes(v))h.refs=h.refs.filter(k=>k!==v)
       else if(h.refs.length>=100){target.textContent='Уже 100 памяток';return}
       else h.refs.push(v)
@@ -1509,6 +1738,7 @@ document.addEventListener('click',e=>{
     case 'close':return dismissModal()
     case 'new':return show('Выберите систему',pfView.systems())
     case 'createWow':use(null,{...createHero(),wow:true,job:0,race:0,name:''});showEdit();return
+    case 'create14':use(null,create14());showEdit();return
     case 'createDnd':use(null,{...createHero(),name:''});showEdit();return
     case 'createPF':return use(null,createPF())
     case 'createRed':return use(null,createRed())
@@ -2049,7 +2279,7 @@ document.addEventListener('click',e=>{
     case 'pfReaction':h.reaction=!h.reaction;return render()
     case 'pfState':return show('Состояния и опыт',pfView.stateForm(h,d))
     case 'pfIntercept':case 'pfHP':case 'pfDamage':case 'pfHeal':case 'pfRecovery':case 'pfRecoveryMark':return pfHealthChange(action,i)
-    case 'random':use(null,isPF(h)?{...createPF(true),name:randomName()}:createHero(true));toast('Новый герой добавлен в библиотеку');return
+    case 'random':use(null,is14(h)?create14(true):isPF(h)?{...createPF(true),name:randomName()}:createHero(true));toast('Новый герой добавлен в библиотеку');return
     case 'library':return show('Мои герои',view.library([...heroes].reverse(),current,localApp,v))
     case 'load':return use(v,null,8)
     case 'buildHero':return use(v)
@@ -2083,7 +2313,7 @@ document.addEventListener('click',e=>{
     case 'monsterRoll':{
       const expr=damageRoll(v)
       if(!expr)return
-      return askDice('Бестиарий · '+v,[expr],next=>{
+      return askDice((target.closest('[data-companion]')?'Спутник':'Бестиарий')+' · '+v,[expr],next=>{
         const values=Array.from({length:expr.count},()=>next(expr.sides))
         const total=values.reduce((sum,n)=>sum+n,expr.bonus)
         target.closest('li').querySelector('output').textContent=v+' → '+total+' · броски '+values.join(', ')
@@ -2135,8 +2365,64 @@ document.addEventListener('click',e=>{
       return askDice('Бастион · событие недели',[{count:1,sides:100}],next=>finish(next(100)))
     }
     case 'effects':return show('Эффекты и защита',view.effectEditor(h,d))
-    case 'tick':tickEffects(h);break
+    case 'tick':tickEffects(h);if(d.crafted)tickCrafted(h);break
+    case 'craftMenu':
+      if(d.crafted?.levels[v])show(craftNames[v],craftedMenu(h,d,v))
+      return
+    case 'craftItem':{
+      const key=target.closest('[data-craft]')?.dataset.craft
+      if(!d.crafted?.levels[key])return
+      const options=target.form?Object.fromEntries(new FormData(target.form)):{}
+      if(options.maps)options.maps=Number(options.maps)
+      if(target.form?.elements.tools&&!options.tools)return toast('Подтвердите наличие инструментов и снаряжения.')
+      if(v==='transform'&&!options.cast)return toast('Подтвердите сотворение заклинания Преобразования.')
+      if(options.second&&options.first===options.second)return toast('Выберите два разных эффекта.')
+      const use=roll=>{
+        const message=craftItem(h,v,options,roll)
+        if(!message)return toast('Сейчас это действие недоступно.')
+        render()
+        show(craftNames[key],craftedMenu(h,d,key,message))
+      }
+      if(v==='batch')return askDice('Экспериментальные эликсиры',[{count:d.crafted.batch,sides:6}],use)
+      if(v==='brewDie')return askDice('Укрепляющий бальзам',[{count:1,sides:brewDie(d)}],use)
+      return use(dice)
+    }
     case 'powers':return show('Умения класса',view.classMenu(h,d))
+    case 'wildMenu':
+      if(d.wildShape)show('Дикий облик',view.wildMenu(h,d))
+      return
+    case 'exchangeWild':
+      if(exchangeWild(h,d,v)){
+        render()
+        show('Дикий облик',view.wildMenu(h,d))
+        toast(v.startsWith('create')?'Добавлена ячейка '+v.slice(6)+' ур.':'Восстановлено 1 применение Дикого облика')
+      }
+      return
+    case 'takeForm':
+      if(!takeForm(h,d,v,$('wearInForm')?.checked))return
+      modal.close()
+      return render()
+    case 'leaveForm':
+      h.beastForm=null
+      modal.close()
+      return render()
+    case 'companion':{
+      const card=target.closest('[data-companion]'),id=card?.dataset.companion
+      const c=d.companions?.find(p=>p.id===id)
+      if(!c)return
+      const [op,slot]=v.split(':')
+      const field=key=>card.querySelector('[name="'+key+'"]')
+      const value=op==='name'?field('petName').value:op==='revive'?slot:field('amount').valueAsNumber
+      const change=next=>{
+        const result=changeCompanion(h,d,id,op,value,next)
+        if(!result)return toast('Проверьте количество хитов и доступность действия.')
+        if(op==='name'&&field('beast'))changeCompanion(h,d,id,'form',field('beast').value)
+        render()
+        if(op!=='heal'&&op!=='damage')toast(result)
+      }
+      if(op==='repair')return askDice('Ремонт · Стальной защитник',[{count:2,sides:8,bonus:c.mod}],change)
+      return change()
+    }
     case 'usePower':{
       const use=next=>{
         const message=useClassPower(h,v,next)
@@ -2144,6 +2430,8 @@ document.addEventListener('click',e=>{
         show('Умения класса',view.classMenu(h,d,message||'Сейчас это умение недоступно.'))
       }
       const resource=d.resources.find(r=>r.key===v)
+      if(resource?.action==='shape')return show('Дикий облик',view.wildMenu(h,d))
+      if(resource?.action==='soulFragments')return askDice('Скалывание душ',[soulStrike(d)],use)
       return resource?.action==='wind'&&!d.effects.hope?
         askDice(resource.name,[{count:1,sides:10,bonus:d.counts.fighter}],use):use(dice)
     }
@@ -2159,8 +2447,8 @@ document.addEventListener('click',e=>{
     case 'clearFocusBonus':delete h.focus.bonus;return render()
     case 'focusCheck':return show('Концентрация',view.focusCheck(h))
     case 'resolveFocus':{
-      const resolve=next=>{
-        const result=resolveFocus(h,v,next)
+      const resolve=(next,stats=d)=>{
+        const result=resolveFocus(h,v,next,stats)
         render()
         show('Концентрация',view.focusCheck(h,result))
       }
@@ -2233,18 +2521,26 @@ document.addEventListener('click',e=>{
       for(const b of target.parentElement.children)b.setAttribute('aria-pressed',b===target)
       return render()
     }
-    case 'purse':return show('Монеты и настройка',view.purseEditor(h,d))
+    case 'itemShop':
+      clearSearch()
+      return show('Снаряжение',view.itemShop(h,d,ui))
+    case 'purse':
+      show('Кошелёк',view.purseEditor(d))
+      previewMoney($('purse'))
+      return $('coin-gp').focus({preventScroll:true})
+    case 'purseMode':
+      previewMoney($('purse'),v)
+      return $('coin-gp').select()
+    case 'editAttunements':return show('Записи настройки',view.attunementEditor(h,d))
     case 'spellAttack':return roll('Атака · '+d.magic.sources[i].label,20,0,1,{kind:action,key:i})
     case 'hitBonus':return rollDamage('При попадании',{sides:0,count:0,bonus:0},extraDamage(d,{spell:true}),target.hasAttribute('data-critical'))
     case 'attack':case 'cantrip':{
       const a=action==='attack'?d.attacks[i]:d.cantrips[i]
+      if(!a||d.classic&&a.blocked)return
       return roll('Атака · '+a.name,20,0,1,{kind:action,key:i})
     }
-    case 'damageRoll':case 'spellDamage':{
-      const a=action==='damageRoll'?d.attacks[i]:d.cantrips[i],parts=damageRoll(a.damage)
-      if(parts)return rollDamage('Урон · '+a.name,parts,extraDamage(d,a),target.hasAttribute('data-critical'))
-      return
-    }
+    case 'damageRoll':case 'spellDamage':
+      return rollAttackDamage(action==='damageRoll'?d.attacks[i]:d.cantrips[i],target.hasAttribute('data-critical'))
     case 'portrait':return $('portrait').click()
     case 'cancelCrop':return crop.close()
     case 'saveCrop':return crop.close('save')
@@ -2255,7 +2551,7 @@ document.addEventListener('click',e=>{
     case 'resetPortrait':h.portrait='';h.portraitHidden=false;break
     case 'rename':h.name=randomName();break
     case 'level':
-      if(isPF(h))return update('level',clamp(h.level+i,1,20))
+      if(is14(h)||isPF(h))return update('level',clamp(h.level+i,1,20))
       changeLevel(h,d,clamp(h.level+i,1,20))
       break
     case 'scorePoint':{
@@ -2335,19 +2631,175 @@ document.addEventListener('click',e=>{
       h.style=['fighter','paladin'].includes(jobFor(h).id)?'Оборона':'Стрельба'
       h.choices=Object.fromEntries(Object.entries(h.choices).filter(([k])=>!k.startsWith('class')&&!k.startsWith('mastery')))
       for(const k of ['cantrip','book','prepared','style']) delete h.picks[k]
-      for(const k of Object.keys(h.spent)) if(/^(r\d+|slot\d+|pact\d+|hitDice)/.test(k)) delete h.spent[k]
+      for(const k of Object.keys(h.spent)) if(/^(r\d+|slot\d+|pact\d+|hitDice|petSpell|totemKnowledge|soulFragments)/.test(k)) delete h.spent[k]
       h.createdSlots=[]
+      h.wildSlots=[]
       if(action==='confirmWowJob'){modal.close();return render()}
       break
+    }
+    case 'power14':return action14(h,d,v,target,{askDice,askTest,show,done:finishAction14})
+    case 'feat14':return featAction14(h,d,v,target,{askDice,askTest,show,done:finishAction14,
+      rollTest:(label,test,stats14,note14)=>roll(label,20,0,1,{...test,stats14,note14,feat14:v.split(':')[0]})})
+    case 'divine14':return divine14(h,d,v,target,{askDice,askTest,show,render,done:finishAction14})
+    case 'talent14':return talent14(h,d,v,target,{askDice,show,done:finishAction14})
+    case 'undead14':return undeadAction14(h,d,v,target,{askDice,show,done:finishAction14})
+    case 'servant14':return servantAction14(h,d,v,target,{show,askDice,done:finishAction14})
+    case 'conjuration14':return conjurationAction14(h,d,v,target,{askDice,show,render,done:finishAction14})
+    case 'illusion14':return illusionAction14(h,d,v,target,{askDice,show,done:finishAction14})
+    case 'enchantment14':return enchantmentAction14(h,d,v,target,{askDice,show,done:finishAction14})
+    case 'word14':return wordAction14(h,d,v,target,{askDice,show,done:finishAction14})
+    case 'control14':return controlAction14(h,d,v,target,{askDice,show,render,done:finishAction14})
+    case 'wild14':{
+      // Keep the paid spell's attack and damage controls through a surge.
+      const inline=target.closest('[data-wild-cast]')
+      return wildAction14(h,d,v,target,{askDice,askTest,
+        show:inline?(title,html)=>{inline.innerHTML='<h4>'+esc(title)+'</h4>'+html}:show,
+        done:inline?message=>{inline.replaceChildren();render();if(message)toast(message)}:finishAction14,
+        rollTest:(label,test,stats14)=>roll(label,20,0,1,{...test,stats14})})
+    }
+    case 'support14':return support14(h,d,v,target,{askDice,show,done:finishAction14})
+    case 'stone14':return stone14(h,d,v,target,{askDice,show,done:finishAction14})
+    case 'alchemy14':return alchemyAction14(h,d,v,target,{show,done:finishAction14})
+    case 'wings14':return wingsAction14(h,d,v,target,{done:finishAction14})
+    case 'presence14':return presenceAction14(h,d,v,target,{askDice,show,done:finishAction14})
+    case 'lucky14':return luckyDefense14(h,d,v,target,luckTools14())
+    case 'shape14':return shape14(h,d,v,target,{askDice,askTest,show,render,done:finishAction14})
+    case 'maneuver14':return maneuver14(h,d,v,target,{askDice,askTest,show,done:finishAction14})
+    case 'project14':{
+      if(!d.ward?.left||!d.canAct||d.counts.wizard<6)return
+      if(v!=='apply')return show('Проецируемая защита',classicView.projectMenu14(d))
+      const input=target.form?.elements.amount
+      if(!input||!input.reportValidity())return
+      const result=projectWard14(h,d,input.valueAsNumber)
+      if(!result)return
+      render()
+      return show('Проецируемая защита',view.info('Барьер поглотил',result.absorbed)+
+        view.info('Осталось союзнику до сопротивлений',result.remaining)+button('close','Готово','check','primary wide'))
+    }
+    case 'heal14':return heal14(h,d,v,target,{askDice,show,done:finishAction14})
+    case 'harvest14':return harvest14(h,d,v,target,{show,done:message=>{render();toast(message)}})
+    case 'time14':{
+      if(!is14(h)||![1,10,100,600].includes(i))return
+      const healed=advance14(h,i)
+      if(healed)toast('Восстановлено хитов · '+healed)
+      break
+    }
+    case 'endEffect14':
+      if(!is14(h))return
+      h.ongoing=h.ongoing.filter(e=>e.id!==v)
+      break
+    case 'strike14':return strike14(h,d,v,target,{askDice,show,done:finishAction14,
+      damage:(index,critical,prior,marked)=>index==='spell'?
+        rollDamage('Сглаз',{count:0,sides:0,bonus:0},[marked],critical):
+        rollAttackDamage(d.attacks[index],critical,prior,marked)})
+    case 'rage14':return finishAction14(rage14(h,d,v))
+    case 'recovery14':return recovery14(h,d,v,target,{
+      show,done:finishAction14,rest:()=>rest14(h,d,false),render:()=>{render();return d}
+    })
+    case 'race14':return update('race',i)
+    case 'job14':return update('path.0',classes14[i].id)
+    case 'mode14':return v==='roll'?rollAbilities():update('mode',v)
+    case 'score14':{
+      const [index,val]=v.split('|')
+      return update('score.'+index,+val)
+    }
+    case 'condition14':return update('condition',v)
+    case 'sneak14':return roll('Скрытая атака',6,0,d.sneak)
+    case 'hitDie14':case 'song14':return hitDie14(h,d,v,action==='song14',{askDice,done:finishAction14})
+    case 'take14':case 'drop14':case 'buy14':case 'sell14':{
+      const message=inventory14(h,d,v,action.slice(0,-2))
+      if(message)toast(message)
+      break
+    }
+    case 'spell14':{
+      const message=changeSpell14(h,classicView.active14(d,ui),v)
+      if(message)return toast(message)
+      break
+    }
+    case 'cast14':case 'use14':case 'dice14':case 'spellAttack14':{
+      const [src,id,key,index]=v.split('|')
+      const warCaster=action==='cast14'?key==='war-caster':action==='use14'&&index==='war-caster'
+      const source=d.magic.sources.find(x=>x.id===src)
+      const row=source?.spells.find(x=>x.spell.id===id)
+      if(!row)return
+      if(action==='cast14')resetMeta14(h)
+      if(action==='dice14'||action==='spellAttack14'){
+        const level=Number(key),spell=row.spell
+        if(!Number.isInteger(level)||level<spell.level||level>9)return
+        const r=rollsFor14(d,source,spell,level)[index??0]
+        const beam=Number(target.dataset.beam??1),beams=r?.beams||1
+        if(!Number.isInteger(beam)||beam<1||beam>beams)return
+        const nextBeam=classicView.nextBeam14(source,spell,level,beam,beams)
+        const again=nextBeam?()=>modal.querySelector('.rollActions').insertAdjacentHTML('beforeend',nextBeam):null
+        const label=spell.name+(beams>1?' · '+beam+'/'+beams:'')
+        if(action==='spellAttack14'){
+          if(!spell.attack)return
+          return roll('Атака · '+label,20,0,1,{kind:'spellAttack',key:d.magic.sources.indexOf(source),cast14:{source,spell,level,beam}},[],again)
+        }
+        if(!r?.count)return
+        if(r.checkStat!=null)return roll(label+' · '+r.label,20,0,1,{kind:'test',key:r.checkStat})
+        const hit=spell.attack&&r.critical
+        r.maximum=maximumDamage14(h,src,spell,level,+index)
+        const hex=hit&&h.focus?.id==='hex'&&target.hasAttribute('data-hex')
+        const extras=hex?[['Сглаз · некротический урон',6,1]]:[]
+        return rollDamage(r.beams?label:label+' · '+r.label,r,extras,hit&&target.hasAttribute('data-critical'),(values,result)=>{
+          again?.()
+          empowerMenu14(h,d,source,spell,level,+index,values,result,{modal,askDice,show,done:render})
+          modal.querySelector('.rollActions').insertAdjacentHTML('beforebegin',harvestOptions14(h,d,source,spell,level,+index))
+        })
+      }
+      let used,self,meta=''
+      if(action==='use14'){
+        if(warCaster&&!modal.querySelector('[name=provoked14]')?.checked)return toast('Подтвердите провоцированную атаку и единственную цель.')
+        used=methods14(d,row,warCaster).find(m=>m.key===key)?.level
+        self=warCaster?false:modal.querySelector('[name=self14]')?.checked
+        const stone=modal.querySelector('[name=stoneChoice14]')?.value
+        const allies=modal.querySelector('[name=allies14]')?.checked
+        const choice=modal.querySelector('[name=choice14]')?.value
+        const createWard=modal.querySelector('[name=createWard14]')?.checked
+        meta=modal.querySelector('[name=meta14]')?.value||''
+        if(allies&&self&&used<3&&meta!=='twinned')return toast('Для нескольких целей нужна ячейка хотя бы 3-го уровня')
+        const recoverSlot=modal.querySelector('[name=recoverSlot14]')?.value
+        const protectedCount=modal.querySelector('[name=protect14]')?.valueAsNumber??0
+        if(!Number.isInteger(protectedCount)||protectedCount<0||protectedCount>used+1)
+          return toast('Число защищённых существ для этого круга · от 0 до '+(used+1))
+        const waveDamage=modal.querySelector('[name=waveDamage14]')?.checked
+        const lastHit=modal.querySelector('[name=endurance14]')?.checked?'endurance':undefined
+        const affinity=modal.querySelector('[name=affinity14]')?.checked
+        const servants=servantInput14(modal)
+        const options={self,choice,allies,createWard,meta,recoverSlot,stone,protectedCount,waveDamage,lastHit,affinity,servants,warCaster}
+        const hero=h
+        const apply=()=>{
+          if(h!==hero||!target.isConnected||!modal.open)return
+          if(!cast14(h,d,src,id,key,options)){
+            const reason=servants&&servantPlan14(h,d,id,used,servants).error
+            return toast(reason||(affinity?'Проверьте стихию урона и запас очков чародейства.':meta?'Проверьте уровень ячейки и запас очков чародейства.':'Это применение недоступно.'))
+          }
+          render()
+          show(row.spell.name,classicView.castMenu14(h,d,src,id,used,meta,self,warCaster))
+        }
+        if(modal.querySelector('[name=overchannel14]')?.checked){
+          const count=overchannelDice14(h,src,row.spell,used)
+          if(count===undefined)return toast('Для Перегрузки выберите круг с 1-го по 5-й.')
+          if(count)return askDice('Перегрузка · некротический урон себе',[{count,sides:12}],next=>{
+            options.overchannel=Array.from({length:count},()=>next(12))
+            apply()
+          })
+          options.overchannel=[]
+        }
+        return apply()
+      }
+      return show(row.spell.name,classicView.castMenu14(h,d,src,id,undefined,'',undefined,warCaster))
     }
     case 'rollStats':return rollAbilities()
     case 'group':ui.group=v;clearSearch();break
     case 'autoSpells':changeSpell(h,d.magic,activeGroup());clearSearch();break
     case 'spell':changeSpell(h,d.magic,activeGroup(),v);break
-    case 'buy':if(equipment[i].price!=null&&shopPrice(equipment[i],d.discount)<=d.gold&&h.cart.length<500)h.cart.push(i);break
-    case 'removeItem':h.cart.splice(h.cart.indexOf(i),1);break
+    case 'toggleClassGear':return tradeGear(target,action,v)
+    case 'buy':case 'removeItem':case 'takeGear':case 'dropGear':
+      return tradeGear(target,action,i)
     case 'restSlots':return show('Восстановление ячеек',view.recoveryMenu(d))
-    case 'rest':rest(h,d,v==='long',v==='recover');toast('Ресурсы восстановлены после отдыха');break
+    case 'rest':if(is14(h))rest14(h,d,v==='long');else rest(h,d,v==='long',v==='recover');toast('Ресурсы восстановлены после отдыха');break
     case 'slotDetails':return show('Ячейки заклинаний',view.slotDetails(d))
     case 'ownSpell':{
       show(v?'Изменить заклинание':'Своё заклинание',view.ownSpellForm(d,h.customSpells.find(s=>s.id===v)))
@@ -2368,18 +2820,28 @@ document.addEventListener('click',e=>{
       const cast=castingOptions(h,d,v)
       if(!cast)return
       const only=cast.options.length===1&&cast.options[0]
-      const choose=timedSpell(cast.spell)||['armor','longstrider'].includes(spellEffects[cast.spell.en])||only?.pool?.level&&cast.undead?.length
+      const choose=cast.stone||cast.material||timedSpell(cast.spell)||['armor','longstrider'].includes(spellEffects[cast.spell.en])||only?.pool?.level&&cast.undead?.length
       if(!choose&&only&&(!only.pool?.level||!cast.hasFreeUse&&only.pool.level===cast.spell.level))return performCast(v,only.method)
       return show(cast.spell.name,view.castMenu(cast,h.focus,d.attacks,h.focus&&heroSpell(h,h.focus.id)))
     }
     case 'castWith':return performCast(v,target.dataset.method,{
+      minuteDragon:modal.querySelector('[name=dragonDuration]')?.value==='minute',
+      minuteBeast:modal.querySelector('[name=beastDuration]')?.value==='minute',
       self:modal.querySelector('[name=self]')?.value!=='off',choice:modal.querySelector('[name=choice]')?.value,
       weapon:modal.querySelector('[name=weapon]')?.value,heal:Number(modal.querySelector('[name=heal]')?.value)
     })
     case 'applyHp':{
       const amount=positiveAmount($('hpAmount'))
       if(!amount)return
-      return applyHealth(v==='damage'?-amount:amount,$('hpCritical')?.checked,$('damageType').value)
+      const source=$('armorHit24')?.checked?'attack':$('spellDamage14')?.checked?'spell':$('mundane14')?.checked?'mundane':undefined
+      if(v==='damage'&&source==='spell'&&$('mundane14')?.checked)return toast('Выберите один источник урона.')
+      const type=$('damageType').value
+      if(v==='damage'&&source==='attack'&&!damageTypes.slice(0,3).includes(type))
+        return toast('Для вычета от доспеха выберите дробящий, колющий или рубящий урон.')
+      if(v==='damage'&&source==='mundane'&&!damageTypes.slice(0,3).includes(type))
+        return toast('Выберите дробящий, колющий или рубящий урон немагической атаки.')
+      const trap=v==='damage'&&d.classic&&$('trap14')?.checked
+      return applyHealth(v==='damage'?-amount:amount,$('hpCritical')?.checked,type,undefined,trap?{kind:source,trap:true}:source)
     }
     case 'spend':case 'restore':return changeResource(v,action==='spend'?1:-1)
     case 'resource':
@@ -2389,9 +2851,11 @@ document.addEventListener('click',e=>{
       for(let j=i;j<h.resources.length;j++)h.spent['custom'+j]=h.spent['custom'+(j+1)]||0
       delete h.spent['custom'+h.resources.length]
       break
-    case 'saveRoll':
-      if(d.effects.circle||d.effects.purity)return show('Спасбросок · '+abilities[i],view.saveContext(d,i))
+    case 'saveRoll':{
+      const context=view.saveContext(d,i)
+      if(context)return show('Спасбросок · '+abilities[i],context)
       return roll('Спасбросок · '+abilities[i],20,0,1,{kind:'saveRoll',key:i})
+    }
     case 'saveContext':return roll('Спасбросок · '+abilities[i],20,0,1,{kind:target.dataset.kind,key:i})
     case 'test':case 'skill':case 'initiative':{
       const label={test:abilities[i],skill:skillLabel(v),saveRoll:'Спасбросок · '+abilities[i],initiative:'Инициатива'}
@@ -2403,7 +2867,7 @@ document.addEventListener('click',e=>{
     case 'export':return showExport()
     case 'redPdf':if(isRed(h))return redPdfExport(h,false,modal,show,deliverRedPdf);return
     case 'lss':download(true);return modal.close()
-    case 'checkHero':if(!isPF(h))show('Проверить персонажа',view.ruleReport(h,d));return
+    case 'checkHero':if(!isPF(h))show('Проверить персонажа',is14(h)?classicView.report14(d):view.ruleReport(h,d));return
     case 'allowRule':{
       if(isPF(h))return
       const body=modal.querySelector('.modalBody'),top=body.scrollTop
@@ -2453,7 +2917,7 @@ document.addEventListener('click',e=>{
       return updateGuide()
     case 'bookmark':return toggleBookmark(v)
     case 'about':
-      return show('О проекте',`<p>Независимый конструктор персонажей для D&D 5e24, Pathfinder 2e Remaster и Cyberpunk RED. Персонажи и портреты хранятся локально.</p><p>Cyberpunk RED · R. Talsorian Games. ${redView.credit} Вертикальный бланк включён с разрешения на использование в Кузнице.</p><p>Доступны «Уличная крыса», «Бегущий по грани» и «Идеал», Ночной рынок и становление. На листе есть ролевые действия, магазины оружия, травмы и лечение. Для Нетраннера доступна настройка кибердеки, для Кочевника — семейный автопарк. Мастерская учитывает стоимость материалов. В «Соло удачи 2045» можно вести контракты наёмника, получать снаряжение на миссию и пилотировать силовую броню ACPA. Ситуативные эффекты и изменения изготовленных предметов записывайте вручную. Полные тексты книг и дополнений в приложение не входят.</p><p>Памятки Pathfinder подготовлены по книгам Paizo. В расширенном справочнике использованы игровые данные PF2e для Foundry VTT и терминология <a href="https://gitlab.com/gnuraco/pf2r" target="_blank" rel="noopener">PF2R</a> от Doctor и сообщества. Часть карточек содержит только параметры. Русские названия народов и универсальных родословных сверены с <a href="https://pf2.ru/ancestries" target="_blank" rel="noopener">PF2.ru</a>. В D&D добавлены памятки Кузницы, параметры и фрагменты SRD на английском. Часть карточек содержит только параметры. Русский перевод полных описаний основной подборки D&D — команда <a href="https://next.dnd.su/" target="_blank" rel="noopener">DnD.su</a>. Названия навыков соответствуют листу Long Story Short (SRD). У каждой переведённой статьи есть ссылка на источник. Дополнительные материалы и варианты 5e14 согласуйте с мастером.</p><p>${localApp?'Справочник входит в приложение. Перед удалением приложения сохраните героев в JSON.':'Когда внизу страницы появится «Доступно офлайн», можно открыть этот же адрес без интернета в том же браузере.'} Внешним ссылкам нужна сеть.</p><p>Расчёты D&D охватывают базовые правила одного класса. Особые условия черт и ситуативные эффекты проверяйте по описанию.</p><p>Includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd">dndbeyond.com/srd</a>. Licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><a href="https://github.com/Alvetore/DNDCharGen/blob/main/SOURCES.md">Все источники и лицензии</a>${pfView.notice}`)
+      return show('О проекте',`<p>Независимый конструктор персонажей для D&D 5e14, D&D 5e24, Pathfinder 2e Remaster и Cyberpunk RED. Персонажи и портреты хранятся локально.</p><p>Cyberpunk RED · R. Talsorian Games. ${redView.credit} Вертикальный бланк включён с разрешения на использование в Кузнице.</p><p>Доступны «Уличная крыса», «Бегущий по грани» и «Идеал», Ночной рынок и становление. На листе есть ролевые действия, магазины оружия, травмы и лечение. Для Нетраннера доступна настройка кибердеки, для Кочевника — семейный автопарк. Мастерская учитывает стоимость материалов. В «Соло удачи 2045» можно вести контракты наёмника, получать снаряжение на миссию и пилотировать силовую броню ACPA. Ситуативные эффекты и изменения изготовленных предметов записывайте вручную. Полные тексты книг и дополнений в приложение не входят.</p><p>Памятки Pathfinder подготовлены по книгам Paizo. В расширенном справочнике использованы игровые данные PF2e для Foundry VTT и терминология <a href="https://gitlab.com/gnuraco/pf2r" target="_blank" rel="noopener">PF2R</a> от Doctor и сообщества. Часть карточек содержит только параметры. Русские названия народов и универсальных родословных сверены с <a href="https://pf2.ru/ancestries" target="_blank" rel="noopener">PF2.ru</a>. В D&D добавлены памятки Кузницы, параметры и фрагменты SRD на английском. Часть карточек содержит только параметры. Русский перевод полных описаний основной подборки D&D — команда <a href="https://next.dnd.su/" target="_blank" rel="noopener">DnD.su</a>. Названия навыков соответствуют листу Long Story Short (SRD). У каждой переведённой статьи есть ссылка на источник. Дополнительные материалы и варианты 5e14 согласуйте с мастером.</p><p>${localApp?'Справочник входит в приложение. Перед удалением приложения сохраните героев в JSON.':'Когда внизу страницы появится «Доступно офлайн», можно открыть этот же адрес без интернета в том же браузере.'} Внешним ссылкам нужна сеть.</p><p>База D&D 5e14 охватывает «Книгу игрока» 2014 года. В справочнике используются краткие памятки и ссылки на DnD.su. Особые условия черт и ситуативные эффекты проверяйте по описанию.</p><p>Includes material from the System Reference Document 5.1 (“SRD 5.1”) and the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd">dndbeyond.com/srd</a>. Licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><a href="https://github.com/Alvetore/DNDCharGen/blob/main/SOURCES.md">Все источники и лицензии</a>${pfView.notice}`)
     default:return
   }
   render()
@@ -2464,6 +2928,7 @@ document.addEventListener('click',e=>{
   }
 })
 document.addEventListener('input',e=>{
+  if(e.target.form?.id==='purse')return previewMoney(e.target.form)
   if(e.target.hasAttribute('data-red-life-text')&&isRed(h)){
     const error=changeLife(h,e.target)
     e.target.setCustomValidity(error)
@@ -2527,6 +2992,11 @@ document.addEventListener('input',e=>{
   if(search==='pfFamiliar')filterFamiliar(e.target.form)
   if(search==='pfAnimal')searchAnimals(e.target.form)
   if(search==='pfSpells')filterSpells(e.target)
+  if(search==='classic'){
+    ui.query=e.target.value
+    $('results').innerHTML=ui.step===5?classicView.spellRows14(d,ui):classicView.shopRows14(d,ui)
+    $('results').scrollTop=0
+  }
   if(search==='ref')updateGuide()
   if(search==='query'){ui.query=e.target.value;showResults()}
 })
@@ -2562,6 +3032,14 @@ function updateRedNumber(input,commit){
 }
 document.addEventListener('change',e=>{
   const el=e.target
+  if(el.dataset.magicChoice&&h&&systemOf(h)==='dnd5e24'){
+    const {magicChoice,itemKey}=el.dataset
+    if(!changeMagicItem(h,itemKey,magicChoice,el.value))return toast('Атака или свойство больше недоступны.')
+    refreshMagicItem(itemKey,magicChoice)
+    const root=reader.open?reader:$('editor')
+    root.querySelector('[data-magic-choice="'+magicChoice+'"][data-item-key="'+itemKey+'"]')?.focus({preventScroll:true})
+    return
+  }
   if(el.hasAttribute('data-red-gun')&&isRed(h))return changeGun(h,d,el,redTools(el))
   if(el.hasAttribute('data-red-chase')&&isRed(h))return changeChase(h,d,el,redTools(el))
   if(el.hasAttribute('data-red-upkeep')&&isRed(h))return changeUpkeep(h,d,el,redTools(el))
@@ -2690,7 +3168,7 @@ document.addEventListener('change',e=>{
     return
   }
   if(el.id==='refSection')return section(Number(el.value))
-  if(el.id==='refSystem')return openGuide({dnd5e24:dndGuide,pf2e:pfGuide,red:redGuide}[el.value])
+  if(el.id==='refSystem')return openGuide({dnd5e24:dndGuide,dnd5e14:guide14,pf2e:pfGuide,red:redGuide}[el.value])
   if(el.dataset.refFilter==='group'&&ref.catalog===pfGuide&&refType===10){
     const panel=$('refFilters')
     const previous=new Map([...panel.querySelectorAll('select')].map(s=>[s.dataset.refFilter,s.value]))
@@ -2704,6 +3182,14 @@ document.addEventListener('change',e=>{
   if(el.dataset.refFilter)return updateGuide()
   if(!el.dataset.key||el.closest('#mapping'))return
   const key=el.dataset.key
+  if(key.startsWith('choices.beast')&&el.closest('#modal')&&d.wildShape){
+    update(key,el.value)
+    show('Дикий облик',view.wildMenu(h,d))
+    const opened=modal.querySelector('[data-key="'+key+'"]')?.closest('details')
+    if(opened)opened.open=true
+    modal.querySelector('[data-key="'+key+'"]')?.focus()
+    return
+  }
   if(isPF(h)&&(key.startsWith('membership.')||key.startsWith('event.')||key.startsWith('threshold.')&&el.closest('[data-advance]')||el.closest('.pfFaithChoice,.pfProfileChoice'))){
     const [kind,record]=key.split('.')
     const textValue=kind==='threshold'||kind==='qualification'&&(record.startsWith('weapon-')||['grantor','united','reincarnated','mythGift','unionLanguage'].includes(record))
@@ -2820,7 +3306,7 @@ document.addEventListener('submit',e=>{
     const row=Object.fromEntries(data)
     for(const k of ['hp','ac','attack','dc','level'])row[k]=row[k]?Number(row[k]):null
     for(const k of ['bound','slotted','near','book'])row[k]=e.target.elements.namedItem(k)?data.has(k):undefined
-    for(const key of ['split','wildCompanion','phantom','recast'])row[key]=data.has(key)
+    for(const key of ['split','wildCompanion','phantom','recast','minuteDragon','shadowBeast','minuteBeast'])row[key]=data.has(key)
     if(row.split&&(!row.slotted||h.summons.length>18))return formError('Для разделённого вызова нужна ячейка и два свободных места.')
     if(!saveSummon(h,d,row,Number(e.target.dataset.index)))return formError('Проверьте параметры и облик. У героя может быть только один фамильяр.')
     render()
@@ -2898,31 +3384,37 @@ document.addEventListener('submit',e=>{
     return render()
   }
   if(e.target.id==='purse'){
-    const coins=Object.fromEntries(Object.keys(coinLabels).map(k=>[k,Number(data.get(k))]))
-    const amount=Math.round((h.extraGold+coinValue(coins)-d.gold)*100)/100
-    if(Math.abs(amount)>99999){
-      $('purseError').textContent='Допустимая поправка к стартовому золоту — до 99 999 ЗМ.'
-      return
-    }
+    const result=previewMoney(e.target)
+    if(result.error)return
+    h.extraGold=result.extraGold
+    h.coins=result.gold<0?null:result.coins
+    modal.close()
+    render()
+    return toast('В кошельке · '+d.gold+' ЗМ')
+  }
+  if(e.target.id==='attunements'){
     const slots=data.getAll('item').map((name,i)=>({name:name.trim(),checked:data.has('active'+i)}))
     if(slots.filter(a=>a.checked).length>d.magicGear.limit){
-      $('purseError').textContent='Лимит настроенных предметов — '+d.magicGear.limit+'.'
-      return
+      return formError('Лимит настроенных предметов — '+d.magicGear.limit+'.')
     }
-    h.extraGold=amount
-    h.coins=coins
     h.attunements=slots
     while(h.attunements.length&&!h.attunements.at(-1).name&&!h.attunements.at(-1).checked)h.attunements.pop()
     modal.close()
     return render()
   }
   if(h.resources.length>=50)return show('Ресурсы','Уже добавлено 50 ресурсов.')
-  h.resources.push({name:data.get('label').trim(),max:clamp(data.get('max'),1,999),short:data.get('reset')==='short'})
+  h.resources.push({name:data.get('label').trim(),max:clamp(data.get('max'),1,999),...is14(h)?{reset:data.get('reset')}:{short:data.get('reset')==='short'}})
   modal.close()
   render()
 })
 let pendingFile='',pendingHero=null
-modal.addEventListener('close',()=>{if(!modal.open){pendingFile='';pendingHero=null}})
+modal.addEventListener('close',()=>{
+  if(modal.open)return
+  pendingFile=''
+  pendingHero=null
+  // The equipment step reuses the same search controls and results list.
+  modal.querySelector('.dndShop')?.remove()
+})
 function acceptImport(hero,step){
   if(isPF(hero)&&!shelves.has(pfGuide))return loadPathfinder(()=>acceptImport(hero,step))
   pendingHero=null
@@ -2968,11 +3460,11 @@ function previewImport(resolved){
       return
     }
     pendingHero=result.hero
-    const hero=calculate(pendingHero)
+    const hero=is14(pendingHero)?calculate14(pendingHero):calculate(pendingHero)
     show('Импорт из LongStoryShort',`<h3>${esc(nameOf(pendingHero))}</h3>
       <p>${[hero.r.name,hero.c.name,hero.sub?.name,pendingHero.level+' ур.',hero.b.name].filter(Boolean).join(' · ')}</p>
       <p>КЗ ${hero.ac} · Хиты ${hero.hp-pendingHero.damage}/${hero.hp} · ${hero.gold} ЗМ</p>
-      ${view.importSummary(pendingHero,hero)}
+      ${is14(pendingHero)?'<p>D&amp;D 5e14</p>':view.importSummary(pendingHero,hero)}
       ${result.warnings.map(w=>`<p class="warning">${esc(w)}</p>`).join('')}
       <p>Создадим отдельную копию. Текущий герой останется в библиотеке.</p>
       <div class="modalFoot row">${button('confirmImport','Добавить героя','plus','primary')}${button('close','Отмена','','plain')}</div>`)
@@ -3030,7 +3522,7 @@ function preparePaper(){
   if(isPF(h)){
     const hero=sheetHero(h)
     $('paper').innerHTML=pfView.sheet(hero,calculatePF(hero),true)
-  }else $('paper').innerHTML=h?view.sheet(h,d,true,!ui.compactPrint):''
+  }else $('paper').innerHTML=h?screenView.sheet(h,d,true,!ui.compactPrint):''
 }
 window.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&e.code==='KeyP'&&isRed(h)&&!document.querySelector('dialog[open]')){

@@ -1716,6 +1716,7 @@ export function systems(current){
     ${icon(symbol,26)}<span><b>${esc(systemNames[key]??'World of Warcraft')}</b><small>${details}</small></span>${icon(key===current?'check':'chevron-right')}</button>`
   return `<div class="pfSystems">
     ${row('dnd5e24','createDnd','swords','Уровни 1–20 · 14 классов · Long Story Short')}
+    ${row('dnd5e14','create14','scroll-text','Книга игрока 2014 · 12 классов · 40 подклассов')}
     ${row('pf2e','createPF','stars',`Уровни 1–20 · ${folkOrder.length} народов · ${Object.keys(classes).length} классов`)}
     ${current?row('red','createRed','zap','Найт-Сити · 10 ролей · 3 способа создания'):`<div class="redNew">
       <b>${icon('zap',24)} Cyberpunk RED</b>

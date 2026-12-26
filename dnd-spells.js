@@ -1,5 +1,6 @@
 import {book} from './book.js'
 import {spells} from './catalog.js'
+import {spells14} from './dnd-14-spells.js'
 import {damageRoll} from './dnd-dice.js'
 
 export const schools=[...new Set(spells.map(s=>s.school))].sort()
@@ -25,10 +26,12 @@ export function customSpell(data){
     check,result,count,sides,scale,bonus,addMod:data.addMod===true,damageType:text(data.damageType,50),
     classes:inBook?['Волшебник']:[],info:[time,check!=='none'&&spellChecks[check],ritual&&'Ритуал',concentration&&'Концентрация'].filter(Boolean).join(' · ')}
 }
-export const heroSpell=(h,id)=>book.get('spells/'+id)?.spell||h.customSpells.find(s=>s.id===id)
+export const heroSpell=(h,id)=>h.system==='dnd5e14'?spells14.find(s=>s.id===id):book.get('spells/'+id)?.spell||h.customSpells.find(s=>s.id===id)
 export const isRitual=s=>s.custom?s.ritual:s.info.includes('Ритуал')
 export const spellFields=s=>s.custom?{Сотворение:s.time,Дистанция:s.range,Длительность:s.duration,Компоненты:s.components}:book.get('spells/'+s.id)?.fields||{}
-export const hasSpellRolls=plan=>!!(plan.attack||plan.test||plan.rolls.length||plan.saves.length)
+export const hasSpellRolls=plan=>!!(plan.attack||plan.test||plan.rolls.length||plan.saves.length||plan.notes?.length)
+const subclassFeature=(d,name,level)=>!d.classic&&d.jobs?.some(j=>j.sub?.name===name&&j.levels>=level)
+export const spellBreaker=d=>subclassFeature(d,'Оградитель',10)
 
 // The offline catalogue stores the dice inside the rule text. Read ordinary
 // dice and the per-slot increase separately. Multi-part spells are resolved below.
@@ -39,6 +42,59 @@ function diceIn(text){
 }
 const healing=new Set(['Cure Wounds','Healing Word','Mass Healing Word','Mass Cure Wounds','Aura of Vitality','Regenerate','Prayer of Healing','Alustriel’s Mooncloak'])
 const effects=new Set(['Guidance','Blade Ward','Bless','Bane','Resistance','Ray of Enfeeblement','Blink','Control Weather','Time Stop','Reincarnate','Confusion','Wish','Enlarge/Reduce'])
+// The preview and the sheet timer share these slot overrides. Zero drops
+// concentration. Other spells use the duration printed in the article.
+export function slotFocusRounds(s,level){
+  switch(s.en){
+    case "Hunter's Mark":case 'Hex':return level>=5?14400:level>=3?4800:s.en==='Hex'&&level===2?2400:600
+    case 'Dominate Person':case 'Dominate Beast':return [10,100,600,4800][Math.min(3,Math.max(0,level-s.level))]
+    case 'Dominate Monster':return level>=9?4800:600
+    case 'Major Image':return level>=4?0:100
+    case 'Bestow Curse':return level>=5?0:level===4?100:10
+  }
+}
+// Fixed effects, target counts and durations don't appear in the dice formula.
+// The same level picker previews these numbers without spending a slot.
+const oneMoreTarget=new Set(['Animal Friendship','Tasha’s Hideous Laughter','Charm Person','Command','Jump','Longstrider',
+  'Blindness/Deafness','Invisibility','Spider Climb','Hold Person','Enhance Ability','Gaseous Form','Fly','Banishment','Charm Monster','Freedom of Movement','Hold Monster'])
+function slotEffect(s,level,up,mod){
+  const en=s.en,focus=slotFocusRounds(s,level)
+  if(focus)return 'Концентрация · до '+(focus>=600?focus/600+' ч.':focus/10+' мин.')
+  if(oneMoreTarget.has(en))return 'Максимум целей · '+(1+up)
+  switch(en){
+    case 'Bless':case 'Bane':case 'Catnap':return 'Максимум целей · '+(3+up)
+    case 'Dueling Ground':return 'Максимум участников · '+(2+up)
+    case 'Heroism':return 'Максимум целей · '+(1+up)+'. Временные хиты в начале хода · '+Math.max(0,mod)
+    case 'Aid':return 'До трёх целей. Текущие и максимальные хиты каждой увеличены на '+(5+5*up)+'.'
+    case 'Armor of Agathys':return 'Временные хиты · '+(5*level)+'. Ответный урон Холодом · '+(5*level)
+    case 'Heal':return 'Лечение · '+(70+10*up)+' хитов'
+    case 'Syluné’s Viper':return 'Временные хиты · '+(15+5*up)
+    case 'Magic Weapon':return 'Бонус к атаке и урону · +'+(level>=6?3:level>=3?2:1)
+    case 'Elemental Weapon':return 'Бонус к атаке · +'+(level>=7?3:level>=5?2:1)
+    case 'Cordon of Arrows':return 'Максимум боеприпасов · '+(4+2*up)
+    case 'Elminster’s Effulgent Spheres':return 'Сфер · '+(6+up)
+    case 'Chain Lightning':return 'Первая цель и ещё до '+(3+up)+' целей.'
+    case 'Grasping Vine':return 'Одновременно схваченных существ · до '+(1+up)
+    case 'Etherealness':return up?'Существ вместе с вами · до '+(3*up):'Цель · только вы'
+    case 'Animate Dead':return 'Оживить · до '+(1+2*up)+'. Продлить контроль · до '+(4+2*up)
+    case 'Create Undead':return ['До 3 упырей','До 4 упырей','До 5 упырей, 2 вурдалаков или 2 умертвий','До 6 упырей, 3 вурдалаков, 3 умертвий или 2 мумий'][up]
+    case 'Globe of Invulnerability':return 'Барьер блокирует заклинания до '+(level-1)+'-го уровня включительно.'
+    case "Mordenkainen's Lucubration":return 'Восстановите до двух ячеек не выше '+(level>=8?4:level>=6?3:2)+'-го уровня.'
+    case 'Fog Cloud':return 'Радиус · '+(20*level)+' фт.'
+    case 'Confusion':return 'Радиус · '+(10+5*up)+' фт.'
+    case 'Create or Destroy Water':return 'Объём · до '+(10*level)+' галлонов. Ребро куба · '+(30+5*up)+' фт.'
+    case 'Mordenkainen’s Private Sanctum':return 'Ребро куба · до '+(100+100*up)+' фт.'
+    case 'Creation':return 'Ребро куба · до '+(5+5*up)+' фт.'
+    case 'Magic Circle':return 'Длительность · '+(1+up)+' ч.'
+    case 'Animal Messenger':return 'Длительность · '+(24+48*up)+' ч.'
+    case 'Major Image':return 'До рассеивания, без концентрации.'
+    case 'Bestow Curse':return 'Без концентрации · '+(level===9?'до рассеивания':level>=7?'24 ч.':'8 ч.')
+    case 'Geas':return level===9?'До рассеивания.':'Длительность · '+(level>=7?365:30)+' дн.'
+    case 'Modify Memory':return 'Давность события · '+['до 24 ч.','до 7 дней','до 30 дней','до года','без ограничения'][up]
+    case 'Planar Binding':return 'Длительность · '+[1,10,30,180,366][up]+' дн.'
+    case 'Mass Suggestion':return 'Длительность · '+[1,10,30,366][up]+' дн.'
+  }
+}
 export function spellRolls(d,src,s,level=s.level,weaponIndex=0){
   const en=s.en,mod=d.mods[src.stat],up=Math.max(0,level-s.level)
   const tier=[5,11,17].filter(n=>d.level>=n).length
@@ -46,7 +102,7 @@ export function spellRolls(d,src,s,level=s.level,weaponIndex=0){
   const full=book.get('spells/'+s.id)?.full||''
   const saves=s.custom?(s.check==='none'||attack?[]:[spellChecks[s.check]]):en==='Wish'?[]:s.info.split(' · ').filter(k=>k.startsWith('Спасбросок '))
   if(!saves.length&&en!=='Aura of Evasion'&&en!=='Wish'){
-    for(const [,stat] of full.matchAll(/спасбросок (Силы|Ловкости|Мудрости|Телосложения|Интеллекта|Харизмы)/gi)){
+    for(const [,stat] of full.matchAll(/спасброс(?:ок|ке) (Силы|Ловкости|Мудрости|Телосложения|Интеллекта|Харизмы)/gi)){
       const label='Спасбросок '+stat
       if(!saves.includes(label))saves.push(label)
     }
@@ -63,11 +119,111 @@ export function spellRolls(d,src,s,level=s.level,weaponIndex=0){
   const cantrip=!s.level&&d.cantrips.find(a=>a.spell===s&&a.source===src.label)
   const boost=src.cantripEffects?.get(s)?.blast?Math.max(0,d.mods[5]):0
   if(cantrip?.notes)notes.push(cantrip.notes)
+  const effect=slotEffect(s,level,up,mod)
+  if(effect)notes.push(effect)
   switch(en){
-    case 'Dispel Magic':
-      result.test={kind:'test',key:src.stat,label:'Проверка заклинательной характеристики'}
+    // Azeroth cards put slot increases in their numeric fields, outside the rules text.
+    case 'Bonestorm':add('Лечение',4,6);add('Некротический урон',4,6);return result
+    case 'Chains of Ice':add('Холод',1+up,10);return result
+    case 'Death and Decay':add('Сразу',2,6);add('При попадании по проклятой цели',1,6);return result
+    case 'Frostscythe':add('Холод',3+up,8);return result
+    case 'Leeching Strike':add('Некротический урон',3+up,8);add('Лечение',3+up,4);return result
+    case 'Remorseless Winter':add('Холод',6+up,6);return result
+    case 'Rune Strike':add('Некротический урон',2+up,8);add('Небожитель',3+up,8);return result
+    case 'Scourge Strike':add('Некротический урон',2+up,6);return result
+    case 'Vampiric Blood':
+      notes.push('Максимум хитов увеличен на 10.')
+      add('Дополнительное лечение',1+up,6);return result
+    case 'Combustion':add('Огонь',3,8);return result
+    case 'Flurry':
+      notes.push('Осколков · '+(3+up)+'. Для каждого бросьте атаку и урон отдельно.')
+      add('Холод · один осколок',3,6,0,true);return result
+    case 'Frost Nova':add('Холод',2+up,6);return result
+    case 'Explosive Trap':add('Огонь',8,6);return result
+    case 'Serpent Sting':add('Яд · сразу',4,6);add('Яд · в конце хода',2,6);return result
+    case 'Consecration':add('Излучение',1,8);return result
+    case 'Guided Prayer':add('Лечение',8,4,mod);return result
+    case 'Holy Nova':add('Излучение',5+up,6);add('Лечение',3+up,6);return result
+    case 'Prayer of Mending':
+      notes.push('Максимум срабатываний · '+(5+up))
+      add('Лечение',1,8,mod);return result
+    case 'Psychic Horror':add('Психический урон',2+up,10);return result
+    case 'Shadow Word: Pain':add('Сразу',1+up,10,mod);add('В начале хода',1,10);return result
+    case 'Void Eruption':add('В области',5,6);add('При попадании',2,6,mod,true);return result
+    case 'Curse of Agony':
+      notes.push('После каждого провала следующая кость увеличивается на один шаг, до к12.')
+      for(const size of [4,6,8,10,12])add('Психический урон',1,size)
+      return result
+    case 'Hand of Gul’dan':
+      add('Сразу · Огонь',2,8);add('Сразу · некротический урон',2,8)
+      add('Позже · Огонь',1,8);add('Позже · некротический урон',1,8)
+      return result
+    case 'Rain of Fire':add('Огонь',3+up,8);add('При попадании · некротический урон',1,6);return result
+    case 'Moonfire':add('Излучение · сразу',2+up,8);add('В конце следующего хода',1+up,8);return result
+    case 'Regrowth':add('Лечение · сразу',3,8);add('Лечение · в начале хода',1,8);return result
+    case 'Starfall':add('Излучение',7,8);return result
+    case 'Tranquility':add('Лечение',2+up,8,mod);return result
+    case 'Tree of Life':add('Дополнительное лечение',1,8);return result
+    case 'Wrath':add('Электричество',1+tier,8,boost,true);return result
+    case 'Arcane Pulse':add('Силовой урон',1,8,boost);return result
+    case 'Entropic Embrace':add('Дополнительный урон или лечение',1+up,4);return result
+    case 'Consume Soul':add('Силовой урон',4+up,4);return result
+    case 'Eye Beam':add('Силовой урон',3+up,6);return result
+    case 'Fel Rush':case 'Infernal Strike':add('Огонь',2+up,6);return result
+    case 'Sigil of Flame':add('Огонь · сразу',2+up,8);add('Огонь · эманация',1+up,8);return result
+    case 'Soul Reap':
+      add('Силовой урон',6+up,6,0,true)
+      if(mod>0){
+        add('За выпавшую 6',1,6)
+        notes.push('За одно сотворение можно добавить не более '+mod+'к6.')
+      }
+      return result
+    case 'Throw Glaive':
+      add('Рубящий урон',1,8,0,true)
+      add('Огонь',1+up,8,0,true)
+      notes.push('Максимум отскоков · '+level+'. Для каждой новой цели бросьте атаку и урон отдельно.')
+      return result
+    case 'Metamorphosis':add('Истребление · дополнительно Огнём',1,6);return result
+    case 'Azure Strike':
+      add('Силовой урон',2+up,6,0,true)
+      notes.push('До двух целей. Для каждой бросьте атаку отдельно.')
+      return result
+    case 'Blistering Scales':
+      add('Огонь · одна чешуйка',1,8)
+      notes.push('Чешуек · '+(5+up))
+      return result
+    case 'Dream Breath':add('Лечение',2+2*up,6);return result
+    case 'Dream Flight':add('Лечение',5,4);return result
+    case 'Emerald Blossom':
+      notes.push('Запас лечения · '+(20+5*up)+' хитов. Каждая цель восстанавливает 5 хитов.')
+      return result
+    case 'Emberstorm':add('Огонь',6+up,8);add('Горение',1,8);return result
+    case 'Eruption':add('Огонь',3+up,8);return result
+    case 'Living Flame':
+      add('Согреть · лечение',2,6)
+      add('Обжечь · Огонь',2,8,0,true)
+      notes.push('Число целей · '+(1+Math.floor(up/2))+'. Бросок атаки нужен только для «Обжечь».')
+      return result
+    case 'Shattering Star':add('Силовой урон',10+up,8,0,true);return result
+    case 'Time Dilation':
+      add('Снижение урона',4,8)
+      add('Общая потеря хитов',4,8)
+      add('Потеря хитов в конце хода',1,8)
+      return result
+    case 'Upheaval':add('Дробящий урон',1+up,12);add('Огонь',3,8);return result
+    case 'Hex':
+      if(subclassFeature(d,'Великий древний',10))notes.push('Мистический сглаз · пока действует проклятие, цель совершает с Помехой также и спасброски выбранной характеристики.')
+      break
+    case 'Counterspell':
+      if(subclassFeature(d,'Чародейство чаропламени',6))add('При провале цели · восстановление очков чародейства',1,4)
+      break
+    case 'Dispel Magic':{
+      const improved=spellBreaker(d)
+      result.test={kind:improved?'spellBreaker':'test',key:src.stat,label:'Проверка заклинательной характеристики'+(improved?' + БВ':'')}
+      if(improved)notes.push('Оградитель · можно сотворить Бонусным действием. Бонус владения уже учтён в проверке.')
       notes.push('Эффекты до '+level+'-го уровня снимаются автоматически. Для каждого более высокого уровня Сл равна 10 + уровень эффекта.')
       return result
+    }
     case 'Contact Other Plane':
       result.saves=[]
       result.test={kind:'magicSave',key:3,label:'Ваш спасбросок Интеллекта · Сл 15'}
@@ -94,6 +250,8 @@ export function spellRolls(d,src,s,level=s.level,weaponIndex=0){
       if(tier)result.strikeDice=['Излучение',6,1,tier]
       return result
     }
+    case 'Spare the Dying':notes.push('Дистанция · '+(15*2**tier)+' фт.');return result
+    case "Hunter's Mark":add('Дополнительный урон',1,d.counts?.ranger===20?10:6);return result
     case 'Shillelagh':add('Кость оружия',tier===3?2:1,[8,10,12,6][tier],mod);return result
     case 'Toll the Dead':add('Полные хиты',tier+1,8,boost);add('Цель ранена',tier+1,12,boost);return result
     case 'Sorcerous Burst':
@@ -121,6 +279,13 @@ export function spellRolls(d,src,s,level=s.level,weaponIndex=0){
     case 'Steel Wind Strike':notes.push('Отдельная атака по каждой цели, до пяти целей.');break
     case 'Blade of Disaster':notes.push('Две атаки. Критическое попадание при 18–20 на к20.');break
     case 'Ice Knife':add('Попадание',1,10,0,true);add('Взрыв · Холод',2+up,6);return result
+    case 'Searing Smite':add('Попадание',1+up,6);add('В начале хода',1+up,6);return result
+    case 'Call Lightning':add('Обычная буря',3+up,10);add('Под открытым небом в грозу',4+up,10);return result
+    case 'Wall of Thorns':add('При появлении · Колющий',7+up,8);add('При входе или в конце хода · Рубящий',7+up,8);return result
+    case 'Grave Ground':add('Некротический урон',6+up,6);add('Штраф к урону',1,6);return result
+    case 'Doomtide':add('Психический урон',5,6);add('Штраф к спасброскам',1,6);return result
+    case 'Synaptic Static':add('Психический урон',8,6);add('Штраф к броску',1,6);return result
+    case 'Spirit Lantern':add('Некротический урон',4,8,mod);return result
     case 'Witch Bolt':add('Попадание',2+up,12,0,true);add('Следующий ход',1,12);return result
     case 'Melf’s Acid Arrow':add('Попадание',4+up,4,0,true);add('В конце хода',2+up,4);return result
     case 'Bigby’s Hand':add('Кулак',5+2*up,8,0,true);add('Сжатие',4+2*up,6,mod);return result

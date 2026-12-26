@@ -120,6 +120,13 @@ export const spirits=new Map(cards.map(c=>{
   return [spell.id,{...c,key:'bestiary/'+c.id,base:spell.level,growth:c.growth??10}]
 }))
 
+// The Azeroth spell has its own stat block and adds a fourth mount type.
+const steed=[...spirits.values()].find(c=>c.spell==='Find Steed')
+spirits.set('15529-find-steed',{...steed,wow:true,id:'36770-otherworldly-steed',key:'bestiary/36770-otherworldly-steed',
+  type:'Исчадие, Небожитель, Нежить или Фея',forms:[...steed.forms,
+    {label:'Нежить',hit:[1,8,0,'Наскок · некротический'],rolls:[['Призрачная поступь · Силовой урон',1,10]],
+      note:'Призрачная поступь · скакун и всадник проходят сквозь существ и предметы как через труднопроходимую местность. Если ход заканчивается в объекте, оба получают 1к10 Силового урона.'}]})
+
 export function spiritStats(c,form,level,mod=0){
   const f=c.forms.find(v=>v.label===form)
   if(!f||!Number.isInteger(level)||level<c.base||level>9)return

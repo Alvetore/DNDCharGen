@@ -1,0 +1,263 @@
+/* Portraits and guide tiles must also work in another system's library. */
+.art14-male{background-image:url(assets/dnd14-male.webp)}
+.art14-female{background-image:url(assets/dnd14-female.webp)}
+.art14-class{background-image:url(assets/dnd14-classes.webp);--cols14:4}
+.art14-reference.cover{background-image:url(assets/dnd14-reference.webp);--cols14:4;--rows14:2}
+.art14:is(.art,.cover),:is(.portrait,.portraitSample) .art.art14{
+  background-size:calc(var(--cols14,3)*100%) calc(var(--rows14,3)*100%);
+  background-position:var(--x) var(--y)
+}
+:is(.portrait,.portraitSample) .art.art14{inset:-1.5%}
+.thumb.school14{
+  display:grid;place-items:center;background:radial-gradient(circle,#304037,#162726);
+  border:1px solid #aa855557;border-radius:50%
+}
+.school14:before{content:"";width:85%;aspect-ratio:1;background:url(assets/dnd14-schools.svg) var(--x) center/800% 100% no-repeat}
+.classic14 .list14.magicRow14{justify-content:flex-start;gap:10px}
+.magicRow14>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.magicRow14 .thumb{width:34px}
+.classic14 .gallery{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:20px}
+.classic14 .gallery.job14{grid-template-columns:repeat(4,minmax(0,1fr))}
+.classic14 .card{
+  display:block;position:relative;aspect-ratio:1.28;min-height:0;padding:0;border-radius:7px;
+  background:#102121;border:1px solid #a48a61a1;text-align:center
+}
+.classic14 .job14 .card{aspect-ratio:1}
+.classic14 .card .art14{
+  display:block;position:absolute;inset:50% auto auto 50%;translate:-50% -47%;
+  width:103%;aspect-ratio:1;align-self:auto
+}
+.classic14 .card strong{
+  display:block;position:absolute;left:0;bottom:7px;line-height:1.2;width:100%;padding:0 3px;
+  font:var(--title);font-size:clamp(14px,1.15vw,18px);color:#fff7e6;letter-spacing:0;text-shadow:0 1px 5px #000
+}
+.classic14 .card.long strong{bottom:8px;font-size:clamp(11.5px,1vw,15px);overflow-wrap:anywhere}
+@media(min-width:1101px){
+  .classic14 .race14 .card .art14{translate:-50% -42%}
+}
+.classic14 .card:after{
+  display:block;background:linear-gradient(0deg,#071617 1%,#0a1616c9 15%,#08111310 41%,transparent 55%);
+  box-shadow:inset 0 0 0 2px #0e14186b
+}
+.classic14 .card[aria-pressed=true]{border-color:#ffdaa4;box-shadow:0 0 0 2px #d38b4e,0 3px 14px #0006}
+.classic14 .card[aria-pressed=true] strong{color:#ffdaa4}
+.classic14 .card i{left:auto;top:6px;right:6px;background:#ffe2ae;color:#291707}
+.classic14 .kicker{display:flex;align-items:center;margin:0 0 13px;color:var(--gold);gap:10px}
+.classic14 .kicker:after{content:"";height:1px;background:linear-gradient(90deg,#bc8f5d80,transparent);flex:1}
+@media(max-width:1100px){
+  .classic14 .gallery{gap:8px}
+  .classic14 .gallery.job14{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .classic14 .card,.classic14 .job14 .card{aspect-ratio:1.14}
+}
+@media(max-width:540px){
+  .classic14 .gallery{gap:6px}
+  .classic14 .card,.classic14 .job14 .card{aspect-ratio:.86}
+  .classic14 .card .art14{width:104%;top:-1%;translate:-50% 0}
+  .classic14 .card strong{font-size:clamp(12px,3.55vw,15px);bottom:5px}
+  .classic14 .card.long strong{font-size:clamp(10px,2.9vw,13px);bottom:4px;line-height:1.05}
+  .classic14 .card i{width:17px;height:17px;top:4px;right:4px}
+  .classic14 .card:after{background:linear-gradient(0deg,#08191a 15%,#0a151580 32%,transparent 50%)}
+  .classic14 .kicker{font-size:10px;letter-spacing:1.1px}
+}
+
+@media screen{
+  /* The reference system can be switched independently of the hero. */
+  :root[data-system=dnd5e14]{--page:#0d191b}
+  [data-system=dnd5e14] :is(main,header,footer,#modal:not(:has(.pfSystems)),#diceChoice,#crop,#peek),#guide.book14,#reader[data-key^="14/"]{
+    --panel:#162527;--line:#354542;--edge:#4d5e59;--text:#fbf4e3;--sub:#d4d7cc;
+    --muted:#acbcb5;--gold:#ffca89;--ink:#281908;color:var(--text)
+  }
+  [data-system=dnd5e14] body:before{
+    background:linear-gradient(180deg,#07181a65,#0d191b60 32%,var(--page) 99%),
+      linear-gradient(90deg,#0d191bd1,transparent 58%,#0d191b88),
+      url(assets/dnd14-dragon.webp) 62% 40%/cover
+  }
+  [data-system=dnd5e14] header{background:#0d1b1cf7;border-color:#755d42}
+  [data-system=dnd5e14] #status{color:#e2e8de}
+  [data-system=dnd5e14] #system .systemSwitch,#guide.book14 .systemSwitch{
+    color:var(--gold);background:#37251d;border-color:#af754a
+  }
+  [data-system=dnd5e14] main:not(.playing) #editor,
+  [data-system=dnd5e14] #summary,[data-system=dnd5e14] #steps,
+  .playing .classic14.sheet section,#guide.book14,#reader[data-key^="14/"]{
+    background:linear-gradient(145deg,#1d3130,#152326 73%);border-color:#566056;border-radius:10px;
+    box-shadow:0 8px 26px #0003,inset 0 1px 0 #fbc87812
+  }
+  [data-system=dnd5e14] .identity:before{
+    background:linear-gradient(180deg,#0e242233,#19292be6 68%,#1a2c2d 90%),
+      url(assets/dnd14-dragon.webp) 15% top/auto 220px no-repeat
+  }
+  .playing .classic14 .sheetTop{
+    background:linear-gradient(90deg,#102325db,#112223d1 42%,#112325f2 100%),url(assets/dnd14-dragon.webp) center 38%/cover;
+    border-color:#907350;border-radius:10px
+  }
+  [data-system=dnd5e14] .portrait{border-color:var(--gold);box-shadow:0 0 0 3px #12201f,0 0 0 4px #d59056bb,0 4px 20px #0006}
+  [data-system=dnd5e14] #steps button>.icon{color:#b4ccc1}
+  [data-system=dnd5e14] #steps button[aria-current] svg{color:inherit}
+  [data-system=dnd5e14] :is(#modal:not(:has(.pfSystems)),#diceChoice){
+    background:var(--panel);border-color:#907350
+  }
+  [data-system=dnd5e14] :is(#modal:not(:has(.pfSystems)),#diceChoice) .modalBar{
+    background:linear-gradient(115deg,#27433f,#142225)
+  }
+  [data-system=dnd5e14] :is(#modal:not(:has(.pfSystems)),#diceChoice) .modalFoot{background:var(--panel)}
+  [data-system=dnd5e14] :is(main,#modal,#diceChoice) :is(select,input:not([type=checkbox]),textarea),
+  #guide.book14 .guideSearch,#guide.book14 select{background:#102021;border-color:var(--edge)}
+  [data-system=dnd5e14] :is(#summary,.classic14,#modal:not(:has(.pfSystems)),#diceChoice) button:not(.primary,.plain,.card,.portrait,.picked,[aria-pressed=true],.harm,.heal):not(:hover),
+  #reader[data-key^="14/"] button.square,#guide.book14 button.square{background-color:#223634}
+  [data-system=dnd5e14] :is(main,header,#modal:not(:has(.pfSystems)),#diceChoice) button.primary{
+    background:linear-gradient(105deg,#ffdaa3,#e7a566);border-color:#f6cb90;color:var(--ink)
+  }
+  [data-system=dnd5e14] :is(main,header,#modal:not(:has(.pfSystems)),#diceChoice) button.primary:hover:not(:disabled){background:#ffdfb0}
+  .classic14 :is(.picked,.portraitChoices [aria-pressed=true]){color:var(--gold);border-color:#b4804b;background:#463321}
+  .playing .classic14.sheet h3{color:#ffdaa0}
+  .classic14 [data-part=attacks]>.row.wrapRow{margin-top:8px}
+  .classic14 [data-part=attacks] button.small,[data-system=dnd5e14] #modal button[data-action=strike14]{
+    max-width:100%;white-space:normal;overflow-wrap:anywhere
+  }
+  [data-system=dnd5e14] #modal [data-recovery] fieldset{border:1px solid var(--edge);border-radius:8px;min-width:0}
+  [data-system=dnd5e14] #modal [data-recovery] legend{color:var(--gold);font-weight:bold}
+  .classic14 .feature14 summary,.classic14 .track14 summary{color:var(--gold)}
+  .classic14 .list14 .readLink,#reader[data-key^="14/"] .readLink{color:#a7e4d7}
+  .classic14 .magicRow14 [aria-pressed=true]{background:#423322}
+  #guide.book14 .sectionGrid button,.noHero .sectionGrid button:has(.art14){border-color:#8a714f}
+  #guide.book14 .sectionGrid button:hover,.noHero .sectionGrid button:has(.art14):hover{border-color:var(--gold)}
+  .sectionGrid .cover.art14{top:43%;translate:0 -43%}
+  .sectionGrid [data-value="5"] .cover.art14{top:23%;translate:0 -23%}
+  .sectionGrid button:has(.art14):after{background:linear-gradient(0deg,#0c1617 0%,#101817d9 16%,#0d181b60 48%,transparent 74%)}
+}
+.classic14 .list14{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:7px 0}
+.classic14 .list14>:first-child{min-width:0;overflow-wrap:anywhere}
+.classic14 .list14 .row{flex:none;gap:5px}
+.classic14 .list14 small{display:block;line-height:1.45;margin-top:3px}
+.classic14 .list14 .readLink{text-align:left;overflow-wrap:anywhere}
+.classic14 .list14:last-child{border-bottom:0}
+.classic14 .list14 [aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+.classic14 .results14{max-height:min(65vh,680px);overflow:auto;padding-right:6px;scrollbar-gutter:stable;overscroll-behavior:contain}
+.classic14 .feature14,.classic14 .track14{border-bottom:1px solid var(--line);margin:2px 0}
+.classic14 .feature14 summary,.classic14 .track14 summary{cursor:pointer;font-size:14px;padding:8px 0;color:var(--gold)}
+.classic14 .feature14 p,.classic14 .track14 p{font-size:14px;margin:2px 0 10px}
+.classic14 .track14[open]{margin-bottom:20px}
+.classic14 .fields>*,.classic14 .between>*,.classic14 .list14 .readLink,.classic14 select{min-width:0}
+.classic14 .between>.field{flex:1}
+.classic14 .between>.readLink{max-width:45%;text-align:right}
+.classic14 .stat14{display:grid;grid-template-columns:1fr minmax(132px,2.4fr) repeat(3,1fr);align-items:center;gap:4px;text-align:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.classic14 .stat14>:first-child{text-align:left;font-weight:bold}
+.classic14 .stat14>:last-child{color:var(--gold)}
+.classic14 .stat14 .stepButtons{display:flex;align-items:center;justify-content:center;gap:4px}
+.classic14 .stat14 .field{margin:0;width:64px}
+.classic14 .stat14 .select select{padding:0 15px 0 5px;text-align:center}
+.classic14 .stat14 .select svg{right:2px}
+.classic14 .stat14 input{width:55px;min-width:0;text-align:center;padding:4px}
+.classic14 .tags{gap:4px;flex-wrap:wrap}
+.classic14 .tags button,.classic14 .tabs button{white-space:normal;overflow-wrap:anywhere;max-width:100%}
+.classic14 .warning{padding-left:22px}
+.classic14 .skillLine button.plain{flex:1}
+.classic14 .fields .field{margin:0}
+.classic14 .list14 .row button{min-width:34px;padding-inline:8px}
+.classic14 .kicker{margin-bottom:10px}
+.classic14 .between .field input[type=number]{max-width:125px}
+.classic14 .info,.classic14 p{overflow-wrap:anywhere}
+.classic14 .profile .hero-name>span{white-space:normal;overflow-wrap:anywhere}
+.classic14 .sheetColumn h4{margin:12px 0 5px}
+.classic14 .conditions>.stack{display:grid;gap:7px;line-height:1.45;margin-bottom:12px}
+.timers14{border-left:3px solid var(--gold);padding:0 10px 6px;margin:12px 0}
+.timers14 .list14{align-items:flex-start}
+.timers14 .list14 small{color:var(--sub)}
+.timers14 .list14 .square{flex:none}
+.timers14 .tabs{margin:8px 0 0}
+.cast14 .row>.thumb{flex:none}
+.cast14 .readLink{overflow-wrap:anywhere;min-width:0;text-align:left}
+.cast14 .attune{justify-content:flex-start}
+.cast14 button{white-space:normal}
+.servants14{min-width:0;overflow-wrap:anywhere}
+.servants14 .servantCounts14{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:10px}
+.servants14 .servantCounts14 label{min-width:0}
+.servants14 summary small{display:block;font-weight:400;margin-top:5px}
+.servants14 details>.stack{padding-bottom:12px}
+.cast14 [data-healing14]{border:1px solid var(--edge);background:#19362f;padding:10px;border-radius:8px}
+.cast14 [data-healing14] button{color:#c3ffe1}
+.cast14 [data-healing14] [role=alert]:empty{display:none}
+.classic14 .talents14{display:grid;gap:9px;min-width:0}
+.wave14,.wave14 button,.wave14 button span{min-width:0;white-space:normal;overflow-wrap:anywhere}
+.wave14 small{line-height:1.55}
+.waveChoice14{padding:10px 12px;border-left:3px solid var(--gold);background:var(--panel)}
+.waveChoice14>b{color:var(--gold)}
+.wave14 .waveChoice14.stack{gap:7px}
+.classic14 .featControls14{margin-top:12px;border-top:1px solid var(--edge)}
+.classic14 .featControls14 h4,.featMenu14 summary{color:var(--gold)}
+.classic14 .featControls14 button span,.featMenu14 button span,.featMenu14 .attune,#diceChoice [data-context14]{white-space:normal;overflow-wrap:anywhere}
+.featMenu14 details{border:1px solid var(--edge);border-radius:8px;min-width:0;padding:0 12px}
+.featMenu14 summary{cursor:pointer;padding:12px 0;font-weight:600}
+.featMenu14 details form{padding-bottom:12px}
+.featMenu14 [role=alert]:empty{display:none}
+.featMenu14 [role=alert]{color:var(--gold)}
+.featMenu14 small{line-height:1.5}
+.featMenu14 .attune{justify-content:flex-start}
+.featMenu14 form:has(select[name=stat] option:checked:not([value="1"])) .attune:has(input[name=single]){display:none}
+.talents14 small{line-height:1.55}
+.talents14 button span{white-space:normal;overflow-wrap:anywhere}
+.classic14 .ward14{display:grid;gap:8px;background:linear-gradient(130deg,#1d423a88,transparent),var(--panel)}
+.ward14 h3{display:flex;align-items:center;gap:8px;margin:0}
+.ward14 b{white-space:nowrap;color:var(--gold)}
+.ward14 progress{width:100%;height:8px;border:0;border-radius:4px;overflow:hidden;accent-color:#79d3b8}
+.ward14 progress::-webkit-progress-bar{background:#102623}
+.ward14 progress::-webkit-progress-value{background:linear-gradient(90deg,#559e92,#99e3c3)}
+.ward14 progress::-moz-progress-bar{background:#79d3b8}
+.ward14 small{line-height:1.55}
+.cast14 select[name=meta14]{white-space:normal}
+.classic14 .wild14{border-top:2px solid #6ea78d}
+.classic14 .summon14{border-top:2px solid #71aba7}
+.summon14 h3{display:flex;align-items:center;gap:10px}
+.summon14 .school14{width:32px;height:32px;flex-shrink:0}
+.summon14 button,.summon14 .info,.summon14 span{min-width:0;white-space:normal;overflow-wrap:anywhere}
+.summon14 select,.summon14 .field,.summon14 form{min-width:0;max-width:100%}
+.summon14 .summonStats14{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.summonStats14 span{text-align:center;background:#23433e;border:1px solid #87bcb436;border-radius:6px;padding:7px 3px;color:#dcf4ea}
+.summonStats14 b{display:block;color:var(--gold);font:600 1.15rem 'Lora',serif}
+.summon14 .summonUnit14{padding:10px 0;border-top:1px solid var(--edge);gap:8px;align-items:center}
+.summon14 .summonUnit14 small{flex:1 1 124px}
+.summonPowers14.stack{gap:9px;padding:12px;background:#1a3635;border:1px solid #63999280;border-radius:10px}
+.summonPowers14 .info{margin:0}
+.summonPowers14 .field,.summonPowers14 button{width:100%}
+.summonPowers14 button{color:#d2f3e7}
+.summonTargets14{padding:12px;border:1px solid #d5a66785;border-radius:10px;background:#282c25}
+.summonTargets14>details>summary{color:#f3cd95;overflow-wrap:anywhere;line-height:1.45}
+.summonTargets14>details>.stack{padding-top:10px}
+.summonTargets14 .field,.summonTargets14 button{width:100%}
+.control14{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.control14 .field,.control14 form,.control14 select,.control14 button{min-width:0;width:100%;max-width:100%}
+.control14 button,.control14 .info{white-space:normal;overflow-wrap:anywhere}
+.control14 details>summary{line-height:1.45;color:#f3cd95}
+.control14 details>.stack{padding-top:10px}
+.control14 [role=status]{padding:10px 12px;border:1px solid #63999280;border-radius:10px;background:#1a3635}
+.control14 [role=status] .info{margin:0}
+.wild14>.info,.wild14>.tabs{margin:0}
+.wild14>strong{font:600 1.07rem 'Lora',serif;color:var(--gold)}
+.shapeList14 details{border:1px solid var(--edge);border-radius:10px;overflow:hidden}
+.shapeList14 summary{cursor:pointer;padding:12px 14px;background:#224039;color:#b8ebd3;font-weight:700}
+.shapeList14 details[open] summary{color:var(--gold)}
+.shapeList14 .shapeCard14{padding:14px;gap:6px}
+.shapeCard14>.between{gap:10px;flex-wrap:wrap}
+.shapeCard14 strong{font:600 1.04rem 'Lora',serif;color:var(--gold)}
+.shapeCard14 small{line-height:1.55}
+.shapeList14 hr{margin:0;border:0;border-top:1px solid var(--line)}
+@media print{
+  .classic14 .ward14{background:none}
+  .ward14 progress{display:none}
+}
+@media(max-width:540px){
+  .classic14 .fields.two{grid-template-columns:minmax(0,1fr)}
+  .classic14 .stat14{font-size:13px;grid-template-columns:minmax(28px,1fr) 126px repeat(3,minmax(23px,1fr));gap:2px}
+  .classic14 .stat14 small{font-size:11px}
+  .classic14 .stat14 .stepButtons{--step-size:32px;gap:2px}
+  .classic14 .stat14 .field{width:54px}
+  .classic14 .between{flex-wrap:wrap}
+  .classic14 .between .field{flex-basis:100%}
+  .classic14 .between>.readLink{max-width:100%}
+}
+@media print{
+  .classic14 .list14{break-inside:avoid;padding:2px 0}
+  .classic14 .sheetColumn section{break-inside:auto}
+  .classic14 .info{break-inside:avoid}
+}

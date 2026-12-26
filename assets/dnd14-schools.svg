@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 32" width="256" height="32" fill="none" stroke="#edba7c" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Evocation, conjuration, enchantment, abjuration, transmutation, necromancy, illusion, divination. -->
+  <g stroke="#ff9e68"><path d="M16 3C20 11 8 11 12 18l-5-5C4 21 9 28 16 28s12-8 8-17l-3 5q1-8-5-13Z"/><path d="m16 18-3 6 3 4 3-4Z"/></g>
+  <g transform="translate(32)" stroke="#97d7c8"><ellipse cx="16" cy="16" rx="8" ry="13" transform="rotate(32 16 16)"/><path d="M8 12C-6 25 14 29 24 20S27 7 23 8M16 10l1.5 4.5L22 16l-4.5 1.5L16 22l-1.5-4.5L10 16l4.5-1.5Z"/></g>
+  <g transform="translate(64)" stroke="#ffaeac"><path d="M16 28Q-4 10 10 9q4 0 6 6 2-6 6-6 14 1-6 19ZM16 3l2 4-2 3-2-3Zm-6 13 6 6 6-6"/></g>
+  <g transform="translate(96)" stroke="#a9d8ec"><path d="m16 3 10 4v9q0 7-10 13Q6 23 6 16V7Zm0 5 5 8-5 7-5-7Zm-5 8h10"/></g>
+  <g transform="translate(128)" stroke="#bddb90"><path d="m16 3 9 14H7Zm0 26L7 15h18ZM5 9q-5 9 2 15m-4-1 4 1v-5m20 4q5-9-2-15m4 1-4-1v5"/></g>
+  <g transform="translate(160)" stroke="#dbcead"><path d="M12 26v-4c-9-5-5-17 4-17s13 12 4 17v4Zm4-3v3M5 6l3 3m16 0 3-3M5 26l3-3m16 0 3 3"/><path fill="#dbcead" d="m11 14 3 1-1 2h-2Zm10 0-3 1 1 2h2Z"/></g>
+  <g transform="translate(192)" stroke="#cfb4eb"><path d="M17 3Q1 19 25 23C12 37-6 10 17 3Zm5 3 1.5 5.5L29 13l-5.5 1.5L22 20l-1.5-5.5L15 13l5.5-1.5Z"/></g>
+  <g transform="translate(224)" stroke="#ffdc96"><path d="M3 16Q16 1 29 16 16 31 3 16ZM16 3v3m0 20v3M7 6l2 2m14 0 2-2M7 26l2-2m14 0 2 2"/><circle cx="16" cy="16" r="4"/></g>
+</svg>

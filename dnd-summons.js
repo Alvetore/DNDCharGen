@@ -1,8 +1,9 @@
 import {book} from './book.js'
 import {spells} from './catalog.js'
+import {wowSpells} from './dnd-career.js'
 import {spirits,spiritStats} from './dnd-spirits.js'
 
-export const summonSpells=spells.filter(s=>s.info.includes('Вызов существ')&&s.en!=='Wish'||
+export const summonSpells=[...spells,...wowSpells].filter(s=>s.info.includes('Вызов существ')&&s.en!=='Wish'||
   ['Animate Dead','Create Undead','Animate Objects','Danse Macabre','Phantom Steed','Tiny Servant'].includes(s.en))
 const creatures=[...book.values()].filter(e=>e.cr&&!e.pf).sort((a,b)=>a.name.localeCompare(b.name,'ru'))
 const chainForms=['Imp','Quasit','Pseudodragon','Skeleton','Slaad Tadpole','Sprite','Sphinx of Wonder','Venomous Snake']
@@ -69,6 +70,13 @@ export function summonRecord(data,focus){
     energy:familiarEnergy.includes(data.energy)?data.energy:'',
     power:familiarPower.includes(data.power)?data.power:''}
   if(spiritForm)Object.assign(row,{spiritForm,sourceKey:clean(data.sourceKey,100)})
+  if(spell?.en==='Summon Beast'&&data.shadowBeast===true&&!row.slotted)row.shadowBeast=true
+  if(spell?.en==='Summon Dragon'&&data.minuteDragon===true||spell?.en==='Summon Beast'&&data.minuteBeast===true){
+    if(spell.en==='Summon Dragon')row.minuteDragon=true
+    else row.minuteBeast=true
+    row.bound=false
+    row.left=number(data.left,1,10,10)
+  }
   if(row.spell===battleSpell)row.left=number(data.left,1,600,600)
   if(row.spell===familiarSpell&&row.temp&&data.battle?.spell===battleSpell){
     const battle=summonRecord(data.battle)
@@ -83,7 +91,7 @@ export function tickSummons(h,count){
       delete row.battle
       row.temp=0
     }
-    return row.spell!==battleSpell||(row.left-=count)>0
+    return row.left===undefined||(row.left-=count)>0
   })
 }
 export function undeadTargets(h,d){
@@ -105,7 +113,8 @@ export function summonStats(d,row){
   const spirit=active.spiritForm&&spiritStats(spirits.get(active.spell),active.spiritForm,active.level)
   const traits=[],resistances=[...spirit?.resist||[]]
   if(spirit)traits.push(spirit.action+' · атак за действие '+spirit.attacks,...spirit.traits)
-  if(active.left)traits.push('Боевая форма · осталось раундов '+active.left+'.')
+  if(active.shadowBeast)traits.push('Звери дурных знамений · враги в пределах 5 фт. от зверя совершают с Помехой спасброски против ваших заклинаний.')
+  if(active.left)traits.push((active.minuteDragon?'Дракон-спутник · без концентрации':active.minuteBeast?'Вызов зверя · без концентрации':'Боевая форма')+' · осталось раундов '+active.left+'.')
   let hp=row.hp,dc=row.dc,speed=row.speed,type=row.type,extra=0
   if(row.phantom){
     hp=Math.max(1,Math.floor(hp/2))
@@ -173,7 +182,7 @@ export function saveSummon(h,d,data,index=-1){
   const recast=data.recast===true&&existing>=0
   const overlay=data.spell===battleSpell&&previous?.spell===familiarSpell
   const old=recast?undefined:overlay?previous.battle:previous
-  const row=summonRecord({...data,lost:old?.lost,temp:old?.temp,split:old?old.split:data.split,left:old?.left},h.focus)
+  const row=summonRecord({...data,lost:old?.lost,temp:old?.temp,split:old?old.split:data.split,left:old?.spell===data.spell?old?.left:undefined},h.focus)
   if(!row||data.spell&&!row.spell||data.key&&!row.key)return false
   if(overlay){
     previous.battle=row
@@ -212,6 +221,6 @@ export function changeSummonHP(h,d,index,delta,type,reaction=false){
     delta+=absorbed
   }
   row.lost=stats.hp-Math.min(stats.hp,Math.max(0,stats.current+delta))
-  if(row.spell===battleSpell&&row.lost===stats.hp)h.summons.splice(index,1)
+  if((row.spell===battleSpell||spellFor(row.spell)?.en==='Summon Dragon')&&row.lost===stats.hp)h.summons.splice(index,1)
   return true
 }

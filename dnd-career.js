@@ -1,20 +1,31 @@
 import {classes,feats} from './catalog.js'
 
-import {azerothJobs,azerothFolk,azerothFeats} from './dnd-azeroth.js'
+import {azerothJobs,azerothFolk,azerothFeats,hunterFamilies,beasts,petBenefits} from './dnd-azeroth.js'
 import {warcraft} from './dnd-atlas.js'
+import {facts} from './dnd-facts.js'
 import {species} from './species.js'
 
 export const wowJobs=azerothJobs.map(job=>{
   const base=classes.find(c=>c.id===job.id)
   const name=warcraft.find(row=>row[0]===job.path)[1]
-  const sub=job.sub.map(s=>({...s,gifts:base.sub.find(t=>t.name===s.name)?.gifts||[]}))
-  return {...base,...job,sub,name,art:classes.indexOf(base),baseName:base.name,deathKnight:job.path.endsWith('death-knight')}
+  if(job.heroic){
+    const subclassFeatures=job.evoker?base.sub.find(s=>s.name==='Драконье чародейство').features.map(f=>
+      f[2]==='feature.draconic-sorcery.draconic-spells'?[3,'Заклинания пробудителя','feature.evoker-spells']:f):job.subclassFeatures
+    const sub=job.specializations.map((name,i)=>({name,features:subclassFeatures,draconic:!!job.evoker,
+      gifts:job.spells.flatMap(([l,common,...choices])=>[[l,common],[l,choices[i]]])}))
+    const features=job.demonHunter?base.features.map(f=>f[2]==='feature.feral-senses'?[18,'Улучшенное призрачное зрение','feature.improved-spectral-sight']:f):base.features
+    const gear=job.demonHunter?base.gear.map(s=>s.replace('Друидическая фокусировка (веточка омелы)','Магическая фокусировка (кристалл)')):base.gear
+    return {...base,...job,sub,features,gear,name,art:classes.indexOf(base),baseName:base.name}
+  }
+  const sub=job.sub?.map(s=>({...s,gifts:base.sub.find(t=>t.name===s.name)?.gifts||[]}))||base.sub
+  const features=job.shaman?base.features.map(f=>f[2]==='feature.primal-knowledge'?[3,'Тотемы','feature.totems']:f):job.features||base.features
+  return {...base,...job,sub,features,name,art:classes.indexOf(base),baseName:base.name,deathKnight:job.path.endsWith('death-knight')}
 })
 export const wowFolk=azerothFolk.map(r=>({...r,lineage:'Наследие Азерота',options:r.variants.length>1?r.variants.map(x=>x.name):undefined}))
 export const wowFeats=azerothFeats
 export const wowSpells=warcraft.filter(t=>t[2]==='Заклинания').map(([key,name,,detail,fields,text])=>({
   id:key.slice(7),name,en:text.split(' · ')[0],level:parseInt(detail)||0,school:detail.split(' · ')[1],classes:fields.Класс?.split(', ')||[],
-  wow:true,info:[fields.Сотворение,fields.Эффект,fields.Спасбросок].filter(Boolean).join(' · ')
+  wow:true,info:[fields.Сотворение,fields.Эффект,fields.Спасбросок,facts[key]?.[0].Длительность?.includes('Концентрация')&&'Концентрация'].filter(Boolean).join(' · ')
 }))
 // Older heroes used one switch for both catalogues. Keep their numeric indices intact.
 export const jobCatalog=h=>(h.wowJob??h.wow)?wowJobs:classes
@@ -46,6 +57,16 @@ export function normalizePath(h){
   h.path=Array.isArray(h.path)?h.path.slice(0,h.level-1).map(k=>typeof k==='string'&&Object.hasOwn(requirements,k)?k:id):[]
   while(h.path.at(-1)===id)h.path.pop()
 }
+function hunterCompanion(h,level){
+  const family=hunterFamilies.find(f=>f.name===h.choices.classPet)||hunterFamilies.find(f=>f.name==='Волк')
+  const form=family.forms.includes(h.choices.classPetForm)?h.choices.classPetForm:family.forms[0]
+  const bond=h.choices.classHunter!=='Выживание'
+  const specialized=bond&&level>=6
+  const nearby=h.choices.classPetRange!=='far'
+  const active=specialized&&nearby
+  return {family,form,beast:beasts[form],bond,specialized,nearby,benefit:specialized?petBenefits[family.spec]:null,
+    speedBonus:active&&family.spec==='Хитрость'?10:0,hpBonus:active&&family.spec==='Упорство'?level:0}
+}
 export function progression(h){
   const primary=jobFor(h),jobs=[],steps=[],counts={}
   for(let i=0;i<h.level;i++){
@@ -66,6 +87,10 @@ export function progression(h){
     const {c,levels:l,sub}=job
     job.row=Object.fromEntries(c.labels.filter(k=>!k.startsWith('Ячейки заклинаний на')).map((k,i)=>[k,c.levels[l-1][i]]))
     job.features=[...c.features,...(sub?.features||[])].filter(x=>x[0]<=l).sort((a,b)=>a[0]-b[0])
+    if(c.hunter&&sub?.name==='Повелитель зверей'){
+      job.pet=hunterCompanion(h,l)
+      if(job.pet.specialized)job.features=job.features.map(f=>f[2]==='feature.roving'?[6,'Специализация питомца','feature.pet-specialization']:f)
+    }
   }
   return {jobs,steps,counts}
 }

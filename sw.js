@@ -1,8 +1,9 @@
 // Bump the revision when publishing changed app files.
 const prefix='forge24:'+self.registration.scope+':'
-const version=prefix+'3.1.15-1'
+const version=prefix+'3.2.15-1'
 const root=new URL(self.registration.scope)
 const files=[
+  'dnd-forms.js','dnd-companions.js','dnd-crafted.js','dnd-crafted-views.js',
   'dnd-spells.js','dnd-dice.js','dnd-spirits.js','dnd-check.js',
   './','style.css','app.js','views.js','book.js','book-data.js','catalog.js',
   'red.js','red-views.js','red-sheet.js','red.css','assets/red-mark.svg','assets/red-city.webp','assets/red-deck.svg','assets/red-garage.svg',
@@ -43,7 +44,31 @@ const files=[
   'red-lifepath.js','red-lifepath-views.js',
   'red-ammo.js','red-ammo-views.js','red-net.js','red-net-data.js','red-net-views.js','red-net.css',
   'red-fleet.js','red-fleet-views.js','red-fleet.css','red-garage-data.js','red-garage.js','red-garage-views.js','red-trauma.js','red-trauma-views.js','red-trauma.css',
-  'rules.js','species.js','lss.js','lss-cards.js','portrait.js',
+  'rules.js','species.js','lss.js','lss-common.js','lss-cards.js','portrait.js',
+  'dnd-14.js','dnd-14-views.js','dnd-14.css','dnd-14-book.js','dnd-14-lss.js',
+  'dnd-14-classes.js','dnd-14-career.js','dnd-14-origins.js','dnd-14-feats.js','dnd-14-gear.js',
+  'dnd-14-magic.js','dnd-14-spells.js','dnd-14-spell-data.js',
+  'dnd-14-actions.js','dnd-14-recovery.js','dnd-14-rage.js','dnd-14-strike.js',
+  'dnd-14-effects.js','dnd-14-healing.js',
+  'dnd-14-feat-actions.js','dnd-14-feat-contests.js','dnd-14-feat-defense.js','dnd-14-feat-situations.js',
+  'dnd-14-ward.js','dnd-14-maneuvers.js','dnd-14-metamagic.js',
+  'dnd-14-shape.js','dnd-14-shape-data.js','dnd-14-shape-views.js',
+  'dnd-14-talents.js','dnd-14-martial.js','dnd-14-divine.js','dnd-14-class-effects.js',
+  'dnd-14-support.js','dnd-14-weapon-rolls.js','dnd-14-luck.js',
+  'dnd-14-stone.js','dnd-14-stone-views.js','dnd-14-theft.js',
+  'dnd-14-alchemy.js','dnd-14-alchemy-views.js','dnd-14-draconic.js','dnd-14-draconic-views.js','dnd-14-range.js',
+  'dnd-14-wild.js','dnd-14-wild-views.js','dnd-14-undead.js','dnd-14-undead-views.js','dnd-14-companion.js',
+  'dnd-14-servants.js','dnd-14-servant-views.js','dnd-14-beast.js','dnd-14-companion-saves.js','dnd-14-feat-movement.js',
+  'dnd-14-servant-actions.js','dnd-14-prey.js','dnd-14-prey-views.js','dnd-14-web.js',
+  'dnd-14-tradition.js','dnd-14-conjuration.js','dnd-14-conjuration-views.js',
+  'dnd-14-summon-data.js','dnd-14-summon-actions.js',
+  'dnd-14-beast-effects.js','dnd-14-summon-check.js','dnd-14-summon-hits.js',
+  'dnd-14-summon-area.js','dnd-14-summon-fey.js','dnd-14-summon-powers.js',
+  'dnd-14-summon-targets.js','dnd-14-summon-target-views.js','dnd-14-summon-swallow.js',
+  'dnd-14-utility.js','dnd-14-word.js','dnd-14-control.js','dnd-14-control-views.js',
+  'dnd-14-enchantment.js','dnd-14-enchantment-views.js','dnd-14-illusion.js','dnd-14-illusion-views.js',
+  'assets/dnd14-dragon.webp','assets/dnd14-mark.svg','assets/dnd14-schools.svg',
+  'assets/dnd14-male.webp','assets/dnd14-female.webp','assets/dnd14-classes.webp','assets/dnd14-reference.webp',
   'dnd-facts.js','dnd-atlas.js','dnd-glossary.js','dnd-options.js','dnd-reference.js','assets/portraits-expansion.webp',
   'dnd-career.js','dnd-effects.js','dnd-session.js','dnd-summons.js','dnd-azeroth.js','dnd-table.js','dnd-skills.js',
   'pf2.js','pf2-data.js','pf2-options.js','pf2-training.js','pf2-views.js','pf2.css','assets/leshy.webp',

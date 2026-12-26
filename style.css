@@ -139,7 +139,7 @@ header{height:60px;background:#0e121cf7;border-bottom:1px solid #ffffff1a}
 .effectChoices{display:grid;grid-template-columns:minmax(151px,1fr) minmax(120px,1.35fr);gap:8px;align-items:center}
 .effectChoices button{padding-inline:6px;gap:4px;line-height:1.3}
 .effectChoices small{line-height:1.35}
-.readerBody .monsterResult:not(:empty){display:block;color:var(--gold);font-weight:bold;padding-block:4px}
+.monsterResult:not(:empty){display:block;color:var(--gold);font-weight:bold;padding-block:4px}
 .readerBody button[data-action=monsterRoll]{display:inline-flex;color:var(--gold);padding:3px 7px;min-height:32px;margin:2px 0;vertical-align:middle}
 @media(max-width:370px){.effectChoices button{font-size:12px}}
 .wardLine{display:grid;grid-template-columns:1fr repeat(3,46px);gap:5px;align-items:center}
@@ -444,15 +444,61 @@ button.rollValue{gap:6px;color:var(--gold);padding:8px 11px;min-height:38px;max-
 button.rollValue svg{width:16px}
 .spellLine{padding:7px 0}
 .spellLine+.spellLine{border-top:1px solid var(--line)}
-.previewScores,.moneyFields{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+.previewScores{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
 .previewScores{margin:14px 0;text-align:center;color:var(--sub);font-size:12px}
 .previewScores span{background:var(--page);border-radius:7px;padding:7px 0}
 .previewScores b{display:block;font-size:17px;color:var(--gold)}
-.moneyFields{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
-.moneyFields input{padding:6px;margin-top:5px}
+#purse .tabs{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:5px;margin:0 0 14px}
+#purse .tabs button{padding:7px 3px;font-size:13px}
+.coinGrid{display:grid;grid-template-columns:1.55fr 1fr 1.3fr 1fr;align-items:center;text-align:center;gap:7px;margin-bottom:10px;font-variant-numeric:tabular-nums}
+.coinGrid>:nth-child(4n+1){text-align:left}
+.coinGrid label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub)}
+.coinGrid b{font-size:12px;min-width:32px;text-align:center;padding:5px 3px;color:#d9e8ff;border-radius:8px;background:#d9e8ff12}
+.coinGrid label[for=coin-gp] b,.coinGrid strong,#coinResult{color:var(--gold)}
+.coinGrid label[for=coin-cp] b{color:#ffa273}
+.coinGrid label[for=coin-ep] b{color:#ebc8ff}
+.coinGrid input{padding:6px;text-align:center;appearance:textfield;min-width:0;width:100%}
+.coinGrid input::-webkit-inner-spin-button{appearance:none}
+.coinGrid :is(span,strong){min-width:0;overflow-wrap:anywhere}
+#coinResult{font-weight:700;font-size:14px;margin-bottom:8px}
+#purseError:not(:empty){margin-bottom:8px}
+#purseError,#attunements [role=alert],#shopError{color:#ffa3a3;font-size:14px}
+.wowPanel{background:#d5a74e08;border:1px solid #d5a74e42;border-radius:12px;padding:12px;margin:12px 0}
+.wowPanel .field{margin:8px 0}
+.wowPanel .fields .field{margin:0}
+.wowPanel .facts{gap:6px;margin:8px 0}
+.wowPanel details{margin:5px 0 0}
+.wowPanel summary{font-size:14px;padding:7px 9px}
+.dndShop .pickRow>span{gap:6px;flex-shrink:0}
+.dndShop .pickRow .small{gap:4px;padding:6px 9px;white-space:nowrap}
+.dndShop .pickRow [data-action=buy]{min-width:95px;color:var(--gold)}
+.dndShop .pickRow [data-action=takeGear]{color:#a1e2c6}
+.dndShop .pickRow small{max-width:95px;text-align:center;line-height:1.2}
+.dndShop .tags{gap:6px;margin:8px 0;font-size:13px}
+.dndShop .tags button{min-height:32px;padding:4px 8px;gap:6px}
+.dndShop .search{margin:10px 0}
+.sheet .companionAmount{max-width:76px;text-align:center}
+.sheet .companionDice{list-style:none;padding:0;margin:6px 0}
+.sheet [data-companion] .small{min-height:34px;padding:5px 9px}
+.sheet [data-companion] details{margin-top:8px}
+.modalBody .dndShop .scrollList{max-height:min(45vh,430px)}
+@media(max-width:520px){
+  #purse .tabs button{font-size:12px}
+  .coinGrid{font-size:14px;gap:5px;grid-template-columns:1.2fr 1fr 1.3fr 1fr}
+  .coinGrid label{flex-direction:column;align-items:flex-start;font-size:11px;gap:1px}
+  .coinGrid b{padding:3px}
+  .coinGrid small{font-size:11px}
+  .coinGrid input{padding:6px 2px}
+  .dndShop .search,.modalBody .dndShop .fields.search{display:grid;grid-template-columns:1fr 1.35fr}
+  .dndShop .pickRow{gap:6px}
+  .dndShop .pickRow .small{font-size:12px;padding:6px;min-height:38px}
+  .dndShop .pickRow [data-action=buy]{min-width:76px}
+  .dndShop .pickRow [data-action=takeGear] svg{display:none}
+  .dndShop .pickRow small{max-width:78px}
+  .dndShop .pickRow .readLink{overflow-wrap:anywhere;text-align:left}
+}
 .attune{margin-top:9px}
 .attune input[type=checkbox]{width:21px;min-height:21px;flex:none;accent-color:var(--gold)}
-#purseError{color:#ffa3a3}
 #modal h2,#modal h3,#modal .stack{overflow-wrap:anywhere}
 #modal .stack .fields,#modal .stack .tabs{margin:4px 0}
 @container (max-width:610px){
@@ -544,7 +590,6 @@ dialog h2{font-size:22px}
   .modalBody .exportGrid{grid-template-columns:1fr}
   .libraryActions button,.rollActions button{font-size:13px;gap:5px}
   .modalBody input,.modalBody select{padding-block:7px}
-  .modalBody .moneyFields input{margin-top:0}
 }
 @media(max-width:400px){
   .diceTypes{gap:3px}
@@ -974,7 +1019,6 @@ details.expanded{margin:0;border:0}
   .libraryItem{gap:7px}
 }
 @media(max-width:380px){
-  .moneyFields{grid-template-columns:repeat(3,minmax(0,1fr))}
   .brand{font-size:14px}.brand img{width:30px}
   .bar,#actions,#nav{gap:6px}
   #tools .glass{font-size:0;padding:6px}

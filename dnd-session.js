@@ -1,6 +1,6 @@
 import {tickSummons} from './dnd-summons.js'
 import {spells} from './catalog.js'
-import {heroSpell,spellFields} from './dnd-spells.js'
+import {heroSpell,slotFocusRounds,spellFields} from './dnd-spells.js'
 import {skills,abilities,skillLabel} from './dnd-skills.js'
 
 // A character may maintain one spell and benefit from other casters independently.
@@ -56,15 +56,17 @@ export function buffKey(b){
 export function timedSpell(s){
   return s.custom?s.concentration:s.info.includes('Концентрация')
 }
+export function needsFocus(s,level){
+  return timedSpell(s)&&slotFocusRounds(s,level)!==0
+}
 export function buffDuration(kind){
   if(kind==='custom')return 0
   const spell=spells.find(s=>spellEffects[s.en]===kind)
   return spell?rounds(spell,spell.level):10
 }
 function rounds(s,level){
-  if(s.en==='Hex'&&level===2)return 2400
-  if((s.en==='Hex'||s.en==="Hunter's Mark")&&level>=3)return level>=5?14400:4800
-  if(s.en==='Bestow Curse'&&level>=3)return level===3?10:100
+  const focus=slotFocusRounds(s,level)
+  if(focus!==undefined)return focus
   const duration=spellFields(s).Длительность||''
   const [,n,unit]=duration.match(/(\d+) (минут|час|дн|раунд)/)||[]
   return n?Math.min(14400,Math.max(1,Number(n)*({минут:10,час:600,дн:14400,раунд:1}[unit]))):10
@@ -80,7 +82,8 @@ export function endInvisibility(h){
 export function applyCast(h,s,level,options={}){
   const kind=spellEffects[s.en]
   endInvisibility(h)
-  if(timedSpell(s)&&!(s.en==='Bestow Curse'&&level>=5)){
+  if(s.en==='Summon Dragon'&&options.minuteDragon===true||s.en==='Summon Beast'&&options.minuteBeast===true)return
+  if(needsFocus(s,level)){
     stopFocus(h)
     h.focus={id:s.id,level,left:rounds(s,level),kind:kind||'',self:options.self!==false,
       choice:choice(kind,options.choice),checks:[]}
@@ -91,7 +94,7 @@ export function applyCast(h,s,level,options={}){
 }
 export function readSession(h,input){
   const f=input.focus,s=f&&typeof f.id==='string'&&heroSpell(h,f.id)
-  if(s&&timedSpell(s)&&integer(f.level,s.level,9)&&integer(f.left,1,14400)){
+  if(s&&integer(f.level,s.level,9)&&needsFocus(s,f.level)&&integer(f.left,1,14400)){
     applyCast(h,s,f.level,f)
     if(h.focus){
       h.focus.left=Math.min(h.focus.left,f.left)
@@ -140,6 +143,7 @@ export function rollBonuses(d,{attack,save,stat,key}){
 }
 export function concentrationDC(h,d,damage){
   if(!h.focus||damage<=0)return
+  if(d.classic)return d.magic.focusedConjuration?undefined:Math.max(10,Math.floor(damage/2))
   const spell=heroSpell(h,h.focus.id)
   if(spell.en==="Hunter's Mark"&&d.counts.ranger>=13)return
   if(!h.focus.phantom&&spell.school==='Призыв'&&d.jobs.some(j=>j.sub?.name==='Призыватель'&&j.levels>=10))return
@@ -148,15 +152,20 @@ export function concentrationDC(h,d,damage){
 export function extraDamage(d,attack){
   if(!attack||attack.save)return []
   const extras=[]
+  // PHB 2014 p. 85 keys Improved Divine Smite to the weapon category.
+  // A thrown javelin is still a melee weapon, though the attack is ranged.
+  if(d.classic&&d.counts.paladin>=11&&(attack.item?.weapon&&!attack.item.ranged||attack.natural&&!attack.ranged)&&!attack.blocked)
+    extras.push(['Улучшенная божественная кара · излучение',8,1])
   if(d.effects.mark)extras.push(['Метка охотника',d.counts.ranger===20?10:6,1])
   if(d.effects.hex)extras.push(['Сглаз',6,1])
   if(d.effects.minor)extras.push(['Призыв малых элементалей',8,1,d.effects.minor])
   if(attack.elemental)extras.push(['Стихийное оружие · '+attack.elemental.choice,4,1,attack.elemental.bonus])
   if(d.effects.moonlight&&(attack.item?.group.startsWith('melee')||attack.name==='Безоружный удар'))extras.push(['Источник лунного света',6,1,2])
   if(!attack.spell&&!attack.linkedSpell||attack.spell?.en==='True Strike'||attack.linkedSpell?.en==='True Strike'){
-    if(d.effects.mantle)extras.push(['Ореол крестоносца',4,1])
-    if(d.effects.large)extras.push(['Увеличение',4,1])
-    if(d.effects.small)extras.push(['Уменьшение',4,-1])
+    if(d.classic&&d.effects.favor)extras.push(['Божественное благоволение · излучение',4,1])
+    if(d.effects.mantle)extras.push([d.classic?'Мантия крестоносца · излучение':'Ореол крестоносца',4,1])
+    if(d.effects.large&&(!d.classic||attack.item))extras.push(['Увеличение',4,1])
+    if(d.effects.small&&(!d.classic||attack.item))extras.push(['Уменьшение',4,-1])
   }
   return extras
 }

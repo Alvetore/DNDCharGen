@@ -170,15 +170,18 @@ test('summoning articles are searchable, linked both ways, and support every for
   assert.equal(results.length,16)
   for(const [id,c] of spirits){
     const article=book.get(c.key),key='spells/'+id
-    assert.ok(results.includes(article)&&article.related.includes(key)&&book.get(key).related.includes(c.key))
+    assert.equal(results.includes(article),!c.wow)
+    assert.equal(article.wow,!!c.wow)
+    assert.ok(article.related.includes(key)&&book.get(key).related.includes(c.key))
     assert.match(article.full,/Сил\tЛов\tТел\tИнт\tМдр\tХар/)
     assert.doesNotMatch(article.full,/NaN|undefined/)
-    assert.ok(summonSpells.includes(spell(c.spell)))
+    assert.ok(summonSpells.includes(book.get(key).spell))
     for(const form of c.forms)for(let level=c.base;level<=9;level++){
       const {preset,attacks}=spiritStats(c,form.label,level,3)
       assert.ok(preset.hp>0&&preset.ac>0&&damageRoll(preset.damage),c.name)
       assert.equal(attacks,c.single?1:Math.floor(level/2))
-      const h=wizard(),row=summon(d,c.spell,form.label,level)
+      const h=wizard(),row={spell:id,spiritForm:form.label,level,slotted:true,bound:true,...spiritPreset(d,id,form.label,level,'job')}
+      assert.equal(row.key,c.key)
       assert.ok(saveSummon(h,d,row))
       assert.deepEqual(reload(h).summons,h.summons,c.name)
     }

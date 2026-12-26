@@ -58,8 +58,14 @@ test('external LSS explicit class levels and original interleaved path are disti
   delete file.forge24
   const {hero,warnings}=importFile(JSON.stringify(file))
   assert.deepEqual(calculate(hero).counts,{fighter:2,wizard:4})
-  assert(warnings.some(w=>w.includes('последовательность')))
+  assert.deepEqual(hero.path,h.path)
+  assert.ok(!warnings.some(w=>w.includes('последовательность')))
   const sheet=JSON.parse(file.data)
+  sheet.text.traits.value.data.content=sheet.text.traits.value.data.content.filter(row=>!row.content?.[0]?.text.startsWith('Уровни · '))
+  file.data=JSON.stringify(sheet)
+  const legacy=importFile(JSON.stringify(file))
+  assert.deepEqual(calculate(legacy.hero).counts,{fighter:2,wizard:4})
+  assert.ok(legacy.warnings.some(w=>w.includes('последовательность')))
   sheet.info.level.value=7
   file.data=JSON.stringify(sheet)
   assert.throws(()=>importFile(JSON.stringify(file)),/Сумма уровней/)
@@ -145,7 +151,7 @@ test('magic gear checks classes, applies typed reductions before resistance and 
 })
 test('bestiary includes initiative, Russian actions, local dice and independent English SRD',()=>{
   const monsters=entries.filter(e=>e.cr)
-  assert.equal(monsters.length,742)
+  assert.equal(monsters.length,767)
   for(const e of monsters){
     assert.match(e.full,/Действия|Особенности|Реакции/,e.key)
     assert(Number.isFinite(parseInt(e.fields.Инициатива)),e.key)
@@ -157,6 +163,59 @@ test('bestiary includes initiative, Russian actions, local dice and independent 
   assert.match(html,/2к4|1к4/)
   assert(findEntries(11,'пилум ветра').some(e=>e.key===monster))
   assert.match(article(entries.find(e=>e.cr&&e.srd).key),/<details class="expanded"><summary><span>Описание · SRD/)
+})
+test('all Eberron stat blocks have source pages, working action dice and local spell links',()=>{
+  const expected=[
+    ['37594-boromar-smuggler','1/2',13,27,57,0],
+    ['37595-boromar-underboss','8',16,104,57,0],
+    ['37607-daask-raider','1',15,33,58,0],
+    ['37608-daask-bruiser','9',17,150,58,0],
+    ['37610-dreaming-dark-infiltrator','7',15,104,59,2],
+    ['37621-dreaming-dark-mindkiller','11',19,180,60,1],
+    ['37637-sentinel-marshal','6',16,110,83,1],
+    ['37638-ghallanda-troubleshooter','3',14,78,80,2],
+    ['37639-jorasco-medic','4',16,58,81,2],
+    ['37640-kundarak-warden','5',14,82,81,6],
+    ['37647-lyrandar-scion','4',13,60,82,5],
+    ['37651-medani-inquisitive','3',14,45,82,3],
+    ['37652-orien-enforcer','4',16,55,83,1],
+    ['37786-shadow-marked-agent','7',17,132,84,3],
+    ['37790-sivis-scribe','3',15,56,84,4],
+    ['37792-tharashk-hunter','6',16,97,85,0],
+    ['37793-vadalis-heir','4',14,52,85,6],
+    ['37802-cannith-artificer','4',16,71,80,5],
+    ['37803-emelard-claw-knight','2',18,52,90,0],
+    ['37804-emelard-claw-commander','4',20,78,90,0],
+    ['37805-vulkoori-stingblade','1/2',14,27,98,0],
+    ['37806-vulkoori-venom-priest','2',15,44,98,6],
+    ['37807-umbragen-shadow-walker','9',14,162,99,3],
+    ['37818-tarkanan-ruffian','1',13,32,73,2],
+    ['37824-tarkanan-marauder','11',16,247,73,2]
+  ]
+  const cards=entries.filter(e=>e.cr&&e.publication==='Eberron: Forge of the Artificer')
+  assert.equal(cards.length,expected.length)
+  assert.match(book.get('bestiary/37790-sivis-scribe').full,/Бонусное действие\n• Слово стазиса/)
+  assert.match(book.get('bestiary/37638-ghallanda-troubleshooter').full,/7 \(3к4\) урона ядом/)
+  assert.match(book.get('bestiary/37652-orien-enforcer').full,/Туманный шаг — До 3 раз в день/)
+  assert.match(book.get('bestiary/37807-umbragen-shadow-walker').full,/Бонусное действие\n• Иссушающая телепортация.*9 \(2к8\)/)
+  for(const [slug,cr,ac,hp,page,spellCount] of expected){
+    const key='bestiary/'+slug
+    const e=book.get(key)
+    assert.ok(cards.includes(e),key)
+    assert.deepEqual([e.type,e.source,e.cr,e.ac,e.hp,e.fields.Страница],[11,key,cr,ac,hp,page],key)
+    assert.equal(e.fields.Спасброски.split(' · ').length,6,key)
+    assert.match(e.fields.Чувства,/пассивное Восприятие \d+/,key)
+    assert.match(e.fields['Кости хитов'],/^\d+к\d+([+-]\d+)?$/,key)
+    const html=article(key)
+    assert.ok(html.includes('https://next.dnd.su/'+key+'/'),key)
+    assert.match(html,/data-action="monsterRoll"[^>]+data-value="1к20\+\d+"/,key)
+    assert.match(html,/data-action="monsterRoll"[^>]+data-value="\d+к(?:4|6|8|10)\b/,key)
+    assert.equal(e.related.filter(k=>k.startsWith('spells/')).length,spellCount,key)
+    for(const k of e.related){
+      assert.ok(book.has(k),key+' → '+k)
+      if(k.startsWith('spells/'))assert.ok(html.includes(book.get(k).name),key+' → '+k)
+    }
+  }
 })
 test('encounter saves clamp inputs, omit unrelated records and advance by initiative',()=>{
   const e=book.get(monster)
@@ -189,9 +248,9 @@ test('bastion level, single use orders, weekly journal and event boundaries',()=
   assert.deepEqual(readHero(h).bastion,h.bastion)
 })
 test('Azeroth heroes have distinct class choices and preserve localized names on import',()=>{
-  assert.deepEqual([wowJobs.length,wowFolk.length],[9,16])
+  assert.deepEqual([wowJobs.length,wowFolk.length],[13,16])
   for(const [race] of wowFolk.entries()){
-    const h=readHero({...createHero(),wow:true,job:race%9,race,level:20})
+    const h=readHero({...createHero(),wow:true,job:race%wowJobs.length,race,level:20})
     const d=calculate(h)
     for(const step of [0,1,2,3,4,5,6,8])assert.doesNotMatch(editor(h,d,{step,query:'',queryFilter:''}),/NaN|undefined/)
     const {hero}=importFile(JSON.stringify(toLss(h)))

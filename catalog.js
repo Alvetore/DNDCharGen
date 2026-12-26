@@ -347,7 +347,7 @@ export const spells = [
 {"name":"Исцеление","en":"Heal","id":"10538-heal","level":6,"school":"Ограждение","classes":["Друид","Жрец"],"info":"Действие · Лечение · ВС"},
 {"name":"Круг смерти","en":"Circle of Death","id":"10459-circle-of-death","level":6,"school":"Некромантия","classes":["Волшебник","Колдун","Чародей"],"info":"Действие · Урон по спасброску · Некротический · Спасбросок Телосложения · ВСМ"},
 {"name":"Ледяная стена","en":"Wall of Ice","id":"10696-wall-of-ice","level":6,"school":"Воплощение","classes":["Волшебник"],"info":"Действие · Холод · Концентрация · ВСМ"},
-{"name":"Ледяной шар Отилюка","en":"Otiluke’s Freezing Sphere","id":"10593-otilukes-freezing-sphere","level":6,"school":"Воплощение","classes":["Волшебник","Чародей"],"info":"Действие · Урон по спасброску · Холод · Спасбросок Ловкости · ВСМ"},
+{"name":"Ледяной шар Отилюка","en":"Otiluke’s Freezing Sphere","id":"10593-otilukes-freezing-sphere","level":6,"school":"Воплощение","classes":["Волшебник","Чародей"],"info":"Действие · Урон по спасброску · Холод · Спасбросок Телосложения · ВСМ"},
 {"name":"Лучезарные сферы Эльминстера","en":"Elminster’s Effulgent Spheres","id":"12452-elminsters-effulgent-spheres","level":6,"school":"Воплощение","classes":["Волшебник","Друид","Чародей"],"info":"Действие · Дальнобойная атака заклинанием · Звук · Кислота · Огонь · Холод · Электричество · ВСМ"},
 {"name":"Магические врата","en":"Arcane Gate","id":"10428-arcane-gate","level":6,"school":"Призыв","classes":["Волшебник","Колдун","Чародей"],"info":"Действие · Телепортация · Концентрация · ВС"},
 {"name":"Мгновенный вызов Дромиджа","en":"Drawmij’s Instant Summons","id":"10490-drawmijs-instant-summons","level":6,"school":"Призыв","classes":["Волшебник"],"info":"Минуты · Ритуал · ВСМ"},

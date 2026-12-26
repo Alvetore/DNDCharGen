@@ -89,6 +89,7 @@
 /* Shared picker and portraits */
 .pfSystems,.pfOptions,.pfStats,.pfNumbers,.pfMoves,.pfHealth{display:grid;gap:8px}
 .pfSystems button{justify-content:space-between;text-align:left;padding:15px 12px;gap:12px}
+.pfSystems [data-value=dnd5e14]{--scene:url(assets/dnd14-dragon.webp) 73% 37%;--shade:23 34 31}
 .pfSystems [data-value=dnd5e24]{--scene:url(assets/dnd-system.webp) 80% 44%;--shade:12 22 44}
 .pfSystems [data-value=pf2e]{--scene:url(assets/pf2-system.webp) 81% 17%;--shade:7 30 33}
 .pfSystems [data-value=wow]{--scene:url(assets/valley.webp) 76% 18%;--shade:20 22 43}
