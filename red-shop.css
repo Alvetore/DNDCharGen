@@ -71,7 +71,7 @@
   .redPrice .row{gap:4px}
   .redPrice strong{min-width:20px;text-align:center;font-family:var(--mono)}
   .redOffer .redPrice :is([data-action=redBuy],[data-action=redPackAdd]){background:var(--red-deep);color:#ff979d;border-color:var(--red-border)}
-  .redMarketBar b{margin-right:auto;white-space:nowrap}
+  .redMarketBar .redCash{margin-right:auto}
   .redMarketBar button.small{min-height:40px}
   [data-system=red] :is(.redMarketBar [data-action=redBackpack],.redPack [data-action=redEquip]):not(:disabled){color:var(--gold);border-color:#316769;background:#0a1a1e}
   [data-system=red] :is(.redMarketBar [data-action=redBackpack],.redPack [data-action=redEquip]):hover:not(:disabled){background:#153136}
@@ -229,7 +229,7 @@
   .redReceipt span{max-height:65px;overflow:auto}
 }
 @media screen and (max-width:460px){
-  .redMarketBar b{flex-basis:100%}
+  .redMarketBar .redCash{flex-basis:100%}
   .redMarketBar button.small{flex:auto}
   .redMarketBar button.primary svg{display:none}
 }

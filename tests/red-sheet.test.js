@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {calculateRed,createFromTemplate,createRed,readRed,roles} from '../red.js'
+import {adjustRedFunds,calculateRed,createFromTemplate,createRed,readRed,roles,setRedFunds} from '../red.js'
 import {sheetHit,changeHitZone} from '../red-sheet.js'
 import {pendingTraumaLinks} from '../red-trauma-views.js'
-import {introActions,sheet,sheetNav} from '../red-views.js'
+import {bankDialog,editor,introActions,moneyDialog,sheet,sheetNav} from '../red-views.js'
 import {changePurchase} from '../red-gear.js'
 import {buyAcpa,pilotAcpa} from '../red-acpa.js'
 import {startMission} from '../red-missions.js'
@@ -11,6 +11,62 @@ import {takeDose} from '../red-street.js'
 import {chaseSources,newDriver,beginChase,endChase} from '../red-chase.js'
 
 const solo=()=>createFromTemplate({name:'Дым',role:'solo',method:'street',rolls:[6]})
+test('RED cash and account corrections replace both balances together, allowing zero',()=>{
+  const h={...createRed(),money:500,bank:1200}
+  const before=structuredClone(h)
+  for(const n of [-1,0.5,NaN,Infinity,'',null,1000000000]){
+    assert.ok(setRedFunds(h,n,0))
+    assert.ok(setRedFunds(h,100,n))
+    assert.deepEqual(h,before)
+  }
+  assert.equal(setRedFunds(h,999999999,0),'')
+  assert.deepEqual(readRed(h),{...before,money:999999999,bank:0})
+  assert.equal(setRedFunds(h,0,500),'')
+  assert.deepEqual(readRed(h),{...before,money:0,bank:500})
+})
+test('RED income and expenses change only the selected balance and survive a reload',()=>{
+  const h={...createRed(),money:500,bank:1200}
+  assert.equal(adjustRedFunds(h,'money','add',75),'')
+  assert.deepEqual([h.money,h.bank],[575,1200])
+  assert.equal(adjustRedFunds(h,'bank','subtract',1200),'')
+  assert.deepEqual([h.money,h.bank],[575,0])
+  assert.equal(adjustRedFunds(h,'money','subtract',575),'')
+  assert.equal(adjustRedFunds(h,'bank','add',999999999),'')
+  assert.deepEqual([h.money,h.bank],[0,999999999])
+  assert.deepEqual(readRed(h),h)
+})
+test('RED invalid amounts, insufficient funds and overflow leave the character unchanged',()=>{
+  const h={...createRed(),money:50,bank:999999998}
+  const before=structuredClone(h)
+  for(const amount of [0,-5,1.5,NaN,Infinity,'10',null]){
+    assert.ok(adjustRedFunds(h,'money','add',amount))
+    assert.ok(adjustRedFunds(h,'bank','subtract',amount))
+  }
+  assert.ok(adjustRedFunds(h,'ip','add',10))
+  assert.ok(adjustRedFunds(h,'money','unknown',10))
+  assert.match(adjustRedFunds(h,'money','subtract',51),/Недостаточно наличных/)
+  assert.match(adjustRedFunds(h,'bank','subtract',999999999),/Недостаточно денег на счёте/)
+  assert.match(adjustRedFunds(h,'bank','add',2),/Максимальный/)
+  assert.deepEqual(h,before)
+})
+test('RED wallet is editable on the sheet, keeps transfers separate and prints without buttons',()=>{
+  const h={...createRed(),money:500,bank:1200},d=calculateRed(h)
+  const page=sheet(h,d)
+  assert.deepEqual([...page.matchAll(/data-action="redMoney" data-value="([^"]+)"/g)].map(m=>m[1]),['gear','cyber','garage','extra'])
+  const form=moneyDialog(h)
+  assert.match(form,/name="account" value="money" checked/)
+  assert.match(moneyDialog(h,'bank'),/name="account" value="bank" checked/)
+  assert.match(form,/min="1" max="999999999"[^>]+name="amount" required/)
+  assert.match(form,/data-action="redAdjustFunds"[^>]+data-value="add"/)
+  assert.match(form,/data-action="redAdjustFunds"[^>]+data-value="subtract"/)
+  assert.match(form,/name="money" required value="500"/)
+  assert.match(form,/name="bank" required value="1200"/)
+  assert.doesNotMatch(form,/data-red-number/)
+  assert.match(editor(h,d,{step:3}),/data-red-number="money"[\s\S]*data-red-number="bank"/)
+  assert.equal(bankDialog(h).match(/data-action="redTransfer"/g).length,2)
+  assert.match(bankDialog(h),/data-action="redMoney"/)
+  assert.doesNotMatch(sheet(h,d,true),/redMoney|<button/)
+})
 const hit=(h,amount=14,zone='body',kind='normal')=>sheetHit(h,calculateRed(h),zone,amount,kind,false)
 test('RED play has six distinct pages, one health form and role-specific tools for each career',()=>{
   const tabs=['top','skills','gear','garage','net','extra']

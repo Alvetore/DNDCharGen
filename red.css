@@ -332,7 +332,25 @@
   .redBagTabs button.plain{flex:1;min-height:44px;font-size:14px;border:1px solid var(--line)}
   .redSheet[data-tab=gear]{max-width:900px;margin-inline:auto}
   .redMarketBar{margin:12px 0}
-  .redMarketBar b{color:var(--gold);font:700 16px var(--mono)}
+  .redCash{min-height:40px;padding:6px 10px;gap:6px}
+  .redCash strong{font:700 15px var(--mono);letter-spacing:0;text-transform:none;overflow-wrap:anywhere;min-width:0}
+  .redCash strong,.redCash .icon{color:var(--gold)}
+  .redWallet .redCash{flex-direction:column;gap:4px;padding:8px 4px}
+  .redWallet .redCash small{display:flex;align-items:center;gap:5px;flex:none}
+  #modal:has(#redFunds){width:min(460px,96vw)}
+  #redFunds .field{display:grid;min-width:0;gap:6px}
+  #redFunds input[type=number]{width:100%}
+  #redFunds .redAlert:empty,#redFunds:has(details[open]) #redMoneyChange{display:none}
+  #redFunds summary{min-height:44px;color:var(--gold);font-size:14px}
+  #redFunds details:not([open]){margin-top:14px;border-top:1px solid var(--line)}
+  #redMoneyChange{gap:14px}
+  #redMoneyChange .field{margin:0}
+  .redAccounts,.redMoneyActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .redAccounts label{display:grid;grid-template-columns:auto 1fr;gap:6px;align-items:center;padding:10px;border:1px solid var(--edge);background:#10141a;cursor:pointer;font-size:13px}
+  .redAccounts input{margin:0;min-height:0;width:16px;height:16px;padding:0;accent-color:var(--gold)}
+  .redAccounts strong{grid-column:1/-1;font:700 16px var(--mono);overflow-wrap:anywhere}
+  .redAccounts label:has(:checked){border-color:var(--gold);background:#10292e;color:var(--gold)}
+  .redMoneyActions button{padding-inline:6px;min-height:44px}
   .redSheet>[data-page=garage],.redSheet>[data-page=net],.redSheet>[data-page=extra]{padding:0;background:none;border:0}
   .redExtras,.redExtraColumn{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:14px}
   .redExtraBar{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
@@ -474,7 +492,7 @@
   }
   .redExtras{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
   .redExtraColumn{gap:16px}
-  .redExtraBar .redWallet>div{flex-direction:row;gap:12px;padding:12px 8px}
+  .redExtraBar .redWallet>*{flex-flow:row wrap;gap:4px 12px;padding:12px 8px}
   .redExtraBar .redWallet small{flex:none;font-size:14px}
   .redExtraBar button.small{flex:none}
   .redExtras .redAgent>summary small{display:inline}
@@ -556,7 +574,7 @@
   .redRoles small{font-size:11px;overflow-wrap:anywhere}
   .redSide .redVitals{grid-template-columns:repeat(2,minmax(0,1fr))}
   .redSkill{gap:4px;font-size:12px;grid-template-columns:minmax(0,1fr) 35px 53px 28px}
-  .redWallet strong{font-size:14px}
+  .redExtraBar .redWallet strong{font-size:14px}
 }
 @media print{
   #paper .redID{display:flex;gap:14px}

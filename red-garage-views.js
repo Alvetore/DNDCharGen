@@ -3,6 +3,7 @@ import {garageSource} from './red-garage-data.js'
 import {garageModels,garageModel,privateVehicles,fleetVehicles,upgrades,fits,tuningPrice} from './red-fleet.js'
 import {categories,garageTypes,garageGroup,addVehicle,removeVehicle,editVehicle,tuneVehicle,removeTuning} from './red-garage.js'
 import {vehicleCard,fleetView} from './red-fleet-views.js'
+import {cashButton} from './red-gear-views.js'
 import {bicycleSpeed} from './red-accessories.js'
 
 const money=n=>n.toLocaleString('ru-RU')+' eb'
@@ -33,7 +34,7 @@ export function garageView(h,d){
   const sum=(list,key)=>list.reduce((total,v)=>total+v[key],0)
   return `<div class="redGarage">
     <div class="redGarageHead">
-      <div class="redGarageBalance">${icon('car',21)}Гараж <span>${money(h.money)}</span></div>
+      <div class="redGarageBalance">${icon('car',21)}Гараж ${cashButton(h,'garage')}</div>
       <h3>Личный транспорт${personal.length?'&nbsp;<span>· '+personal.length+'</span>':''}</h3>
       ${personal.length?`<div class="redGarageTotals"><b>ПСП ${sum(personal,'current')} / ${sum(personal,'hp')}</b>
         <span>Стоимость · ${money(sum(personal,'price'))}</span></div>`:

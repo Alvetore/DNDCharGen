@@ -24,6 +24,12 @@ import {customSlot} from './red-custom.js'
 import {customInventory,customCombat} from './red-custom-views.js'
 
 const cash=n=>n.toLocaleString('ru-RU')+' eb'
+export function cashButton(h,place){
+  const amount=cash(h.money)
+  return `<button type="button" class="redCash" data-action="redMoney" data-value="${place}" aria-haspopup="dialog"
+    aria-label="Изменить остаток · Наличные ${amount}" title="Изменить остаток">
+    ${place==='extra'?'<small>Деньги '+icon('pencil',14)+'</small>':icon('pencil',15)}<strong>${amount}</strong></button>`
+}
 const armorCost=(penalty,ref=penalty)=>ref===penalty?'−'+penalty+' к РЕФ, ЛВК и СКО':'−'+ref+' к РЕФ, −'+penalty+' к ЛВК и СКО'
 export const nameOf=item=>item.name+(item.label?' · '+item.label:'')
 function sourceLine(item){

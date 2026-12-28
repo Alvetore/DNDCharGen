@@ -126,6 +126,24 @@ export function calculateRed(h){
 }
 export const ranges={rank:[1,10],money:[0,maxMoney],ip:[0,maxIP],reputation:[0,10],loss:[0,999]}
 
+export function setRedFunds(h,money,bank){
+  if(![money,bank].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=maxMoney))
+    return 'Введите целые суммы от 0 до '+maxMoney.toLocaleString('ru-RU')+' eb.'
+  h.money=money
+  h.bank=bank
+  return ''
+}
+
+export function adjustRedFunds(h,account,operation,amount){
+  if(!['money','bank'].includes(account)||!['add','subtract'].includes(operation))return 'Выберите счёт и действие.'
+  if(!Number.isSafeInteger(amount)||amount<=0)return 'Введите целое число больше нуля.'
+  const next=h[account]+(operation==='add'?amount:-amount)
+  if(next<0)return account==='bank'?'Недостаточно денег на счёте.':'Недостаточно наличных.'
+  if(next>maxMoney)return 'Максимальный остаток — '+maxMoney.toLocaleString('ru-RU')+' eb.'
+  h[account]=next
+  return ''
+}
+
 export function bankTransfer(h,deposit){
   if(!Number.isSafeInteger(deposit)||!deposit||deposit>h.money||-deposit>h.bank)return 'Проверьте сумму и доступный остаток.'
   if(h.bank+deposit>maxMoney||h.money-deposit>maxMoney)return 'Превышен допустимый остаток.'

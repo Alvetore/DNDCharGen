@@ -11,7 +11,7 @@ import {upkeepView} from './red-upkeep-views.js'
 import {elfView} from './red-elf-views.js'
 import {martialView} from './red-martial-views.js'
 import {icon,button,ib,esc,nameOf,portrait,textField,stepNav as nav,guideCovers,searchBar,contains,resumeHero} from './views.js'
-import {balance,loadout,combatLoadout} from './red-gear-views.js'
+import {balance,cashButton,loadout,combatLoadout} from './red-gear-views.js'
 import {edgeLife} from './red-edgerunner-life.js'
 import {eraPicker,edgePanel,edgeStatus,humanityRolls} from './red-edgerunner-views.js'
 import {journalLinks} from './red-journal-views.js'
@@ -570,10 +570,16 @@ function recordsEditor(h,step){
     ${step===5?journalLinks(h):''}
   </details>`
 }
+function moneyFields(h,dialog=false){
+  // В конструкторе ввод сохраняется сразу, в диалоге обе суммы подтверждаются вместе.
+  const amount=(key,label)=>`<label class="field"><span>${label}</span>${numericInput(label,h[key],ranges.money,
+    dialog?`name="${key}" required`:`data-red-number="${key}"`)}</label>`
+  return amount('money','Наличные, eb')+amount('bank','Банковский счёт, eb')
+}
 function gearEditor(h,d,cyber){
   const correction=cyber?
     adjustment('loss',`Другие потери ЧЕЛ <b data-red-current="loss">${h.loss||''}</b>`,field(h,'loss','Дополнительная потеря человечности')):
-    adjustment('money','Изменить остаток',field(h,'money','Наличные, eb')+field(h,'bank','Банковский счёт, eb',ranges.money))
+    adjustment('money','Изменить остаток',moneyFields(h))
   return loadout(h,d,cyber,'edit',correction)+(cyber?'':gunView(h))
 }
 function storyEditor(h,d){
@@ -619,15 +625,38 @@ export function refresh(h,d,input){
   if(input.dataset.group)syncPointButtons(input)
   if(input.dataset.group==='skills')input.closest('.redSkill').querySelector('b').textContent=d.bases[key]
 }
+export function moneyDialog(h,selected='money'){
+  const account=(key,title)=>`<label><input type="radio" name="account" value="${key}" ${key===selected?'checked':''}>
+    <span>${title}</span><strong>${h[key].toLocaleString('ru-RU')} eb</strong></label>`
+  return `<div id="redFunds">
+    <form id="redMoneyChange" class="stack">
+      <div class="redAccounts" role="radiogroup" aria-label="Где изменить сумму">
+        ${account('money','Наличные')}${account('bank','Банк')}
+      </div>
+      <label class="field"><span>Сумма, eb</span>${numericInput('Сумма, eb','',[1,ranges.money[1]],'name="amount" required placeholder="0"')}</label>
+      <div role="alert" class="redAlert"></div>
+      <div class="redMoneyActions">${button('redAdjustFunds','Добавить','plus','primary','add')}${button('redAdjustFunds','Вычесть','minus','','subtract')}</div>
+    </form>
+    <details>
+      <summary>Указать точный остаток ${icon('chevron-down',16)}</summary>
+      <form id="redMoneyForm" class="stack">
+        <div class="fields">${moneyFields(h,true)}</div>
+        <div role="alert" class="redAlert"></div>
+        <div class="row wrapRow"><button type="submit" class="primary">${icon('check')}Сохранить</button>${button('close','Отмена')}</div>
+      </form>
+    </details>
+  </div>`
+}
 export const bankDialog=h=>`<p>Наличные · ${h.money} eb<br>На счёте · ${h.bank} eb</p>
   <label class="field"><span>Сумма перевода, eb</span><input id="redAmount" type="number" inputmode="numeric" min="1" max="${ranges.money[1]}" value="1" required></label>
-  <div class="row wrapRow">${button('redTransfer','Внести','plus','primary','in',h.money?'':'disabled')}${button('redTransfer','Снять','minus','','out',h.bank?'':'disabled')}</div>`
-const wallet=h=>`<div class="redWallet">${fact('Деньги',h.money+' eb')}${fact('Очки улучшений',h.ip)}${fact('Репутация',h.reputation)}</div>`
+  <div class="row wrapRow">${button('redTransfer','Внести','plus','primary','in',h.money?'':'disabled')}${button('redTransfer','Снять','minus','','out',h.bank?'':'disabled')}
+    ${button('redMoney','Изменить остаток','pencil','small','bank')}</div>`
+const wallet=(h,print=false)=>`<div class="redWallet">${print?fact('Деньги',h.money+' eb'):cashButton(h,'extra')}${fact('Очки улучшений',h.ip)}${fact('Репутация',h.reputation)}</div>`
 function printSheet(h,d){
   const part=(key,title,body)=>`<section class="redPart" data-part="${key}"><h3>${title}</h3>${body}</section>`
   const records=keys=>keys.filter(key=>h[key]).map(key=>`<h4>${notes[key]}</h4><p>${esc(h[key])}</p>`).join('')
   return `<div class="redSheet">
-    ${part('top','Обзор',identity(h)+vitals(h,d)+statList(d.effective)+wallet(h)+
+    ${part('top','Обзор',identity(h)+vitals(h,d)+statList(d.effective)+wallet(h,true)+
       reputationView(h,d,true)+missionView(h,true)+advancementView(h,d,true))}
     ${part('skills','Навыки','<p>Навык · ХАР · уровень · основа.</p>'+skillList(h,d,false,true))}
     ${part('role','Роль',ability(h,d,'print'))}
@@ -664,7 +693,7 @@ function playSheet(h,d){
     </div>`
 }
 function inventory(h,d){
-  const market=(title,symbol,key)=>`<div class="redMarketBar"><b>${h.money.toLocaleString('ru-RU')} eb</b>
+  const market=(title,symbol,key)=>`<div class="redMarketBar">${cashButton(h,key)}
     ${button('redBackpack','В рюкзак','plus','small',key==='cyber'?'implants':'gear','aria-haspopup="dialog" title="Добавить находку или награду без покупки"')}
     ${button('redShop',title,symbol,'small primary',key,'aria-haspopup="dialog"')}</div>`
   return `<div class="redBagTabs" role="group" aria-label="Вещи">

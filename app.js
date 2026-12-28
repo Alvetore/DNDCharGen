@@ -65,7 +65,7 @@ import {selectSpell,refocus} from './pf2-magic.js'
 import {rollDailyGifts} from './pf2-innate.js'
 import {spellPicker,filterSpells,rankPreview} from './pf2-magic-views.js'
 import * as pfView from './pf2-views.js'
-import {isRed,bankTransfer,roles,roleLabel,createRed,calculateRed,toggleFreeStats,changeRedHealth,changeRedHumanity} from './red.js'
+import {isRed,bankTransfer,setRedFunds,adjustRedFunds,roles,roleLabel,createRed,calculateRed,toggleFreeStats,changeRedHealth,changeRedHumanity} from './red.js'
 import {askRedCheck,spendLuck} from './red-check.js'
 import * as redView from './red-views.js'
 import {captureRedView,restoreRedView,selectRedPage,changeHitZone,sheetHit} from './red-sheet.js'
@@ -1785,6 +1785,29 @@ document.addEventListener('click',e=>{
     case 'redQuickHp':
       if(isRed(h)&&ui.step===8&&Math.abs(i)===1)applyRedHealth(i)
       return
+    case 'redMoney':{
+      if(!isRed(h)||ui.step!==8)return
+      show('Деньги',redView.moneyDialog(h,v==='bank'?'bank':'money'))
+      $('redFunds').opener=v==='bank'?$('editor').querySelector('[data-action=redBank]'):target
+      const form=$('redMoneyChange')
+      form.oninput=()=>{form.querySelector('[role=alert]').textContent=''}
+      form.elements.amount.focus()
+      return
+    }
+    case 'redAdjustFunds':{
+      if(!isRed(h)||ui.step!==8||!dialog||!target.form.reportValidity())return
+      const {amount,account}=target.form.elements
+      const error=adjustRedFunds(h,account.value,v,amount.valueAsNumber)
+      if(error){
+        target.form.querySelector('[role=alert]').textContent=error
+        amount.focus()
+        amount.select()
+        return
+      }
+      const label=account.value==='bank'?'На счёте':'Наличные'
+      modal.close()
+      return refreshRed($('redFunds').opener,label+' · '+h[account.value].toLocaleString('ru-RU')+' eb')
+    }
     case 'redBank':
       if(!isRed(h)||ui.step!==8)return
       show('Банковский счёт',redView.bankDialog(h))
@@ -3247,6 +3270,14 @@ document.addEventListener('submit',e=>{
     const error=e.target.querySelector('[role=alert]')
     error.textContent=msg
     error.scrollIntoView({block:'nearest'})
+  }
+  if(e.target.id==='redMoneyChange')return formError('Выберите «Добавить» или «Вычесть».')
+  if(e.target.id==='redMoneyForm'&&isRed(h)&&ui.step===8&&modal.open){
+    const {money,bank}=e.target.elements
+    const error=setRedFunds(h,money.valueAsNumber,bank.valueAsNumber)
+    if(error)return formError(error)
+    modal.close()
+    return refreshRed($('redFunds').opener,'Остаток сохранён')
   }
   if(e.target.id==='redHit'&&isRed(h)){
     const zone=data.get('zone'),kind=zone==='shield'?'normal':data.get('kind')

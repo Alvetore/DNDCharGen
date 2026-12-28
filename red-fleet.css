@@ -39,7 +39,7 @@
   .redGarageHead>*,.redGarageHead>.row{max-width:57%}
   .redGarageBalance,.redGarageTotals{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
   .redGarageBalance{font:700 14px var(--mono);letter-spacing:1.6px;text-transform:uppercase;color:#ff666c}
-  .redGarageBalance span,.redGarageTotals b{color:var(--gold);font:700 15px var(--mono);letter-spacing:0;text-transform:none}
+  .redGarageTotals b{color:var(--gold);font:700 15px var(--mono);letter-spacing:0;text-transform:none}
   .redGarageHead h3{margin:8px 0 10px;font:800 clamp(22px,2.5cqi,32px)/1.15 Manrope,Arial,sans-serif;letter-spacing:-.7px}
   .redGarageHead h3::before{display:none}
   .redGarageHead h3 span{color:var(--gold);white-space:nowrap}
