@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {book,dndGuide} from '../book.js'
 import {classes} from '../catalog.js'
 import {calculate,createHero} from '../rules.js'
+import {createRed} from '../red.js'
 import {editor,emptySystem,esc,library,previewArticle,referenceHome,sheet,sheetNav,statusEditor,diceControls,importSummary} from '../views.js'
 
 test('system home keeps the inline guide and creation actions when returning from a hero',()=>{
@@ -59,6 +60,23 @@ test('the library opens each hero directly in either mode',()=>{
       assert.match(html,new RegExp('data-action="'+action+'"[^>]*data-value="'+id+'"'))
     }
   }
+})
+
+test('library ordering keeps same-name heroes distinct and restricts moves to the visible list',()=>{
+  const first=createHero(),last=createHero()
+  first.name=last.name='Рин <Тень>'
+  const heroes=[['a',first],['b',createRed()],['c',last]]
+  const normal=library(heroes,'a')
+  assert.match(normal,/data-ordering[^>]*>.*Порядок/)
+  assert.doesNotMatch(normal,/data-action="moveHero"/)
+  assert.doesNotMatch(library(heroes,'b',false,'Cyberpunk RED'),/data-ordering/)
+  const sorted=library(heroes,'a',false,'D&D 5e24',true)
+  assert.deepEqual([...sorted.matchAll(/data-hero-id="([^"]+)"/g)].map(m=>m[1]),['a','c'])
+  assert.doesNotMatch(sorted,/<Тень>|data-action="(load|buildHero|copy|delete)"/)
+  assert.match(sorted,/data-value="D&amp;D 5e24"[^>]*>.*Готово/)
+  const buttons=[...sorted.matchAll(/<button [^>]+data-action="moveHero"[^>]+>/g)]
+  assert.deepEqual(buttons.map(([tag])=>tag.includes('disabled')),[true,false,false,true])
+  assert.ok(buttons.every(([tag])=>tag.includes('Рин &lt;Тень&gt;')))
 })
 
 test('play dialogs show all dice, conditions and proficiency data directly',()=>{

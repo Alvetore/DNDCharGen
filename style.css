@@ -567,7 +567,9 @@ dialog h2{font-size:22px}
 .conditionGrid button.small{padding:5px 3px;min-height:37px;overflow-wrap:anywhere}
 .libraryActions{position:sticky;top:-14px;z-index:1;background:#171d29;margin-inline:calc(-1 * var(--inset));padding:10px var(--inset);margin-block:-14px 0}
 .libraryActions button,.rollActions button{flex:1;padding-inline:6px;min-height:42px}
-.modalBody .libraryActions+p{font-size:12px;margin:0 0 10px}
+.libraryInfo{margin-bottom:10px;font-size:12px}
+.libraryInfo button,.libraryOrderStatus+button{flex:none;min-height:44px}
+.libraryOrderStatus{flex:1;font-size:14px;line-height:1.4;color:var(--sub)}
 .diceTypes{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
 .diceTypes button{padding:6px 0}
 .rollActions{margin:10px 0 12px;flex-wrap:wrap}
@@ -893,9 +895,15 @@ details.expanded{margin:0;border:0}
   .readerBody{padding-block:8px}
 }
 .libraryItem{border-top:1px solid var(--line);padding-block:7px}
-.libraryItem>.plain{flex:1;text-align:left;gap:14px;justify-content:flex-start}
+.libraryHero{display:flex;align-items:center;min-width:0;gap:14px;flex:1;text-align:left;justify-content:flex-start}
+.libraryList{counter-reset:hero}
+.libraryItem[data-hero-id]{counter-increment:hero;scroll-margin-top:86px;font-size:14px;font-weight:650}
+.libraryItem[data-hero-id]::before{content:counter(hero);min-width:2ch;text-align:center;color:var(--muted);font-variant-numeric:tabular-nums}
+.libraryItem[data-hero-id]:focus-within{background:color-mix(in srgb,var(--gold) 8%,transparent)}
+.libraryItem button.square[data-action=moveHero]{width:44px;min-height:44px;touch-action:manipulation}
+.libraryItem [data-action=moveHero]:enabled svg{color:var(--gold)}
 .libraryItem .portrait{width:46px;height:46px;box-shadow:none;border-width:1px;margin:0}
-.libraryItem .plain svg{color:var(--gold)}
+.libraryHero svg{color:var(--gold)}
 .diceResult{color:var(--sub);justify-content:center;gap:15px;font-size:15px;font-variant-numeric:tabular-nums}
 .diceResult b{font:var(--title);font-size:44px;color:var(--gold)}
 .diceResult small{display:block;color:var(--gold)}
@@ -1047,7 +1055,7 @@ details.expanded{margin:0;border:0}
 }
 @media(max-width:800px){
   #nav button{min-width:28px}
-  .libraryItem>.plain{gap:9px}
+  .libraryHero{gap:9px}
   .libraryItem .portrait{width:37px;height:37px}
 }
 @media(max-width:460px){
@@ -1057,7 +1065,7 @@ details.expanded{margin:0;border:0}
   .libraryItem{gap:4px}
   .libraryItem button.square{width:32px}
   .libraryItem .portrait{display:none}
-  #modal .libraryItem>.plain{font-size:13px}
+  #modal .libraryHero,.libraryOrderStatus{font-size:13px}
   .libraryItem small{font-size:11px}
 }
 @media(max-width:350px){

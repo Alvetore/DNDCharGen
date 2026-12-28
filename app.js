@@ -451,6 +451,50 @@ const heroes=new Map()
 let current, h, system, screenView, d, timer, memoryOnly=false
 const ui={step:0,builderStep:0,filter:0,query:'',queryFilter:'',group:''}
 
+function libraryIds(){
+  const saved=storedKeys('heroOrder',heroes)
+  const known=new Set(saved)
+  // Keep the previous newest-first display for heroes without a saved position.
+  return [...heroes.keys()].reverse().filter(id=>!known.has(id)).concat(saved)
+}
+function saveLibraryOrder(ids=libraryIds()){
+  try{
+    localStorage.setItem(prefix+'heroOrder',JSON.stringify(ids))
+    return true
+  }catch{return false}
+}
+function showLibrary(filter='',ordering=false){
+  const entries=libraryIds().map(id=>[id,heroes.get(id)])
+  show('Мои герои',view.library(entries,current,localApp,filter,ordering))
+}
+function moveHero(target,step){
+  const row=target.closest('[data-hero-id]')
+  const other=step<0?row.previousElementSibling:row.nextElementSibling
+  if(!other)return
+  // Swap only the two visible heroes, preserving hidden systems' positions.
+  const ids=libraryIds()
+  const a=ids.indexOf(row.dataset.heroId),b=ids.indexOf(other.dataset.heroId)
+  if(a<0||b<0)return
+  ids[a]=other.dataset.heroId
+  ids[b]=row.dataset.heroId
+  const status=modal.querySelector('.libraryOrderStatus')
+  if(!saveLibraryOrder(ids)){
+    status.textContent='Не удалось сохранить порядок. Проверьте свободное место и доступ к хранилищу.'
+    return
+  }
+  if(step<0)other.before(row)
+  else other.after(row)
+  const rows=row.parentElement.children
+  for(const item of [row,other]){
+    item.querySelector('[data-value="-1"]').disabled=item===rows[0]
+    item.querySelector('[data-value="1"]').disabled=item===rows[rows.length-1]
+  }
+  const position=[...rows].indexOf(row)+1
+  status.textContent='Порядок сохранён · место '+position+' из '+rows.length
+  const focus=target.disabled?row.querySelector('button:enabled'):target
+  focus.focus({preventScroll:true})
+  row.scrollIntoView({block:'nearest'})
+}
 function toast(msg){
   $('toast').textContent=msg
   $('toast').classList.add('visible')
@@ -458,12 +502,14 @@ function toast(msg){
   timer=setTimeout(()=>$('toast').classList.remove('visible'),3200)
 }
 function save(){
+  const added=!heroes.has(current)
   heroes.set(current,h)
   try {
     localStorage.setItem(prefix+current,JSON.stringify(h))
     localStorage.setItem(prefix+'active',current)
     localStorage.setItem(prefix+'last.'+system,current)
     localStorage.setItem(prefix+'system',system)
+    if(added)saveLibraryOrder()
     memoryOnly=false
   } catch {memoryOnly=true}
   $('status').innerHTML=memoryOnly?icon('cloud-off',16)+'Не сохранено · скачайте JSON':icon('cloud-check',17)+(localApp?'Сохранено на устройстве':'Сохранено в браузере')
@@ -2312,7 +2358,8 @@ document.addEventListener('click',e=>{
     case 'pfState':return show('Состояния и опыт',pfView.stateForm(h,d))
     case 'pfIntercept':case 'pfHP':case 'pfDamage':case 'pfHeal':case 'pfRecovery':case 'pfRecoveryMark':return pfHealthChange(action,i)
     case 'random':use(null,is14(h)?create14(true):isPF(h)?{...createPF(true),name:randomName()}:createHero(true));toast('Новый герой добавлен в библиотеку');return
-    case 'library':return show('Мои герои',view.library([...heroes].reverse(),current,localApp,v))
+    case 'library':return showLibrary(v,target.hasAttribute('data-ordering'))
+    case 'moveHero':return moveHero(target,i)
     case 'load':return use(v,null,8)
     case 'buildHero':return use(v)
     case 'copy':{
@@ -2326,10 +2373,11 @@ document.addEventListener('click',e=>{
       try{localStorage.removeItem(prefix+'pfAssist.'+v)}catch{}
       try{localStorage.removeItem(prefix+'redSkills.'+v)}catch{}
       heroes.delete(v)
+      saveLibraryOrder()
       positions.delete(v)
       if(v===current){current=null;switchSystem(system)}
       else if(!current)switchSystem(system,{home:true})
-      return show('Мои герои',view.library([...heroes].reverse(),current,localApp))
+      return showLibrary()
     case 'edit':return showEdit()
     case 'toCasting':{
       const title=$('pfCastingTitle')

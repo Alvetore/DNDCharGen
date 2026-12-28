@@ -1536,18 +1536,31 @@ export function editor(h,d,ui){
     `<div class="between bottom">${i?button('step','Назад','arrow-left','',i-1):button('import','Импорт JSON','upload','plain')}${button('step','Далее · '+steps[i+1],'arrow-right','primary next',i+1)}</div>`
 }
 export const systemNames={dnd5e24:'D&D 5e24',dnd5e14:'D&D 5e14',pf2e:'Pathfinder 2e · Remaster',red:'Cyberpunk RED'}
-export function library(heroes,current,android=false,filter=''){
+export function library(heroes,current,android=false,filter='',ordering=false){
   const system=h=>isRed(h)?systemNames.red:isPF(h)?'PF2e':is14(h)?systemNames.dnd5e14:systemNames.dnd5e24
   const systems=new Set(heroes.map(([,h])=>system(h)))
   const selected=systems.has(filter)?filter:''
   const list=heroes.filter(([,h])=>!selected||selected===system(h))
   const describe=h=>is14(h)?races14[h.race].name+' · '+classes14.find(c=>c.id===h.path[0]).name:isPF(h)?peoples[h.ancestry].name+' · '+pfClasses[h.profession].name:raceFor(h).name+' · '+jobFor(h).name+(h.wow||h.wowJob||h.wowRace?' · WoW':'')
-  return `<div class="row libraryActions">${button('import','Импорт JSON','upload')}${button('new','Новый герой','plus','primary')}</div>
-    <p>${android?'На устройстве':'В этом браузере'} · ${heroes.length}. Имя открывает лист, карандаш — конструктор.</p>
-    ${systems.size>1?'<div class="tabs">'+['',...systems].map(s=>button('library',s||'Все','',s===selected?'picked':'',s,'aria-pressed="'+(s===selected)+'"')).join('')+'</div>':''}
-    ${list.map(([id,h])=>`<div class="libraryItem">
-    <button class="plain" data-action="load" data-value="${id}"><div class="portrait">${portrait(h)}</div><span>${esc(nameOf(h))} ${id===current?icon('check'):''}<small>${esc(system(h))} · ${isRed(h)?roleLabel(h):describe(h)+' · '+h.level+' ур.'}</small></span></button>
-    ${ib('buildHero','pencil','Открыть в конструкторе',id)}${ib('copy','copy','Создать копию',id)}${ib('delete','trash-2','Удалить',id)}</div>`).join('')}`
+  const actions=ordering?`<div class="row libraryActions">
+    <span class="libraryOrderStatus" role="status">${list.length>1?'Меняйте порядок стрелками. Изменения сохраняются сразу.':'В этом разделе один герой. Выберите «Все», чтобы переместить его.'}</span>
+    ${button('library','Готово','check','primary',selected)}</div>`:
+    `<div class="row libraryActions">${button('import','Импорт JSON','upload')}${button('new','Новый герой','plus','primary')}</div>
+    <div class="between libraryInfo"><p>${android?'На устройстве':'В этом браузере'} · ${heroes.length}. Имя открывает лист, карандаш — конструктор.</p>
+    ${list.length>1?button('library','Порядок','move-vertical','small',selected,'data-ordering'):''}</div>`
+  const tabs=systems.size>1?'<div class="tabs">'+['',...systems].sort().map(s=>button('library',s||'Все','',s===selected?'picked':'',s,
+    'aria-pressed="'+(s===selected)+'"'+(ordering?' data-ordering':''))).join('')+'</div>':''
+  return actions+tabs+`<div class="libraryList">${list.map(([id,h],i)=>{
+    const name=nameOf(h)
+    const hero=`<div class="portrait">${portrait(h)}</div><span>${esc(name)} ${id===current?icon('check'):''}<small>${esc(system(h))} · ${isRed(h)?roleLabel(h):describe(h)+' · '+h.level+' ур.'}</small></span>`
+    if(ordering)return `<div class="libraryItem" data-hero-id="${esc(id)}">
+      <div class="libraryHero">${hero}</div>
+      ${ib('moveHero','chevron-up','Переместить выше · '+name,-1,i===0?'disabled':'')}
+      ${ib('moveHero','chevron-down','Переместить ниже · '+name,1,i===list.length-1?'disabled':'')}</div>`
+    return `<div class="libraryItem">
+      <button class="plain libraryHero" data-action="load" data-value="${esc(id)}">${hero}</button>
+      ${ib('buildHero','pencil','Открыть в конструкторе',id)}${ib('copy','copy','Создать копию',id)}${ib('delete','trash-2','Удалить',id)}</div>`
+  }).join('')}</div>`
 }
 export const systemSwitch=(key,inGuide=false)=>{
   const pf=key==='pf2e'

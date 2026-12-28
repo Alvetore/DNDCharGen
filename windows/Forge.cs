@@ -11,8 +11,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTitle("Кузница героев")]
 [assembly: AssemblyProduct("Кузница героев")]
 [assembly: AssemblyCompany("Alvetore")]
-[assembly: AssemblyVersion("3.2.50.0")]
-[assembly: AssemblyInformationalVersion("3.2.50")]
+[assembly: AssemblyVersion("3.2.51.0")]
+[assembly: AssemblyInformationalVersion("3.2.51")]
 
 internal sealed class Forge : Form
 {
@@ -45,7 +45,7 @@ internal sealed class Forge : Form
     internal Forge(string profileFolder)
     {
         profile = profileFolder;
-        Text = "Кузница героев 3.2.50";
+        Text = "Кузница героев 3.2.51";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(640, 480);
