@@ -28,8 +28,10 @@ export function spellRange14(d,row,distant=false){
   if(ranged)hints.push('Дальнобойная атака заклинанием игнорирует укрытие наполовину и на три четверти. Полное укрытие сохраняется.')
   if(sniper&&!far&&base==='Касание')hints.push('«Меткие заклинания» сами по себе не увеличивают дистанцию касания.')
   if(far&&s.id==='plane-shift')hints.push('Для совместного перехода согласные существа по-прежнему берутся за руки.')
+  const components=row.noComponents?'Без компонентов':row.noMaterial?s.components.replace(/, М.*$/,''):s.components
+  const info=s.info.replace(s.range,range).replace(' · '+s.components+' · ',' · '+components+' · ')
   return {
     range,distant:!!far,hint:hints.join(' '),
-    info:s.info.replace(s.range,range),summary:range===s.range?'':' · '+range
+    info:row.noConcentration?info.replace('До 1 ч · Концентрация','1 ч'):info,summary:range===s.range?'':' · '+range
   }
 }

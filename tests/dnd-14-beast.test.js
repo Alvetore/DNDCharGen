@@ -28,6 +28,8 @@ test('Hit effects on sheets and printouts match all 38 SRD forms and 15 eligible
     let active=0,buttons=0
     for(const f of list){
       const h=create(f.id),d=calculate14(h),html=sheet(h,d)
+      assert.ok(html.includes('data-value="14/bestiary/'+f.id+'"'),f.id)
+      assert.doesNotMatch(sheet(h,d,true),/14\/bestiary\//)
       const actions=html.match(/data-value="(?:pet:)?beast:open:[^"]+"/g)||[]
       assert.doesNotMatch(sheet(h,d,true),/beast:open|<button|<input/)
       if(actions.length)active++

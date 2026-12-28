@@ -26,7 +26,7 @@ const rest=(h,long=true)=>rest14(h,calculate14(h),long)
 const pick=(h,value)=>press(h,'pet:select',{},form({beast:{value}}))
 const setPetHp=(h,n)=>press(h,'pet:hp',{},form({petHp:number(n)}))
 
-test('all 14 PHB subclasses at every level have the expected spell grants and option counts',()=>{
+test('all 38 divine subclasses at every level have the expected spell grants and option counts',()=>{
   let cases=0
   for(const c of classes14.filter(c=>['cleric','druid','paladin','ranger'].includes(c.id))){
     for(const s of c.sub)for(let n=1;n<=20;n++){
@@ -38,7 +38,7 @@ test('all 14 PHB subclasses at every level have the expected spell grants and op
       assert.doesNotMatch(divineControls14(h,d),/undefined|NaN/,key)
       assert.doesNotMatch(divineControls14(h,d,true),/<button|<input|<select/,key)
       if(c.id==='cleric'){
-        assert.equal(src.spells.length,Math.min(10,2*Math.ceil(n/2))+Number(s.id==='light'),key)
+        assert.equal(src.spells.length,Math.min(10,2*Math.ceil(n/2))+Number(['light','grave'].includes(s.id)),key)
         const extra=['knowledge','trickery','war'].includes(s.id)&&n>=6
         assert.equal((press(h,'channel')||'').match(/data-value="channel:/g)?.length||0,n>=2?1+Number(extra):0,key)
       }
@@ -46,15 +46,22 @@ test('all 14 PHB subclasses at every level have the expected spell grants and op
         assert.equal(src?.spells.length||0,n<3?0:Math.min(10,2*(1+Math.floor((n-1)/4))),key)
         assert.equal((press(h,'channel')||'').match(/data-value="channel:/g)?.length||0,n>=3?2:0,key)
       }
-      if(c.id==='druid')assert.equal(src.spells.length,s.id==='moon'?Number(n>=14):Math.min(8,2*Math.floor((n-1)/2)),key)
+      if(c.id==='druid'){
+        const paired=Math.min(8,2*Math.floor((n-1)/2))
+        const expected={land:paired,moon:Number(n>=14),spores:paired+1,stars:2,wildfire:paired+2}
+        assert.equal(src.spells.length,active?expected[s.id]||0:0,key)
+      }
       if(c.id==='ranger'){
+        const bonus=Number(s.id==='swarmkeeper'||s.id==='fey-wanderer'&&n>=11)
+        const granted=s.id==='drakewarden'?1:s.source!=='PHB'?1+Math.floor((n-1)/4)+bonus:0
+        assert.equal(src?.spells.length||0,active?granted:0,key)
         assert.equal(d.choices.filter(g=>/^enemy\d/.test(g.key)).length,1+Number(n>=6)+Number(n>=14),key)
         assert.equal(d.choices.filter(g=>/^terrain\d/.test(g.key)).length,1+Number(n>=6)+Number(n>=10),key)
       }
       cases++
     }
   }
-  assert.equal(cases,280)
+  assert.equal(cases,760)
   assert.equal(ui(create14()),'')
 })
 
@@ -277,15 +284,17 @@ test('companion HP persists separately, cannot be refreshed by reselecting it an
 const ancestry=(race,line=0,bg='sage',choices={})=>({...create14(),race:races14.findIndex(r=>r.id===race),line,
   bg:backgrounds14.findIndex(b=>b.id===bg),choices})
 
-test('all 24 racial configurations and 13 backgrounds including 5 variants retain proficiencies on reload',()=>{
+test('all 176 racial configurations and 83 backgrounds plus 6 variants retain proficiencies on reload',()=>{
   let count=0
   for(const r of races14)for(let line=0;line<Math.max(1,r.sub.length);line++){
+    for(const size of r.flexibleSize?['Средний','Маленький']:[null])
     for(const b of backgrounds14)for(const variant of b.variant?[false,true]:[false]){
-      const h=ancestry(r.id,line,b.id,variant?{'bg.variant':b.variant.name}:{})
+      const h=ancestry(r.id,line,b.id,{...variant&&{'bg.variant':b.variant.name},...size&&{'race.size':size}})
       const d=calculate14(h),o=d.origin
+      if(size)assert.equal(o.size,size)
       assert.equal(o.variant?.name,variant?b.variant.name:undefined)
-      assert.equal(d.gold,b.gold)
-      for(const s of b.skills)assert.ok(d.prof.trained.includes(s),s)
+      assert.equal(d.gold,b.id==='dimir-operative'?10:b.gold)
+      for(const s of variant&&b.variant.skills||b.skills)assert.ok(d.prof.trained.includes(s),s)
       assert.equal(new Set(o.languages).size,o.languages.length)
       assert.equal(new Set(o.tools).size,o.tools.length)
       const saved=read14(JSON.parse(JSON.stringify(h)))
@@ -294,7 +303,7 @@ test('all 24 racial configurations and 13 backgrounds including 5 variants retai
       count++
     }
   }
-  assert.equal(count,432)
+  assert.equal(count,15664)
 })
 
 test('specialty choices stay optional, preserve old equipment and avoid duplicate performance routines',()=>{

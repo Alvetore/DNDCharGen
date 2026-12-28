@@ -11,7 +11,7 @@ const names={
 const known=(d,key)=>typeof key==='string'&&Object.hasOwn(names,key)&&d.counts.sorcerer>=3&&
   d.choices.some(c=>/^meta\d+$/.test(c.key)&&c.value===names[key]+' заклинание')
 const points=d=>d.resources.find(r=>r.key==='sorcery')
-export const silentOnly14=(d,s)=>!!d.effects?.bubbles&&s.components.startsWith('В')
+export const silentOnly14=(d,row)=>!!d.effects?.bubbles&&!row.noComponents&&row.spell.components.startsWith('В')
 export const canSubtle14=d=>known(d,'subtle')&&points(d)?.left>0
 const limit=d=>Math.max(1,d.mods[5])
 
@@ -121,7 +121,7 @@ function option(d,row,method,key){
         text='Бонусное действие. В этот ход из других заклинаний доступен только заговор за действие.'
       break
     case 'subtle':
-      if(/[ВС]/.test(s.components))text='Без слов и жестов.'+(s.components.includes('М')?' Материальный компонент остаётся.':'')
+      if(!row.noComponents&&/[ВС]/.test(s.components))text='Без слов и жестов.'+(!row.noMaterial&&s.components.includes('М')?' Материальный компонент остаётся.':'')
       break
     case 'twinned':
       if(method.key!=='shapechange'&&twinnable(d,row,level))text='Выберите второе существо в пределах дистанции. Атаки и спасброски раздельные.'
@@ -134,7 +134,7 @@ export function metaMenu14(d,row,methods,warCaster=false){
   const pool=points(d)
   if(!pool||!methods.length)return ''
   const options=[],notes=[]
-  const silent=silentOnly14(d,row.spell)
+  const silent=silentOnly14(d,row)
   for(const key of Object.keys(names)){
     if(warCaster&&!warCasterMeta14(key))continue
     if(silent&&key!=='subtle'&&key!=='empowered')continue

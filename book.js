@@ -89,7 +89,11 @@ export const divineAidEntries=[...book.values()].filter(e=>e.type===11&&e.full?.
 for(const entry of divineAidEntries)entry.searchNames=divineAidNames
 export const sectionCounts=sections.map((_,i)=>[...book.values()].filter(e=>e.type===i).length)
 const classFilter=['job','Все классы',classes.map(c=>c.name)]
-const filterValue=(e,k)=>k==='cr'&&e.spirit?'По заклинанию':e.spell?.[k]??e[k]
+function filterValue(e,k){
+  if(k==='cr'&&e.spirit)return 'По заклинанию'
+  if(k==='bookCode'&&e.bookCodes)return e.bookCodes
+  return e.spell?.[k]??e[k]
+}
 function choicesFor(type,key,title){
   const values=[...new Set([...book.values()].filter(e=>e.type===type).map(e=>filterValue(e,key)))]
   const rating=n=>n==='По заклинанию'?Infinity:n.includes('/')?1/Number(n.slice(2)):Number(n)
@@ -111,9 +115,9 @@ export const filters={
   9:[groupFor(9)],10:[groupFor(10)],11:[groupFor(11),choicesFor(11,'cr','Любой ПО'),booksFor(11)],
   12:[groupFor(12)],13:[groupFor(13)]
 }
-const normalize=s=>s.toLowerCase().replaceAll('ё','е').replace(/[-_./\s]+/g,' ').trim()
+const normalize=s=>s.toLowerCase().replaceAll('ё','е').replaceAll('’',"'").replace(/[-_./\s]+/g,' ').trim()
 // LSS labels can include both languages, e.g. «Разбивающий звук [Shatter]».
-const normalize24=s=>normalize(s.replace(/[()[\]]/g,' ').replaceAll('’',"'"))
+const normalize24=s=>normalize(s.replace(/[()[\]]/g,' '))
 const divineAidQueries=[...divineAidNames,divineAidNames.join(' ')].map(normalize24)
 export const isDivineAid=query=>divineAidQueries.includes(normalize24(query))
 export function spellSearch(query=''){

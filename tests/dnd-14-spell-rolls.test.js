@@ -7,8 +7,8 @@ const cards=new Map(spells14.map(s=>[s.id,s]))
 const rolls=(id,slot,level=1,mod=3)=>spellRolls14(cards.get(id),slot,level,mod)
 const dice=(...args)=>rolls(...args).map(formula)
 
-test('2014 spell attacks distinguish a damaging hit from an attack with no damage roll',()=>{
-  const attacks=spells14.filter(s=>s.attack)
+test('PHB 2014 spell attacks distinguish a damaging hit from an attack with no damage roll',()=>{
+  const attacks=spells14.filter(s=>s.source==='PHB'&&s.attack)
   const effects=['contagion','dispel-evil-and-good','plane-shift','ray-of-enfeeblement']
   assert.equal(attacks.length,23)
   assert.deepEqual(attacks.filter(s=>!spellRolls14(s).length).map(s=>s.id).sort(),effects)

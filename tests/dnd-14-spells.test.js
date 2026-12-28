@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {spells14,spellRolls14} from '../dnd-14-spells.js'
+import {spells14 as catalogue,spellRolls14} from '../dnd-14-spells.js'
 import {formula} from '../dnd-dice.js'
 
-const spell=id=>spells14.find(s=>s.id===id)
+const spells14=catalogue.filter(s=>s.source==='PHB')
+const spell=id=>catalogue.find(s=>s.id===id)
 const dice=(id,slot,level=1,mod=3)=>spellRolls14(spell(id),slot,level,mod).map(formula)
 
 test('PHB 2014 spells have unique sources, complete fields and edition-specific LSS IDs',()=>{
@@ -27,13 +28,16 @@ test('PHB 2014 spells have unique sources, complete fields and edition-specific 
     assert.ok(s.classes.length)
     for(const id of s.classes)counts[id]=(counts[id]||0)+1
   }
-  assert.deepEqual(counts,{bard:120,cleric:106,druid:110,paladin:45,ranger:46,sorcerer:129,warlock:74,wizard:215})
+  assert.deepEqual(counts,{bard:120,cleric:106,druid:110,paladin:45,ranger:46,sorcerer:129,warlock:74,wizard:215,artificer:73})
 })
 
-test('PHB 2014 spell lists and mechanics exclude Tasha and revised rules',()=>{
-  assert.deepEqual(spell('aid').classes,['cleric','paladin'])
-  assert.deepEqual(spell('revivify').classes,['cleric','paladin'])
+test('PHB 2014 spell lists keep Tasha expansions separate and exclude revised rules',()=>{
+  assert.deepEqual(spell('aid').classes,['cleric','paladin','artificer'])
+  assert.deepEqual(spell('aid').optionalClasses,['bard','ranger'])
+  assert.deepEqual(spell('revivify').classes,['cleric','paladin','artificer'])
+  assert.deepEqual(spell('revivify').optionalClasses,['druid','ranger'])
   assert.deepEqual(spell('aura-of-vitality').classes,['paladin'])
+  assert.deepEqual(spell('aura-of-vitality').optionalClasses,['cleric','druid'])
   assert.equal(spell('spiritual-weapon').concentration,false)
   assert.equal(spell('true-strike').concentration,true)
   assert.equal(spell('divine-smite'),undefined)

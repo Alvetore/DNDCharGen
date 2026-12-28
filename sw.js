@@ -1,6 +1,6 @@
 // Bump the revision when publishing changed app files.
 const prefix='forge24:'+self.registration.scope+':'
-const version=prefix+'3.2.16-1'
+const version=prefix+'3.2.50-1'
 const root=new URL(self.registration.scope)
 const files=[
   'dnd-forms.js','dnd-companions.js','dnd-crafted.js','dnd-crafted-views.js',
@@ -46,8 +46,13 @@ const files=[
   'red-fleet.js','red-fleet-views.js','red-fleet.css','red-garage-data.js','red-garage.js','red-garage-views.js','red-trauma.js','red-trauma-views.js','red-trauma.css',
   'rules.js','species.js','lss.js','lss-common.js','lss-cards.js','portrait.js',
   'dnd-14.js','dnd-14-views.js','dnd-14.css','dnd-14-book.js','dnd-14-lss.js',
-  'dnd-14-classes.js','dnd-14-career.js','dnd-14-origins.js','dnd-14-feats.js','dnd-14-gear.js',
-  'dnd-14-magic.js','dnd-14-spells.js','dnd-14-spell-data.js',
+  'dnd-14-classes.js','dnd-14-career.js','dnd-14-origins.js','dnd-14-backgrounds.js','dnd-14-feats.js','dnd-14-setting-feats.js','dnd-14-gear.js','dnd-14-dmg.js','dnd-14-setting-items.js','dnd-14-mm.js','dnd-14-setting-monsters.js','dnd-14-adventure-monsters.js',
+  'dnd-14-xge-classes.js','dnd-14-xge-spells.js','dnd-14-setting-classes.js',
+  'dnd-14-tce-classes.js','dnd-14-tce-spells.js','dnd-14-tce-infusions.js','dnd-14-tce-options.js',
+  'dnd-14-mpmm.js',
+  'dnd-14-setting-races.js',
+  'dnd-14-lineages.js','dnd-14-dragonmarks.js','dnd-14-faerun.js','dnd-14-dragonborn.js',
+  'dnd-14-magic.js','dnd-14-spells.js','dnd-14-spell-data.js','dnd-14-setting-spells.js',
   'dnd-14-actions.js','dnd-14-recovery.js','dnd-14-rage.js','dnd-14-strike.js',
   'dnd-14-effects.js','dnd-14-healing.js',
   'dnd-14-feat-actions.js','dnd-14-feat-contests.js','dnd-14-feat-defense.js','dnd-14-feat-situations.js',
@@ -66,9 +71,14 @@ const files=[
   'dnd-14-summon-area.js','dnd-14-summon-fey.js','dnd-14-summon-powers.js',
   'dnd-14-summon-targets.js','dnd-14-summon-target-views.js','dnd-14-summon-swallow.js',
   'dnd-14-utility.js','dnd-14-word.js','dnd-14-control.js','dnd-14-control-views.js',
+  'dnd-14-revival.js','dnd-14-investigation.js',
   'dnd-14-enchantment.js','dnd-14-enchantment-views.js','dnd-14-illusion.js','dnd-14-illusion-views.js',
   'assets/dnd14-dragon.webp','assets/dnd14-mark.svg','assets/dnd14-schools.svg',
   'assets/dnd14-male.webp','assets/dnd14-female.webp','assets/dnd14-classes.webp','assets/dnd14-reference.webp',
+  'assets/dnd14-tce.webp',
+  'assets/dnd14-mpmm-male.webp','assets/dnd14-mpmm-female.webp','assets/dnd14-genasi.webp','assets/dnd14-dmg.webp','assets/dnd14-mm.webp','assets/dnd14-backgrounds.webp','assets/dnd14-feats.webp',
+  'assets/dnd14-settings-male.webp','assets/dnd14-settings-female.webp',
+  'assets/dnd14-lineages.webp',
   'dnd-facts.js','dnd-atlas.js','dnd-glossary.js','dnd-options.js','dnd-reference.js','assets/portraits-expansion.webp',
   'dnd-career.js','dnd-effects.js','dnd-session.js','dnd-summons.js','dnd-azeroth.js','dnd-table.js','dnd-skills.js',
   'pf2.js','pf2-data.js','pf2-options.js','pf2-training.js','pf2-views.js','pf2.css','assets/leshy.webp',

@@ -1,11 +1,12 @@
 import {abilities,skillLabel} from './dnd-skills.js'
 import {short,sign,points,conditions,standard,buyScores,physical} from './rules.js'
-import {button,ib,esc,icon,portrait,nameOf,link,select,textField,info,levelControl,portraitChoices,art14,school14,
+import {button,ib,esc,icon,portrait,nameOf,link,select,option,textField,info,levelControl,portraitChoices,art14,school14,backgroundArt14,
   stepNav as nav,steps as steps24,personalStep,attributes,skillList,counters,pinnedRules,combat} from './views.js'
-import {guide14} from './dnd-14-book.js'
+import {guide14,backgroundGroups14} from './dnd-14-book.js'
 import {classes14} from './dnd-14-classes.js'
-import {races14,backgrounds14,feats14} from './dnd-14-origins.js'
-import {gear14} from './dnd-14-gear.js'
+import {races14,feats14,racialFeatAllowed14,multiverseStart14,settingRaceStart14,legacyRaceStart14} from './dnd-14-origins.js'
+import {lineageKey14,raceIntro14} from './dnd-14-lineages.js'
+import {inventoryItems14} from './dnd-14-gear.js'
 import {methods14,spellById14,focusName14,rollsFor14,divinationMenu14} from './dnd-14-magic.js'
 import {divineControls14} from './dnd-14-divine.js'
 import {talents14,songDie14} from './dnd-14-talents.js'
@@ -33,6 +34,9 @@ import {enchantmentControls14,enchantmentMenu14} from './dnd-14-enchantment-view
 import {utility14} from './dnd-14-utility.js'
 import {wordMenu14,wordSpells14} from './dnd-14-word.js'
 import {controlMenu14,controlPanel14} from './dnd-14-control-views.js'
+import {revivalMenu14} from './dnd-14-revival.js'
+import {restorations14,restorationChoices14} from './dnd-14-effects.js'
+import {investigationMenu14} from './dnd-14-investigation.js'
 import {illusionControls14,illusionMenu14} from './dnd-14-illusion-views.js'
 import {wildControls14,wildCastMenu14} from './dnd-14-wild-views.js'
 import {wardSpell14} from './dnd-14-ward.js'
@@ -49,17 +53,41 @@ const notes=lines=>lines.filter(Boolean).map(s=>`<p>${esc(s)}</p>`).join('')
 const grid=body=>body?' <div class="fields two">'+body+'</div>':''
 const tabs=(rows,action,value)=>'<div class="tabs">'+rows.map(([k,label])=>button(action,label,'',value===k?'picked':'',k,'aria-pressed="'+(value===k)+'"')).join('')+'</div>'
 const num=(key,label,value,min,max,step=1)=>`<label class="field"><span>${esc(label)}</span><input data-key="${esc(key)}" type="number" step="${step}" value="${value}" min="${min}" max="${max}" data-number></label>`
-const pairs=list=>list.map((x,i)=>[i,x.name])
+const bookMark=x=>x.source&&x.source!=='PHB'?' · '+x.source:''
+const withBook=x=>x.name+bookMark(x)
+const featPick=g=>g.key.startsWith('feat.')||g.key==='invocationAdept'
+const spellPick=g=>g.key.startsWith('tceSpells.')||g.key==='egwSpells.wizard'
+const pairs=list=>list.map((x,i)=>[i,withBook(x)])
 const picks=list=>grid(list.map(g=>`<div>${select('choice.'+g.key,g.label,g.value,g.value?g.options:[['','Выберите вариант'],...g.options])}${g.brief?'<small>'+esc(g.brief)+'</small>':''}</div>`).join(''))
-const gallery=(list,action,current,atlas)=>`<div class="gallery ${action}">${list.map((x,i)=>`<button type="button" class="card ${x.name.length>12?'long':''}" aria-pressed="${current===i}" data-action="${action}" data-value="${i}">${art14(i,atlas)}<strong>${esc(x.name).replace('Драконо','Драконо<wbr>')}</strong>${current===i?'<i>'+icon('check',14)+'</i>':''}</button>`).join('')}</div>`
+const gallery=(list,action,current,atlas,start=0,line)=>`<div class="gallery ${action}">${list.map((x,index)=>{
+  const i=start+index
+  const book=action==='race14'&&i>=settingRaceStart14?'<small class="raceSource14">'+esc(x.source)+'</small>':''
+  return `<button type="button" class="card ${x.name.length>=10?'long':''}" aria-pressed="${current===i}" data-action="${action}" data-value="${i}">${art14(i,atlas,current===i?line:undefined)}${book}<strong>${esc(x.name).replace('Драконо','Драконо<wbr>')}</strong>${current===i?'<i>'+icon('check',14)+'</i>':''}</button>`
+}).join('')}</div>`
 const subLink=j=>link('14/sub/'+j.id+'/'+(j.c.sub.indexOf(j.sub)+1),j.sub.name)
 const byKey=(o,prefix)=>o.groups.filter(g=>g.key.startsWith(prefix))
-function race(h,{r,origin:o}){
-  return title('Выберите расу',portraitChoices(h))+gallery(races14,'race14',h.race,h.portraitStyle)+
-    title(r.name,link('14/race/'+r.id,'О расе'),'h3')+notes([r.brief])+
-    (r.sub.length?select('line','Разновидность',h.line,pairs(r.sub),true)+notes([r.sub[h.line].brief]):'')+
+const raceList=pairs(races14).sort((a,b)=>a[1].localeCompare(b[1],'ru'))
+function raceTraits(d,paper=false,withAbilities=true){
+  const {origin:o}=d
+  if(!o.raceTraits)return ''
+  return (o.variantStat!=null?info(o.variantLabel+' · Сл',8+d.pb+d.mods[o.variantStat]):'')+
+    o.raceTraits.map(([name,brief])=>paper?info(name,withAbilities?brief:''):
+      `<details class="feature14"><summary>${esc(name)}</summary>${notes([brief])}</details>`).join('')
+}
+function race(h,d){
+  const {r,origin:o}=d
+  const sub=r.sub[h.line]
+  return title('Выберите расу',portraitChoices(h))+select('race','Раса или происхождение',h.race,raceList,true)+
+    '<div class="racePicker14" id="results"><h3>Книга игрока и Таша</h3>'+
+    gallery(races14.slice(0,multiverseStart14),'race14',h.race,h.portraitStyle,0,h.line)+
+    '<h3>Монстры Мультивселенной</h3>'+gallery(races14.slice(multiverseStart14,settingRaceStart14),'race14',h.race,h.portraitStyle,multiverseStart14,h.line)+
+    '<h3>Другие книги и сеттинги</h3>'+gallery(races14.slice(settingRaceStart14,legacyRaceStart14),'race14',h.race,h.portraitStyle,settingRaceStart14,h.line)+
+    '<h3>Ранние издания</h3>'+gallery(races14.slice(legacyRaceStart14),'race14',h.race,h.portraitStyle,legacyRaceStart14,h.line)+'</div>'+
+    title(withBook(r),link('14/race/'+r.id,'О расе'),'h3')+notes([raceIntro14(r,sub)])+
+    (sub?select('line','Разновидность',h.line,pairs(r.sub),true)+
+      (sub.source?link(lineageKey14(r,sub),sub.spells?'О метке и заклинаниях':'О разновидности'):'')+notes([sub.brief]):'')+
     picks(byKey(o,'race.'))+info('Размер',o.size)+info('Скорость',o.speed+' фт.')+(o.dark?info('Тёмное зрение',o.dark+' фт.'):'')+
-    (o.featSlots?button('step','Черта человека','award','small',3):'')
+    (o.featSlots?button('step','Начальная черта','award','small',3):'')+raceTraits(d)
 }
 function career(h,d){
   const jobNames=classes14.map(c=>[c.id,c.name])
@@ -69,17 +97,34 @@ function career(h,d){
       ${grid(h.path.map((v,i)=>select('path.'+i,'Уровень '+(i+1),v,jobNames)).join(''))}</details>`:'')+
     d.jobs.map(j=>title(j.c.name+' · '+j.levels+' ур.',link('14/class/'+j.id,'О классе'),'h3')+
       info('Кость хитов','к'+j.c.die)+(j===d.jobs[0]?info('Спасброски',j.c.saves.map(i=>abilities[i]).join(', ')):'')+
-      (j.sub?`<div class="between">${select('sub.'+j.id,'Подкласс',j.c.sub.indexOf(j.sub),pairs(j.c.sub),true)}${subLink(j)}</div>`:
-      info('Подкласс','С '+j.c.subLevel+'-го уровня'))+features(j)).join('')+picks(d.choices)+warnings(d.warnings.filter(w=>d.magic.groups.every(g=>!w.startsWith(g.src+' · '))))
+      (j.infusedItems?info('Предметы с инфузиями',j.infusedItems+(j.sub?.id==='armorer'&&j.levels>=9?' + 2 для мистического доспеха':'')):'')+
+      (j.sub?`<div class="between">${select('sub.'+j.id,'Подкласс',j.c.sub.indexOf(j.sub),pairs(j.c.sub),true)}${subLink(j)}</div>`+notes([j.sub.brief]):
+      info('Подкласс','С '+j.c.subLevel+'-го уровня'))+features(j)).join('')+picks(d.choices.filter(g=>!featPick(g)&&!spellPick(g)))+warnings(d.warnings.filter(w=>d.magic.groups.every(g=>!w.startsWith(g.src+' · '))))
 }
 function features(j){
   return j.features.map(([level,name,brief])=>`<details class="feature14"><summary>${esc(name)} <small>${level} ур.</small></summary>${notes([brief])}</details>`).join('')
 }
+function bonusFeatLinks(b){
+  if(!b.bonusFeats)return ''
+  const label=b.bonusFeats.length===1?'Бонусная черта':'Одна черта на выбор'
+  return '<div><small>'+label+'</small>'+b.bonusFeats.map(id=>link('14/feats/'+id)).join(' ')+
+    '<small>Учитывайте эту черту вручную. Тратить повышение уровня на неё не нужно.</small></div>'
+}
 function background(h,d){
-  return title('Предыстория',link('14/bg/'+d.b.id,'Подробнее'))+
-    select('bg','Происхождение',h.bg,pairs(backgrounds14),true)+notes([d.b.brief])+
-    picks(d.origin.groups.filter(g=>!g.key.startsWith('race.')&&!g.key.startsWith('feat.')))+notes([d.origin.variant?.brief])+
-    info('Навыки',d.b.skills.map(skillLabel).join(', '))+info('Стартовое имущество',d.origin.gear.join(', '))+info('Монеты',d.origin.gold+' ЗМ')
+  const {b,origin:o}=d
+  const groups=backgroundGroups14.map(({label,items})=>
+    `<optgroup label="${esc(label)}">${items.map(([i,name])=>option(i,name,h.bg)).join('')}</optgroup>`).join('')
+  const book=guide14.book.get('14/bg/'+b.id).fields.Источник
+  return title('Предыстория',link('14/bg/'+b.id,'Подробнее'))+
+    `<label class="field"><span>Происхождение</span><span class="select"><select data-key="bg" data-number aria-label="Происхождение">${groups}</select>${icon('chevron-down',15)}</span></label>
+    <div class="bgBook14">${backgroundArt14(b.source)}<div><small>${esc(book)}</small><strong>${esc(b.feature||b.name)}</strong></div></div>`+
+    notes([b.brief])+picks(o.groups.filter(g=>!g.key.startsWith('race.')&&!g.key.startsWith('feat.')))+notes([o.variant?.brief])+
+    info('Навыки',o.backgroundSkills.map(skillLabel).join(', '))+
+    (o.backgroundTools.length?info('Владения',o.backgroundTools.join(', ')):'')+
+    (o.backgroundLanguages.length?info('Языки',o.backgroundLanguages.join(', ')):'')+
+    info('Стартовое имущество',o.gear.join(', '))+info('Монеты',o.gold+' ЗМ')+
+    (b.spells?'<small>Предыстория расширяет списки классов с магией. Изучение и подготовка идут по обычным правилам.</small>':'')+
+    bonusFeatLinks(b)
 }
 function scoreStep(h,d){
   const modes=[['auto','По классу'],['standard','Массив'],['buy','27 очков'],['roll','Бросок'],['manual','Вручную']]
@@ -97,15 +142,17 @@ function scoreStep(h,d){
   }).join('')
   const advances=d.advancement.map(({level,choice})=>{
     const f=feats14.find(f=>f.id===choice?.feat)
-    const options=[['','Выберите вариант'],...level?[['asi','Увеличение характеристик']]:[],...feats14.map(f=>[f.id,f.name])]
+    const available=feats14.filter(entry=>entry===f||((entry.level||1)<=(level||1)&&racialFeatAllowed14(entry.id,d.r.id,d.r.sub[h.line]?.id,d.origin.size)))
+    const options=[['','Выберите вариант'],...level?[['asi','Увеличение характеристик']]:[],...available.map(f=>[f.id,withBook(f)])]
     const ability=abilities.map((label,i)=>[i,label])
-    return select('advance.'+level,level?'Повышение · '+level+' ур.':'Человек · черта',f?.id||(choice?'asi':''),options)+
-      (f?link('14/feats/'+f.id)+notes([f.brief]):choice?grid(select('increase.'+level+'.a','Первый +1',choice.a,ability,true)+select('increase.'+level+'.b','Второй +1',choice.b,ability,true)):'')
+    return select('advance.'+level,level?'Повышение · '+level+' ур.':'Начальная черта',f?.id||(choice?'asi':''),options)+
+      (f?link('14/feats/'+f.id)+notes([f.brief])+(f.manualEffects?'<small>Особые условия, заклинания и эффекты черты учитывайте вручную.</small>':''):
+        choice?grid(select('increase.'+level+'.a','Первый +1',choice.a,ability,true)+select('increase.'+level+'.b','Второй +1',choice.b,ability,true)):'')
   }).join('')
   return title('Характеристики',h.mode==='buy'?'<b>'+points(h.scores)+' / 27</b>':'')+tabs(modes,'mode14',h.mode)+
     (h.mode==='roll'?button('rollStats','Перебросить 4к6','dices','small'):'')+
     `<div class="stat14"><small>База</small><small>Значение</small><small>Бон.</small><small>Итог</small><small>Мод.</small></div>`+rows+
-    (advances?'<h3>Развитие и черты</h3>'+advances+picks(byKey(d.origin,'feat.')):'')+
+    (advances?'<h3>Развитие и черты</h3>'+advances+picks([...byKey(d.origin,'feat.'),...d.choices.filter(featPick)]):'')+
     warnings(d.warnings.filter(w=>!w.includes(' / ')))
 }
 function training(d){
@@ -130,17 +177,18 @@ export function spellRows14(d,ui){
   const g=active14(d,ui)
   if(!g)return ''
   if(!g.pool.length)return '<p>Сначала добавьте подходящие заклинания в книгу.</p>'
-  const pool=g.pool.filter(s=>(!ui.spellLevel||s.level===+ui.spellLevel)&&includes(s.name+' '+s.en+' '+s.school,ui.query))
+  const pool=g.pool.filter(s=>(!ui.spellLevel||s.level===+ui.spellLevel)&&
+    includes([withBook(s),s.en,s.school,s.alias,s.direction,s.source==='EGW'?'Дюнамантия':''].join(' '),ui.query))
   return pool.map(s=>{
     const chosen=g.selected.includes(s)
-    return `<div class="list14 magicRow14">${school14(s.school)}<div>${spellLink(s)}<small>${spellLevel(s)} · ${esc(s.school)} · ${esc(s.time)}${s.ritual?' · Ритуал':''}${s.concentration?' · Концентрация':''}</small></div>
+    return `<div class="list14 magicRow14">${school14(s.school)}<div>${spellLink(s)}<small>${spellLevel(s)} · ${esc(s.school)} · ${esc(s.time)}${s.ritual?' · Ритуал':''}${s.concentration?' · Концентрация':''}${bookMark(s)}</small></div>
       ${ib('spell14',chosen?'check':'plus',(chosen?'Убрать · ':'Выбрать · ')+s.name,s.id,'aria-pressed="'+chosen+'"')}</div>`
   }).join('')||'<p>Ничего не найдено.</p>'
 }
 function spells(h,d,ui){
   const g=active14(d,ui)
   const fixed=d.magic.sources.flatMap(src=>src.spells.filter(r=>r.fixed||r.daily&&src.id==='race').map(r=>spellLink(r.spell)))
-  const head=title('Заклинания')+d.magic.sources.map(s=>info(s.label,short[s.stat]+' · атака '+sign(s.attack)+' · Сл '+s.dc)+(s.hint?notes([s.hint]):'')).join('')+
+  const head=title('Заклинания')+picks(d.choices.filter(spellPick))+d.magic.sources.map(s=>info(s.label,short[s.stat]+' · атака '+sign(s.attack)+' · Сл '+s.dc)+(s.hint?notes([s.hint]):'')).join('')+
     (fixed.length?'<h3>Получены автоматически</h3>'+fixed.join(' · '):'')
   if(!g)return head+(fixed.length?'':'<p>На этом уровне нет заклинаний для выбора.</p>')
   const levels=[...new Set(g.pool.map(s=>s.level))].sort().map(v=>[String(v),spellLevel({level:v})])
@@ -150,13 +198,21 @@ function spells(h,d,ui){
     <div id="results" class="results14">${spellRows14(d,ui)}</div>`
 }
 const gearLink=x=>link('14/gear/'+x.id)
+const magicLabel=x=>x.kind+' · '+x.rarity+(x.attune?' · настройка':'')+' · '+x.bookCodes.join(' / ')
 function inventory(d,paper,manage=false){
-  return d.items.map(({item,n,extra})=>`<div class="list14"><span>${gearLink(item)} × ${n}${kitLabel14(d,item.id)}</span>${manage&&!paper?
+  return d.items.map(({item,n,extra})=>`<div class="list14"><span>${gearLink(item)} × ${n}${item.group==='magic'?'<small>'+esc(magicLabel(item))+'</small>':kitLabel14(d,item.id)}</span>${manage&&!paper?
     '<div class="row">'+(extra&&item.price!=null?ib('sell14','coins','Продать за полцены · '+item.name,item.id):'')+ib('drop14','minus','Убрать · '+item.name,item.id)+'</div>':''}</div>`).join('')
 }
 export function shopRows14(d,ui){
-  return gear14.filter(x=>includes(x.name,ui.query)&&(!ui.queryFilter||(ui.queryFilter==='weapons'?x.weapon:ui.queryFilter==='armor'?x.base||x.group==='shield':!x.weapon&&!x.base&&x.group!=='shield'))).map(x=>
-    `<div class="list14"><div>${gearLink(x)}<small>${x.price??'—'} ЗМ · ${esc(x.brief)}</small></div><div class="row">${ib('take14','plus','Добавить бесплатно · '+x.name,x.id)}${ib('buy14','coins','Купить · '+x.name,x.id,x.price==null||x.price>d.gold?'disabled':'')}</div></div>`).join('')||'<p>Ничего не найдено.</p>'
+  return inventoryItems14.filter(x=>{
+    const group=x.group==='magic'?'magic':x.weapon?'weapons':x.base||x.group==='shield'?'armor':'other'
+    return (!ui.queryFilter||ui.queryFilter===group)&&(includes(x.name,ui.query)||x.en&&includes(x.en,ui.query)||x.bookCodes?.some(code=>includes(code,ui.query)))
+  }).map(x=>{
+    const magic=x.group==='magic'
+    const detail=magic?magicLabel(x):(x.price??'—')+' ЗМ'
+    const buy=magic?'':ib('buy14','coins','Купить · '+x.name,x.id,x.price==null||x.price>d.gold?'disabled':'')
+    return `<div class="list14"><div>${gearLink(x)}<small>${esc(detail)} · ${esc(x.brief)}</small></div><div class="row">${ib('take14','plus','Добавить бесплатно · '+x.name,x.id)}${buy}</div></div>`
+  }).join('')||'<p>Ничего не найдено.</p>'
 }
 function gear(h,d,ui){
   return title('Стартовое снаряжение',info('КЗ',d.ac))+picks(d.start.groups)+
@@ -165,8 +221,8 @@ function gear(h,d,ui){
     (d.dualAvailable?select('choice.dual','Использование двух оружий',d.effects.dual?'on':'off',[['off','Обычный хват'],['on','Рукопашное оружие в каждой руке · +1 КЗ']]):'')+
     info('От предыстории',d.origin.gear.join(', '))+title('Инвентарь',num('gold','Золото, ЗМ',d.gold,0,1e8,0.01),'h3')+
     inventory(d,false,true)+textField(h,'inventory','Другие предметы','Добыча и расходники',true)+
-    title('Лавка',info('Кошелёк',d.gold+' ЗМ'),'h3')+'<p>«+» добавляет находку. Кнопка с монетами покупает товар. Покупки и находки можно продать за полцены. Стартовый комплект можно заменить или убрать.</p>'+
-    grid(search(ui,'Поиск предмета')+select('gearFilter14','Категория',ui.queryFilter,[['','Все'],['weapons','Оружие'],['armor','Доспехи и щиты'],['other','Остальное']]))+
+    title('Лавка',info('Кошелёк',d.gold+' ЗМ'),'h3')+'<p>«+» добавляет находку. За монеты можно купить товар или продать его за полцены. Магические предметы добавляются бесплатно. Настройку, заряды и бонусы учитывайте вручную.</p>'+
+    grid(search(ui,'Поиск предмета')+select('gearFilter14','Категория',ui.queryFilter,[['','Все'],['weapons','Оружие'],['armor','Доспехи и щиты'],['other','Остальное'],['magic','Магические предметы']]))+
     `<div class="results14" id="results">${shopRows14(d,ui)}</div>`
 }
 const warnings=list=>list.length?'<ul class="warning">'+list.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':''
@@ -177,7 +233,7 @@ export function report14(d){
 export function editor(h,d,ui){
   if(ui.step===8)return sheet(h,d)
   const i=ui.step
-  return `<div class="classic14"><div class="kicker">D&amp;D 5e14 · Книга игрока</div>${[race,career,background,scoreStep,proficiencies,spells,gear,personality][i](h,d,ui)}
+  return `<div class="classic14"><div class="kicker">D&amp;D 5e14 · ${i===0?'Расы и происхождения':'Создание персонажа'}</div>${[race,career,background,scoreStep,proficiencies,spells,gear,personality][i](h,d,ui)}
     <div class="between bottom">${i?button('step','Назад','arrow-left','',i-1):button('import','Импорт JSON','upload','plain')}${button('step','Далее · '+steps[i+1],'arrow-right','primary next',i+1)}</div></div>`
 }
 
@@ -202,6 +258,7 @@ function timers(h,paper){
       row.self?description:row.self===false&&'Другая цель'].filter(Boolean).join(' · ')
     return `<div class="list14 magicRow14">${school14(spell.school)}<div>${spellLink(spell)}
       <small>${esc(detail)}</small>
+      ${!paper&&row.id==='death-ward'?button('endEffect14','Отменить мгновенную смерть без урона','','small',row.id):''}
       ${!paper&&focus&&row.checks.length?button('focusCheck','Спасбросок · Сл '+row.checks[0],'dices','small'):''}</div>
       ${paper||row===h.theft?'':ib(focus?'endFocus':'endEffect14','x','Прекратить · '+spell.name,row.id)}</div>`
   }).join('')+controls+'</div>'
@@ -214,7 +271,7 @@ function sheetMagic(h,d,paper){
       'В облике можно накладывать заклинания друида '+(d.counts.druid<20?'без материальных компонентов.':'без дорогих или расходуемых компонентов.'))+'</small>':''}
     ${d.magic.sources.map((s,i)=>`<h4>${esc(s.label)} · ${short[s.stat]}</h4>
       <div class="between"><b>Сл ${s.dc}</b>${paper?info('Атака',sign(s.attack)):button('spellAttack','Атака '+sign(s.attack),'dices','small',i)}</div>
-      ${s.spells.map(r=>`<div class="list14 magicRow14">${school14(r.spell.school)}<div>${spellLink(r.spell)}<small>${spellLevel(r.spell)}${esc(spellRange14(d,r).summary)}${r.fixed?' · всегда готово':''}${r.onlyRitual?' · ритуал':''}${r.spell.concentration?' · К':''}</small>${r.hint?'<small>'+esc(r.hint)+'</small>':''}</div>
+      ${s.spells.map(r=>`<div class="list14 magicRow14">${school14(r.spell.school)}<div>${spellLink(r.spell)}<small>${spellLevel(r.spell)}${esc(spellRange14(d,r).summary)}${r.fixed?' · всегда готово':''}${r.onlyRitual?' · ритуал':''}${r.spell.concentration&&!r.noConcentration?' · К':''}</small>${r.hint?'<small>'+esc(r.hint)+'</small>':''}</div>
         ${paper?'':button('cast14','Применить','sparkles','small',s.id+'|'+r.spell.id)}</div>`).join('')||'<p>Заклинания ещё не выбраны.</p>'}`).join('')}</section>`
 }
 function spellPower(h,d,sourceId,s,methods,warCaster){
@@ -243,7 +300,7 @@ function spellPower(h,d,sourceId,s,methods,warCaster){
   if(cost!==undefined){
     html+='<label class="attune row"><input type="checkbox" name="overchannel14">Перегрузка · максимальный урон</label>'+
       '<small>Только 1–5 круг. '+(cost?'Цена · '+(h.spent.overchannel+1)+'к12 некротического урона за круг сразу после применения. Сопротивление и иммунитет не действуют.':'Первое применение до долгого отдыха безопасно.')+'</small>'
-    const guard=cost&&d.resources.find(r=>r.key==='endurance'&&r.left)
+    const guard=cost&&!d.effects.deathWard&&d.resources.find(r=>r.key==='endurance'&&r.left)
     if(guard)html+='<label class="attune row"><input type="checkbox" name="endurance14">'+esc(guard.name)+' · при падении до 0 хитов от Перегрузки</label>'
   }
   return html
@@ -254,12 +311,15 @@ function appliedPower(h,sourceId,spell,level){
   let html=''
   if(cast.protectedCount)html+=info('Построение заклинаний','Защищено существ · '+cast.protectedCount+' из '+(level+1))
   if(cast.servants)html+=info('Созданная нежить',cast.servants)+button('servant14','Слуги и приказы','','small','list')
+  if(cast.restored)html+=cast.restored==='exhaustion'?info('Истощение',h.exhaustion+' · снижено на 1'):
+    info('Снято состояние',conditions[cast.restored])
   if(cast.disadvantage)html+=info('Дикая магия','Спасброски целей с помехой')
   if(cast.maximum)html+=info(cast.maximum,'Максимальный урон')
   if(cast.resistance)html+=info('Родство со стихией','Сопротивление · '+cast.element+' · 1 ч · −1 очко чародейства')
   if(cast.backlash){
     html+=info('Некротический урон · '+cast.costDice+'к12',cast.backlash)
     if(cast.endured)html+=info('Непоколебимая стойкость','Остался 1 хит')
+    if(cast.deathWard)html+=info('Защита от смерти','Остался 1 хит')
     if(h.focus?.checks.length)html+='<small>На листе ожидает проверки концентрация · Сл '+h.focus.checks[0]+'.</small>'
     if(!h.focus&&spell.concentration)html+='<small>Концентрация прекращена.</small>'
   }
@@ -276,10 +336,18 @@ function targetOptions(h,d,row,methods,warCaster){
     html+=w.dormant?'<label class="attune row"><input type="checkbox" name="createWard14" checked>Создать магическую защиту · '+w.max+' хитов</label>':
       '<small>Магическая защита · '+w.left+' / '+w.max+'. Восстановится 2 хита за уровень заклинания, до максимума.</small>'
   }
-  if(h.focus&&s.concentration){
+  if(h.focus&&s.concentration&&!row.noConcentration){
     const all=methods.every(m=>duration14(s,m.level))
     const warning=all?'Предыдущая концентрация прекратится.':s.id==='major-image'?'Ячейка 6-го уровня и выше сохранит текущую концентрацию.':'Ячейка 5-го уровня и выше сохранит текущую концентрацию.'
     html+=notes(['Концентрация на «'+focusName14(h.focus.id)+'». '+warning])
+  }
+  if(restorations14.has(s.id)&&!warCaster){
+    const choices=restorationChoices14(h,s.id)
+    if(!choices.length)return html+'<small>На листе нет подходящих состояний. Учтите результат за столом.</small>'
+    return html+'<label class="field">Что восстановить<select name="choice14">'+
+      '<option value="">Другая цель или ручной учёт</option>'+
+      choices.map(k=>'<option value="'+k+'">'+(k==='exhaustion'?'Моё истощение · '+h.exhaustion+' → '+(h.exhaustion-1):
+        'Снять с себя · '+esc(conditions[k]))+'</option>').join('')+'</select></label>'
   }
   if(!fx)return html
   if(!warCaster&&!row.selfOnly&&!s.range.startsWith('На себя')){
@@ -289,7 +357,7 @@ function targetOptions(h,d,row,methods,warCaster){
       html+='<label class="attune row"><input type="checkbox" name="allies14">Также на союзников · ячейка 3-го уровня и выше</label>'
     if(armor)html+='<small>На вас доспех. Сейчас можно выбрать только другую цель.</small>'
   }
-  if(fx.choices){
+  if(fx.choices&&!row.fixedChoice){
     const label=fx.flag==='enhance'?'Характеристика':fx.flag==='size'?'Размер':'Сопротивление урону'
     html+='<label class="field">'+label+'<span class="select"><select name="choice14">'+
       fx.choices.map(name=>'<option>'+esc(name)+'</option>').join('')+'</select>'+icon('chevron-down',15)+'</span></label>'
@@ -333,10 +401,10 @@ export function castMenu14(h,d,sourceId,id,used,meta='',self,warCaster=false){
       (wardSpell14(d,s)&&!d.ward.dormant?info('Магическая защита',d.ward.left+' / '+d.ward.max):'')+
       utility14(s,used,meta,warCaster).map(([label,value])=>info(label,value)).join('')+controlMenu14(h,src,s,used)+
       (wordSpells14.has(id)?wordMenu14(h,d,src,s,used):enchantmentMenu14(h,d,src,s,used))+
-      illusionMenu14(h,d,src,s,used)+
+      illusionMenu14(h,d,src,s,used)+investigationMenu14(h,d,src,s,used)+revivalMenu14(h,d,src,s,used)+
       healingOptions14(h,d,src,s,used,self)+harvestOptions14(h,d,src,s,used)+wildCastMenu14(h,d,sourceId,s):!d.canCast?'<p class="warning">'+(h.rage?'Во время ярости нельзя накладывать заклинания.':d.shape&&d.counts.druid<18?'Заклинания в диком облике доступны с 18-го уровня друида.':'Нельзя накладывать заклинания в текущем состоянии или доспехе.')+'</p>':
-      silentOnly14(d,s)&&!canSubtle14(d)?'<p>Пузырьки · нельзя произнести вербальный компонент. Поможет «Неуловимое заклинание» за 1 очко чародейства.</p>':
-      (silentOnly14(d,s)?'<small>Пузырьки · доступно только неуловимое заклинание.</small>':'')+
+      silentOnly14(d,row)&&!canSubtle14(d)?'<p>Пузырьки · нельзя произнести вербальный компонент. Поможет «Неуловимое заклинание» за 1 очко чародейства.</p>':
+      (silentOnly14(d,row)?'<small>Пузырьки · доступно только неуловимое заклинание.</small>':'')+
       (allowed.length?targetOptions(h,d,row,allowed,warCaster)+spellPower(h,d,src.id,s,allowed,warCaster):row.selfOnly&&id==='mage-armor'&&d.worn?'<small>Сначала снимите доспех.</small>':'')+
       metaMenu14(d,row,allowed,warCaster)+divinationMenu14(d,row,allowed)+trigger+
       (allowed.map(m=>button('use14',m.name+(m.max?' · '+m.left+' / '+m.max:''),'sparkles','',sourceId+'|'+id+'|'+m.key+(warCaster?'|war-caster':''))).join('')||'<p>Нет доступных ячеек или применений.</p>')}
@@ -374,6 +442,7 @@ function states(h,d,paper){
     ${paper?info('Истощение',h.exhaustion)+info('Состояния',[...d.conditions].map(k=>conditions[k]).join(', ')||'—'):
       (d.shape?.elemental?info('Истощение','Иммунитет к состоянию'):select('exhaustion','Истощение · эффекты накапливаются',h.exhaustion,fatigue.map((n,i)=>[i,i+' · '+n]),true))+
       '<div class="tabs">'+Object.entries(conditions).map(([k,label])=>button('condition14',label,'',h.conditions.includes(k)?'small picked':'small',k,'aria-pressed="'+h.conditions.includes(k)+'"'+(d.immuneConditions.has(k)&&!h.conditions.includes(k)?' disabled title="Иммунитет к состоянию"':''))).join('')+'</div>'}
+    ${d.effects.spiderClimb?info('Лазание',d.climb+' фт. · стены и потолок'):''}
     ${d.wards.resist.length?info('Сопротивления',d.wards.resist.join(', ')):''}
     ${d.wards.immune.length?info('Иммунитет к урону',d.wards.immune.join(', ')):''}
     ${d.immuneConditions.size?info('Иммунитет к состояниям',[...d.immuneConditions].map(k=>conditions[k]).join(', ')):''}
@@ -414,7 +483,9 @@ function sheepSheet14(h,d,paper){
 
 export function sheet(h,d,paper=false,withAbilities=true){
   if(d.sheep)return sheepSheet14(h,d,paper)
-  const profile=[link('14/race/'+d.r.id),esc(d.r.sub[h.line]?.name),...d.jobs.flatMap(j=>[link('14/class/'+j.id,j.c.name+' '+j.levels),j.sub&&subLink(j)])].filter(Boolean)
+  const lineage=d.r.sub[h.line]
+  const profile=[link('14/race/'+d.r.id),lineage?.source?link(lineageKey14(d.r,lineage),withBook(lineage)):
+    lineage?.id==='standard'&&d.r.id!=='human'?'':esc(lineage?.name),...d.jobs.flatMap(j=>[link('14/class/'+j.id,j.c.name+' '+j.levels),j.sub&&subLink(j)])].filter(Boolean)
   const contact=paper?'<div class="portrait">'+portrait(h)+'</div>':`<button class="portrait" data-action="edit" aria-label="Изменить портрет">${portrait(h)}</button>`
   const edit=(step,title)=>paper?'':ib('step','pencil',title,step)
   return `<div class="sheet classic14">
@@ -430,8 +501,13 @@ export function sheet(h,d,paper=false,withAbilities=true){
           <h3>Спасброски</h3><div class="tabs">${short.map((k,i)=>button('saveRoll',k+' '+sign(d.saves[i]),'',d.saveProfs.includes(i)?'small trainedSave':'small',i)).join('')}</div>
         </section>
         <section data-part="skills">${title('Навыки',edit(4,'Владения'),'h3')}${skillList(d,paper)}</section>
-        <section data-part="origin">${title('Происхождение',edit(0,'Сменить расу'),'h3')}${link('14/race/'+d.r.id)}${notes([d.r.sub[h.line]?.brief])}
-          ${link('14/bg/'+d.b.id)}${notes([d.origin.variant?.brief||d.b.brief,...d.origin.details||[]])}${training(d)}</section>
+        <section data-part="origin">${title('Происхождение',edit(0,'Сменить расу'),'h3')}${lineage?.source?link(lineageKey14(d.r,lineage),withBook(lineage)):link('14/race/'+d.r.id)}${notes([lineage?.brief])}
+          ${d.origin.raceTraits?info('Размер',d.origin.size)+(d.dark?info('Тёмное зрение',d.dark+' фт.'):'')+
+            (d.fly!=null?info('Полёт',d.fly+' фт.'):d.origin.fly&&!d.shape?info('Полёт','Мешает доспех'):'')+
+            (d.swim!=null?info('Плавание',d.swim+' фт.'):'')+
+            (d.climb!=null&&!d.effects.spiderClimb?info('Лазание',d.climb+' фт.'):'')+
+            raceTraits(d,paper,withAbilities):''}
+          ${link('14/bg/'+d.b.id,d.origin.variant?.name||d.b.name)}${notes([d.origin.variant?.brief||d.b.brief,...d.origin.details||[]])}${bonusFeatLinks(d.b)}${training(d)}</section>
       </div>
       <div class="sheetDuo">
         <div class="sheetColumn">

@@ -8,6 +8,9 @@ import {summonOptions14} from '../dnd-14-conjuration.js'
 import {utility14} from '../dnd-14-utility.js'
 import {controlRules14} from '../dnd-14-control.js'
 import {wordSpells14} from '../dnd-14-word.js'
+import {revivalSpells14} from '../dnd-14-revival.js'
+import {investigationSpells14} from '../dnd-14-investigation.js'
+import {restorations14} from '../dnd-14-effects.js'
 import {affinityTypes14,spells14,spellRolls14} from '../dnd-14-spells.js'
 import {empowerMenu14,resetMeta14} from '../dnd-14-metamagic.js'
 import {effects14,duration14,applySpell14,readEffect14,advance14} from '../dnd-14-effects.js'
@@ -27,7 +30,7 @@ const row=(d,id,src='wizard')=>d.magic.sources.find(s=>s.id===src)?.spells.find(
 const book=(...ids)=>({wizard_book:ids,wizard_prepared:ids})
 const cast=(h,id,key,extra={},src='wizard')=>cast14(h,calculate14(h),src,id,key,extra)
 
-test('all 15 arcane subclasses at each of 20 levels have PHB slots, cantrips and class-specific budgets',()=>{
+test('all 38 arcane subclasses at each of 20 levels have PHB slots, cantrips and class-specific budgets',()=>{
   const tables={
     bard:[4,5,6,7,8,9,10,11,12,14,15,15,16,18,19,19,20,22,22,22],
     sorcerer:[2,3,4,5,6,7,8,9,10,11,12,12,13,13,14,14,15,15,15,15],
@@ -61,7 +64,7 @@ test('all 15 arcane subclasses at each of 20 levels have PHB slots, cantrips and
       count++
     }
   }
-  assert.equal(count,300)
+  assert.equal(count,760)
 })
 
 test('Magical Secrets can include cantrips without increasing the ordinary cantrip budget',()=>{
@@ -236,9 +239,9 @@ test('361 PHB cards have valid formulas, casting levels and timers, with distinc
   src.spells=spells14.map(spell=>({spell}))
   for(const p of d.magic.slotPools)h.spent[p.key]=1
   const counts={},schools={}
-  const classes=new Set(['bard','cleric','druid','paladin','ranger','sorcerer','warlock','wizard'])
+  const classes=new Set(['bard','cleric','druid','paladin','ranger','sorcerer','warlock','wizard','artificer'])
   let variants=0
-  for(const s of spells14){
+  for(const s of spells14.filter(s=>s.source==='PHB')){
     assert.ok(Number.isInteger(s.level)&&s.level>=0&&s.level<=9,s.id)
     assert.ok(s.classes.length&&s.classes.every(c=>classes.has(c)),s.id)
     schools[s.school]=(schools[s.school]||0)+1
@@ -248,11 +251,12 @@ test('361 PHB cards have valid formulas, casting levels and timers, with distinc
     const servants=servantLimits14(d,s.id,s.level).length>0
     const summons=summonOptions14(s.id,s.level).length>0
     const control=controlRules14.has(s.id),words=wordSpells14.has(s.id),utility=utility14(s,s.level).length>0
-    const supported=dice||fixed||effect||healing||s.attack||servants||summons||control||utility||words
+    const revival=revivalSpells14.has(s.id),investigation=investigationSpells14.has(s.id),restore=restorations14.has(s.id)
+    const supported=dice||fixed||effect||healing||s.attack||servants||summons||control||utility||words||revival||investigation||restore
     for(const [key,value] of Object.entries({
       dice,fixed,mixed:dice&&fixed,effect,healing,attacks:s.attack,nonDamageAttacks:s.attack&&!dice,
       ritual:s.ritual,concentration:s.concentration,timer:s.concentration||effect,saves:s.checks.includes('Спасбросок'),
-      servants,summons,control,utility,words,supported,timerOnly:!supported&&s.concentration,manual:!supported&&!s.concentration
+      servants,summons,control,utility,words,revival,investigation,restore,supported,timerOnly:!supported&&s.concentration,manual:!supported&&!s.concentration
     }))if(value)counts[key]=(counts[key]||0)+1
     for(let n=s.level;n<=(s.level?9:0);n++){
       variants++
@@ -291,9 +295,9 @@ test('361 PHB cards have valid formulas, casting levels and timers, with distinc
   }
   assert.equal(variants,2067)
   assert.deepEqual(schools,{Вызов:59,Очарование:34,Преобразование:64,Ограждение:45,Некромантия:27,Воплощение:74,Иллюзия:28,Прорицание:30})
-  assert.deepEqual(counts,{dice:145,fixed:8,mixed:2,effect:24,healing:9,attacks:23,nonDamageAttacks:4,
-    ritual:31,concentration:154,timer:162,saves:133,servants:2,summons:8,control:31,utility:13,words:3,
-    supported:231,timerOnly:41,manual:89})
+  assert.deepEqual(counts,{dice:145,fixed:8,mixed:2,effect:33,healing:9,attacks:23,nonDamageAttacks:4,
+    ritual:31,concentration:154,timer:168,saves:133,servants:2,summons:8,control:31,utility:13,words:3,
+    revival:6,investigation:11,restore:2,supported:254,timerOnly:36,manual:71})
 })
 
 test('contextual formulas distinguish Intelligence checks, partial destruction and fixed amounts by slot',()=>{

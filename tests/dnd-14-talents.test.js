@@ -206,7 +206,7 @@ test('Relentless Endurance and Undying Sentinel prevent dropping to zero before 
 
 test('every PHB feat applies on a legal sheet and survives native and LSS round trips',()=>{
   let n=0
-  for(const f of feats14){
+  for(const f of feats14.filter(f=>f.source==='PHB')){
     const h=feat(f.id,{mode:'manual',scores:Array(6).fill(14),subclasses:{fighter:2}})
     const d=calculate14(h)
     assert.equal(d.feats[0]?.id,f.id,f.name)

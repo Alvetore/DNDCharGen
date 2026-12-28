@@ -17,7 +17,7 @@ const cast=(h,id,self=true)=>cast14(h,calculate14(h),'wizard',id,'slot'+spell(id
 const effect=(h,id,options={},level=spell(id).level)=>applySpell14(h,spell(id),level,options)
 const roll=(d,kind,i)=>d20Test(d,kind,i,sides=>sides===20?10:3)
 
-test('every PHB concentration spell has a duration, with 2014 upcast exceptions',()=>{
+test('every PHB and XGE concentration spell has a duration, with 2014 upcast exceptions',()=>{
   for(const s of spellById14.values())if(s.concentration||effects14.has(s.id))
     assert.ok(duration14(s,s.level)>0,s.id)
   for(const [id,level,rounds] of [['hex',2,600],['hex',3,4800],['hunters-mark',5,14400],

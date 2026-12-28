@@ -1,4 +1,4 @@
-import {button,info,esc} from './views.js'
+import {button,info,esc,link} from './views.js'
 import {sign} from './rules.js'
 import {is14,incapacitated} from './dnd-14.js'
 import {shapes14} from './dnd-14-shape-data.js'
@@ -15,7 +15,7 @@ const control=(key,label,icon='',disabled=false)=>button('shape14',label,icon,'s
 const active=(h,d)=>is14(h)&&d.classic&&h.damage<d.hp&&!incapacitated(h)&&h.shape?.id===d.shape?.id
 const available=(h,p)=>p&&p.left>0&&p.max-p.left===(h.spent[p.key]||0)
 const resource=d=>d.resources.find(r=>r.key==='wildShape')
-const movement=f=>Object.entries(labels).filter(([k])=>f[k]).map(([k,label])=>label+' '+(f.movement?.[k]??f[k])+' фт.').join(' · ')
+const movement=f=>Object.entries(labels).filter(([k])=>f[k]||f.movement?.[k]).map(([k,label])=>label+' '+(f.movement?.[k]??f[k])+' фт.').join(' · ')
 const senses=f=>[f.dark&&'Тёмное зрение '+f.dark,f.blind&&'Слепое зрение '+f.blind,f.tremor&&'Чувство вибрации '+f.tremor]
   .filter(Boolean).map(s=>s+' фт.').join(' · ')
 const rounds=n=>n+' раунд'+(n%100>=11&&n%100<=14?'ов':n%10===1?'':n%10>=2&&n%10<=4?'а':'ов')
@@ -31,10 +31,11 @@ function description(f){
 }
 
 const petTitle='Спутник следопыта'
+const beastName=(f,paper)=>paper?esc(f.name):link('14/bestiary/'+f.id,f.name)
 export function companionControls14(h,d,paper){
   if(!d.jobs.some(j=>j.sub?.id==='beast'))return ''
   const c=d.companion,n=d.counts.ranger
-  const details=c?`<strong>${c.name} · ${c.size} · ПО ${cr(c.cr)}</strong>
+  const details=c?`<strong>${beastName(c,paper)} · ${c.size} · ПО ${cr(c.cr)}</strong>
     ${info('Хиты спутника',c.hp+' / '+c.max)}${info('КЗ',c.ac)}
     ${description(c)}
     ${preyControls14(h,d,paper,true)}
@@ -112,7 +113,7 @@ function selection(h,d,rules){
         const disabled=!rules.unlimited&&(!available(h,uses)||uses.left<f.cost)
         const attacks=f.attacks.map(a=>a.name+' '+sign(a.attack)+' · '+a.damage+' '+a.type).join(' / ')
         return `<div class="stack shapeCard14">
-          <div class="between"><strong>${f.name}</strong><button type="button" class="small" data-action="shape14" aria-label="Принять облик · ${esc(f.name)}" data-value="enter:${f.id}" ${disabled?'disabled':''}><span>Принять облик</span></button></div>
+          <div class="between"><strong>${beastName(f)}</strong><button type="button" class="small" data-action="shape14" aria-label="Принять облик · ${esc(f.name)}" data-value="enter:${f.id}" ${disabled?'disabled':''}><span>Принять облик</span></button></div>
           <small>${f.size} · КЗ ${f.ac} · ${shapeHp14(h,f)} хитов · Сил / Лов / Тел ${f.scores.join(' / ')}</small>
           ${description(f)}${attacks?'<small>'+attacks+'</small>':''}
         </div>`
@@ -134,7 +135,7 @@ export function shapeControls14(h,d,paper=false){
   return `<section class="stack wild14">
     <h3>${title}</h3>
     <small>${limits.join(' · ')}</small>
-    ${f?`<strong>${f.name} · ${f.size} · ПО ${cr(f.cr)}</strong>
+    ${f?`<strong>${beastName(f,paper)} · ${f.size} · ПО ${cr(f.cr)}</strong>
       ${info('Хиты облика',h.shape.hp+' / '+f.hp)}${info('Хиты друида',(d.hp-h.damage)+' / '+d.hp)}
       ${info('Осталось',minutes(h.shape.left)+(h.shape.left>=10?' · '+rounds(h.shape.left):''))}
       ${description(f)}

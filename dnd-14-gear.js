@@ -1,7 +1,8 @@
 import {equipment} from './catalog.js'
+import {allMagicItems14} from './dnd-14-setting-items.js'
 
 // Keep the edition-independent item names stable for proficiencies and exports.
-// Only the explicitly listed PHB items below enter the 2014 catalogue.
+// Only the explicitly listed items below enter the 2014 catalogue.
 const catalogue=new Map(equipment.map(item=>[item.id.replace(/^\d+-/,''),item]))
 const source=page=>'https://dnd.su/articles/inventory/'+page+'/'
 const armsURL=source('96-arms'),armorURL=source('95-armor-and-shields')
@@ -100,7 +101,7 @@ function good(id,weight,brief='',price,name,group){
     brief:brief||(tool?'Инструмент':'Снаряжение')+' · '+weight+' фнт.',url:tool?toolsURL:equipmentURL})
 }
 for(const [id,weight] of Object.entries({'burglars-pack':47.5,'diplomats-pack':36,'dungeoneers-pack':61.5,'entertainers-pack':38,'explorers-pack':59,'priests-pack':24,'scholars-pack':10}))
-  good(id,weight,packContents[id])
+  good(id,weight,packContents[id],id==='priests-pack'?19:undefined)
 good('crossbow-bolts',1.5,'Для арбалета, 20 шт.',1,'Арбалетные болты (20)')
 good('needles',1,'Для духовой трубки, 50 шт.',1,'Иглы для трубки (50)')
 good('sling-bullets',1.5,'Для пращи, 20 шт.',.04,'Снаряды для пращи (20)')
@@ -112,11 +113,11 @@ for(const [id,weight] of Object.entries({wand:1,rod:2,crystal:1,staff:4,orb:3}))
 good('abacus',2,'Счёты',2,'Абак')
 good('alchemists-fire',1,'Фляга. При попадании цель получает 1d4 огнём в начале каждого своего хода, пока не потушит огонь.',50)
 good('block-and-tackle',5,'Поднимает груз до четырёх обычных пределов подъёма.')
-good('barrel',70,'Вмещает 40 галлонов.')
+good('barrel',70,'Вмещает 40 галлонов жидкости или 4 кубических фута сухого груза.')
 good('paper',0,'Один лист.')
 good('waterskin',5,'Четыре пинты воды. Вес указан для полного бурдюка.')
 good('glass-bottle',2,'Вмещает полторы пинты.')
-good('bucket',2,'Вмещает три галлона.')
+good('bucket',2,'Вмещает три галлона жидкости или полкубического фута сухого груза.')
 good('rope',10,'Пеньковая, 50 футов.')
 good('silk-rope',5,'50 футов.',10,'Шёлковая верёвка')
 good('merchants-scale',3,'Для взвешивания драгоценных материалов.',5,'Торговые весы')
@@ -126,8 +127,8 @@ good('perfume',0,'Флакон духов.')
 good('lock',1,'Включает ключ. Для взлома воровскими инструментами Сл 15.')
 good('potion-of-healing',.5,'Действием восстанавливает 2d4 + 2 хита.',50,'Зелье лечения')
 good('mirror',.5,'Стальное зеркало.')
-good('caltrops',2,'Мешок с 20 шипами для участка 5 × 5 футов.',1)
-good('manacles',6,'Для Маленькой или Средней цели.')
+good('caltrops',2,'Действием рассыпьте 20 шипов на участке 5 × 5 футов. Вошедшее существо при провале спасброска ЛОВ Сл 15 останавливается и получает 1 колющего урона. Скорость снижается на 10 футов до восстановления хотя бы 1 хита. При движении с половиной скорости бросок не нужен.',1)
+good('manacles',6,'Для Маленькой или Средней цели. Высвобождение требует проверки Ловкости Сл 20, разрыв — Силы Сл 20. Без ключа замок можно вскрыть воровскими инструментами при владении ими и успешной проверке Ловкости Сл 15. У кандалов 15 хитов.')
 good('miners-pick',10,'Для добычи руды.',2,'Кирка горняка')
 good('acid',1,'Флакон. При попадании наносит 2d6 урона кислотой.')
 good('book',5,'Книга по одной теме.')
@@ -140,18 +141,18 @@ good('fishing-tackle',4,'Удилище, леска, крючки, поплав�
 good('healers-kit',3,'Десять применений. Действием можно стабилизировать существо без проверки Медицины.')
 good('crossbow-bolt-case',1,'Вмещает 20 болтов.')
 good('map-or-scroll-case',1,'До 10 листов бумаги или 5 листов пергамента.')
-good('basket',2,'Вмещает до 40 фунтов.',.4)
-good('pouch',1,'Вмещает до 6 фунтов.')
+good('basket',2,'Вмещает 2 кубических фута или до 40 фунтов.',.4)
+good('pouch',1,'Вмещает 0,2 кубического фута или до 6 фунтов.')
 good('grappling-hook',4)
-good('jug',4)
+good('jug',4,'Кувшин или графин вмещает один галлон жидкости.')
 good('lamp',1,'На фляге масла горит 6 часов, яркий свет на 15 футов.')
 good('ladder',25,'Длина 10 футов.')
 good('crowbar',5,'Даёт преимущество на проверки Силы, когда помогает рычаг.')
 good('shovel',5)
 good('oil',1,'Фляга, одна пинта.')
 good('chalk',0,'Один кусочек.',.01,'Мел')
-good('ball-bearings',2,'Тысяча шариков для участка 10 × 10 футов.')
-good('sack',.5,'Вмещает до 30 фунтов.')
+good('ball-bearings',2,'Действием рассыпьте тысячу шариков на ровном участке 10 × 10 футов. Проходящее по нему существо при провале спасброска ЛОВ Сл 10 падает ничком. При движении с половиной скорости бросок не нужен.')
+good('sack',.5,'Вмещает 1 кубический фут или до 30 фунтов.')
 good('component-pouch',2,'Заменяет обычные материальные компоненты без цены, если они не расходуются.',25)
 good('sledgehammer',10,'Тяжёлый рабочий молот.',2,'Кузнечный молот')
 good('hammer',3,'Для гвоздей и шлямбуров.',1,'Молоток')
@@ -169,14 +170,14 @@ good('ink-pen',0,'Для письма чернилами.')
 good('spyglass',1,'Увеличение вдвое.')
 good('antitoxin',0,'Преимущество на спасброски против яда на 1 час, кроме конструктов и нежити.')
 good('rations',2,'Запас на один день.')
-good('backpack',5,'Вмещает до 30 фунтов.')
-good('robe',4)
+good('backpack',5,'Вмещает 1 кубический фут или до 30 фунтов. Спальник и верёвку можно приторочить снаружи.')
+good('robe',4,'Ряса или свободная длинная мантия.')
 good('candle',0,'Один час горения, яркий свет на 5 футов.')
 good('holy-water',1,'Фляга. При попадании по нежити или исчадию наносит 2d6 урона излучением.')
 good('signal-whistle',0)
 good('bedroll',7,'Для ночлега в дороге.',1)
 good('mess-kit',1,'Посуда и приборы для похода.',.2,'Столовый набор')
-good('chest',25,'Вмещает до 300 фунтов.',5)
+good('chest',25,'Вмещает 12 кубических футов или до 300 фунтов.',5)
 good('portable-ram',35,'Даёт +4 к проверке Силы при взломе двери.')
 good('whetstone',1,'Для заточки лезвий.',.01,'Точильный камень')
 good('tinderbox',1,'Кремень, огниво и трут.')
@@ -186,7 +187,7 @@ good('vial',0,'Вмещает четыре унции жидкости.')
 good('flask',1,'Вмещает пинту.')
 good('hooded-lantern',2,'Яркий свет на 30 футов. Заслонкой можно оставить только тусклый свет на 5 футов.')
 good('bullseye-lantern',2,'Конус яркого света длиной 60 футов.')
-good('chain',10,'Длина 10 футов.')
+good('chain',10,'Длина 10 футов. У цепи 10 хитов. Разорвать её можно проверкой Силы Сл 20.')
 good('ink',0,'Одна унция чернил.')
 good('pole',7,'Длина 10 футов.')
 good('iron-spikes',5,'Комплект из 10 шипов.')
@@ -203,12 +204,20 @@ const toolWeights={
   'carpenters-tools':6,'cooks-utensils':8,'woodcarvers-tools':5,'tinkers-tools':10,
   'cobblers-tools':5,'glassblowers-tools':5,'weavers-tools':5,'painters-supplies':5,'jewelers-tools':2
 }
+const toolPrices14={'woodcarvers-tools':1,'poisoners-kit':50}
 for(const [id,weight] of Object.entries(toolWeights)){
   const kind=instruments.includes(id)?'Музыкальный инструмент':games.includes(id)?'Игровой набор':'Инструменты'
-  good(id,weight,kind+' · '+weight+' фнт.',id==='woodcarvers-tools'?1:undefined)
+  good(id,weight,kind+' · '+weight+' фнт.',toolPrices14[id])
 }
-export const gear14=[...weapons,...armors,...goods]
-const byId=new Map(gear14.map(item=>[item.id,item]))
+const spikedArmor={
+  id:'spiked-armor',name:'Шипованный доспех',en:'Spiked Armor',group:'medium_armor',source:'SCAG',
+  price:75,weight:45,base:14,strength:0,stealth:true,url:'https://dnd.su/class/87-barbarian/#primal.battlerager',
+  brief:'Средний доспех дварфов. КД 14 + модификатор Ловкости (до +2). Помеха на Скрытность. Варвар на Пути бушующего в бою может использовать шипы как оружие.'
+}
+export const gear14=[...weapons,...armors,...goods,spikedArmor]
+// Only mundane gear can supply starting equipment, proficiencies and base attacks.
+export const inventoryItems14=[...gear14,...allMagicItems14]
+const byId=new Map(inventoryItems14.map(item=>[item.id,item]))
 export const gearItem14=id=>byId.get(id)
 
 // PHB 2014 pp. 150, 167. The 2014 class kits never include a healer's kit.
@@ -323,6 +332,12 @@ export function startGear14(classId,h={}){
     choose('second','Щит или второе воинское оружие','shield',...martial)
   }
   switch(classId){
+    case 'artificer':
+      choose('weapon','Первое простое оружие',...simple)
+      choose('second','Второе простое оружие','dagger',...simple.filter(id=>id!=='dagger'))
+      choose('armor','Доспех','studded-leather-armor','scale-mail')
+      items.push(...crossbow,'thieves-tools',dungeon)
+      break
     case 'barbarian':
       choose('weapon','Воинское рукопашное оружие','greataxe',...martialMelee.filter(id=>id!=='greataxe'))
       choose('side','Два топора или простое оружие',['handaxe','handaxe'],...simple)

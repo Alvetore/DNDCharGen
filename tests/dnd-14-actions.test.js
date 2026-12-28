@@ -210,8 +210,9 @@ test('Battle Master and Martial Adept keep independent dice and ignore invalid r
 const dragonborn=races14.findIndex(r=>r.id==='dragonborn')
 
 test('all ten dragonborn ancestors determine the area, saving throw and element independently of sorcerer ancestry',()=>{
-  assert.equal(races14[dragonborn].sub.length,10)
-  for(const [line,ancestor] of races14[dragonborn].sub.entries()){
+  const phb=races14[dragonborn].sub.filter(s=>!s.source)
+  assert.equal(phb.length,10)
+  for(const [line,ancestor] of phb.entries()){
     const h=hero(['sorcerer'],{race:dragonborn,line,mode:'manual',scores:[10,10,16,10,10,12]})
     const ui=controls(h)
     assert.match(ui.buttons,/Оружие дыхания.*data-value="breath"/)

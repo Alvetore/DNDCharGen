@@ -1,8 +1,8 @@
 import {spells14,spellRolls14} from './dnd-14-spells.js'
 import {classes14} from './dnd-14-classes.js'
-import {applySpell14} from './dnd-14-effects.js'
+import {applySpell14,restorations14,restorationChoices14} from './dnd-14-effects.js'
 import {chargeWard14} from './dnd-14-ward.js'
-import {applyMeta14,silentOnly14,canSubtle14,castOutcome14,warCasterSpell14,warCasterMeta14} from './dnd-14-metamagic.js'
+import {applyMeta14,silentOnly14,canSubtle14,castOutcome14,warCasterSpell14,warCasterMeta14,hasDamageDice14} from './dnd-14-metamagic.js'
 import {changeHitPoints} from './rules.js'
 import {canRetune14,retune14} from './dnd-14-stone.js'
 import {grantTheft14} from './dnd-14-theft.js'
@@ -24,14 +24,70 @@ const forJob=id=>spells14.filter(s=>s.classes.includes(id))
 const casterStat={wizard:3,cleric:4,druid:4,warlock:5,sorcerer:5,bard:5}
 const jobLabel=id=>classes14.find(c=>c.id===id)?.name
 
+// MPMM chapter 1. Unlocks use total hero level, independent of class spell slots.
+const noMaterial={noMaterial:true,hint:'Расовое применение не требует материального компонента.'}
+const invisibleHand={hint:'Созданная этой особенностью рука невидима.'}
+const onSelf={selfOnly:true,noMaterial:true,hint:'Только на себя. '+noMaterial.hint}
+const mpmmSpells={
+  aarakocra:[[3,'gust-of-wind',noMaterial]],
+  aasimar:[[1,'light']],
+  githzerai:[[1,'mage-hand',invisibleHand],[3,'shield'],[5,'detect-thoughts',noMaterial]],
+  githyanki:[[1,'mage-hand',invisibleHand],[3,'jump',noMaterial],[5,'misty-step']],
+  'deep-gnome':[[3,'disguise-self'],[5,'nondetection',onSelf]],
+  air:[[1,'shocking-grasp'],[3,'feather-fall'],[5,'levitate',noMaterial]],
+  earth:[[1,'blade-ward',{hint:'Также можно наложить бонусным действием число раз, равное бонусу мастерства за долгий отдых.'}],
+    [5,'pass-without-trace',noMaterial]],
+  fire:[[1,'produce-flame'],[3,'burning-hands'],[5,'flame-blade',noMaterial]],
+  water:[[1,'acid-splash'],[3,'create-or-destroy-water'],[5,'water-walk',noMaterial]],
+  duergar:[[3,'enlarge-reduce',onSelf],[5,'invisibility',onSelf]],
+  triton:[[1,'fog-cloud'],[3,'gust-of-wind'],[5,'water-walk']],
+  firbolg:[[1,'detect-magic'],[1,'disguise-self',{hint:'Можно выглядеть на 3 фута выше или ниже своего роста.'}]],
+  fairy:[[1,'druidcraft'],[3,'faerie-fire'],[5,'enlarge-reduce']],
+  'yuan-ti':[[1,'poison-spray'],[1,'animal-friendship',{hint:'Только на змей.',atWill:'Только на змей',onlyInvocation:true}],
+    [3,'suggestion']]
+}
+// Earlier printings may grant the same spells with different components,
+// casting abilities or recovery rules. Keep their counters separate.
+const psionics=spells=>spells.map(([min,id])=>[min,id,{noComponents:true,
+  hint:(id==='mage-hand'?invisibleHand.hint+' ':'')+'Псионика гитов не требует компонентов.'}])
+const racialSpells={
+  ...mpmmSpells,
+  'gith-githzerai':psionics(mpmmSpells.githzerai),
+  'gith-githyanki':psionics(mpmmSpells.githyanki),
+  'aasimar-vgm':mpmmSpells.aasimar,
+  'yuan-ti-pureblood-vgm':mpmmSpells['yuan-ti'],
+  'triton-vgm':[[1,'fog-cloud'],[3,'gust-of-wind'],[5,'wall-of-water']],
+  'firbolg-vgm':[[1,'detect-magic',{reset:'short'}],
+    [1,'disguise-self',{hint:'Можно казаться ниже своего роста на величину до 3 футов.',reset:'short'}]],
+  'genasi-poa-air':[[1,'levitate',noMaterial]],
+  'genasi-poa-earth':[[1,'pass-without-trace',noMaterial]],
+  'genasi-poa-fire':[[1,'produce-flame'],[3,'burning-hands']],
+  'genasi-poa-water':[[1,'shape-water'],[3,'create-or-destroy-water',{hint:'Расовое применение — 2-го уровня.',level:2}]],
+  'fairy-wbw':mpmmSpells.fairy,
+  hexblood:[[1,'disguise-self'],[1,'hex']]
+}
+function racialKey(r,line){
+  if(r.id==='genasi')return (r.sub[line]||r.sub[0]).id
+  if(r.id==='genasi-poa'||r.id==='gith')return r.id+'-'+(r.sub[line]||r.sub[0]).id
+  return r.id
+}
+export function hasRacialMagic14(r,line,origin,level){
+  const sub=r.sub[line]
+  if(sub?.source)return !!sub.wizardCantrip||!!sub.innate?.some(([min])=>level>=min)
+  if(r.id==='kobold')return !!origin.koboldMagic
+  if(r.id==='astral-elf'||racialSpells[racialKey(r,line)]?.some(([min])=>level>=min))return true
+  return r.id==='tiefling'||r.id==='elf'&&(line===0||line===2)||r.id==='gnome'&&line===0
+}
+
 // These invocations grant a specific way to cast a spell. They do not teach it
 // as a normal warlock spell, even when it also appears on the warlock list.
 const atWill={
   'Видения далёких миров':'arcane-eye','Восходящий шаг':'levitate','Доспех теней':'mage-armor',
   'Дьявольская энергия':'false-life','Звериная речь':'speak-with-animals','Маска многих лиц':'disguise-self',
   'Мастер бесчисленных обликов':'alter-self','Мистическое зрение':'detect-magic','Потусторонний прыжок':'jump',
-  'Туманные видения':'silent-image','Цепи Карцери':'hold-monster','Шёпот могил':'speak-with-dead'
+  'Туманные видения':'silent-image','Цепи Карцери':'hold-monster','Шёпот могил':'speak-with-dead','Саван теней':'invisibility'
 }
+const freeOnce={'Дар глубин':'water-breathing','Побег обманщика':'freedom-of-movement','Бессмертный раб':'animate-dead'}
 const pactOnce={
   'Воровство пяти судеб':'bane','Знак дурного предзнаменования':'bestow-curse','Приспешники хаоса':'conjure-elemental',
   'Скульптор плоти':'polymorph','Ужасающее слово':'confusion','Умопомрачение':'slow','Колдовской шёпот':'compulsion'
@@ -52,6 +108,10 @@ const scalableKi=new Set(['thunderwave','burning-hands','hold-person','shatter',
 // ability scores and need preparation in just one of them.
 export function magic14(h,d){
   const {slots,pact,casters,pb,mods,origin,r,feats}=d
+  // Guild, college and dragonmark lists expand class choices without granting known spells.
+  const lineage=r.sub[h.line]
+  const addedSpells=new Set([...(d.b?.spells||[]),...(lineage?.spells||[])])
+  const onClassList=s=>s.classes.length>0||addedSpells.has(s.id)
   const sources=[],groups=[],slotPools=[],resources=[]
   function pool(key,level,max,isPact=false){
     if(!max)return
@@ -76,7 +136,7 @@ export function magic14(h,d){
     if(existing)return existing
     const row={spell:s,...extra}
     src.spells.push(row)
-    if(row.daily)resources.push({key:row.daily,name:src.label+' · '+s.name,max:1,reset:'long'})
+    if(row.daily)resources.push({key:row.daily,name:src.label+' · '+s.name,max:row.uses||1,reset:row.reset||'long'})
     return row
   }
   function group(src,key,label,max,pool,extra={},limit){
@@ -100,9 +160,23 @@ export function magic14(h,d){
     const {id,maxLevel,restricted}=a,src=source(id,jobLabel(id),a.stat)
     const listId=restricted?'wizard':id
     const expanded=new Set((a.expanded||[]).map(spellNamed))
-    const native=s=>s.classes.includes(listId)||expanded.has(s)
+    const native=s=>s.classes.includes(listId)||s.classes.includes(a.extraList)||expanded.has(s)||addedSpells.has(s.id)||
+      a.expandedList&&s.optionalClasses.includes(id)||a.dunamancy&&s.source==='EGW'
     const own=spells14.filter(s=>native(s)&&s.level<=maxLevel)
-    for(const en of a.granted)grant(src,spellNamed(en),{fixed:true,ritual:a.ritual})
+    for(const en of a.granted){
+      const spell=spellNamed(en)
+      if(a.phases&&spell.level===1){
+        const phase=Object.keys(a.phases).find(key=>a.phases[key][0]===en)
+        const separate=d.counts.sorcerer>=6
+        if(separate||phase===d.selected.lunarPhase){
+          grant(src,spell,{fixed:true,allowSlots:true,phase,daily:separate?'lunar-'+spell.id:'lunarSpell'})
+          continue
+        }
+      }
+      const daily=(id==='warlock'&&en==="Evard's Black Tentacles")||(id==='ranger'&&en==='Summon Fey')
+      const free=id==='druid'&&en==='Guiding Bolt'?pb:daily?1:0
+      grant(src,spell,{fixed:true,ritual:a.ritual,...free&&{daily:'grant-'+spell.id,uses:free,allowSlots:true}})
+    }
     // Pact of the Chain teaches the spell and also allows ritual casting.
     // Rituals copied via Book of Ancient Secrets remain ritual-only below.
     for(const en of a.ritualGrants)grant(src,spellNamed(en),{fixed:true,ritual:true})
@@ -117,8 +191,13 @@ export function magic14(h,d){
     const limit=(s,chosen)=>!isOther(s)||chosen.filter(isOther).length<(restricted?a.unrestricted:a.secrets)
     const cantrips=own.filter(s=>!s.level&&!(id==='rogue'&&s.en==='Mage Hand'))
     group(src,'cantrips','Заговоры',a.cantrips,cantrips)
+    if(a.reaper)group(src,'reaper','Жнец · заговор Некромантии',1,
+      spells14.filter(s=>!s.level&&s.school==='Некромантия'&&onClassList(s)))
     if(a.bonusCantrips)group(src,'bonus','Дополнительные заговоры',a.bonusCantrips,
-      spells14.filter(s=>!s.level&&(a.bonusList==='all'||s.classes.includes(a.bonusList))))
+      spells14.filter(s=>!s.level&&(a.bonusList==='all'?onClassList(s):s.classes.includes(a.bonusList))))
+    if(a.arcanaMastery)for(const level of [6,7,8,9])
+      group(src,'arcana'+level,'Мастерство магии · '+level+' ур.',1,
+        spells14.filter(s=>s.level===level&&s.classes.includes('wizard')),{ritual:true})
     let available=own.filter(s=>s.level)
     const mastery=[]
     const school=id==='wizard'&&d.jobs.find(j=>j.id===id)?.sub?.id
@@ -144,7 +223,7 @@ export function magic14(h,d){
       }
     }
     if(a.known){
-      const pool=secrets?spells14.filter(s=>s.level<=maxLevel):available
+      const pool=secrets?spells14.filter(s=>s.level<=maxLevel&&onClassList(s)):available
       group(src,'known','Известные',a.known,pool,{ritual:a.ritual},restricted||secrets?limit:null)
     }
     group(src,'prepared','Подготовленные',a.prepared,available,{ritual:a.ritual})
@@ -159,11 +238,14 @@ export function magic14(h,d){
     }
     if(a.book)for(const s of available.filter(s=>s.ritual))grant(src,s,{ritual:true,onlyRitual:true})
     for(const level of a.arcanum)group(src,'arcanum'+level,'Таинственный арканум · '+level+' ур.',1,
-      forJob('warlock').filter(s=>s.level===level),{daily:'arcanum'+level})
+      spells14.filter(s=>s.level===level&&(native(s)||a.genie&&s.id==='wish')),{daily:'arcanum'+level})
     src.hint=restricted?restricted+' · без ограничения школы до '+a.unrestricted:
       secrets?'Тайны магии · до '+a.secrets+' заклинаний других классов или дополнительных заговоров в известных.':''
     if(freeBookSpell)src.hint='Школа добавляет в книгу «'+freeBookSpell.name+'», если заклинания ещё нет.'
+    if(a.dunamancy)src.hint+=(src.hint?' ':'')+'Для изучения доступна дюнамантия. Введите «дюнамантия» в поиске заговоров или книги.'
+    if(a.phases)src.hint='Фаза луны · '+d.selected.lunarPhase+'. Все изученные лунные заклинания доступны в любой фазе. Без ячейки можно применить «'+spellNamed(a.phases[d.selected.lunarPhase][0]).name+'».'
     if(expanded.size)src.hint='Покровитель расширяет список для изучения · '+[...expanded].map(s=>s.name).join(', ')+'. Эти заклинания входят в лимит известных.'
+    if(id==='artificer')src.hint='Для магии изобретателя держите в руке освоенные воровские или ремесленные инструменты. Со 2-го уровня подойдёт и предмет с вашей инфузией.'
     if(id==='wizard'&&d.counts.wizard>=18){
       src.hint+=(src.hint?' ':'')+'Для мастерства выберите из книги по заклинанию 1-го и 2-го уровня. Чтобы применять их без ячеек, подготовьте их. Смена выбора занимает 8 часов.'
       if(d.counts.wizard>=20)src.hint+=' Два фирменных заклинания 3-го уровня всегда подготовлены сверх лимита.'
@@ -173,28 +255,40 @@ export function magic14(h,d){
       if(invocations.some(c=>c.value==='Книга древних секретов')){
         src.hint='Выберите два ритуала 1-го уровня любых классов. С гримуаром можно применять записанные ритуалы и известные ритуалы колдуна. Переписывание стоит 50 зм и занимает 2 часа за уровень заклинания.'
         for(const row of src.spells)if(row.spell.ritual)row.ritual=true
-        const rituals=spells14.filter(s=>s.ritual&&s.level<=Math.ceil(d.counts.warlock/2))
+        const rituals=spells14.filter(s=>s.ritual&&onClassList(s)&&s.level<=Math.ceil(d.counts.warlock/2))
         const ritualOnly={ritual:true,onlyRitual:true}
         group(src,'ritual','Гримуар · ритуалы 1-го уровня',2,rituals.filter(s=>s.level===1),ritualOnly)
         group(src,'copied','Переписаны в гримуар',rituals.length,rituals,ritualOnly)
         src.groups.at(-1).optional=true
       }
       for(const {value,brief} of invocations){
-        const spell=spellById14.get(atWill[value]||pactOnce[value])
+        const spell=spellById14.get(atWill[value]||pactOnce[value]||freeOnce[value])
         if(!spell)continue
         const row=grant(src,spell,{fixed:true,onlyInvocation:true})
         row.hint=value+' · '+brief
-        if(pactOnce[value]){
+        if(freeOnce[value]){
+          row.daily='invoke-'+spell.id
+          row.selfOnly=spell.id==='freedom-of-movement'
+          resources.push({key:row.daily,name:value+' · '+spell.name,max:1,reset:'long'})
+        }else if(pactOnce[value]){
           row.invoke='invoke-'+spell.id
           resources.push({key:row.invoke,name:value+' · '+spell.name,max:1,reset:'long'})
         }else{
           row.atWill=value
-          row.selfOnly=['mage-armor','false-life','levitate','jump'].includes(spell.id)
+          row.selfOnly=['mage-armor','false-life','levitate','jump','invisibility'].includes(spell.id)
         }
       }
     }
   }
   for(const {id,sub,levels} of d.jobs){
+    if(sub?.id==='giant'){
+      const src=source(id,sub.name,4)
+      group(src,'giant','Сила великана · заговор',1,['druidcraft','thaumaturgy'].map(key=>spellById14.get(key)))
+    }
+    if(sub?.id==='arcane-archer'){
+      const src=source(id,sub.name,3)
+      group(src,'archer','Заговор лучника',1,['prestidigitation','druidcraft'].map(key=>spellById14.get(key)))
+    }
     if(sub?.id==='totem'){
       const src=source(id,jobLabel(id),4)
       const rituals=['beast-sense','speak-with-animals']
@@ -216,15 +310,62 @@ export function magic14(h,d){
       fixed:true,ki,selfOnly,hint:'За ци без материальных компонентов.'+(selfOnly?' Только на себя.':'')
     })
   }
-  const elf=r.id==='elf',drow=elf&&h.line===2,tiefling=r.id==='tiefling',forest=r.id==='gnome'&&h.line===0
-  if(elf&&h.line===0||drow||tiefling||forest){
-    const src=source('race',r.name,drow||tiefling?5:3)
-    if(elf&&!h.line)group(src,'cantrip','Заговор волшебника',1,forJob('wizard').filter(s=>!s.level))
+  if(hasRacialMagic14(r,h.line,origin,h.level)){
+    const drow=r.id==='elf'&&h.line===2,tiefling=r.id==='tiefling',forest=r.id==='gnome'
+    const src=source('race',lineage?.source?lineage.name:r.name,origin.spellStat??(drow||tiefling?5:3))
+    const key=lineage?.source?r.id+'-'+lineage.id:racialKey(r,h.line)
+    const innate=lineage?.innate||racialSpells[key]
+    if(r.id==='kobold')group(src,'kobold','Драконье чародейство',1,forJob('sorcerer').filter(s=>!s.level))
+    else if(r.id==='astral-elf')group(src,'astral','Астральное пламя',1,
+      ['dancing-lights','light','sacred-flame'].map(id=>spellById14.get(id)))
+    else if(innate){
+      const allowSlots=r.source==='MPMM'||r.id==='fairy-wbw'||r.id==='hexblood'
+      for(const [min,id,extra] of innate){
+        if(h.level<min)continue
+        const spell=spellById14.get(id)
+        const daily=spell.level&&!extra?.atWill
+        grant(src,spell,{fixed:true,...extra,...daily&&{daily:'race-'+key+'-'+id,allowSlots}})
+      }
+    }else if(r.id==='elf'&&!h.line||lineage?.wizardCantrip)group(src,'cantrip','Заговор волшебника',1,forJob('wizard').filter(s=>!s.level))
     else{
       grant(src,spellNamed(drow?'Dancing Lights':tiefling?'Thaumaturgy':'Minor Illusion'),{fixed:true})
       if(!forest&&h.level>=3)grant(src,spellNamed(drow?'Faerie Fire':'Hellish Rebuke'),{daily:'race3',level:drow?1:2})
       if(!forest&&h.level>=5)grant(src,spellNamed('Darkness'),{daily:'race5'})
     }
+  }
+  for(const {id,name} of feats){
+    if(id==='eldritch-adept'&&!d.counts.warlock){
+      const value=d.selected.invocationAdept,spell=spellById14.get(atWill[value])
+      if(spell)grant(source(id,name,5),spell,{fixed:true,atWill:value,onlyInvocation:true,selfOnly:['mage-armor','false-life'].includes(spell.id)})
+    }
+    if(id==='artificer-initiate'){
+      const src=source(id,name,3),pool=forJob('artificer')
+      group(src,'cantrip','Заговор изобретателя',1,pool.filter(s=>!s.level))
+      group(src,'first','Заклинание изобретателя',1,pool.filter(s=>s.level===1),{daily:id,allowSlots:true})
+    }
+    if(id==='telekinetic'||id==='telepathic'){
+      const src=source(id,name,origin.featStats[id])
+      if(id==='telekinetic')grant(src,spellById14.get('mage-hand'),{fixed:true,hint:'Без слов и жестов, руку можно сделать невидимой.'})
+      else grant(src,spellById14.get('detect-thoughts'),{fixed:true,daily:id,allowSlots:true})
+    }
+    if(id==='shadow-touched'||id==='fey-touched'){
+      const src=source(id,name,origin.featStats[id]),shadow=id==='shadow-touched'
+      const schools=shadow?['Иллюзия','Некромантия']:['Очарование','Прорицание']
+      grant(src,spellById14.get(shadow?'invisibility':'misty-step'),{fixed:true,daily:id,allowSlots:true})
+      group(src,'first',schools.join(' или ')+' · 1 ур.',1,spells14.filter(s=>s.level===1&&onClassList(s)&&schools.includes(s.school)),
+        {daily:id+'-first',allowSlots:true})
+    }
+    if(id==='drow-high-magic'){
+      const src=source(id,name,5)
+      grant(src,spellById14.get('detect-magic'),{fixed:true,atWill:name,onlyInvocation:true})
+      for(const key of ['levitate','dispel-magic'])grant(src,spellById14.get(key),{daily:'drow-'+key})
+    }
+    if(id==='wood-elf-magic'){
+      const src=source(id,name,4)
+      group(src,'cantrip','Заговор друида',1,forJob('druid').filter(s=>!s.level))
+      for(const key of ['longstrider','pass-without-trace'])grant(src,spellById14.get(key),{daily:'wood-'+key})
+    }
+    if(id==='fey-teleportation')grant(source(id,name,3),spellById14.get('misty-step'),{daily:id,reset:'short'})
   }
   for(const id of ['magic-initiate','ritual-caster','spell-sniper']){
     const feat=feats.find(f=>f.id===id)
@@ -287,9 +428,9 @@ export function rollsFor14(d,src,spell,level=spell.level){
       rolls[0].label+=abjuration?' · Улучшенное ограждение':' · Мастер на все руки'
     }
   }
-  // Sacred Flame is the only damaging cleric cantrip in the PHB. Guidance
-  // and Resistance also roll dice but must never receive this damage bonus.
-  if(src.id==='cleric'&&spell.id==='sacred-flame'&&d.jobs.some(j=>j.id==='cleric'&&j.features.some(([,name])=>name==='Могущественное колдовство'))){
+  // Arcana's wizard cantrips are cleric spells. Exclude utility dice and other sources.
+  if(src.id==='cleric'&&!spell.level&&hasDamageDice14(spell,0,d.level,0)&&
+      d.jobs.some(j=>j.id==='cleric'&&j.features.some(([,name])=>name==='Могущественное колдовство'))){
     rolls[0].bonus+=d.mods[4]
     rolls[0].label+=' · Могущественное колдовство'
   }
@@ -323,14 +464,18 @@ export function rollsFor14(d,src,spell,level=spell.level){
   return rolls
 }
 
+// A self-only racial grant stays self-only when paid for with slots.
+// An invocation may share a row with an independently learned spell.
+const selfOnlyMethod=(row,method)=>row.selfOnly&&(method.key==='free'||method.ki||method.key===row.daily||row.allowSlots)
+
 export function methods14(d,row,warCaster=false){
   if(warCaster){
     if(d.conditions.has('blinded')&&!d.shape?.blind)return []
     if(!d.classic||!d.canCast||!d.feats.some(f=>f.id==='war-caster')||!warCasterSpell14(row.spell))return []
-    return methods14(d,row).filter(m=>m.key!=='ritual'&&m.key!=='shapechange'&&!(row.selfOnly&&(m.key==='free'||m.ki)))
+    return methods14(d,row).filter(m=>m.key!=='ritual'&&m.key!=='shapechange'&&!selfOnlyMethod(row,m))
   }
   const s=row.spell
-  if(silentOnly14(d,s)&&!canSubtle14(d))return []
+  if(silentOnly14(d,row)&&!canSubtle14(d))return []
   if(d.shape){
     // Beast Spells only covers spells granted by the druid class. Archdruid
     // can omit ordinary materials, never priced or consumed components.
@@ -348,11 +493,13 @@ export function methods14(d,row,warCaster=false){
     }
     return list
   }
+  const list=[]
   if(row.daily){
     const r=d.resources.find(r=>r.key===row.daily)
-    return r?.left?[{key:r.key,name:'Раз в день',level:row.level||s.level}]:[]
+    if(r?.left&&(!row.phase||row.phase===d.selected.lunarPhase))
+      list.push({key:r.key,name:r.reset==='short'?'Раз за короткий отдых':row.allowSlots?'Без ячейки · '+r.left+' / '+r.max:'Раз в день',level:row.level||s.level})
+    if(!row.allowSlots)return list
   }
-  const list=[]
   if(row.mastery||row.atWill&&!(s.id==='mage-armor'&&d.worn))
     list.push({key:'free',name:(row.atWill||'Мастерство')+' · без ячейки',level:s.level})
   if(row.signature&&d.resources.some(r=>r.key===row.signature&&r.left))
@@ -397,12 +544,18 @@ export function cast14(h,d,sourceId,id,key,options={}){
     if(options.self||options.allies||options.protectedCount>1||!warCasterMeta14(options.meta))return false
     options={...options,self:false}
   }
-  if(silentOnly14(d,row.spell)&&options.meta!=='subtle')return false
+  if(silentOnly14(d,row)&&options.meta!=='subtle')return false
   if(options.stone&&!canRetune14(h,d,row.spell,options.stone))return false
-  if((key==='free'||method.ki)&&row.selfOnly&&options.self===false)return false
+  if(selfOnlyMethod(row,method)&&(options.self===false||options.allies))return false
+  if(row.fixedChoice){
+    if(options.choice&&options.choice!==row.fixedChoice)return false
+    options={...options,choice:row.fixedChoice}
+  }
   if(key==='shapechange'&&(options.self===false||options.meta==='twinned'))return false
   if(id==='invisibility'&&options.allies&&options.self!==false&&method.level<3&&options.meta!=='twinned')return false
   if(id==='mage-armor'&&d.worn&&options.self!==false)return false
+  const restore=restorations14.has(id)&&options.choice
+  if(restore&&(options.self===false||!restorationChoices14(h,id).includes(restore)))return false
   const costs=method.costs||(key==='free'||key==='ritual'?[]:[key])
   const recover=options.recoverSlot
   if(recover&&!divinationSlots(d,row,[method]).some(p=>p.key===recover&&h.spent[p.key]>0&&h.spent[p.key]<=p.max))return false
@@ -417,7 +570,7 @@ export function cast14(h,d,sourceId,id,key,options={}){
   if(recover)h.spent[recover]--
   if(h.spent.transport&&method.level>=1&&row.spell.school==='Вызов'&&d.resources.some(r=>r.key==='transport'))
     h.spent.transport=0
-  applySpell14(h,row.spell,method.level,options,d.jobs.some(j=>j.sub?.id==='life'))
+  applySpell14(h,row.noConcentration?{...row.spell,concentration:false}:row.spell,method.level,options,d.jobs.some(j=>j.sub?.id==='life'))
   wildCast14(h,d,sourceId,row.spell)
   conjurationCast14(h,d,sourceId,row.spell,method.level,options)
   illusionCast14(h,d,sourceId,row.spell,method.level,options)
@@ -427,14 +580,21 @@ export function cast14(h,d,sourceId,id,key,options={}){
   // Resolve the cost after the spell takes effect, so damage can force a
   // concentration save for the spell that was just cast.
   const cast=castOutcome14(h,sourceId,row.spell,method.level)
-  prepareControl14(h,d,cast,key==='shapechange'||row.selfOnly&&(key==='free'||method.ki))
+  prepareControl14(h,d,cast,key==='shapechange'||selfOnlyMethod(row,method))
+  if(restore){
+    if(restore==='exhaustion')h.exhaustion--
+    else h.conditions=h.conditions.filter(key=>key!==restore)
+    cast.restored=restore
+  }
   if(servants?.list){
     h.servants=servants.list
     cast.servants=servants.label
   }
   if(cast.backlash){
     const before=h.spent.endurance
+    const warded=h.ongoing.some(e=>e.id==='death-ward')
     changeHitPoints(h,d,-cast.backlash,false,'Некротический','overchannel',options.lastHit)
+    if(warded&&!h.ongoing.some(e=>e.id==='death-ward'))cast.deathWard=true
     cast.endured=before!==h.spent.endurance
   }
   return true

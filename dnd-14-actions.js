@@ -136,28 +136,38 @@ function channel14(h,d,r,confirm,show,apply){
 
 function breath14(h,d,r,roll,target,{askDice,show},apply){
   const {race,line}=h
-  const ancestor=d.r.sub[line]
-  if(!ancestor)return
-  const count=2+Math.floor((d.level-1)/5)
+  const sub=d.r.sub[line],ancestor=d.origin.ancestor||sub
+  if(!sub||!ancestor?.area)return
+  const choice=d.origin.groups.find(g=>g.key==='race.ancestor')
+  const sameAncestor=()=>{
+    if(!choice)return true
+    const selected=h.choices[choice.key]
+    return (choice.options.includes(selected)?selected:choice.options[0])===ancestor.name
+  }
+  if(!sameAncestor())return
+  const fizban=sub.source==='FTD'
+  const count=fizban?1+[5,11,17].filter(level=>d.level>=level).length:2+Math.floor((d.level-1)/5)
+  const sides=fizban?10:6,dice=count+'к'+sides
   const dc=8+d.pb+d.mods[2]
   const element=ancestor.resist[0]
   const detail=`<p><b>${ancestor.name}</b> · ${element} · ${ancestor.area}</p>
     <p>Каждое существо в области совершает спасбросок ${ancestor.save} Сл ${dc}.</p>`
   if(!roll)return show(r.name,`<div class="stack">${detail}
-    <p>Действие · ${count}к6 урона при провале, половина при успехе.</p>
-    <small>Одно применение до короткого или долгого отдыха.</small>
-    ${control('breath:roll','Применить и бросить '+count+'к6','dices')}
+    <p>${fizban?'В свой ход вместо одной атаки в рамках действия «Атака»':'Действие'} · ${dice} урона при провале, половина при успехе.</p>
+    <small>${fizban?'Осталось применений '+r.left+' / '+r.max+' до продолжительного отдыха.':'Одно применение до короткого или долгого отдыха.'}</small>
+    ${control('breath:roll','Применить и бросить '+dice,'dices')}
   </div>`)
   let resolved=false
-  return askDice(r.name+' · '+element,[{count,sides:6}],next=>{
+  return askDice(r.name+' · '+element,[{count,sides}],next=>{
     if(resolved||target?.disabled||target?.isConnected===false||!available(h,d,r)||h.race!==race||h.line!==line||h.level!==d.level)return
-    const faces=Array.from({length:count},()=>next(6))
-    if(!faces.every(n=>Number.isInteger(n)&&n>=1&&n<=6))return
+    if(!sameAncestor())return
+    const faces=Array.from({length:count},()=>next(sides))
+    if(!faces.every(n=>Number.isInteger(n)&&n>=1&&n<=sides))return
     resolved=true
     const total=faces.reduce((sum,n)=>sum+n,0)
     if(!apply(r.name+' · применено'))return
     return show(r.name,`<div class="stack">
-      <div class="diceResult row" role="status"><b>${total}</b><div>${count}к6 · ${faces.join(' + ')}
+      <div class="diceResult row" role="status"><b>${total}</b><div>${dice} · ${faces.join(' + ')}
         <small>Урон при провале · ${element}</small></div></div>
       <p>При успехе · <b>${Math.floor(total/2)}</b> урона.</p>${detail}
     </div>`)

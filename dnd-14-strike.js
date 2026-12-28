@@ -26,7 +26,7 @@ export function criticalDice14(d,attack,sides){
   const extras=[]
   const brutal=[9,13,17].filter(n=>d.counts.barbarian>=n).length
   if(brutal)extras.push(['Жестокий критический удар',sides,1,brutal])
-  if(d.r.id==='half-orc')extras.push(['Свирепые атаки',sides,1])
+  if(d.origin.halfOrcTraits)extras.push(['Свирепые атаки',sides,1])
   return extras
 }
 

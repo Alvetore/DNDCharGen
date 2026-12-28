@@ -42,7 +42,10 @@ export function damageAfter(d,n,type,roll,source){
   if(!d.classic&&d.effects?.armorReduction&&(kind==='attack'||mundane)&&damageTypes.indexOf(type)<3)
     n=Math.max(0,n-d.pb)
   const naturalResistance=mundane&&(d.shape?.conditionalResist||d.effects.avatarBattle)
-  if(spellResistance||trapResistance||naturalResistance||d.wards.resist.includes(type))n=Math.floor(n/2)
+  const spellWard=d.classic&&damageTypes.indexOf(type)<3&&(
+    d.effects.bladeWard&&(mundane||kind==='magicWeapon')||
+    d.effects.stoneskin&&(mundane||kind==='nonmagical'))
+  if(spellResistance||trapResistance||naturalResistance||spellWard||d.wards.resist.includes(type))n=Math.floor(n/2)
   if(d.wards.weak.includes(type))n*=2
   return n
 }
@@ -340,7 +343,7 @@ export function rollEffects(d,{attack,save,initiative,stat,key}){
   const autoFail=save&&stat<=1&&(s.has('paralyzed')||s.has('stunned')||s.has('unconscious'))
   const check=!save&&!attack
   const death=!d.classic&&save&&stat===undefined
-  const advantage=death&&d.r.id==='reborn'||!d.classic&&save&&stat>=3&&d.r.id==='wow/gnome'&&d.r.traits.includes('Гномья хитрость')||
+  const advantage=d.classic&&fx.foresight||death&&d.r.id==='reborn'||!d.classic&&save&&stat>=3&&d.r.id==='wow/gnome'&&d.r.traits.includes('Гномья хитрость')||
     !d.classic&&initiative&&s.has('invisible')||check&&key==='Скрытность'&&g.stealth||attack&&s.has('invisible')||initiative&&g.initiative||check&&key==='Восприятие'&&g.perception||
     attack&&(attack.innate||fx.faerie||fx.mark&&d.counts.ranger>=17)||save&&(fx.aura||stat===4&&fx.hope)||
     check&&fx.mark&&['Восприятие','Выживание'].includes(key)||!attack&&stat===0&&fx.large||

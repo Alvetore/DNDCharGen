@@ -15,7 +15,7 @@ const available=(h,r,cost=1)=>!!r&&r.left>=cost&&r.max-r.left===(h.spent[r.key]|
 const pay=(h,r,cost=1)=>{h.spent[r.key]=r.max-r.left+cost}
 const control=(key,label,disabled=false)=>button('divine14',label,'','small',key,disabled?'disabled':'')
 const active=(h,d)=>d.canAct&&h.damage<d.hp&&!incapacitated(h)
-const canStand=(h,d,key='sentinel')=>(key==='sentinel'?sub(d,'paladin')==='ancients':key==='endurance'&&d.r.id==='half-orc')&&
+const canStand=(h,d,key='sentinel')=>(key==='sentinel'?sub(d,'paladin')==='ancients':key==='endurance'&&d.origin.halfOrcTraits)&&
   h.damage===d.hp&&!isDead(h,d)&&!h.deathSuccesses&&!h.deathFails&&available(h,resource(d,key))
 
 // Each cleric domain has one Channel option at level 2. Knowledge, Trickery
@@ -28,10 +28,15 @@ function channels(d){
     const priest=id==='cleric'
     const levels=priest?['knowledge','trickery','war'].includes(tag)?[2,6]:[2]:[3]
     const dc=8+d.pb+d.mods[priest?4:5]
-    const rows=j.sub.features.filter(([n])=>levels.includes(n)&&j.levels>=n)
+    const channelNames={conquest:['Покоряющее присутствие','Направленный удар'],redemption:['Посол мира','Возмездие жестокости'],
+      glory:['Несравненный спортсмен','Впечатляющий удар'],watchers:['Воля смотрителей','Изгнание экстрапланара'],
+      crown:['Вызов чемпиона','Повернуть вспять'],oathbreaker:['Божественный канал · Контроль нежити','Божественный канал · Жуткий вид']}[tag]
+    const rows=j.sub.features.filter(([n,name])=>levels.includes(n)&&j.levels>=n&&(!channelNames||channelNames.includes(name)))
     for(const [i,[,name,text]] of rows.entries()){
       const save=({light:'Телосложение',nature:'Мудрость',knowledge:i?'Мудрость':'',
-        devotion:i?'Мудрость':'',ancients:i?'Мудрость':'Сила или Ловкость',vengeance:i?'':'Мудрость'})[tag]
+        devotion:i?'Мудрость':'',ancients:i?'Мудрость':'Сила или Ловкость',vengeance:i?'':'Мудрость',
+        conquest:i?'':'Мудрость',redemption:i?'Мудрость':'',watchers:i?'Мудрость':'',order:'Мудрость',
+        arcana:'Мудрость',crown:i?'':'Мудрость',oathbreaker:'Мудрость'})[tag]
       const hint=save?save+' · Сл '+dc:tag==='devotion'&&!i?'Бонус к атаке '+sign(Math.max(1,d.mods[5])):
         tag==='life'?'Лечение до '+5*j.levels+' хитов':''
       list.push({key:tag+i,name,text,hint})
@@ -40,7 +45,7 @@ function channels(d){
   return list
 }
 
-const strikeTypes={life:'излучение',nature:'огонь, холод или электричество',tempest:'звук',trickery:'яд',war:'как у оружия'}
+const strikeTypes={life:'излучение',nature:'огонь, холод или электричество',tempest:'звук',trickery:'яд',war:'как у оружия',death:'некротическая энергия'}
 function onHit(d,i,crit){
   const a=d.attacks[i]
   if(!a||a.blocked||!a.item?.weapon&&!a.natural||!a.damage||a.damage==='—')return []
@@ -111,7 +116,7 @@ function racialTests(h,d){
   const rows=[],race=d.r.id,line=d.r.sub[h.line]?.id
   if(race==='dwarf'||line==='rock')rows.push({key:'history',skill:'История',
     name:race==='dwarf'?'История каменной кладки':'История магических предметов, алхимии и устройств'})
-  if(line==='drow')rows.push({key:'sun',name:'Зрительное Восприятие при прямом солнечном свете',skill:'Восприятие'})
+  if(line==='drow'||line==='duergar')rows.push({key:'sun',name:'Зрительное Восприятие при прямом солнечном свете',skill:'Восприятие'})
   if(race==='dwarf'||line==='stout')rows.push({key:'poison',name:'Спасбросок против яда'})
   if(race==='halfling')rows.push({key:'fear',name:'Спасбросок против испуга'})
   if(race==='elf'||race==='half-elf')rows.push({key:'charm',name:'Спасбросок против очарования'})

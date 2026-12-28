@@ -2320,6 +2320,10 @@ export function d20Test(d,kind,key,roll=dice){
     notes.push('Везунчик · '+(luck.rerolled?'Удача полурослика 1 → ':'')+luck.extra+', выбран к20 '+face)
   }
   let value=face
+  if(d.classic&&d.effects.glibness&&!save&&!attack&&stat===5&&value<15){
+    value=15
+    notes.push('Находчивость · к20 заменён на 15')
+  }
   if(skill&&d.counts.rogue>=(d.classic?11:7)&&d.prof.trained.includes(key)&&value<10){
     value=10
     notes.push('Надежный талант · к20 считается за 10')
@@ -2431,6 +2435,15 @@ export function changeHitPoints(h,d,delta,critical=false,type='',source,lastHit)
     const absorbed=Math.min(damage,h.temp)
     h.temp-=absorbed
     let loss=damage-absorbed
+    // Death Ward replaces the drop to zero in the current body, before
+    // reversion, instant death, or optional class and ancestry features.
+    if(d.classic&&loss>0){
+      const current=h.wild?.sheepHp||h.shape?.hp||hp
+      if(current>0&&loss>=current&&h.ongoing?.some(e=>e.id==='death-ward')){
+        h.ongoing=h.ongoing.filter(e=>e.id!=='death-ward')
+        loss=current-1
+      }
+    }
     if(d.classic&&h.wild?.sheepHp){
       loss=hurtSheep14(h,loss)
       if(!loss)return true

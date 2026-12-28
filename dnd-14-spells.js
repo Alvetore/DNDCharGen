@@ -1,11 +1,58 @@
 import {spellData14} from './dnd-14-spell-data.js'
+import {xgeSpellData14} from './dnd-14-xge-spells.js'
+import {tceSpellData14,artificerSpells14,tceExtraSpells14} from './dnd-14-tce-spells.js'
+import {settingSpellData14} from './dnd-14-setting-spells.js'
 
-export const spells14=spellData14.map(([id,name,en,level,school,classes,time,range,components,duration,ritual,concentration,checks,brief,path,lssId])=>({
-  id,name,en,level,school,classes,time,range,components,duration,ritual,concentration,checks,brief,lssId,
+const artificer=new Set(artificerSpells14)
+const optional=Object.entries(tceExtraSpells14)
+// A reprint remains one spell for learning, preparation and saved characters.
+const reprints=new Map([
+  ...['control-flames','magic-stone','mold-earth','frostbite','thunderclap','create-bonfire','shape-water','gust',
+    'earth-tremor','beast-bond','catapult','ice-knife','absorb-elements','warding-wind','maximilians-earthen-grasp',
+    'skywrite','aganazzars-scorcher','pyrotechnics','dust-devil','snillocs-snowball-swarm','earthbind','wall-of-water',
+    'erupting-earth','melfs-minute-meteors','wall-of-sand','tidal-wave','flame-arrows','watery-sphere','vitriolic-sphere',
+    'elemental-bane','storm-sphere','control-winds','maelstrom','immolation','transmute-rock','bones-of-the-earth',
+    'investiture-of-wind','investiture-of-stone','investiture-of-ice','investiture-of-flame','primordial-ward',
+    'whirlwind','abi-dalzims-horrid-wilting'].map(id=>[id,'POA']),
+  ...['sword-burst','booming-blade','green-flame-blade','lightning-lure'].map(id=>[id,'SCAG'])
+])
+const cards=(data,source)=>data.map(([id,name,en,level,school,classes,time,range,components,duration,ritual,concentration,checks,brief,path,lssId,details])=>({
+  id,name,en,level,school,time,range,components,duration,ritual,concentration,checks,brief,lssId,source,...details,
+  ...reprints.has(id)&&{bookCodes:[source,reprints.get(id)]},
+  classes:artificer.has(id)?[...classes,'artificer']:classes,
+  optionalClasses:optional.filter(([,ids])=>ids.includes(id)).map(([job])=>job),
   attack:checks.includes('атака заклинанием'),
   info:[time,range,components,duration,checks].filter(Boolean).join(' · '),
   url:'https://dnd.su'+path
 }))
+
+// Guildmasters' Guide to Ravnica. Encode Thoughts belongs to the Dimir
+// background's expanded list and has no ordinary class list.
+const ggrSpellData14=[
+  ['encode-thoughts','Кодировка мыслей','Encode Thoughts',0,'Очарование',[],'Действие','На себя','С','До 8 ч',false,false,'',
+    'Заговор оперативника Димиров с «Использованием заклинаний» или «Магией договора». В свободном месте в пределах 5 футов создайте невесомую ленту с мыслью, воспоминанием или сообщением. При концентрации на чтении или изменении чужих мыслей можно записать и их. Чтобы прочесть ленту, сотворите заговор, держа её в руке, или примените к ней «Обнаружение мыслей». Повторное сотворение заговора прекращает предыдущее.',
+    '/spells/741-encode-thoughts/',null]
+]
+const sccSpellData14=[
+  ['silvery-barbs','Искусная острота','Silvery Barbs',1,'Очарование',['bard','sorcerer','wizard'],'Реакция','60 фт.','В','Мгновенно',false,false,'',
+    'Когда видимое существо в пределах 60 футов преуспевает в атаке, проверке характеристики или спасброске, оно перебрасывает к20 и берёт меньший результат. Затем можно дать другому видимому существу в пределах дистанции, включая себя, преимущество на ближайший из таких бросков в течение минуты. Одновременно у существа может быть только одно такое усиление.',
+    '/spells/3946-silvery-barbs/',null],
+  ['borrowed-knowledge','Заимствованные знания','Borrowed Knowledge',2,'Прорицание',['bard','cleric','warlock','wizard'],'Действие','На себя','В, С, М (книга стоимостью от 25 зм)','1 ч',false,false,'',
+    'Выберите один навык, которым не владеете. На час вы получаете владение им. Повторное сотворение заклинания прекращает предыдущий эффект.',
+    '/spells/3938-borrowed-knowledge/',null],
+  ['kinetic-jaunt','Увлекательная прогулка','Kinetic Jaunt',2,'Преобразование',['artificer','bard','sorcerer','wizard'],'Бонусное действие','На себя','С','До 1 мин',false,true,'Концентрация',
+    'Скорость ходьбы увеличивается на 10 футов. Вы не провоцируете атак и проходите сквозь других существ без дополнительных затрат перемещения. Если закончите ход в занятом существом пространстве, вас вытолкнет в последнее свободное место, где вы были, и вы получите 1к8 силового урона.',
+    '/spells/3939-kinetic-jaunt/',null],
+  ['vortex-warp','Вихрь искривления','Vortex Warp',2,'Вызов',['artificer','sorcerer','wizard'],'Действие','90 фт.','В, С','Мгновенно',false,false,'Спасбросок Телосложения',
+    'При провале переместите другое существо телепортацией в свободное место. Цель может добровольно провалить спасбросок. И цель, и место должны быть видны вам и находиться в пределах дистанции. Нужна поверхность или жидкость, где цель удержится и поместится без протискивания. За каждый уровень ячейки выше 2-го дистанция растёт на 30 футов.',
+    '/spells/3947-vortex-warp/',null],
+  ['wither-and-bloom','Увядание и цветение','Wither and Bloom',2,'Некромантия',['druid','sorcerer','wizard'],'Действие','60 фт.','В, С, М (петля из увядшей виноградной лозы)','Мгновенно',false,false,'Спасбросок Телосложения',
+    'В сфере радиусом 10 футов выбранные существа получают 2к6 некротического урона, при успехе вдвое меньше. Немагические растения увядают. Одно существо по вашему выбору в сфере может потратить и бросить Кость Хитов, восстановив хиты в размере броска плюс модификатор вашей заклинательной характеристики. Каждый уровень ячейки выше 2-го добавляет 1к6 урона и позволяет потратить ещё одну Кость Хитов.',
+    '/spells/3948-wither-and-bloom/',null]
+]
+export const spells14=[...cards(spellData14,'PHB'),...cards(xgeSpellData14,'XGE'),...cards(tceSpellData14,'TCE'),
+  ...cards(ggrSpellData14,'GGR'),...cards(sccSpellData14,'SCC'),
+  ...Object.entries(settingSpellData14).flatMap(([source,data])=>cards(data,source))]
 
 // Elemental damage is indexed by roll rather than spell.
 // In particular the colour die, physical damage and save checks do not qualify.

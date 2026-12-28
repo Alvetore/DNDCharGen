@@ -47,9 +47,12 @@ test('all SRD beast and elemental choices render and calculate at level 20 witho
   assert.match(html,/aria-label="Принять облик · Бурый медведь"/)
   assert.doesNotMatch(html,/undefined|NaN|\+-|\+−/)
   for(const f of shapes14){
+    assert.ok(html.includes('data-value="14/bestiary/'+f.id+'"'),f.id)
     enter(h,f.id)
     const d=calculate14(h)
     assert.equal(d.shape.id,f.id)
+    assert.ok(shapeControls14(h,d).includes('data-value="14/bestiary/'+f.id+'"'),f.id)
+    assert.doesNotMatch(shapeControls14(h,d,true),/14\/bestiary\//)
     assert.equal(h.shape.hp,f.hp)
     assert.ok(d.speed>0,f.id)
     assert.ok([d.ac,d.initiative,...d.saves,...Object.values(d.skillBonus)].every(Number.isFinite),f.id)

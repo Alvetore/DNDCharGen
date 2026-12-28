@@ -37,6 +37,8 @@ import {illusionAction14} from './dnd-14-illusion-views.js'
 import {enchantmentAction14} from './dnd-14-enchantment-views.js'
 import {wordAction14} from './dnd-14-word.js'
 import {controlAction14} from './dnd-14-control-views.js'
+import {revivalAction14} from './dnd-14-revival.js'
+import {investigationAction14} from './dnd-14-investigation.js'
 import {wildAction14} from './dnd-14-wild-views.js'
 import * as dictionary from './pf2-dictionary.js'
 import {classes, backgrounds, equipment} from './catalog.js'
@@ -608,6 +610,11 @@ function render(keepView=true,redSource){
   }
   $('summary').innerHTML=playing?'':screenView.summary(h,d)
   if($('results')) $('results').scrollTop=scroll
+  if(is14(h)&&ui.step===0){
+    const gallery=$('results'),card=gallery?.querySelector('[aria-pressed=true]')
+    if(card&&(card.offsetTop<scroll||card.offsetTop+card.offsetHeight>scroll+gallery.clientHeight))
+      gallery.scrollTop=card.offsetTop-(gallery.clientHeight-card.offsetHeight)/2
+  }
   save()
 }
 function clearSearch(){ui.query=ui.queryFilter=ui.spellClass=ui.spellLevel=''}
@@ -1387,6 +1394,7 @@ function applyHealth(delta,critical=false,type='',next,source){
   const {focus,summons}=structuredClone({focus:h.focus,summons:h.summons})
   const classic=d.classic?{rage:h.rage,exhaustion:h.exhaustion,martial:{...h.martial},shape:structuredClone(h.shape),wild:structuredClone(h.wild),
     prey:structuredClone(h.prey),conjuration:structuredClone(h.conjuration),illusion:structuredClone(h.illusion),enchantment:structuredClone(h.enchantment),
+    ongoing:structuredClone(h.ongoing),control:structuredClone(h.control),
     spent:{...h.spent},choices:{...h.choices},portent:[...h.portent]}:{}
   const lastHit=d.classic&&delta<0?$('lastHit14')?.value:null
   const target=h
@@ -1406,6 +1414,7 @@ function applyHealth(delta,critical=false,type='',next,source){
     const changes=[
       (type||source==='spell'||source?.trap)&&initial<0&&(source?.trap?'Ловушка'+(type?' · '+type:''):type||'Заклинание')+' '+(-initial)+' → '+(-delta),
       ward&&'Магическая защита −'+ward,
+      classic.ongoing?.some(e=>e.id==='death-ward')&&!h.ongoing.some(e=>e.id==='death-ward')&&'Защита от смерти · остался 1 хит',
       choice?.message||lastHit&&lastHit!=='relentless'&&classic.spent[lastHit]!==h.spent[lastHit]&&d.resources.find(r=>r.key===lastHit)?.name+' · 1 хит',
       form&&'Облик '+sign(-form)+(h.shape?'':' · возврат в свой облик'),
       sheep&&'Овца '+sign(-sheep)+(h.wild.sheepHp?'':' · превращение завершено'),
@@ -2672,6 +2681,8 @@ document.addEventListener('click',e=>{
     case 'enchantment14':return enchantmentAction14(h,d,v,target,{askDice,show,done:finishAction14})
     case 'word14':return wordAction14(h,d,v,target,{askDice,show,done:finishAction14})
     case 'control14':return controlAction14(h,d,v,target,{askDice,show,render,done:finishAction14})
+    case 'revival14':return revivalAction14(h,d,v,target,{askDice,show})
+    case 'investigate14':return investigationAction14(h,d,v,target,{askDice,show,render})
     case 'wild14':{
       // Keep the paid spell's attack and damage controls through a surge.
       const inline=target.closest('[data-wild-cast]')
@@ -2730,8 +2741,13 @@ document.addEventListener('click',e=>{
     case 'sneak14':return roll('Скрытая атака',6,0,d.sneak)
     case 'hitDie14':case 'song14':return hitDie14(h,d,v,action==='song14',{askDice,done:finishAction14})
     case 'take14':case 'drop14':case 'buy14':case 'sell14':{
+      if(!is14(h))return
       const message=inventory14(h,d,v,action.slice(0,-2))
-      if(message)toast(message)
+      if(reader.open&&$('packCount14')){
+        $('packCount14').textContent=message||'В рюкзаке · '+h.bag[v]
+        return render()
+      }
+      if(message)return toast(message)
       break
     }
     case 'spell14':{
@@ -2856,13 +2872,14 @@ document.addEventListener('click',e=>{
     case 'applyHp':{
       const amount=positiveAmount($('hpAmount'))
       if(!amount)return
-      const source=$('armorHit24')?.checked?'attack':$('spellDamage14')?.checked?'spell':$('mundane14')?.checked?'mundane':undefined
-      if(v==='damage'&&source==='spell'&&$('mundane14')?.checked)return toast('Выберите один источник урона.')
+      const physical=d.classic&&($('physical14')?.value||($('mundane14')?.checked?'mundane':undefined))
+      const source=$('armorHit24')?.checked?'attack':$('spellDamage14')?.checked?'spell':physical||undefined
+      if(v==='damage'&&source==='spell'&&physical)return toast('Выберите один источник урона.')
       const type=$('damageType').value
       if(v==='damage'&&source==='attack'&&!damageTypes.slice(0,3).includes(type))
         return toast('Для вычета от доспеха выберите дробящий, колющий или рубящий урон.')
-      if(v==='damage'&&source==='mundane'&&!damageTypes.slice(0,3).includes(type))
-        return toast('Выберите дробящий, колющий или рубящий урон немагической атаки.')
+      if(v==='damage'&&physical&&!damageTypes.slice(0,3).includes(type))
+        return toast('Выберите дробящий, колющий или рубящий урон.')
       const trap=v==='damage'&&d.classic&&$('trap14')?.checked
       return applyHealth(v==='damage'?-amount:amount,$('hpCritical')?.checked,type,undefined,trap?{kind:source,trap:true}:source)
     }
@@ -2940,7 +2957,7 @@ document.addEventListener('click',e=>{
       return updateGuide()
     case 'bookmark':return toggleBookmark(v)
     case 'about':
-      return show('О проекте',`<p>Независимый конструктор персонажей для D&D 5e14, D&D 5e24, Pathfinder 2e Remaster и Cyberpunk RED. Персонажи и портреты хранятся локально.</p><p>Cyberpunk RED · R. Talsorian Games. ${redView.credit} Вертикальный бланк включён с разрешения на использование в Кузнице.</p><p>Доступны «Уличная крыса», «Бегущий по грани» и «Идеал», Ночной рынок и становление. На листе есть ролевые действия, магазины оружия, травмы и лечение. Для Нетраннера доступна настройка кибердеки, для Кочевника — семейный автопарк. Мастерская учитывает стоимость материалов. В «Соло удачи 2045» можно вести контракты наёмника, получать снаряжение на миссию и пилотировать силовую броню ACPA. Ситуативные эффекты и изменения изготовленных предметов записывайте вручную. Полные тексты книг и дополнений в приложение не входят.</p><p>Памятки Pathfinder подготовлены по книгам Paizo. В расширенном справочнике использованы игровые данные PF2e для Foundry VTT и терминология <a href="https://gitlab.com/gnuraco/pf2r" target="_blank" rel="noopener">PF2R</a> от Doctor и сообщества. Часть карточек содержит только параметры. Русские названия народов и универсальных родословных сверены с <a href="https://pf2.ru/ancestries" target="_blank" rel="noopener">PF2.ru</a>. В D&D добавлены памятки Кузницы, параметры и фрагменты SRD на английском. Часть карточек содержит только параметры. Русский перевод полных описаний основной подборки D&D — команда <a href="https://next.dnd.su/" target="_blank" rel="noopener">DnD.su</a>. Названия навыков соответствуют листу Long Story Short (SRD). У каждой переведённой статьи есть ссылка на источник. Дополнительные материалы и варианты 5e14 согласуйте с мастером.</p><p>${localApp?'Справочник входит в приложение. Перед удалением приложения сохраните героев в JSON.':'Когда внизу страницы появится «Доступно офлайн», можно открыть этот же адрес без интернета в том же браузере.'} Внешним ссылкам нужна сеть.</p><p>База D&D 5e14 охватывает «Книгу игрока» 2014 года. В справочнике используются краткие памятки и ссылки на DnD.su. Особые условия черт и ситуативные эффекты проверяйте по описанию.</p><p>Includes material from the System Reference Document 5.1 (“SRD 5.1”) and the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd">dndbeyond.com/srd</a>. Licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><a href="https://github.com/Alvetore/DNDCharGen/blob/main/SOURCES.md">Все источники и лицензии</a>${pfView.notice}`)
+      return show('О проекте',`<p>Независимый конструктор персонажей для D&D 5e14, D&D 5e24, Pathfinder 2e Remaster и Cyberpunk RED. Персонажи и портреты хранятся локально.</p><p>Cyberpunk RED · R. Talsorian Games. ${redView.credit} Вертикальный бланк включён с разрешения на использование в Кузнице.</p><p>Доступны «Уличная крыса», «Бегущий по грани» и «Идеал», Ночной рынок и становление. На листе есть ролевые действия, магазины оружия, травмы и лечение. Для Нетраннера доступна настройка кибердеки, для Кочевника — семейный автопарк. Мастерская учитывает стоимость материалов. В «Соло удачи 2045» можно вести контракты наёмника, получать снаряжение на миссию и пилотировать силовую броню ACPA. Ситуативные эффекты и изменения изготовленных предметов записывайте вручную. Полные тексты книг и дополнений в приложение не входят.</p><p>Памятки Pathfinder подготовлены по книгам Paizo. В расширенном справочнике использованы игровые данные PF2e для Foundry VTT и терминология <a href="https://gitlab.com/gnuraco/pf2r" target="_blank" rel="noopener">PF2R</a> от Doctor и сообщества. Часть карточек содержит только параметры. Русские названия народов и универсальных родословных сверены с <a href="https://pf2.ru/ancestries" target="_blank" rel="noopener">PF2.ru</a>. В D&D добавлены памятки Кузницы, параметры и фрагменты SRD на английском. Часть карточек содержит только параметры. Русский перевод полных описаний основной подборки D&D — команда <a href="https://next.dnd.su/" target="_blank" rel="noopener">DnD.su</a>. Названия навыков соответствуют листу Long Story Short (SRD). У каждой переведённой статьи есть ссылка на источник. Дополнительные материалы и варианты 5e14 согласуйте с мастером.</p><p>${localApp?'Справочник входит в приложение. Перед удалением приложения сохраните героев в JSON.':'Когда внизу страницы появится «Доступно офлайн», можно открыть этот же адрес без интернета в том же браузере.'} Внешним ссылкам нужна сеть.</p><p>В D&D 5e14 есть материалы «Книги игрока», Занатара, Таши и Морденкайнена, а также магические предметы из «Руководства мастера» 2014 года. Настройка, заряды и бонусы предметов учитываются вручную. В бестиарии собраны существа из «Энциклопедии чудовищ» 2014 года и варианты из указателя DnD.su. В конструкторе 83 предыстории. Для гильдий Равники и колледжей Стриксхейвена расширены списки заклинаний. В разделе «Черты» доступны 105 статей из 11 книг. В справочнике 524 заклинания из 13 книг. В конструкторе 110 подклассов из пяти книг. Волшебники традиций хронургии и гравитургии могут изучать дюнамантию. Для остальных волшебников её можно включить с разрешения мастера. Бонусные черты предысторий и особые эффекты 33 черт дополнений учитываются вручную. В справочнике используются краткие памятки и ссылки на DnD.su. Особые условия черт и ситуативные эффекты проверяйте по описанию.</p><p>Includes material from the System Reference Document 5.1 (“SRD 5.1”) and the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd">dndbeyond.com/srd</a>. Licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><a href="https://github.com/Alvetore/DNDCharGen/blob/main/SOURCES.md">Все источники и лицензии</a>${pfView.notice}`)
     default:return
   }
   render()

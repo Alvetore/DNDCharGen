@@ -25,7 +25,10 @@ import {isRed,roles,roleLabel} from './red.js'
 import {magicPanel} from './pf2-magic-views.js'
 
 import {guide14} from './dnd-14-book.js'
-import {races14} from './dnd-14-origins.js'
+import {monsterKinds14} from './dnd-14-mm.js'
+import {backgroundBooks14} from './dnd-14-backgrounds.js'
+import {itemKinds14} from './dnd-14-dmg.js'
+import {races14,multiverseStart14} from './dnd-14-origins.js'
 import {classes14} from './dnd-14-classes.js'
 import {is14} from './dnd-14.js'
 import {focusName14} from './dnd-14-magic.js'
@@ -44,7 +47,7 @@ export function transferButtons(moves,name,label,value){
   const control=stepButtons('transferPoint',label,`<b>${value}</b>`,moves.some(m=>m.from===name),moves.some(m=>m.to===name))
   return `<span data-point="${esc(name)}" data-label="${esc(label)}">${control}</span>`
 }
-const option=(key,label,cur,disabled=false)=>`<option value="${esc(key)}" ${String(key)===String(cur)?'selected':''} ${disabled?'disabled':''}>${esc(label)}</option>`
+export const option=(key,label,cur,disabled=false)=>`<option value="${esc(key)}" ${String(key)===String(cur)?'selected':''} ${disabled?'disabled':''}>${esc(label)}</option>`
 export const select=(key,label,cur,items,numeric=false)=>`<label class="field">${label?`<span>${esc(label)}</span>`:''}<span class="select"><select data-key="${key}" ${numeric?'data-number':''} aria-label="${esc(label||'Фильтр')}">${items.map(item=>Array.isArray(item)?option(item[0],item[1],cur,item[2]):option(item,item,cur)).join('')}</select>${icon('chevron-down',15)}</span></label>`
 export const textField=(h,key,title,placeholder='',area=false,limit=6000)=>`<label class="field"><span>${title}</span>${area?`<textarea data-text="${key}" rows="3" maxlength="${limit}" placeholder="${esc(placeholder)}">${esc(h[key])}</textarea>`:`<input data-text="${key}" maxlength="70" value="${esc(h[key])}" placeholder="${esc(placeholder)}">`}</label>`
 const byIndex=arr=>arr.map((x,i)=>[i,x])
@@ -119,10 +122,36 @@ export function sprite(i,atlas=''){
   return `<span class="art ${cols===5?'speciesArt ':''}${atlas}" style="--x:${i%cols*100/(cols-1)}%;--y:${Math.floor(i/cols)*100/3}%" aria-hidden="true"></span>`
 }
 // Tiles follow the 2014 catalogue order, independent of the 2024 books.
-export function art14(i,atlas){
-  const cover=atlas==='reference',cols=cover||atlas==='class'?4:3,rows=cover?2:3
+const lineagePortraits14=['draconblood','ravenite','metallic','gem','chromatic','pallid','ghostwise','lotusden','winged','aquatic']
+export function art14(i,atlas,line){
+  if(['male','female'].includes(atlas)){
+    const r=races14[i],sub=r?.sub[line]
+    const portrait=sub?.source?lineagePortraits14.indexOf(sub.id):-1
+    const tile=portrait<0?r?.portraitTile:portrait%5+(portrait>=5?10:0)+(atlas==='female'?5:0)
+    if(tile!=null)return `<span class="art art14 art14-${portrait<0?'settings-'+atlas:'lineages'}" style="--x:${tile%5*25}%;--y:${Math.floor(tile/5)*100/3}%" aria-hidden="true"></span>`
+    const original=r?.id==='gith'?(sub||r.sub[0]).id:sub?.source&&['duergar','deep-gnome','sea-elf','eladrin','shadar-kai'].includes(sub.id)?sub.id:r?.legacyOf
+    if(original)i=races14.findIndex(x=>x.id===original)
+  }
+  if(races14[i]?.source==='MPMM'&&['male','female'].includes(atlas)){
+    const r=races14[i],tile=i-multiverseStart14
+    if(r.id==='genasi'&&r.sub[line]&&r.sub[line].id!=='fire'){
+      const column=['air','earth','water'].indexOf(r.sub[line]?.id)
+      return `<span class="art art14 art14-genasi" style="--x:${column*50}%;--y:${atlas==='male'?100:0}%" aria-hidden="true"></span>`
+    }
+    return `<span class="art art14 art14-mpmm-${atlas}" style="--x:${tile%6*20}%;--y:${Math.floor(tile/6)*25}%" aria-hidden="true"></span>`
+  }
+  if(atlas==='class'&&i===12||i===9&&['male','female'].includes(atlas)){
+    const tile=atlas==='class'?0:atlas==='male'?1:2
+    return `<span class="art art14 art14-tce" style="--x:${tile*50}%;--y:0%" aria-hidden="true"></span>`
+  }
+  const cover=atlas==='reference'||atlas==='mm'||atlas==='backgrounds'||atlas==='feats'
+  const cols=atlas==='backgrounds'?5:cover||atlas==='class'?4:3,rows=atlas==='reference'?2:atlas==='mm'||atlas==='backgrounds'?4:3
   const x=i%cols*100/(cols-1),y=Math.floor(i/cols)*100/(rows-1)
-  return `<span class="${cover?'cover':'art'} art14 art14-${atlas}" style="--x:${x}%;--y:${y}%" aria-hidden="true"></span>`
+  return `<span class="${cover||atlas==='dmg'?'cover':'art'} art14 art14-${atlas}" style="--x:${x}%;--y:${y}%" aria-hidden="true"></span>`
+}
+export function backgroundArt14(source){
+  const tile=backgroundBooks14.findIndex(([code])=>code===source)
+  return tile<0?art14(5,'reference'):art14(tile,'backgrounds')
 }
 const portraitAtlas=(race,style)=>style===originalPortraitStyle(race)?'':'alternate'
 const portraitMode=h=>h.portrait&&!h.portraitHidden?'custom':h.portraitStyle
@@ -140,7 +169,7 @@ export function standardPortrait(i,style){
   return sprite(i,portraitAtlas(i,style))
 }
 export const portrait=(h,style=portraitMode(h))=>style==='custom'?`<img src="${esc(h.portrait)}" alt="">`:
-  isRed(h)?icon(roles[h.role][2],28):is14(h)?art14(h.race,style):standardPortrait(isPF(h)?peoples[h.ancestry].art:raceCatalog(h)[h.race].art??h.race,style)
+  isRed(h)?icon(roles[h.role][2],28):is14(h)?art14(h.race,style,h.line):standardPortrait(isPF(h)?peoples[h.ancestry].art:raceCatalog(h)[h.race].art??h.race,style)
 export function portraitChoices(h){
   const options=[['male','Мужской'],['female','Женский']]
   if(h.portrait)options.push(['custom','Свой'])
@@ -672,12 +701,26 @@ export function hpChange(full,empty=false,damageLabel='Урон'){
 }
 function lastHit14(h,d){
   if(!d.classic||!d.canRest)return ''
+  if(d.effects.deathWard)return '<small>Защита от смерти · при падении до 0 хитов от урона автоматически останется 1 хит.</small>'
   const choices=d.resources.filter(r=>r.left&&['sentinel','endurance'].includes(r.key))
   const dc=relentlessDC14(h,d)
   if(dc)choices.push({key:'relentless',name:'Непреклонная ярость · Телосложение Сл '+dc})
   if(!choices.length)return ''
   return '<label class="field">Если урон снизит хиты до нуля<select id="lastHit14">'+
     option('','Без защиты')+choices.map(r=>option(r.key,r.name+' · оставить 1 хит')).join('')+'</select></label>'
+}
+function physicalDamage14(d){
+  if(!d.classic)return ''
+  const {bladeWard,stoneskin,heavyMaster,avatarBattle}=d.effects
+  const resistant=d.shape?.conditionalResist||avatarBattle
+  const reduction=heavyMaster?' · −3 урона от оружия':''
+  if(bladeWard||stoneskin)return '<label class="field damageType">Источник физического урона<select id="physical14">'+
+    option('','Без дополнительной защиты')+option('mundane','Немагическая атака оружием'+reduction)+
+    (bladeWard?option('magicWeapon','Магическая атака оружием'):'')+
+    (stoneskin?option('nonmagical','Другой немагический урон'):'')+'</select></label>'
+  if(!resistant&&!heavyMaster)return ''
+  return '<label class="hpCritical"><input id="mundane14" type="checkbox">Немагическая атака'+reduction+
+    (resistant?' · сопротивление физическому урону':'')+'</label>'
 }
 function hitPoints(h,d,paper){
   const {hp,max,label}=activeHp(h,d),dead=isDead(h,d)
@@ -690,7 +733,7 @@ function hitPoints(h,d,paper){
     (needsDeathSave(h,d)?deathControls(h,d):state?`<div class="hpState">${state}${dead?' · Лечение недоступно':''}</div>`:'')+
     '<div id="hpResult" role="status"></div>'+lastHit14(h,d)+
     (dead?'':hpChange(hp===max)+`<label class="field damageType"><span>Тип урона</span><select id="damageType" aria-label="Тип урона"><option value="">Итоговый урон</option>${damageTypes.map(t=>option(t,t+(d.wards.immune.includes(t)?' · иммунитет':(d.wards.resist.includes(t)?' · ½':'')+(d.wards.weak.includes(t)?' · ×2':'')))).join('')}</select></label>`+
-      (d.shape?.conditionalResist||d.effects.avatarBattle||d.effects.heavyMaster?'<label class="hpCritical"><input id="mundane14" type="checkbox">Немагическая атака'+(d.effects.heavyMaster?' · −3 урона от оружия':'')+(d.shape?.conditionalResist||d.effects.avatarBattle?' · сопротивление физическому урону':'')+'</label>':'')+
+      physicalDamage14(d)+
       (!d.classic&&d.effects.armorReduction?'<label class="hpCritical"><input id="armorHit24" type="checkbox">Попадание атакой · −'+d.pb+' дробящего, колющего или рубящего урона</label>':'')+
       (d.classic&&(d.effects.spellGuard||d.effects.ancients)?'<label class="hpCritical"><input id="spellDamage14" type="checkbox">Урон от заклинания · сопротивление</label>':'')+
       (d.classic&&d.feats?.some(f=>f.id==='dungeon-delver')?'<label class="hpCritical"><input id="trap14" type="checkbox">Урон от ловушки · сопротивление</label>':'')+
@@ -1556,7 +1599,7 @@ export function referenceFilters(type,catalog=dndGuide,group=''){
 const plurals=new Intl.PluralRules('ru')
 export const articleCount=n=>n.toLocaleString('ru')+' '+({one:'статья',few:'статьи',many:'статей'})[plurals.select(n)]
 function cover(type,guide=dndGuide){
-  if(guide===guide14)return art14(type,'reference')
+  if(guide===guide14)return type===9?art14(0,'mm'):type===8?art14(0,'dmg'):type===1?art14(0,'feats'):art14(type,'reference')
   if(guide===redGuide&&type===12)return '<span class="cover redBookArt" aria-hidden="true" data-edge-cover></span>'
   if(guide===redGuide)return `<span class="cover redBookArt" aria-hidden="true" style="--x:${type%4*100/3}%;--y:${Math.floor(type/4)*100/3}%"></span>`
   if(guide===dndGuide&&type>=8){
@@ -1602,10 +1645,15 @@ export function school14(school){
   const i=schools14.indexOf(school)
   return `<span class="thumb school14" style="--x:${i*100/7}%" aria-hidden="true"></span>`
 }
+const featArt14=['PHB','XGE','TCE','BPGG','BMT','RLW','PAM','SCAG','SDQ','SCC','FTD']
 function thumb(e){
   if(e.classic){
     if(e.spell)return school14(e.spell.school)
-    const tile=e.raceName?art14(races14.findIndex(r=>r.name===e.raceName),'female'):
+    const tile=e.type===1?art14(featArt14.indexOf(e.bookCode)+1,'feats'):
+      e.bgType?backgroundArt14(e.bookCode):
+      e.monster14?art14(monsterKinds14.indexOf(e.kind==='Транспорт'?'Конструкт':e.kind)+1,'mm'):
+      e.item14?art14(itemKinds14.indexOf(e.kind),'dmg'):
+      e.raceName?art14(races14.findIndex(r=>r.id===e.raceId),'female',e.line):
       e.job?art14(classes14.findIndex(c=>c.name===e.job),'class'):cover(e.type,guide14)
     return `<span class="thumb">${tile}</span>`
   }
@@ -1728,10 +1776,15 @@ function rowFacts(e,mount,query){
     return {value:[e.level+' ур.',f.Цена].filter(Boolean).join(' · '),
       preview:[places,f.Тяга&&'Тяга — '+f.Тяга,f.Скорость,e.group,e.brief].filter(Boolean).join(' · ')}
   }
+  if(e.bgType)return {value:e.bookCode,preview:e.fields.Умение||e.fields.Навыки||e.brief}
+  if(e.monster14){
+    const value=e.challengeLabel+(e.challenge==='По уровню'?'':' · КЗ '+parseInt(e.monster14.ac)+' · Хиты '+e.monster14.hp)
+    return {value,detail:[e.kind,e.size,e.bookCode].join(' · '),end:e.en}
+  }
   if(e.cr&&divineAidEntries.includes(e)&&isDivineAid(query))
     return {value:'ПО '+e.cr,detail:'Бонусное действие · Божественная помощь',end:e.full.match(/Божественная помощь \(([^)]+)\)/)?.[1]}
   if(e.cr)return {value:'ПО '+e.cr+' · КЗ '+e.ac+' · '+e.hp+' хитов',detail:e.group+' · '+e.en,end:e.fields['Скорость']}
-  if(e.magicItem)return {value:e.rarity,detail:e.kind+(e.attune?' · настройка':''),end:e.en}
+  if(e.magicItem||e.item14)return {value:e.rarity,detail:e.kind+(e.attune?' · настройка':'')+(e.item14?' · '+e.bookCodes.join(' / '):''),end:e.en}
   if(e.pf)return {value:e.detail,preview:e.brief}
   const {spell,fields:f,background,characterClass,category}=e
   if(spell){
@@ -1739,7 +1792,7 @@ function rowFacts(e,mount,query){
       .replace(/минут[ыа]?/,'мин.').replace(/час(?:ов|а)?/,'ч.')
     return {
       value:f['Дистанция'].replace(/фут(?:ов|а)?$/,'фт.'),
-      detail:[spell.level?spell.level+' ур.':'Заговор',spell.school,shortCasting(e)].join(' · '),
+      detail:[spell.level?spell.level+' ур.':'Заговор',spell.school,shortCasting(e),e.classic&&e.bookCode!=='PHB'?e.bookCodes?.join(' / ')||e.bookCode:''].filter(Boolean).join(' · '),
       extra:f['Компоненты'].split(' (')[0],end:duration,concentration:duration.startsWith('Конц.')
     }
   }
@@ -1888,8 +1941,8 @@ function relatedLinks(keys){
     const title=guideFor(key).sections[item.type]
     const heading=title===group?'':`<h4>${title}</h4>`
     group=title
-    const level=item.spell?(item.spell.level?item.spell.level+' ур.':'Заговор'):item.detail.match(/\d+ ур\.$/)?.[0]
-    return heading+`<button class="plain" data-action="read" data-value="${esc(key)}" aria-haspopup="dialog"><span>${esc(item.name)}</span>${level?' <small>'+esc(level)+'</small>':icon('chevron-right',15)}</button>`
+    const note=item.monster14?item.bookCodes.join(' / '):item.spell?(item.spell.level?item.spell.level+' ур.':'Заговор'):item.detail.match(/\d+ ур\.$/)?.[0]
+    return heading+`<button class="plain" data-action="read" data-value="${esc(key)}" aria-haspopup="dialog"><span>${esc(item.name)}</span>${note?' <small>'+esc(note)+'</small>':icon('chevron-right',15)}</button>`
   }).join('')
 }
 function skillPanel(e,d){
@@ -1913,6 +1966,7 @@ function skillPanel(e,d){
 }
 function linkedFieldLink(k){
   const e=entryFor(k)
+  if(e.replicaName)return link(k,e.replicaName)
   if(e.group==='Руны'){
     const rank=e.fields['Предел ранга']
     if(rank)return link(k,rank+' ранг')
@@ -2120,7 +2174,11 @@ export function article(key,back=false,saved=false,level,pinned,carried=false,d,
   if(e.group==='Боеприпасы')skip.push('Лечение')
   if(e.pf&&e.group==='Мутагены')skip.push('Недостаток')
   const fields=Object.entries(e.fields).filter(([k])=>!skip.includes(k))
-  const proseFields=e.pf&&(e.type===23||e.group==='Руны рунотворца')
+  const proseField=(name,value)=>{
+    if(e.classic&&e.spell)return value.length>40||e.spell.fields?.[name]
+    return e.pf&&(name==='Цель'&&value.length>40||
+      (e.type===23||e.group==='Руны рунотворца')&&/^(Критический |Провал|Успех|Завершение|Длительность|Активация|Усиление|Особенности)/.test(name))
+  }
   if(e.local&&e.background)fields.push(['Навыки',e.background.skills.map(skillLabel).join(', ')])
   const source=e.pf||e.classic?e.source:e.source&&('https://next.dnd.su/'+e.source+(/^(spells|feats|equipment|backgrounds|items|bestiary)\//.test(e.source)?'/':''))
   const lines=e.full.split('\n')
@@ -2167,6 +2225,8 @@ export function article(key,back=false,saved=false,level,pinned,carried=false,d,
   const keys=[...new Set(e.related)].filter(k=>(!feat||k!==featKey(feat))&&!inlineLinks.has(k))
   const sidebar=keys.length>1
   const related=keys.length?`<div class="related" tabindex="-1">${relatedLinks(keys)}</div>`:''
+  const pack14=pinned!==undefined&&d?.classic&&e.item14
+  const quantity14=pack14&&d.items.find(row=>row.item.id===e.item14.id)?.n
   return `<div class="readerBar row">
     ${back?ib('readBack','arrow-left','Назад'):thumb(e)}
     <div class="articleTitle"><h2 id="articleName" tabindex="-1">${esc(e.name)}</h2><small>${esc(detail)}</small></div>
@@ -2176,6 +2236,7 @@ export function article(key,back=false,saved=false,level,pinned,carried=false,d,
         ${e.magicItem&&pinned!==undefined?`<div class="magicReader">${magicReaderTools(e,pinned,d,carried)}</div>`:
           pinned!==undefined||creature||e.pf&&(e.type===7||e.type===12&&e.group==='Посвящение')?`<div class="pfReaderTools row">${pinned===undefined?'':pinButton(key,pinned)}
           ${pinned!==undefined&&d?.addedItems&&key.startsWith('equipment/')?button('takeGear','Взять бесплатно','backpack','small',equipment.findIndex(item=>'equipment/'+item.id===key)):''}
+          ${pack14?button('take14','В рюкзак','backpack','small',e.item14.id)+`<small id="packCount14" role="status">${quantity14?'В рюкзаке · '+quantity14:''}</small>`:''}
           ${allowWowReward&&e.wow&&(e.spell||e.group==='Черты')?button('wowReward','Награда мастера','award','small',key):''}
           ${pfEnemy(e)?button('enemy','В бой','swords','small',key)+button('pfEncounter','Сцена','','small'):''}
           ${actionTitle?button('toActions','Действия','chevron-down','small'):''}
@@ -2189,17 +2250,19 @@ export function article(key,back=false,saved=false,level,pinned,carried=false,d,
         ${articleBrief(e,back,spellSource)}${conflict?'<p class="pfEditionNote">В данных указана прежняя редакция, а книга «'+esc(e.publication)+'» вышла для Remaster. Сверьте правило с книгой перед игрой.</p>':''}${table}${itemLinks}${skillPanel(e,d)}${magic}
         ${e.pf&&e.en==='Wayfinder'?button('pfStones','Все камни эонов','','small'):''}
         ${rulesFirst?'':local}
+        ${e.monster14?.scores.length?`<dl class="mmScores14">${e.monster14.scores.map((n,i)=>
+          `<div><dt title="${abilities[i]}">${short[i]}</dt><dd>${n} (${sign(Math.floor((n-10)/2))})</dd></div>`).join('')}</dl>`:''}
         ${fields.length?`<dl>${fields.map(([name,value])=>feat&&name==='Черта'?
           `<div><dt>${featLabel(value)}</dt><dd>${featLink(value)}</dd></div>`:
           name==='Заряды'&&supply(e)?`<div><dt>Запас</dt><dd>${esc(supplyUses(value))}</dd></div>`:
           name==='Размещение'&&(e.itemKind?.includes('С местом ношения')||e.itemKind?.includes('В руках'))?placementLinks(e):
           name==='Чувства'&&e.senseLinks?`<div class="pfLinkedField"><dt>Чувства</dt><dd>${value.split(' · ').map((s,i)=>e.senseLinks[i]?link(e.senseLinks[i],s):'<span>'+esc(s)+'</span>').join('')}</dd></div>`:
           e.linkedFields?.[name]?`<div class="pfLinkedField"><dt>${esc(name)}</dt><dd>${e.linkedFields[name].map(linkedFieldLink).join('')}</dd></div>`:
-          (e.pf&&name==='Цель'&&value.length>40||proseFields&&/^(Критический |Провал|Успех|Завершение|Длительность|Активация|Усиление|Особенности)/.test(name))?`<div class="pfProseField"><dt>${esc(name)}</dt><dd>${esc(value)}</dd></div>`:
+          proseField(name,value)?`<div class="pfProseField"><dt>${esc(name)}</dt><dd>${esc(value)}</dd></div>`:
           `<div><dt>${spellSource&&name==='Ранг'?'Базовый ранг':esc(name)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`:''}
         ${sidebar?'':related}
         ${e.red?redDescription(e):''}
-        ${text&&!e.loreOnly?`<details class="expanded" open><summary><span>${actionTitle||(e.red?'Правила и параметры':!e.pf&&e.cr?'Характеристики и действия':e.shortText?'Подробнее':e.pf&&e.type===8&&e.group==='Народ'||e.indexCard?'Подробности и источник':'Полное описание')}</span>${icon('chevron-down')}</summary>
+        ${text&&!e.loreOnly?`<details class="expanded" open><summary><span>${actionTitle||(e.red?'Правила и параметры':e.monster14?'Атаки':!e.pf&&e.cr?'Характеристики и действия':e.shortText?'Подробнее':e.pf&&e.type===8&&e.group==='Народ'||e.indexCard?'Подробности и источник':'Полное описание')}</span>${icon('chevron-down')}</summary>
           ${paragraphs(text,level,listHtml,cellHtml)}
           ${e.spell?info('Классы',e.spell.classes.join(', ')):''}
         </details>`:''}

@@ -73,11 +73,51 @@ test('all twelve 2014 class portraits agree between the builder, guide rows and 
   }
 })
 
-test('the eight 2014 covers follow section IDs, independently of display order',()=>{
+test('2014 covers retain their section IDs and DMG uses nine distinct item illustrations',()=>{
   const home=referenceHome([],new Set(),guide14)
   assert.doesNotMatch(home,oldArt)
-  assert.equal(guide14.sections.length,8)
-  for(const i of guide14.sectionOrder)tile(card(home,'refType',i),'art14-reference',i,4,2)
+  assert.equal(guide14.sections.length,10)
+  for(let i=0;i<8;i++)if(i!==1)tile(card(home,'refType',i),'art14-reference',i,4,2)
+  tile(card(home,'refType',1),'art14-feats',0,4,3)
+  tile(card(home,'refType',8),'art14-dmg',0,3,3)
+  tile(card(home,'refType',9),'art14-mm',0,4,4)
+  const kinds=['Чудесный предмет','Оружие','Доспех','Зелье','Кольцо','Свиток','Волшебная палочка','Жезл','Посох']
+  for(const e of guide14.book.values())if(e.type===8){
+    for(const html of [article(e.key),row(e.key)])tile(html,'art14-dmg',kinds.indexOf(e.kind),3,3)
+  }
+})
+
+test('2014 feats have one illustration per book and their own cover',()=>{
+  const books='PHB XGE TCE BPGG BMT RLW PAM SCAG SDQ SCC FTD'.split(' ')
+  const seen=new Set()
+  for(const e of guide14.book.values())if(e.type===1){
+    const i=books.indexOf(e.bookCode)
+    assert.ok(i>=0,e.bookCode)
+    seen.add(e.bookCode)
+    for(const html of [article(e.key),row(e.key)])tile(html,'art14-feats',i+1,4,3)
+  }
+  assert.equal(seen.size,books.length)
+})
+
+test('2014 bestiary cards and rows use their own atlas for creatures and objects',()=>{
+  const kinds=['Зверь','Гуманоид','Монстр','Дракон','Исчадие','Нежить','Элементаль','Аберрация','Конструкт','Растение','Великан','Фея','Небожитель','Слизь','Объект']
+  for(const e of guide14.book.values())if(e.type===9){
+    const illustration=e.kind==='Транспорт'?'Конструкт':e.kind
+    assert.ok(kinds.includes(illustration),e.key)
+    for(const html of [article(e.key),row(e.key)])tile(html,'art14-mm',1+kinds.indexOf(illustration),4,4)
+  }
+})
+
+test('2014 setting backgrounds share an illustration only within the same source',()=>{
+  const books='AI BPGG BMT RLW EGW GGR MOT PAM SAS SCAG VRGR BGDA COS SDQ GOS HDQ OTA SCC TOA WBW'.split(' ')
+  const seen=new Set()
+  for(const e of guide14.book.values())if(e.type===5&&e.bookCode!=='PHB'){
+    const i=books.indexOf(e.bookCode)
+    assert.ok(i>=0,e.bookCode)
+    seen.add(e.bookCode)
+    for(const html of [article(e.key),row(e.key)])tile(html,'art14-backgrounds',i,5,4)
+  }
+  assert.equal(seen.size,books.length)
 })
 
 test('all eight 2014 schools use their own symbols in the spellbook and reader',()=>{
@@ -114,14 +154,14 @@ test('2014 tiles select the corresponding image file instead of the 2024 sprite 
   const css=read('dnd-14.css').toString()
   assert.doesNotMatch(css,oldArt)
   const assets={'art14-male':'male.webp','art14-female':'female.webp','art14-class':'classes.webp',
-    'art14-reference':'reference.webp',school14:'schools.svg'}
+    'art14-reference':'reference.webp','art14-dmg':'dmg.webp','art14-mm':'mm.webp','art14-backgrounds':'backgrounds.webp','art14-feats':'feats.webp',school14:'schools.svg'}
   for(const [name,file] of Object.entries(assets)){
     const rules=css.match(new RegExp('\\.'+name+'\\b[^{}]*\\{[^}]*\\}','g'))||[]
     assert.ok(rules.some(rule=>rule.includes('assets/dnd14-'+file)),name)
   }
 })
 
-test('offline installation caches all seven 2014 images and the original 2024 atlases',async()=>{
+test('offline installation caches all fifteen 2014 images and the original 2024 atlases',async()=>{
   const scope='https://example.test/forge/',handlers={},cached=new Set()
   const cache={addAll:requests=>requests.forEach(r=>cached.add(r.url))}
   runInNewContext(read('sw.js').toString(),{
@@ -132,7 +172,11 @@ test('offline installation caches all seven 2014 images and the original 2024 at
   handlers.install({waitUntil:p=>{pending=p}})
   await pending
   assert.ok(cached.has(scope+'dnd-14.css'))
-  const names=['dnd14-male','dnd14-female','dnd14-classes','dnd14-reference','dnd14-dragon','portraits','portraits-alt','classes','reference']
+  assert.ok(cached.has(scope+'dnd-14-mm.js'))
+  assert.ok(cached.has(scope+'dnd-14-backgrounds.js'))
+  assert.ok(cached.has(scope+'dnd-14-setting-feats.js'))
+  const names=['dnd14-male','dnd14-female','dnd14-classes','dnd14-reference','dnd14-dragon','dnd14-tce',
+    'dnd14-mpmm-male','dnd14-mpmm-female','dnd14-genasi','dnd14-dmg','dnd14-mm','dnd14-backgrounds','dnd14-feats','portraits','portraits-alt','classes','reference']
   for(const file of [...names.map(n=>n+'.webp'),'dnd14-mark.svg','dnd14-schools.svg']){
     const path='assets/'+file
     assert.ok(cached.has(scope+path),path)

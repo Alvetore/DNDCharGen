@@ -242,7 +242,7 @@ test('Potent Spellcasting adds Wisdom to cleric cantrip damage only in domains t
     const h=hero('cleric',n,{cleric_cantrips:['sacred-flame','resistance','guidance'],warlock_bonus:['sacred-flame']},
       {pact:'Договор гримуара'},['warlock','warlock','warlock'])
     h.subclasses.cleric=index
-    const d=calculate14(h),potent=n>=8&&['knowledge','light'].includes(domain.id)
+    const d=calculate14(h),potent=n>=8&&['knowledge','light','grave','peace','arcana'].includes(domain.id)
     const [damage]=rolls(d,'cleric','sacred-flame')
     assert.equal(damage.count,n===7?2:3)
     assert.equal(damage.bonus,potent?d.mods[4]:0,domain.name)

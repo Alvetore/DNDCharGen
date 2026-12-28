@@ -45,7 +45,7 @@ export function relentless14(h,d,delta,critical,type,source,askTest,apply){
   // Make that Constitution save with the character's own attributes.
   const stats=d.shape?calculate14({...trial,damage:h.damage}):d
   const title='Непреклонная ярость · Телосложение Сл '+dc
-  const state=()=>JSON.stringify([h.path,h.rage,h.exhaustion,h.conditions,h.damage,h.temp,h.shape,h.spent.ward,h.spent.relentless])
+  const state=()=>JSON.stringify([h.path,h.rage,h.exhaustion,h.conditions,h.damage,h.temp,h.shape,h.ongoing,h.spent.ward,h.spent.relentless])
   const initial=state()
   let resolved=false
   askTest(title,{kind:'saveRoll',key:2},(next,current=stats)=>{

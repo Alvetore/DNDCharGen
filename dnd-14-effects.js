@@ -11,9 +11,27 @@ import {tickControl14} from './dnd-14-control.js'
 import {tickDraconic14} from './dnd-14-draconic.js'
 import {healShape14} from './dnd-14-shape.js'
 
+// Only tracked conditions are offered. Diseases, curses and ability loss
+// can have different causes, so there is no automatic blanket removal.
+export const restorations14=new Map([
+  ['lesser-restoration',['blinded','deafened','paralyzed','poisoned']],
+  ['greater-restoration',['charmed','petrified','exhaustion']]
+])
+export const restorationChoices14=(h,id)=>(restorations14.get(id)||[]).filter(key=>
+  key==='exhaustion'?h.exhaustion>0:h.conditions.includes(key))
+
 // Only effects applied to this hero change the sheet. Concentration on an
 // ally or enemy still has its own duration and pending saving throws.
 export const effects14=new Map(Object.entries({
+  'blade-ward':{flag:'bladeWard',text:'Сопротивление дробящему, колющему и рубящему урону от атак оружием до конца следующего хода. Укажите источник при вводе урона.'},
+  'spider-climb':{flag:'spiderClimb',text:'Скорость лазания равна скорости ходьбы. Можно перемещаться по потолку со свободными руками.'},
+  'feign-death':{flag:'feignDeath',text:'Недееспособность, слепота, скорость 0. Сопротивление урону, кроме психического. Отравление и болезни временно не действуют.'},
+  'aura-of-purity':{flag:'purity',text:'Сопротивление яду. Выберите спасбросок против состояния для преимущества. В радиусе 30 фт. нельзя заболеть.'},
+  'death-ward':{flag:'deathWard',text:'При падении до 0 хитов от урона автоматически останется 1 хит. Защита срабатывает один раз.'},
+  stoneskin:{flag:'stoneskin',text:'Сопротивление немагическому дробящему, колющему и рубящему урону. Укажите источник при вводе урона.'},
+  glibness:{flag:'glibness',text:'На проверках Харизмы результат к20 ниже 15 заменяется на 15.'},
+  'mind-blank':{flag:'mindBlank',text:'Иммунитет к психическому урону и очарованию. Разум закрыт от чтения мыслей, чувствования эмоций и прорицания.'},
+  foresight:{flag:'foresight',text:'Преимущество на атаки, проверки и спасброски. Врасплох не застать. Атаки против вас с помехой.'},
   bless:{flag:'bless',text:'+1к4 к атакам и спасброскам'},
   'shield-of-faith':{flag:'faith',text:'+2 к КЗ'},
   'mage-armor':{flag:'armor',text:'Без доспехов базовый КЗ не ниже 13 + Лов'},
@@ -81,7 +99,7 @@ export function readEffect14(spell,data){
     if(data.left==null&&data.level==null)return state
   }
   const {level,left}=data
-  if(!Number.isInteger(level)||level<spell.level||level>9||!Number.isInteger(left)||left<1)return null
+  if(!Number.isInteger(level)||level<spell.level||level>(spell.level?9:0)||!Number.isInteger(left)||left<1)return null
   const max=duration14(spell,level,data.extended===true)
   if(!max)return null
   if(data.extended===true&&max>duration14(spell,level))state.extended=true
@@ -124,6 +142,7 @@ export function applySpell14(h,spell,level,options={},life=false){
   const state=readEffect14(spell,{level,left:duration14(spell,level,extended),extended,twinned,life,
     self:options.self!==false,choice:options.choice,allies:twinned||options.allies})
   if(!state)return
+  if(spell.id==='foresight'&&options.self===false)h.ongoing=h.ongoing.filter(e=>e.id!==spell.id)
   if(spell.concentration)h.focus=state
   else if(options.self!==false||spell.range.startsWith('На себя')){
     h.ongoing=h.ongoing.filter(e=>e.id!==spell.id)
@@ -187,17 +206,24 @@ export function activeSpells14(h,d){
     else if(flag==='enhance'){
       const stat=abilities.indexOf(choice)
       d.bonuses.push({kind:'enhance',choice:String(stat)})
-      if(stat===3||stat===4)for(const i of stat===3?[2]:[0,1])d.passive[i]+=5
     }else if(flag==='energy'||flag==='fireShield')d.wards.resist.push(choice)
     else fx[flag]=true
   }
   if(fx.life)d.wards.resist.push('Некротический')
-  if(fx.poisonWard)d.wards.resist.push('Яд')
+  if(fx.poisonWard||fx.purity)d.wards.resist.push('Яд')
+  if(fx.feignDeath){
+    d.conditions.add('incapacitated')
+    d.conditions.add('blinded')
+    d.conditions.delete('poisoned')
+  }
+  // An ability advantage and Foresight still give a single +5.
+  const enhanced=active.find(e=>e.id==='enhance-ability')?.choice
+  for(const [i,stat] of [4,4,3].entries())if(fx.foresight||enhanced===abilities[stat])d.passive[i]+=5
   d.wards.resist=[...new Set(d.wards.resist)]
   if(fx.pass)d.skillBonus['Скрытность']+=10
   if(fx.invisible||fx.greater)d.conditions.add('invisible')
   if(fx.darkvision)d.dark=Math.max(d.dark,60)
-  if(fx.armor)d.ac=Math.max(d.ac,13+d.mods[1]+(d.shield?2:0)+h.acBonus)
+  if(fx.armor)d.ac=Math.max(d.ac,13+d.mods[1]+(d.shield?2:0)+(d.shape?0:d.racialArmorBonus||0)+h.acBonus)
   d.ac+=(fx.haste?2:0)+(fx.faith?2:0)+(fx.shield?5:0)
   if(fx.bark)d.ac=Math.max(d.ac,16)
 }

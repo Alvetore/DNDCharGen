@@ -19,7 +19,7 @@ function caster(){
       sorcerer_known:['magic-missile','scorching-ray','shield']}})
 }
 
-test('2014 Distant Spell checks the base range of all PHB cards, including miles and 5 feet',()=>{
+test('2014 Distant Spell checks every card including miles, 5 feet and setting spells',()=>{
   const h=caster()
   h.advances={}
   h.choices.invocation0=''
@@ -37,7 +37,9 @@ test('2014 Distant Spell checks the base range of all PHB cards, including miles
       assert.ok(note.includes('Дистанция '+expected),s.id)
     }else assert.equal(note,'',s.id)
   }
-  assert.equal(allowed,273)
+  assert.equal(allowed,398)
+  assert.equal(range(d,'ravenous-void',true).range,'2000 фт.')
+  assert.equal(range(d,'flock-of-familiars',true).range,'30 фт.')
   assert.equal(range(d,'fire-bolt').range,'120 фт.')
   assert.equal(range(d,'fire-bolt').hint,'')
   assert.equal(range(d,'shocking-grasp',true).range,'30 фт.')

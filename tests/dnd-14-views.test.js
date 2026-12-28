@@ -2,10 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {create14,read14,calculate14} from '../dnd-14.js'
 import {classes14} from '../dnd-14-classes.js'
+import {toLss,fromLss} from '../lss.js'
 import {races14,backgrounds14} from '../dnd-14-origins.js'
 import {guide14} from '../dnd-14-book.js'
 import {findEntries,ALL,SAVED,entryFor,guideFor} from '../book.js'
-import {article,reference,referenceHome,referenceRows,referenceFilters,esc} from '../views.js'
+import {article,reference,referenceHome,referenceRows,referenceFilters,esc,art14} from '../views.js'
 import {editor,stepNav,summary,sheetNav,sheet,spellRows14,shopRows14,castMenu14,report14} from '../dnd-14-views.js'
 
 const ui={query:'',spellLevel:'',queryFilter:'',group:''}
@@ -22,7 +23,16 @@ function check(html,context){
   return links
 }
 
-test('2014 builder, class choices, sheet navigation and both print variants render all 40 subclasses',()=>{
+test('2014 artificer and custom lineage use three distinct tiles without replacing PHB artwork',()=>{
+  const c=classes14.findIndex(c=>c.id==='artificer'),r=races14.findIndex(r=>r.id==='custom-lineage')
+  assert.match(art14(c,'class'),/art14-tce" style="--x:0%/)
+  assert.match(art14(r,'male'),/art14-tce" style="--x:50%/)
+  assert.match(art14(r,'female'),/art14-tce" style="--x:100%/)
+  assert.match(art14(r,'class'),/art14-class/)
+  assert.match(art14(r-1,'male'),/art14-male/)
+})
+
+test('2014 builder, class choices, sheet navigation and both print variants render all 118 subclasses',()=>{
   let count=0
   for(const c of classes14)for(const [i,sub] of c.sub.entries()){
     const context=c.name+' · '+sub.name
@@ -41,7 +51,10 @@ test('2014 builder, class choices, sheet navigation and both print variants rend
       if(step===1){
         assert.ok(links.includes('14/class/'+c.id))
         assert.ok(links.includes('14/sub/'+c.id+'/'+(i+1)))
-        for(const g of d.choices)assert.ok(html.includes('data-key="choice.'+g.key+'"'),g.key)
+      }
+      for(const g of d.choices){
+        const page=g.key.startsWith('tceSpells.')||g.key==='egwSpells.wizard'?5:g.key.startsWith('feat.')||g.key==='invocationAdept'?3:1
+        if(step===page)assert.ok(html.includes('data-key="choice.'+g.key+'"'),g.key)
       }
       if(step===3)assert.ok(links.includes('14/feats/alert'))
     }
@@ -68,7 +81,7 @@ test('2014 builder, class choices, sheet navigation and both print variants rend
       assert.ok(check(menu,context+' · '+row.spell.name).includes('14/spells/'+row.spell.id))
     }
   }
-  assert.equal(count,40)
+  assert.equal(count,118)
 })
 
 test('2014 class builder handles all score modes including disabled increment and decrement controls',()=>{
@@ -96,9 +109,9 @@ test('2014 class builder handles all score modes including disabled increment an
   }
 })
 
-test('2014 offline reader renders 1047 local entries and resolves every related article in its own edition',()=>{
-  assert.equal(guide14.book.size,1047)
-  assert.deepEqual(guide14.sectionCounts,[361,42,193,12,9,13,40,377])
+test('2014 offline reader renders core and setting books and resolves every related article in its own edition',()=>{
+  assert.equal(search(ALL,'',{bookCode:'PHB'}).length,1170)
+  assert.deepEqual(guide14.sectionCounts,[524,105,194,16,129,89,118,1056,934,2875])
   const home=referenceHome([fireball],new Set([fireball]),guide14)
   check(home,'Главная справочника')
   assert.deepEqual(values(home,'refType').map(Number),guide14.sectionOrder)
@@ -120,8 +133,99 @@ test('2014 offline reader renders 1047 local entries and resolves every related 
   }
 })
 
+test('2014 reprints use the same spell and bookmark under either book filter',()=>{
+  for(const [code,primary,start,count] of [['POA','XGE',373,43],['SCAG','TCE',458,4]]){
+    const reprints=search(0,'',{bookCode:code})
+    const first=new Set(search(0,'',{bookCode:primary}))
+    assert.deepEqual(reprints.map(e=>Number(e.source.split('/')[4].split('-')[0])).sort(),Array.from({length:count},(_,i)=>start+i))
+    for(const e of reprints){
+      assert.ok(first.has(e))
+      assert.deepEqual(e.bookCodes,[primary,code])
+      assert.equal(e.spell.source,primary)
+      assert.ok(referenceRows([e],new Set(),guide14).includes(primary+' / '+code))
+    }
+  }
+  assert.equal(search(0,'Tenser’s floating disk')[0].key,'14/spells/tensers-floating-disk')
+  assert.deepEqual(search(0,'Green-Flame Blade',{bookCode:'SCAG',level:'0'}).map(e=>e.key),['14/spells/green-flame-blade'])
+})
+
+test('2014 sidekicks are reference entries with links to the starter profiles, separate from player classes',()=>{
+  const heroes=search(3,'',{classType:'Класс героя'})
+  assert.deepEqual(new Set(heroes.map(e=>e.key)),new Set(classes14.map(c=>'14/class/'+c.id)))
+  for(const e of heroes)assert.equal(search(3,e.en)[0],e)
+  const roles=search(3,'',{classType:'Напарник',bookCode:'TCE'})
+  assert.deepEqual(new Set(roles.map(e=>e.en)),new Set(['Warrior Sidekick','Expert Sidekick','Spellcaster Sidekick']))
+  const starters=roles.flatMap(e=>{
+    assert.match(e.full,/20-го уровня|20-й уровень|20-м уровне/)
+    assert.equal(search(3,e.en)[0],e)
+    const keys=e.linkedFields['Готовые напарники из базового набора']
+    for(const k of keys)assert.deepEqual(entryFor(k).linkedFields['Правила напарника из Таши'],[e.key])
+    return keys
+  })
+  assert.equal(new Set(starters).size,8)
+  const caster=entryFor('14/sidekick/spellcaster')
+  assert.match(caster.fields['Ячейки · 13–20-й уровни'],/4\/3\/3\/3\/2/)
+  const h=create14()
+  h.refs=[...roles.map(e=>e.key),...starters,'14/invocation/0','14/invocation/phb/0','14/spells/green-flame-blade']
+  assert.deepEqual(read14(h).refs,h.refs)
+  assert.deepEqual(fromLss(toLss(h)).hero.refs,h.refs)
+})
+
+test('2014 feature choices are reachable from their class or subclass, including PHB options',()=>{
+  const counts=[
+    ['Воин','Боевой стиль',6,11],['Следопыт','Боевой стиль',4,7],['Паладин','Боевой стиль',4,7],
+    ['Колдун','Предмет договора',3,4],['Колдун','Таинственные воззвания',32,54],
+    ['Воин','Боевое превосходство',16,23],['Монах','Ученик стихий',16,16],['Чародей','Метамагия',8,10]
+  ]
+  const allKeys=new Set()
+  for(const [job,name,base,total] of counts){
+    const parent=search(7,name,{job,bookCode:'PHB'}).find(e=>e.name===name&&e.linkedFields?.Варианты)
+    const keys=parent.linkedFields.Варианты
+    assert.equal(new Set(keys).size,total,name)
+    assert.equal(keys.filter(k=>entryFor(k).bookCode==='PHB').length,base,name)
+    const links=values(article(parent.key),'read')
+    for(const key of keys){
+      const option=entryFor(key)
+      assert.ok(links.includes(key),key)
+      assert.equal(option.job,job)
+      assert.ok(option.brief&&search(7,option.name,{job}).includes(option))
+      allKeys.add(key)
+    }
+  }
+  assert.equal([...allKeys].filter(k=>entryFor(k).bookCode==='PHB').length,89)
+  assert.equal(entryFor('14/invocation/0').bookCode,'XGE')
+  assert.equal(entryFor('14/invocation/14').bookCode,'TCE')
+  assert.ok(entryFor('14/invocation/phb/0').name==='Взгляд двух разумов')
+})
+
+test('subclass cards distinguish spells to learn from prepared spells and link each class milestone',()=>{
+  const exact=en=>search(6,en).find(e=>e.en===en)
+  const spells=(en,label)=>exact(en).linkedFields[label].map(key=>entryFor(key).spell.en)
+  assert.deepEqual(spells('Life Domain','Подготовлены · 1 ур.'),['Bless','Cure Wounds'])
+  assert.deepEqual(spells('Alchemist','Подготовлены · 3 ур.'),['Healing Word','Ray of Sickness'])
+  assert.deepEqual(spells('The Fiend','Для изучения · 5 ур.'),['Fireball','Stinking Cloud'])
+  assert.deepEqual(spells('Gloom Stalker','Известны · 17 ур.'),['Seeming'])
+  assert.deepEqual(spells('Circle of Spores','Подготовлены · 3 ур.'),['Blindness/Deafness','Gentle Repose'])
+  assert.equal(spells('Circle of the Land','Арктика · по два на 3, 5, 7 и 9 ур.').length,8)
+  assert.deepEqual(spells('The Genie','Таинственный арканум · 17 ур.'),['Wish'])
+  assert.deepEqual(spells('Divine Soul','Добро'),['Cure Wounds'])
+})
+
+test('2014 mundane gear lists the PHB price, weight and capacity',()=>{
+  for(const [id,price,weight] of [['priests-pack',19,24],['poisoners-kit',50,2]]){
+    const e=entryFor('14/gear/'+id)
+    assert.equal(e.fields.Цена,price+' ЗМ')
+    assert.equal(e.fields.Вес,weight+' фнт.')
+    assert.equal(e.fields.Источник,'Книга игрока 2014')
+  }
+  assert.match(entryFor('14/gear/jug').brief,/галлон/)
+  assert.match(entryFor('14/gear/backpack').brief,/30 фунтов/)
+  assert.match(entryFor('14/gear/ball-bearings').brief,/ЛОВ Сл 10/)
+  assert.equal(entryFor('14/gear/shield').fields.КЗ,'+2')
+})
+
 test('2014 search ranks Russian and English titles, supports bookmarks, every offered filter and filter combinations',()=>{
-  assert.equal(search(ALL).length,1047)
+  assert.equal(search(ALL).length,guide14.book.size)
   for(const q of ['Fireball','Огненный шар'])assert.equal(search(ALL,q)[0].key,fireball)
   assert.equal(search(ALL,'Второе дыхание')[0].job,'Воин')
   assert.equal(search(ALL,'5e24').length,0)
@@ -137,7 +241,7 @@ test('2014 search ranks Russian and English titles, supports bookmarks, every of
         const label=guide14.sections[type]+' · '+key+' · '+value
         assert.ok(hits.length,label)
         for(const e of hits){
-          const field=key==='job'&&e.spell?e.spell.classes:e.spell?.[key]??e[key]
+          const field=key==='job'&&e.spell?e.spell.classes:key==='bookCode'&&e.bookCodes?e.bookCodes:e.spell?.[key]??e[key]
           assert.ok(Array.isArray(field)?field.includes(value):field===value,label+' → '+e.key)
         }
       }

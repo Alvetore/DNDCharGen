@@ -5,6 +5,7 @@ import {classes14} from '../dnd-14-classes.js'
 import {races14,backgrounds14,feats14,featRequirement14,origin14} from '../dnd-14-origins.js'
 import {gear14,gearItem14,gearNames14,startGear14} from '../dnd-14-gear.js'
 
+const phbFeats=feats14.filter(f=>f.source==='PHB')
 const origin=(race,line=0,bg='sage',choices={},feats=[])=>origin14({
   race:races14.findIndex(r=>r.id===race),line,bg:backgrounds14.findIndex(b=>b.id===bg),choices,feats
 })
@@ -18,7 +19,8 @@ function checkGroups(groups){
   }
 }
 test('2014 PHB catalogues use distinct IDs and original edition links',()=>{
-  assert.deepEqual([races14.length,backgrounds14.length,backgrounds14.filter(b=>b.variant).length,feats14.length],[9,13,5,42])
+  const phbBackgrounds=backgrounds14.filter(b=>b.source==='PHB')
+  assert.deepEqual([races14.filter(r=>r.source==='PHB').length,phbBackgrounds.length,phbBackgrounds.filter(b=>b.variant).length,phbFeats.length],[9,13,5,42])
   for(const rows of [races14,backgrounds14,feats14,gear14]){
     assert.equal(new Set(rows.map(r=>r.id)).size,rows.length)
     for(const row of rows){
@@ -26,7 +28,7 @@ test('2014 PHB catalogues use distinct IDs and original edition links',()=>{
       assert.ok(row.name&&row.brief,row.id)
     }
   }
-  for(const b of backgrounds14){
+  for(const b of phbBackgrounds){
     assert.equal(b.skills.length,2)
     assert.ok(b.skills.every(s=>skills.includes(s)),b.id)
     assert.equal(b.tools.length+b.languages,2)
@@ -38,7 +40,7 @@ test('all 2014 races and subraces combine with every background without changing
     for(const bg of backgrounds14){
       const a=origin(r.id,line,bg.id)
       assert.deepEqual(a.bonuses,base.bonuses)
-      assert.equal(a.gold,bg.gold)
+      assert.equal(a.gold,bg.id==='dimir-operative'?10:bg.gold)
       assert.equal(new Set(a.languages).size,a.languages.length)
       assert.ok(a.skills.every(name=>skills.includes(name)))
       assert.ok(a.weapons.every(name=>gear14.some(w=>w.weapon&&w.name===name)))
@@ -57,7 +59,7 @@ test('all 2014 races and subraces combine with every background without changing
   assert.deepEqual(origin('human').bonuses,[1,1,1,1,1,1])
   assert.equal(origin('human').featSlots,0)
   assert.equal(origin('dragonborn').dark,0)
-  assert.equal(races14.find(r=>r.id==='dragonborn').sub.length,10)
+  assert.equal(races14.find(r=>r.id==='dragonborn').sub.length,15)
   assert.deepEqual(origin('dragonborn',7).resist,['огонь'])
   assert.equal(origin('gnome',1).tools[0],'Инструменты ремонтника')
   assert.ok(origin('half-orc').skills.includes('Запугивание'))
@@ -81,7 +83,7 @@ test('background variants keep skills and apply selected tools, equipment and la
   for(const b of backgrounds14.filter(b=>b.variant)){
     const o=origin('human',0,b.id,{'bg.variant':b.variant.name})
     assert.equal(o.variant.name,b.variant.name)
-    assert.deepEqual(o.skills,b.skills)
+    assert.deepEqual(o.skills,b.variant.skills||b.skills)
     checkGroups(o.groups)
   }
   const merchant=origin('human',0,'guild-artisan',{'bg.variant':'Гильдейский торговец','bg.merchant':'Дополнительный язык'})
@@ -97,8 +99,8 @@ test('background variants keep skills and apply selected tools, equipment and la
 test('2014 feats apply prerequisites, permanent effects, choices and repeat limits',()=>{
   const missing={scores:Array(6).fill(12),training:[],spellcaster:false}
   const enough={scores:Array(6).fill(13),training:['light_armor','medium_armor','heavy_armor'],spellcaster:true}
-  assert.equal(feats14.filter(f=>featRequirement14(f.id,missing)).length,12)
-  for(const f of feats14){
+  assert.equal(phbFeats.filter(f=>featRequirement14(f.id,missing)).length,12)
+  for(const f of phbFeats){
     assert.equal(featRequirement14(f.id,enough),'')
     const o=origin('human',1,'soldier',{},[f.id])
     checkGroups(o.groups)
@@ -119,7 +121,7 @@ test('2014 feats apply prerequisites, permanent effects, choices and repeat limi
 })
 test('2014 prices, armor, weapon properties and ammunition are edition-specific',()=>{
   assert.equal(gear14.filter(w=>w.weapon).length,37)
-  assert.equal(gear14.filter(w=>w.group.endsWith('_armor')).length,12)
+  assert.equal(gear14.filter(w=>w.group.endsWith('_armor')).length,13)
   for(const item of gear14){
     assert.ok(item.price>0&&Number.isFinite(item.price),item.id)
     assert.ok(item.weight>=0,item.id)
@@ -137,8 +139,9 @@ test('2014 prices, armor, weapon properties and ammunition are edition-specific'
   assert.equal(gearItem14('shield').base,2)
   assert.equal(gearItem14('musket'),undefined)
 })
-test('all 12 class kits resolve each equipment option, retain quantity, and recover from stale choices',()=>{
-  assert.equal(classes14.length,12)
+test('all 13 class kits resolve each equipment option, retain quantity, and recover from stale choices',()=>{
+  assert.equal(classes14.length,13)
+  assert.equal(classes14.at(-1).id,'artificer')
   for(const c of classes14){
     const initial=startGear14(c.id)
     assert.ok(initial.items.length&&initial.groups.length,c.id)

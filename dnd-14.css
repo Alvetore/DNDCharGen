@@ -2,7 +2,33 @@
 .art14-male{background-image:url(assets/dnd14-male.webp)}
 .art14-female{background-image:url(assets/dnd14-female.webp)}
 .art14-class{background-image:url(assets/dnd14-classes.webp);--cols14:4}
+.art14-tce{background-image:url(assets/dnd14-tce.webp);--cols14:3;--rows14:1}
+.art14-mpmm-male{background-image:url(assets/dnd14-mpmm-male.webp);--cols14:6;--rows14:5}
+.art14-mpmm-female{background-image:url(assets/dnd14-mpmm-female.webp);--cols14:6;--rows14:5}
+.art14-settings-male{background-image:url(assets/dnd14-settings-male.webp);--cols14:5;--rows14:4}
+.art14-settings-female{background-image:url(assets/dnd14-settings-female.webp);--cols14:5;--rows14:4}
+.art14-lineages{background-image:url(assets/dnd14-lineages.webp);--cols14:5;--rows14:4}
+.art14-genasi{background-image:url(assets/dnd14-genasi.webp);--cols14:3;--rows14:2}
 .art14-reference.cover{background-image:url(assets/dnd14-reference.webp);--cols14:4;--rows14:2}
+.art14-dmg.cover{background-image:url(assets/dnd14-dmg.webp)}
+.art14-mm.cover{background-image:url(assets/dnd14-mm.webp);--cols14:4;--rows14:4}
+.art14-backgrounds.cover{background-image:url(assets/dnd14-backgrounds.webp);--cols14:5;--rows14:4}
+.art14-feats.cover{background-image:url(assets/dnd14-feats.webp);--cols14:4;--rows14:3}
+.bgBook14{display:flex;align-items:center;gap:12px}
+.bgBook14 .cover{position:static;flex:none;width:60px;height:60px;border-radius:10px;border:1px solid #876c47}
+.bgBook14 strong{display:block;color:var(--gold);font:700 17px/1.3 Lora,serif}
+.readerBody dl.mmScores14{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px 4px;text-align:center;background:#142b2b;border-color:#44655c}
+.readerBody dl.mmScores14>div{min-width:0}
+.readerBody .mmScores14 dt{color:#eac48b;font-weight:700;text-transform:uppercase}
+.readerBody .mmScores14+dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:420px){
+  .readerBody .mmScores14+dl>div:nth-child(n+5){grid-column:1/-1}
+}
+@media(max-width:660px){
+  .readerBar .thumb:has(.art14-dmg,.art14-mm,.art14-backgrounds,.art14-feats){display:block;width:32px;margin-right:0}
+  .readerBody dl.mmScores14{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .readerBody dl.mmScores14>div:nth-child(odd):last-child{grid-column:auto}
+}
 .art14:is(.art,.cover),:is(.portrait,.portraitSample) .art.art14{
   background-size:calc(var(--cols14,3)*100%) calc(var(--rows14,3)*100%);
   background-position:var(--x) var(--y)
@@ -18,6 +44,9 @@
 .magicRow14 .thumb{width:34px}
 .classic14 .gallery{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:20px}
 .classic14 .gallery.job14{grid-template-columns:repeat(4,minmax(0,1fr))}
+.classic14 .racePicker14{max-height:min(46vh,480px);position:relative;overflow:auto;padding:3px 7px 3px 3px;margin:6px 0 18px;scrollbar-color:#916b41 #111e20}
+.classic14 .racePicker14 h3{margin:2px 0 10px;font-size:15px;color:var(--gold)}
+.classic14 .racePicker14 .gallery:last-child{margin-bottom:0}
 .classic14 .card{
   display:block;position:relative;aspect-ratio:1.28;min-height:0;padding:0;border-radius:7px;
   background:#102121;border:1px solid #a48a61a1;text-align:center
@@ -27,6 +56,8 @@
   display:block;position:absolute;inset:50% auto auto 50%;translate:-50% -47%;
   width:103%;aspect-ratio:1;align-self:auto
 }
+.classic14 .race14 .card .art14-mpmm-female{width:111%}
+.classic14 .raceSource14{position:absolute;top:4px;left:4px;padding:2px 4px;border-radius:4px;background:#08191ae6;color:#ffdaa4;font-size:10px;font-weight:700;line-height:1.2}
 .classic14 .card strong{
   display:block;position:absolute;left:0;bottom:7px;line-height:1.2;width:100%;padding:0 3px;
   font:var(--title);font-size:clamp(14px,1.15vw,18px);color:#fff7e6;letter-spacing:0;text-shadow:0 1px 5px #000
@@ -60,6 +91,10 @@
   .classic14 .kicker{font-size:10px;letter-spacing:1.1px}
 }
 
+@media(max-width:350px){
+  .classic14 .racePicker14 .gallery{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .classic14 .racePicker14 .card{aspect-ratio:1}
+}
 @media screen{
   /* The reference system can be switched independently of the hero. */
   :root[data-system=dnd5e14]{--page:#0d191b}
@@ -151,7 +186,7 @@
 .classic14 .stat14 input{width:55px;min-width:0;text-align:center;padding:4px}
 .classic14 .tags{gap:4px;flex-wrap:wrap}
 .classic14 .tags button,.classic14 .tabs button{white-space:normal;overflow-wrap:anywhere;max-width:100%}
-.classic14 .warning{padding-left:22px}
+.classic14 ul.warning{display:grid;grid-template-columns:minmax(0,1fr);padding-left:22px;overflow-wrap:anywhere}
 .classic14 .skillLine button.plain{flex:1}
 .classic14 .fields .field{margin:0}
 .classic14 .list14 .row button{min-width:34px;padding-inline:8px}

@@ -5,9 +5,23 @@ import {skills} from '../dnd-skills.js'
 import {shapes14} from '../dnd-14-shape-data.js'
 import {summonProfiles14,summonForms14} from '../dnd-14-summon-data.js'
 import {summonSpells14,summonOptions14} from '../dnd-14-conjuration.js'
+import {act,summon} from './dnd-14-summon-fixture.js'
+import {guide14} from '../dnd-14-book.js'
 
 const ids=(...args)=>summonForms14(...args).map(f=>f.id).sort()
 const profile=id=>summonProfiles14.get(id)
+
+test('summoned creatures link to their original MM profile without changing the saved form',()=>{
+  for(const id of summonProfiles14.keys()){
+    const slug=id==='giant-rat-diseased'?'diseased-giant-rat':id
+    assert.ok(guide14.book.has('14/bestiary/'+slug),id)
+  }
+  for(const [id,slug] of [['wolf','wolf'],['giant-rat-diseased','diseased-giant-rat'],['sprite','sprite']]){
+    const h=summon(id)
+    assert.ok(act(h,'edit:0:0').includes('data-value="14/bestiary/'+slug+'"'),id)
+    assert.equal(h.conjuration.groups[0].creatures[0].form,id)
+  }
+})
 
 test('Every SRD summon profile supplies six scores and usable attacks, skills and saving throw totals',()=>{
   assert.equal(summonProfiles14.size,113)

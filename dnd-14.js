@@ -1,9 +1,9 @@
 import {abilities,skills,skillStat,skillLabel} from './dnd-skills.js'
 import {classes14} from './dnd-14-classes.js'
-import {career14} from './dnd-14-career.js'
-import {races14,backgrounds14,feats14,origin14,featRequirement14,resolveToolConflicts14} from './dnd-14-origins.js'
-import {gearItem14,startGear14,readSupport14,applySupport14,restSupport14,tradeKit14} from './dnd-14-gear.js'
-import {magic14,spellById14} from './dnd-14-magic.js'
+import {career14,maneuvers14,maneuverNotes} from './dnd-14-career.js'
+import {races14,backgrounds14,feats14,origin14,featRequirement14,resolveToolConflicts14,resolveFeatChoices14} from './dnd-14-origins.js'
+import {inventoryItems14,gearItem14,startGear14,readSupport14,applySupport14,restSupport14,tradeKit14} from './dnd-14-gear.js'
+import {hasRacialMagic14,magic14,spellById14} from './dnd-14-magic.js'
 import {activeSpells14,advance14,readEffect14} from './dnd-14-effects.js'
 import {applyShape14,finishShape14,readShape14} from './dnd-14-shape.js'
 import {setupWard14} from './dnd-14-ward.js'
@@ -75,7 +75,7 @@ export function read14(data){
   h.spent=record(data.spent,v=>Number.isInteger(v)&&v>=0&&v<=9999)
   h.createdSlots=h.createdSlots.map((_,i)=>num(array(data.createdSlots)[i],99))
   h.resources=array(data.resources).slice(0,50).map(r=>({name:text(r?.name,60),max:Math.max(1,num(r?.max,999)),reset:r?.reset==='short'?'short':'long'}))
-  h.bag=record(data.bag,(v,id)=>gearItem14(id)&&Number.isInteger(v)&&Math.abs(v)<=9999)
+  h.bag=record(data.bag,(v,id)=>gearItem14(id)&&Number.isInteger(v)&&Math.abs(v)<=9999,inventoryItems14.length)
   readSupport14(h,data.support)
   h.goldDelta=Number.isFinite(data.goldDelta)?Math.round(Math.max(-1e8,Math.min(1e8,data.goldDelta))*100)/100:0
   if(data.armor==='none'||gearItem14(data.armor)?.group.endsWith('_armor'))h.armor=data.armor
@@ -92,15 +92,15 @@ export function read14(data){
   h.conditions=unique(array(data.conditions).filter(k=>typeof k==='string'&&Object.hasOwn(conditions,k)))
   if(Number.isInteger(data.rage)&&data.rage>0&&data.rage<=10&&canKeepRage(h))h.rage=data.rage
   h.presenceImmunity=readPresenceImmunity14(h,data.presenceImmunity)
-  if(!incapacitated(h)&&!h.rage){
-    const spell=spellById14.get(data.focus?.id)
-    h.focus=spell?.concentration?readEffect14(spell,data.focus):readAlchemy14(h,data.focus)||readPresence14(h,data.focus)
-  }
   for(const entry of array(data.ongoing).slice(0,32)){
     const spell=spellById14.get(entry?.id)
     if(!spell||spell.concentration||h.ongoing.some(e=>e.id===spell.id))continue
     const state=readEffect14(spell,entry)
     if(state)h.ongoing.push(state)
+  }
+  if(!incapacitated(h)&&!h.rage){
+    const spell=spellById14.get(data.focus?.id)
+    h.focus=spell?.concentration?readEffect14(spell,data.focus):readAlchemy14(h,data.focus)||readPresence14(h,data.focus)
   }
   for(const key of personal)h[key]=text(data[key])
   h.shape=readShape14(h,data.shape)
@@ -122,7 +122,8 @@ export function read14(data){
   h.prey=readPrey14(h,data.prey,!incapacitated(h))
   return h
 }
-export const incapacitated=h=>h.exhaustion===6||!!h.wild?.effects[41]||h.conditions.some(s=>['incapacitated','paralyzed','stunned','petrified','unconscious'].includes(s))
+export const incapacitated=h=>h.exhaustion===6||!!h.wild?.effects[41]||!!h.ongoing?.some(e=>e.id==='feign-death')||
+  h.conditions.some(s=>['incapacitated','paralyzed','stunned','petrified','unconscious'].includes(s))
 const canKeepRage=(h,d)=>h.path.includes('barbarian')&&h.exhaustion<6&&!h.conditions.includes('unconscious')&&(!d||h.damage<d.hp)
 
 function progression(h){
@@ -141,10 +142,15 @@ function progression(h){
         warnings.push('Повторная черта «'+f.name+'» не применяется.')
       }else{
         const prior=career14({...h,level:level||1,path:h.path.slice(0,level||1)},scores())
-        const race=races14[h.race].id
-        const spellcaster=!!prior.casters.length||race==='tiefling'||race==='elf'&&h.line!==1||race==='gnome'&&!h.line||
-          feats.some(f=>['magic-initiate','ritual-caster'].includes(f.id))
-        const reason=featRequirement14(f.id,{scores:scores(),training:armorTraining(prior,origin),spellcaster})
+        const race=races14[h.race]
+        const spellcaster=!!prior.casters.length||hasRacialMagic14(race,h.line,origin,level||1)||
+          prior.jobs.some(j=>j.sub?.id==='arcane-archer')||
+          feats.some(f=>['magic-initiate','ritual-caster','wood-elf-magic','fey-teleportation','drow-high-magic',
+            'artificer-initiate','shadow-touched','fey-touched','telekinetic','telepathic','aberrant-dragonmark','svirfneblin-magic',
+            'gift-of-metallic-dragon','strixhaven-initiate','rune-shaper','scion-of-the-outer-planes','divinely-favored','initiate-of-high-sorcery'].includes(f.id))
+        const reason=featRequirement14(f.id,{scores:scores(),training:armorTraining(prior,origin),spellcaster,
+          level:level||1,feats,background:backgrounds14[h.bg],classes:prior.jobs.map(j=>j.id),spellcasting:prior.casters.some(c=>c.id!=='warlock'),
+          classSpellcaster:!!prior.casters.length,arms:[...prior.prof.arms,...origin.arms,...origin.weapons],race:race.id,line:race.sub[h.line]?.id,size:origin.size})
         if(reason)warnings.push(f.name+' · '+reason)
         else{
           feats.push(f)
@@ -156,7 +162,7 @@ function progression(h){
         if(scores()[i]<20)abilityBonus[i]++
         else warnings.push('Уровень '+level+' · '+abilities[i]+' уже достигла 20.')
       }
-    }else warnings.push(level?'Уровень '+level+' · выберите повышение или черту.':'Выберите черту человека.')
+    }else warnings.push(level?'Уровень '+level+' · выберите повышение или черту.':'Выберите начальную черту.')
     choices.push({level,choice})
   }
   const values=scores()
@@ -183,9 +189,20 @@ function skillChoices(h,d){
   }
   for(const skill of [...o.skills,...prof.skills])add(skill)
   for(const p of skillPicks)for(let i=0;i<p.count;i++)choose(p.key+'.'+i,p.label,p.options,trained)
+  if(d.jobs.some(j=>j.sub?.id==='banneret'&&j.levels>=7)){
+    if(trained.includes('Убеждение'))
+      choose('skill.banneret','Посланник короны',['Обращение с животными','Проницательность','Запугивание','Выступление'],trained)
+    else trained.push('Убеждение')
+    if(!expert.includes('Убеждение'))expert.push('Убеждение')
+  }
   for(let i=0;i<d.expertise;i++)
     choose('expert.'+i,'Компетентность',i<d.rogueExpertise?[...trained,'Воровские инструменты']:trained,expert)
-  return {...prof,trained,expert,picks,tools:unique([...prof.tools,...o.tools]),languages:unique([...prof.languages,...o.languages])}
+  if(d.feats.some(f=>f.id==='prodigy'))
+    choose('feat.prodigy.expert','Вундеркинд · компетентность',trained.filter(s=>!expert.includes(s)),expert)
+  if(d.feats.some(f=>f.id==='skill-expert'))
+    choose('feat.skill-expert.expert','Эксперт в навыке · компетентность',trained.filter(s=>!expert.includes(s)),expert)
+  return {...prof,trained,expert,picks,arms:unique([...prof.arms,...o.arms]),
+    tools:unique([...prof.tools,...o.tools]),languages:unique([...prof.languages,...o.languages])}
 }
 function equipment(h,d){
   const {mods,origin:o,styles,counts,training,prof,pb}=d
@@ -199,7 +216,10 @@ function equipment(h,d){
     if(!h.bag[id])delete h.bag[id]
   }
   const items=Object.entries(amounts).flatMap(([id,n])=>n>0&&gearItem14(id)?[{item:gearItem14(id),n,extra:h.bag[id]>0}]:[])
-  const armors=items.filter(({item})=>item.group.endsWith('_armor')).map(row=>row.item)
+  // A tortle keeps starting armor in the pack but can't wear it, even in auto mode.
+  const race=d.r.legacyOf||d.r.id,shell=race==='tortle'
+  const armors=shell?[]:items.filter(({item})=>item.group.endsWith('_armor')&&
+    (race!=='warforged'||training.includes(item.group))).map(row=>row.item)
   const acFor=x=>x.base+(x.group==='heavy_armor'?0:x.group==='medium_armor'?Math.min(mods[1],has('medium-armor-master')?3:2):mods[1])
   const best=armors.filter(x=>training.includes(x.group)).sort((a,b)=>acFor(b)-acFor(a))[0]
   const worn=h.armor==='auto'?best:armors.find(x=>x.id===h.armor)
@@ -215,9 +235,13 @@ function equipment(h,d){
   if(dual)d.effects.dual=true
   const monk=counts.monk&&!shield&&!worn
   const unarmoredClass=h.path.find(k=>k==='monk'||k==='barbarian')
-  const natural=d.jobs.some(j=>j.sub?.id==='draconic')?3:0
+  const natural=['autognome','thri-kreen'].includes(race)||has('dragon-hide')||d.jobs.some(j=>j.sub?.id==='draconic')?3:0
   const unarmored=10+mods[1]+Math.max(natural,monk&&unarmoredClass==='monk'?mods[4]:unarmoredClass==='barbarian'?mods[2]:0)
-  const ac=(worn?acFor(worn):unarmored)+(shield?2:0)+defense+Number(dual)+h.acBonus
+  const forge=worn?.group==='heavy_armor'&&d.jobs.some(j=>j.sub?.id==='forge'&&j.levels>=6)
+  const baseAC=worn?acFor(worn):unarmored
+  const racialAC=shell?17:race==='lizardfolk'?13+mods[1]:race==='loxodon'?12+mods[2]:race==='locathah'?12+mods[1]:0
+  const racialArmorBonus=Number(race==='warforged'||!!o.carapace&&worn?.group!=='heavy_armor')
+  const ac=Math.max(baseAC,racialAC)+racialArmorBonus+(shield?2:0)+defense+Number(dual)+Number(forge)+h.acBonus
   const noisy=!!worn?.stealth&&!(worn.group==='medium_armor'&&has('medium-armor-master'))
   if(untrained)d.warnings.push('Нет владения надетым доспехом или щитом. Нельзя накладывать заклинания.')
   const attacks=[]
@@ -225,7 +249,7 @@ function equipment(h,d){
     if(!w.weapon)continue
     const martial=w.group.includes('martial')
     const trained=prof.arms.includes(martial?'Воинское оружие':'Простое оружие')||prof.arms.includes(w.name)||o.weapons.includes(w.name)
-    const monkWeapon=monk&&(w.id==='shortsword'||!martial&&!w.ranged&&!w.twoHanded&&!w.heavy)
+    const monkWeapon=monk&&(w.id==='shortsword'||prof.kensei?.includes(w.name)||!martial&&!w.ranged&&!w.twoHanded&&!w.heavy)
     const stat=w.finesse||monkWeapon?(mods[1]>mods[0]?1:0):w.ranged?1:0
     const attack=mods[stat]+(trained?pb:0)+(w.ranged&&styles.includes('Стрельба')?2:0)
     const bonus=mods[stat]+(!w.ranged&&!w.twoHanded&&!dual&&styles.includes('Дуэлянт')?2:0)
@@ -259,7 +283,7 @@ function equipment(h,d){
   const die=monk?d.martialDie:has('tavern-brawler')?4:0
   const unarmed=mods[stat]+(stat===0?rageBonus:0)
   attacks.push({name:'Безоружный удар',stat,attack:pb+mods[stat],trained:true,type:'дробящий',damage:die?'1к'+die+sign(unarmed):String(Math.max(0,1+unarmed))})
-  return {items,start,armors,worn,shield,dualAvailable,untrained,noisy,ac,attacks,gold:Math.round((o.gold+h.goldDelta)*100)/100}
+  return {items,start,armors,worn,shield,dualAvailable,untrained,noisy,ac,racialArmorBonus,attacks,gold:Math.round((o.gold+h.goldDelta)*100)/100}
 }
 // A surge casts Polymorph without concentration. Unlike a druid's Wild
 // Shape it replaces all six scores and proficiencies. Keep the hero's
@@ -267,7 +291,7 @@ function equipment(h,d){
 function sheep14(h,d,types){
   const scores=[12,10,11,2,10,5],mods=scores.map(n=>Math.floor((n-10)/2))
   const skills=Object.fromEntries(Object.keys(d.skillBonus).map(k=>[k,mods[skillStat[k]]]))
-  const f={...d,sheep:true,shape:null,canCast:false,ac:10,pb:2,initiative:0,
+  const f={...d,sheep:true,shape:null,canCast:false,ac:10,racialArmorBonus:0,pb:2,initiative:0,
     magic:{...d.magic,focusedConjuration:false},
     scores,mods,checks:mods,saves:mods,saveProfs:[],skillBonus:skills,
     prof:{...d.prof,trained:[],expert:[]},passive:[10,10,6].map(n=>n-(h.exhaustion?5:0)),
@@ -275,20 +299,67 @@ function sheep14(h,d,types){
     r:{...d.r,id:'sheep'},counts:{},worn:null,shield:false,noisy:false,untrained:false,
     conditions:new Set(h.conditions),immuneConditions:new Set(),exhaustion:h.exhaustion,
     wards:{resist:[],weak:[],immune:[]}}
+  for(const key of ['climb','swim','fly'])delete f[key]
   activeSpells14({...h,acBonus:0},f)
   applyWild14(h,f,types)
   const stopped=['grappled','restrained','paralyzed','stunned','petrified','unconscious'].some(s=>f.conditions.has(s))
   f.speed=stopped||h.exhaustion>=5?0:Math.floor((30+(f.effects.longstrider?10:0))*(f.effects.haste?2:1)/(h.exhaustion>=2?2:1))
+  finishMovement14(f)
+  finishDefenses14(f)
   return f
+}
+
+function movement14(h,d){
+  const {origin:o,r,counts,effects,worn}=d
+  let bonus=effects.longstrider?10:0
+  if(counts.barbarian>=5&&worn?.group!=='heavy_armor')bonus+=10
+  if(counts.monk>=2&&!worn&&!d.shield)bonus+=10+5*[6,10,14,18].filter(n=>counts.monk>=n).length
+  if(worn?.strength>d.scores[0]&&r.id!=='dwarf')bonus-=10
+  const stopped=h.exhaustion>=5||['grappled','restrained','paralyzed','stunned','petrified','unconscious'].some(s=>d.conditions.has(s))
+  const speed=base=>stopped?0:Math.max(0,Math.floor((base+bonus)*(effects.haste?2:1)/(h.exhaustion>=2?2:1)))
+  const scout=d.jobs.some(j=>j.sub?.id==='scout'&&j.levels>=9)?10:0
+  let walk=o.speed+scout+(effects.stoneSpeed||0)
+  if(effects.rage&&d.selected.spirit==='Лось')walk+=15
+  if(d.canAct&&d.jobs.some(j=>j.sub?.id==='glory'&&j.levels>=7))walk+=10
+  d.speed=speed(walk)
+  // A fixed speed has its own base. Mobile is already in o.speed, Squat Nimbleness affects walking only.
+  const mobile=d.feats.some(f=>f.id==='mobile')?10:0
+  const other=(base,extra=0)=>base===true?d.speed:speed(base+mobile+extra)
+  if(o.swim)d.swim=other(o.swim,scout)
+  if(o.climb)d.climb=other(o.climb,scout)
+  if(o.fly&&worn?.group!=='heavy_armor'&&(r.id==='tiefling'||worn?.group!=='medium_armor'))d.fly=other(o.fly)
+}
+
+function finishMovement14(d){
+  if(d.effects.feignDeath){
+    for(const key of ['speed','climb','swim','fly'])if(d[key]!=null)d[key]=0
+    if(d.shape)for(const key of Object.keys(d.shape.movement))d.shape.movement[key]=0
+  }
+  if(d.effects.spiderClimb){
+    d.climb=Math.max(d.climb||0,d.shape?d.shape.movement.speed||0:d.speed)
+    if(d.shape)d.shape.movement.climb=Math.max(d.climb,d.shape.movement.climb||0)
+  }
+}
+
+function finishDefenses14(d){
+  if(d.effects.mindBlank){
+    d.wards.immune.push('Психический')
+    d.immuneConditions.add('charmed')
+  }
+  if(d.effects.feignDeath)d.wards.resist.push(...damageTypes.filter(type=>type!=='Психический'))
+  for(const key of d.immuneConditions)d.conditions.delete(key)
+  if(!d.exhaustion&&d.conditions.has('poisoned'))d.passive=d.passive.map(n=>n-5)
+  d.wards.immune=unique(d.wards.immune)
+  d.wards.resist=unique(d.wards.resist).filter(t=>!d.wards.immune.includes(t))
 }
 
 export function calculate14(h,playing=true){
   const p=progression(h)
-  const career=career14(h,p.scores)
+  const career=career14(h,p.scores,p.origin.languages)
   const r=races14[h.race],b=backgrounds14[h.bg],c=classes.get(h.path[0])
   const d={...career,...p,classic:true,r,b,c,level:h.level,sub:career.jobs[0].sub,exhaustion:h.exhaustion,
     conditions:new Set(h.conditions),effects:{},bonuses:[],magicGear:{saves:0},traits:p.feats.map(f=>f.name),
-    pb:2+Math.floor((h.level-1)/4),warnings:[...p.warnings,...career.warnings]}
+    warnings:[...p.warnings,...career.warnings]}
   const {origin:o,counts,pb}=d
   if(h.mode==='buy'&&points(p.base)!==27)d.warnings.push('Распределено '+points(p.base)+' из 27 очков.')
   if(p.scores.some(n=>n>20))d.warnings.push('Проверьте предел характеристик 20.')
@@ -297,15 +368,62 @@ export function calculate14(h,playing=true){
   const half=counts.bard>=2?Math.floor(pb/2):0
   const champion=career.jobs.some(j=>j.sub?.name==='Чемпион'&&j.levels>=7)
   const checks=d.checks=mods.map((n,i)=>n+(champion&&i<3?Math.ceil(pb/2):half))
-  resolveToolConflicts14(h,d.origin,d.prof.tools)
+  resolveToolConflicts14(h,d.origin,d.prof)
+  resolveFeatChoices14(h,d)
+  if(d.styles.includes('Превосходная техника')){
+    const options=maneuvers14.filter(name=>!o.maneuvers.includes(name)&&!d.choices.some(c=>c.key.startsWith('maneuver')&&c.value===name))
+    const key='maneuverStyle',value=options.includes(h.choices[key])?h.choices[key]:options[0]
+    d.choices.push({key,label:'Превосходная техника · приём',options,value,brief:maneuverNotes[value]})
+  }
   d.prof=skillChoices(h,d)
   d.training=armorTraining(career,o)
   d.skillBonus=Object.fromEntries(skills.map(s=>[s,d.prof.trained.includes(s)?mods[skillStat[s]]+pb*(d.prof.expert.includes(s)?2:1):checks[skillStat[s]]]))
   d.passive=['Восприятие','Проницательность','Расследование'].map((s,i)=>10+d.skillBonus[s]+[o.passivePerception,0,o.passiveInvestigation][i]-(h.exhaustion?5:0))
-  d.initiative=checks[1]+o.initiative
+  // Hare-Trigger replaces half proficiency on this check only.
+  d.initiative=((r.legacyOf||r.id)==='harengon'?mods[1]+pb:checks[1])+o.initiative
   d.saveProfs=counts.monk>=14?[0,1,2,3,4,5]:unique([...c.saves,...o.saves,...counts.rogue>=15?[4]:[]])
   d.wards={resist:o.resist.map(s=>s[0].toUpperCase()+s.slice(1)),weak:[],immune:[]}
   d.dark=o.dark
+  for(const {sub,levels} of d.jobs){
+    const tag=sub?.id
+    if(tag==='war-magic')d.initiative+=mods[3]
+    if(tag==='chronurgy')d.initiative+=Math.max(0,mods[3])
+    if(tag==='battlerager'&&!['dwarf','duergar'].includes(r.id))
+      d.warnings.push('Путь бушующего в бою · в Забытых Королевствах для этого происхождения нужно разрешение мастера.')
+    if(tag==='swashbuckler')d.initiative+=mods[5]
+    if(tag==='gloom-stalker'){
+      d.initiative+=mods[4]
+      d.dark=Math.max(d.dark,o.dark?o.dark+30:60)
+    }
+    if(tag==='shadow-magic')d.dark=Math.max(d.dark,120)
+    if(tag==='twilight')d.dark=Math.max(d.dark,300)
+    if(tag==='watchers'&&levels>=7)d.initiative+=pb
+    if(tag==='fey-wanderer')for(const s of skills)if(skillStat[s]===5)d.skillBonus[s]+=Math.max(1,mods[4])
+    if(tag==='rune-knight'){
+      const known=d.choices.filter(c=>c.key.startsWith('rune')).map(c=>c.value)
+      if(known.includes('Руна камня'))d.dark=Math.max(d.dark,120)
+      if(known.includes('Руна холма'))d.wards.resist.push('Яд')
+    }
+    if(tag==='samurai'&&levels>=7)d.skillBonus['Убеждение']+=mods[4]
+    if((tag==='samurai'||tag==='gloom-stalker')&&levels>=7){
+      const key=tag+'Save',options=[3,5].filter(i=>!d.saveProfs.includes(i)).map(i=>abilities[i])
+      if(!d.saveProfs.includes(4))d.saveProfs.push(4)
+      else if(options.length){
+        const value=options.includes(h.choices[key])?h.choices[key]:options[0]
+        d.choices.push({key,label:sub.name+' · спасбросок',value,options})
+        d.saveProfs.push(abilities.indexOf(value))
+      }
+    }
+    if(levels<6)continue
+    if(tag==='forge')d.wards[levels>=17?'immune':'resist'].push('Огонь')
+    if(tag==='storm-herald')d.wards.resist.push({'Пустыня':'Огонь','Море':'Электричество','Тундра':'Холод'}[d.selected.stormAura])
+    if(tag==='storm-sorcery')d.wards[levels>=18?'immune':'resist'].push('Электричество','Звук')
+    if(tag==='celestial')d.wards.resist.push('Излучение')
+    if(tag==='fathomless')d.wards.resist.push('Холод')
+    if(tag==='genie')d.wards.resist.push({'Дао':'Дробящий','Джинн':'Звук','Ифрит':'Огонь','Марид':'Холод'}[d.selected.genie])
+    if(tag==='aberrant-mind')d.wards.resist.push('Психический')
+    if(tag==='alchemist'&&levels>=15)d.wards.resist.push('Кислота','Яд')
+  }
   d.maxAttacks=career.attacks
   const diceBySize=new Map()
   const hp=h.path.reduce((sum,id,i)=>{
@@ -347,43 +465,43 @@ export function calculate14(h,playing=true){
   activeSpells14(h,d)
   applyWild14(h,d,damageTypes)
   applyStone14(h,d)
-  if(!d.shape){
-    let speed=o.speed+(d.effects.longstrider?10:0)+(d.effects.stoneSpeed||0)
-    if(counts.barbarian>=5&&d.worn?.group!=='heavy_armor')speed+=10
-    if(counts.monk>=2&&!d.worn&&!d.shield)speed+=10+5*[6,10,14,18].filter(n=>counts.monk>=n).length
-    if(d.worn?.strength>d.scores[0]&&r.id!=='dwarf')speed-=10
-    if(d.effects.haste)speed*=2
-    d.speed=h.exhaustion>=5||['grappled','restrained','paralyzed','stunned','petrified','unconscious'].some(s=>d.conditions.has(s))?0:Math.max(0,Math.floor(speed/(h.exhaustion>=2?2:1)))
-  }
+  if(!d.shape)movement14(h,d)
   d.canCast=d.canAct&&!h.rage&&!d.untrained&&(!d.shape||counts.druid>=18)
   d.auraBonus=counts.paladin>=6&&h.damage<d.hp&&!h.conditions.includes('unconscious')&&h.exhaustion<6?Math.max(1,mods[5]):0
   d.saves=mods.map((v,i)=>v+(d.saveProfs.includes(i)?pb:0)+d.auraBonus+h.saveBonus)
   if(d.shape)finishShape14(h,d)
+  finishMovement14(d)
   applyMartial14(h,d,damageTypes)
   d.magic=magic14(h,d)
   // The cantrip can also come from a feat, Pact of the Tome or Magical Secrets.
-  if(career.requiresBlast&&!d.magic.sources.some(src=>src.spells.some(r=>r.spell.id==='eldritch-blast')))
+  if(d.requiresBlast&&!d.magic.sources.some(src=>src.spells.some(r=>r.spell.id==='eldritch-blast')))
     d.warnings.push('Для выбранных воззваний требуется «Мистический заряд».')
   syncUndead14(h,d)
   if(h.wild?.cast&&!d.magic.sources.some(s=>s.id==='sorcerer'&&s.spells.some(r=>r.spell.level>0&&r.spell.id===h.wild.cast)))delete h.wild.cast
   for(const g of d.magic.groups)if(!g.optional&&g.selected.length<g.max)d.warnings.push(g.src+' · '+g.label+' '+g.selected.length+' / '+g.max)
   const hitDice=[...diceBySize].map(([die,max])=>({name:'Кости хитов · к'+die,key:'hit'+die,max,die,reset:'long'}))
   const extras=[]
-  if(r.id==='dragonborn')extras.push({name:'Оружие дыхания',key:'breath',max:1,reset:'short'})
-  if(r.id==='half-orc')extras.push({name:'Непоколебимая стойкость',key:'endurance',max:1,reset:'long'})
+  if(r.id==='dragonborn'){
+    const fizban=r.sub[h.line].source==='FTD'
+    extras.push({name:'Оружие дыхания',key:'breath',max:fizban?pb:1,reset:fizban?'long':'short'})
+  }
+  if(o.halfOrcTraits)extras.push({name:'Непоколебимая стойкость',key:'endurance',max:1,reset:'long'})
   if(d.feats.some(f=>f.id==='lucky'))extras.push({name:'Очки удачи',key:'featLucky',max:3,reset:'long'})
   if(d.feats.some(f=>f.id==='martial-adept'))extras.push({name:'Кость превосходства · к6',key:'adept',max:1,reset:'short'})
+  if(d.feats.some(f=>f.id==='metamagic-adept'))extras.push({name:'Адепт метамагии · очки',key:'metaAdept',max:2,reset:'long'})
+  if(d.styles.includes('Превосходная техника'))extras.push({name:'Превосходная техника · к6',key:'styleDie',max:1,reset:'short'})
+  if(d.selected.pact==='Договор талисмана')extras.push({name:'Договор талисмана · к4',key:'talisman',max:pb,reset:'long'})
   d.resources=[...hitDice,...d.magic.slotPools,...career.resources,...d.magic.resources,...extras,
     ...h.resources.map((r,i)=>({...r,key:'custom'+i}))].map(r=>({...r,left:Math.max(0,r.max-(h.spent[r.key]||0))}))
   setupWard14(h,d)
   d.immuneConditions=new Set(d.shape?.immuneConditions)
-  if(counts.monk>=10){
+  if(counts.monk>=10||r.immune?.includes('яд')){
     d.wards.immune.push('Яд')
     d.immuneConditions.add('poisoned')
   }
   for(const {sub,levels} of d.jobs){
     if(levels<10)continue
-    if(sub?.id==='necromancy')d.wards.resist.push('Некротический')
+    if(sub?.id==='necromancy'||sub?.id==='undead')d.wards.resist.push('Некротический')
     if(sub?.id==='old')d.wards.resist.push('Психический')
     if(sub?.id==='archfey')d.immuneConditions.add('charmed')
     if(sub?.id==='divination'&&h.spent.thirdEye&&h.choices.thirdEye==='dark')d.dark=Math.max(d.dark,60)
@@ -396,11 +514,8 @@ export function calculate14(h,playing=true){
   syncIllusion14(h,d)
   syncEnchantment14(h,d)
   if(h.control?.length)h.control=h.control.filter(g=>activeControl14(h,g))
-  for(const key of d.immuneConditions)d.conditions.delete(key)
-  if(!d.exhaustion&&d.conditions.has('poisoned'))d.passive=d.passive.map(n=>n-5)
-  d.wards.immune=unique(d.wards.immune)
-  d.wards.resist=unique(d.wards.resist).filter(t=>!d.wards.immune.includes(t))
   if(playing&&h.wild?.sheepHp)return sheep14(h,d,damageTypes)
+  finishDefenses14(d)
   return d
 }
 
@@ -496,6 +611,7 @@ export function inventory14(h,d,id,action){
   if(id==='healers-kit')return tradeKit14(h,d,action)
   const add=action==='buy'||action==='take'
   if((action==='buy'||action==='sell')&&item.price==null)return 'У предмета нет цены'
+  if(add&&h.bag[id]>=9999)return 'Уже есть 9999 экземпляров этого предмета'
   if(action==='sell'&&!(h.bag[id]>0))return 'Стартовое снаряжение можно заменить или убрать'
   if(action==='buy'&&item.price>d.gold)return 'Не хватает золота'
   if(!add&&!d.items.some(row=>row.item===item))return

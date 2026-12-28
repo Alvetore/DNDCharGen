@@ -14,9 +14,17 @@ const resource=(d,key)=>d.resources.find(r=>r.key===key)
 const caster=(...args)=>single(...args).casters[0]
 const spells=new Map(spells14.map(s=>[s.en,s]))
 
-test('PHB 2014 has 12 classes and 40 stable branches with class-level features from 1 to 20',()=>{
-  assert.equal(new Set(classes14.map(c=>c.id)).size,12)
-  assert.equal(classes14.reduce((n,c)=>n+c.sub.length,0),40)
+test('2014 has 13 classes and 118 subclasses across ten books with features from 1 to 20',()=>{
+  assert.equal(new Set(classes14.map(c=>c.id)).size,13)
+  const branches=classes14.flatMap(c=>c.sub)
+  assert.equal(branches.length,118)
+  assert.equal(branches.filter(s=>s.source==='PHB').length,40)
+  assert.equal(branches.filter(s=>s.source==='XGE').length,31)
+  assert.equal(branches.filter(s=>s.source==='TCE').length,30)
+  assert.equal(branches.filter(s=>s.source==='SCAG').length,6)
+  assert.equal(branches.filter(s=>s.source==='EGW').length,3)
+  for(const [code,count] of Object.entries({BPGG:1,DMG:2,VRGR:2,FTD:2,SDQ:1}))
+    assert.equal(branches.filter(s=>s.source===code).length,count,code)
   for(const c of classes14){
     assert.deepEqual(c.primary.toSorted(),[0,1,2,3,4,5])
     assert.equal(c.saves.length,2)
@@ -134,7 +142,7 @@ test('Pact slots restore independently, patron spells expand selection and do no
   const chain=single('warlock',3,'fiend',{pact:'Договор цепи'})
   assert.deepEqual(chain.casters[0].ritualGrants,['Find Familiar'])
   assert.ok(!chain.choices.find(g=>g.key==='invocation0').options.includes('Книга древних секретов'))
-  assert.equal(single('warlock',1).choices.length,0)
+  assert.deepEqual(single('warlock',1).choices.map(g=>g.key),['tceSpells.warlock'])
   assert.deepEqual(single('warlock',1).pact,{level:1,count:1})
 })
 

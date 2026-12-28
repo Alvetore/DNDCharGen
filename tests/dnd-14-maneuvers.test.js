@@ -46,9 +46,9 @@ function controls(h){
   return ui
 }
 
-test('all sixteen selected maneuvers have sheet controls and a printable rule, and use one die',()=>{
-  assert.equal(maneuvers14.length,16)
-  for(const name of maneuvers14){
+test('all sixteen PHB maneuvers have sheet controls and a printable rule, and use one die',()=>{
+  assert.equal(maneuvers14.length,23)
+  for(const name of maneuvers14.slice(0,16)){
     const h=fighter([name]),ui=controls(h)
     assert.match(ui.html,/data-action="maneuver14"/)
     assert.ok(ui.html.includes(name))

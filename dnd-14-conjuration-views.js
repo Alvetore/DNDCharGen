@@ -1,4 +1,4 @@
-import {button,esc,info,school14} from './views.js'
+import {button,esc,info,link,school14} from './views.js'
 import {short} from './rules.js'
 import {is14,incapacitated} from './dnd-14.js'
 import {wizardLevel14} from './dnd-14-tradition.js'
@@ -148,7 +148,8 @@ function profileStats(p){
     .filter(([k])=>p[k]).map(([k,label])=>label+' '+p[k]+' фт.').join(' · ')
   const senses=[['dark','Тёмное зрение'],['blind','Слепое зрение'],['tremor','Чувство вибрации'],['trueSight','Истинное зрение']]
     .filter(([k])=>p[k]).map(([k,label])=>label+' '+p[k]+' фт.').join(' · ')
-  return info(p.name,p.size+' · ПО '+crLabel(p.cr)+' · базовые хиты '+p.hp)+
+  const id=p.id==='giant-rat-diseased'?'diseased-giant-rat':p.id
+  return '<div class="info">'+link('14/bestiary/'+id,p.name)+' '+esc(p.size)+' · ПО '+crLabel(p.cr)+' · базовые хиты '+p.hp+'</div>'+
     '<div class="summonStats14">'+p.scores.map((n,k)=>'<span>'+short[k]+'<b>'+n+'</b></span>').join('')+'</div>'+
     [speed,senses,p.notes].filter(Boolean).map(s=>'<small>'+esc(s)+'</small>').join('')
 }

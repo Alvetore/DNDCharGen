@@ -32,7 +32,7 @@ function uiFor(h){
   return ui
 }
 
-test('all eleven PHB martial subclasses expose only earned actions and level-correct resources at 1–20',()=>{
+test('all 38 martial subclasses expose only earned actions and level-correct resources at 1–20',()=>{
   let tested=0
   for(const id of ['barbarian','fighter','monk','rogue']){
     const c=classes14.find(c=>c.id===id)
@@ -57,7 +57,7 @@ test('all eleven PHB martial subclasses expose only earned actions and level-cor
       tested++
     }
   }
-  assert.equal(tested,220)
+  assert.equal(tested,760)
 })
 
 test('Frenzy costs one Rage, allows attacks on later turns and causes exactly one exhaustion on every ending',()=>{

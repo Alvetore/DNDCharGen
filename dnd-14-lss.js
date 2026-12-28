@@ -1,15 +1,16 @@
 import {abilities,codes,clamp,physical,trainingKeys,skills} from './rules.js'
 import {classes14} from './dnd-14-classes.js'
 import {races14,backgrounds14,feats14} from './dnd-14-origins.js'
+import {raceIntro14} from './dnd-14-lineages.js'
 import {spells14} from './dnd-14-spells.js'
 import {spellById14} from './dnd-14-magic.js'
 import {create14,read14,calculate14} from './dnd-14.js'
-import {gear14} from './dnd-14-gear.js'
+import {inventoryItems14} from './dnd-14-gear.js'
 import {skillKeys,unique,field,named,norm,bio,slotKey,makeText,buildSheet,slotUse,
   val,string,number,sheetNumbers,same,sheetLevel,getText,list,matchIndex,classList,money,spellList} from './lss-common.js'
 
 const byCard=new Map(spells14.filter(s=>s.lssId).map(s=>[s.lssId,s]))
-const byTitle=new Map(spells14.flatMap(s=>[[norm(s.name),s],[norm(s.en),s]]))
+const byTitle=new Map(spells14.flatMap(s=>[s.name,s.en,s.alias].filter(Boolean).map(name=>[norm(name),s])))
 const names=new Map(classes14.map(c=>[c.id,c.name]))
 const bookGroup=g=>/^(wizard_(book|copied|mastery[12])|warlock_(ritual|copied)|ritual-caster_ritual)$/.test(g.key)
 const distinction=g=>/^wizard_(mastery|signature)[12]$/.test(g.key)
@@ -52,12 +53,13 @@ export function toLss14(input){
   const h=read14(input),d=sheetStats(h),{jobs,prof,origin:o,r,b,c}=d
   const charClass=jobs.length===1?c.name:jobs.map(j=>j.c.name+' '+j.levels).join(' / ')
   const info=named({charClass,charSubclass:d.sub?.name||'',level:h.level,background:b.name,
-    playerName:h.player,race:r.name,alignment:h.alignment,experience:h.experience||''})
+    playerName:h.player,race:r.legacyOf?r.name+' · '+r.source:r.name,alignment:h.alignment,experience:h.experience||''})
   info.size=field(o.size==='Маленький'?'small':'medium')
   const lines={
     prof:['Инструменты: '+prof.tools.join(', '),'Языки: '+prof.languages.join(', '),
       'Доспехи: '+prof.armor.join(', '),'Оружие: '+unique([...prof.arms,...o.weapons]).join(', ')],
-    allies:[r.sub[h.line]?.name,r.brief,r.sub[h.line]?.brief,o.variant?.brief||b.brief].filter(Boolean),
+    allies:[r.sub[h.line]?.name,raceIntro14(r,r.sub[h.line]),r.sub[h.line]?.brief,...(o.raceTraits||[]).map(([name,brief])=>name+' — '+brief),
+      o.variant?.brief||b.brief].filter(Boolean),
     traits:jobs.flatMap(j=>[j.c.name+(j.sub?' · '+j.sub.name:''),
       ...j.features.flatMap(([n,name,summary])=>[n+' ур. · '+name,summary].filter(Boolean))]),
     feats:d.advancement.flatMap(({level,choice})=>{
@@ -65,7 +67,7 @@ export function toLss14(input){
       const feat=feats14.find(f=>f.id===choice.feat)
       return [level+' ур. · '+(feat?feat.name:abilities[choice.a]+' +1, '+abilities[choice.b]+' +1'),feat?.brief].filter(Boolean)
     }),
-    equipment:[...d.items.map(({item,n})=>item.name+(n>1?' × '+n:'')),h.inventory].filter(Boolean),
+    equipment:[...d.items.map(({item,n})=>equipmentName(item)+(n>1?' × '+n:'')),h.inventory].filter(Boolean),
     items:o.gear,attacks:[],ideals:[],bonds:[],
     'notes-1':[...jobs.length>1?['Уровни · '+h.path.map(id=>names.get(id)).join(' → ')]:[],
       ...options(d).map(g=>g.label+' — '+g.value)],
@@ -86,6 +88,23 @@ export function toLss14(input){
 const matches=[
   ['job','Класс','charClass',classes14],['race','Раса','race',races14],['bg','Предыстория','background',backgrounds14]
 ]
+const nameMatches=(r,value)=>norm(r.name)===norm(value)||!!r.en&&norm(r.en)===norm(value)
+const raceSource=/\s*·\s*([A-Z]+)\s*$/i
+function raceIndex(raw,id){
+  const source=raw.match(raceSource)?.[1].toUpperCase()
+  const name=raw.replace(raceSource,'')
+  // An existing standalone race (e.g. Duergar in MPMM) wins over a new PHB subrace.
+  const parent=races14.findIndex(r=>(!source||r.source===source)&&nameMatches(r,name))
+  if(parent>=0)return parent
+  const exact=races14.findIndex(r=>r.sub.some(s=>(!source||(s.source||r.source)===source)&&nameMatches(s,name)))
+  return exact>=0||source?exact:matchIndex('race',races14,raw,id)
+}
+function backgroundIndex(raw,id){
+  // Generic LSS matching drops parenthetical qualifiers, including the city.
+  const name=raw.replace(/\s*[(\[]Врата Балдура[)\]]$/i,' Врат Балдура')
+  const exact=backgrounds14.findIndex(b=>nameMatches(b,name)||b.variant&&nameMatches(b.variant,name))
+  return exact>=0?exact:matchIndex('bg',backgrounds14,raw,id)
+}
 function catalog(h,sheet,file,old,resolved,warnings){
   const {info}=sheet,missing=[]
   const rawClass=string(info.charClass)||string(old?.info.charClass)
@@ -93,9 +112,9 @@ function catalog(h,sheet,file,old,resolved,warnings){
   const selected={}
   for(const [key,label,property,items] of matches){
     const raw=string(info[property])||string(info[property]?.id)||string(old?.info[property])
-    let index=path&&key==='job'?classes14.findIndex(c=>c.id===path[0]):matchIndex(key,items,raw,string(info[property]?.id))
-    if(key==='race'&&index<0)index=items.findIndex(r=>r.sub.some(s=>norm(s.name)===norm(raw)))
-    if(key==='bg'&&index<0&&raw)index=items.findIndex(b=>b.variant&&norm(b.variant.name)===norm(raw))
+    const id=string(info[property]?.id)
+    let index=path&&key==='job'?classes14.findIndex(c=>c.id===path[0]):
+      key==='bg'?backgroundIndex(raw,id):key==='race'?raceIndex(raw,id):matchIndex(key,items,raw,id)
     index=resolved[key]??index
     if(!Number.isInteger(index)||!items[index])missing.push({key,label,raw,items})
     else selected[key]=index
@@ -118,9 +137,12 @@ function catalog(h,sheet,file,old,resolved,warnings){
   h.bg=selected.bg
   h.race=selected.race
   const race=races14[h.race],line=getText(sheet,'allies').split('\n')[0]
-  const subrace=race.sub.findIndex(s=>[norm(line),norm(string(info.race))].includes(norm(s.name)))
+  const name=string(info.race).replace(raceSource,'')
+  const explicit=race.sub.findIndex(s=>nameMatches(s,name))
+  const subrace=explicit>=0?explicit:race.sub.findIndex(s=>nameMatches(s,line))
   if(subrace>=0)h.line=subrace
-  if(backgrounds14[h.bg].variant?.name===string(info.background))h.choices['bg.variant']=string(info.background)
+  const variant=backgrounds14[h.bg].variant
+  if(variant&&nameMatches(variant,string(info.background)))h.choices['bg.variant']=variant.name
   const traits=getText(sheet,'traits').split('\n')
   for(const id of unique(h.path)){
     const c=classes14.find(c=>c.id===id)
@@ -128,7 +150,7 @@ function catalog(h,sheet,file,old,resolved,warnings){
     if(old&&(primary?string(info.charSubclass)===string(old.info.charSubclass)&&id===file.forge14.path[0]:
       getText(sheet,'traits')===getText(old,'traits')))continue
     const raw=primary?string(info.charSubclass)||string(info.charSubclass?.id):traits.find(t=>t.startsWith(c.name+' · '))?.slice(c.name.length+3)
-    const i=c.sub.findIndex(s=>norm(s.name)===norm(raw)||norm(s.id)===norm(raw))
+    const i=c.sub.findIndex(s=>nameMatches(s,raw)||norm(s.id)===norm(raw)||s.id==='banneret'&&norm(raw)==='purpledragonknight')
     if(i>=0)h.subclasses[id]=i
     else if(raw)warnings.push('Проверьте подкласс «'+raw.slice(0,100)+'» для класса «'+c.name+'».')
   }
@@ -141,7 +163,8 @@ function readOptions(h,sheet,old){
     for(const text of getText(sheet,'feats').split('\n')){
       const match=text.match(/^(\d{1,2}) ур\. · (.+)$/)
       if(!match)continue
-      const feat=feats14.find(f=>f.name===match[2])
+      const title=norm(match[2])
+      const feat=feats14.find(f=>norm(f.name)===title||norm(f.en)===title||f.alias&&norm(f.alias)===title)
       const stats=match[2].split(', ').map(s=>abilities.indexOf(s.replace(/ \+1$/,'')))
       if(feat)h.advances[match[1]]={feat:feat.id}
       else if(stats.length===2&&!stats.includes(-1))h.advances[match[1]]={a:stats[0],b:stats[1]}
@@ -163,9 +186,25 @@ function readOptions(h,sheet,old){
       if(!changed)break
     }
   }
+  // The editable size field takes precedence over an older copy in notes.
+  const size=string(sheet.info.size)
+  if(races14[h.race].flexibleSize&&(!old||size!==string(old.info.size))&&['small','medium'].includes(size))
+    h.choices['race.size']=size==='small'?'Маленький':'Средний'
   if(sheet.skills&&(!old||JSON.stringify(sheet.skills)!==JSON.stringify(old.skills))){
     const ranks=new Map(skills.map(s=>[s,Number(sheet.skills[skillKeys[s]]?.isProf)||0]))
-    const {prof}=calculate14(h)
+    let d=calculate14(h)
+    // External sheets may carry only the proficiency ticks. Restore restricted
+    // background picks first, before allocating free class skills.
+    if(!old&&d.b.skillOptions){
+      for(let i=d.b.skills.length;i<2;i++){
+        const key='bg.'+d.b.id+'.skill.'+i
+        const g=d.origin.groups.find(g=>g.key===key)
+        if(!g||ranks.get(g.value)||getText(sheet,'notes-1').includes(g.label+' — '))continue
+        const value=g.options.find(s=>ranks.get(s)>0)
+        if(value){h.choices[key]=value;d=calculate14(h)}
+      }
+    }
+    const {prof}=d
     for(const expert of [false,true]){
       const used=new Set()
       const picks=prof.picks.filter(g=>g.key.startsWith('expert.')===expert)
@@ -286,9 +325,13 @@ function readSaveBonus(h,d,sheet,old,math,warnings){
   else warnings.push('В LSS есть отдельные поправки к спасброскам. Сверьте их вручную на листе 2014.')
 }
 
+// The PHB potion and the DMG family share a Russian title. Keep legacy
+// unqualified names bound to PHB when editing a sheet outside the app.
+const equipmentName=item=>item.group==='magic'?item.name+' ['+item.source+']':item.name
 function readEquipment(h,sheet,old){
   if(sheet.text?.equipment!=null&&(!old||getText(sheet,'equipment')!==getText(old,'equipment'))){
-    const items=new Map(gear14.map(item=>[item.name,item.id]))
+    const items=new Map(inventoryItems14.map(item=>[equipmentName(item),item.id]))
+    for(const item of inventoryItems14)if(!items.has(item.name))items.set(item.name,item.id)
     const bag={},extra=[]
     for(const line of getText(sheet,'equipment').split('\n')){
       const [name,n]=line.split(' × '),id=items.get(name)
