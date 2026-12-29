@@ -15,33 +15,38 @@ const bio={personality:'hook',flaws:'weakness',quests:'reason',background:'past'
 const slotKey=i=>'slots-'+(i+1)
 const checkKey=(i,j)=>'level-'+(i+1)+'-slot-'+j
 
-function makeText(name,lines,compat=true){
+function makeText(name,lines){
   const content=lines.flatMap(line=>String(line).split(/\r?\n/)).map(text=>text?
     {type:'paragraph',content:[{type:'text',text}]}:{type:'paragraph'})
   if(!content.length)content.push({type:'paragraph'})
-  return {value:{...compat&&{id:uid('hover-toolbar-'+name)},data:{type:'doc',content}},size:9}
+  return {value:{data:{type:'doc',content}},size:9}
 }
 
-function makeResources(d,text,compat){
+// In 2024 a resource with a die can also be a psionic pool.
+const hitDie=(d,r)=>d.classic?r.die:r.hitDie
+function makeResources(d,text){
   const resources={},nodes=[]
   for(const r of d.resources){
-    if(r.key==='hitDice'||!compat&&(r.die||r.key==='pact')||/^(slot|pact)\d+$/.test(r.key))continue
-    const id=uid('resource'),location='traits'
+    if(hitDie(d,r)||r.key==='pact'||/^(slot|pact)\d+$/.test(r.key))continue
+    const id=uid('resource'),location=r.location==='items'?'items':'traits'
     const short=r.reset==='short'
-    resources[id]={id,name:r.name,current:r.left,...compat&&{resolvedMax:r.max},maxExpr:String(r.max),location,
+    resources[id]={id,name:r.name,current:r.left,maxExpr:String(r.max),location,
       notes:r.recovery||(r.reset==='one'?'+1 за Короткий отдых':''),notesVisibility:false,
-      ...(r.reset==='manual'?{isShortRest:false,isLongRest:false}:short?{isShortRest:true,icon:'short-rest'}:{isLongRest:true,icon:'long-rest'})}
-    nodes.push({type:'resource',attrs:{id,textName:location}})
+      ...(r.reset==='manual'?{isShortRest:false,isLongRest:false}:short?{isShortRest:true,icon:'short-rest'}:{isLongRest:true,icon:'long-rest'}),
+      ...(r.reset==='one'?{isShortRest:true,shortRestRegain:'1'}:{})}
+    const node={type:'resource',attrs:{id,textName:location}}
+    if(location==='items')text.items.value.data.content.push(node)
+    else nodes.push(node)
   }
   text.traits.value.data.content.unshift(...nodes)
   return resources
 }
 
-function exportAttacks(d,compat){
+function exportAttacks(d){
   return d.attacks.map(a=>{
-    const bonus=compat?a.bonus:a.attack-d.mods[a.stat]-(a.trained?d.pb:0)
-    return {id:uid('weapon'),name:field(a.name),...compat&&{mod:field((a.attack>=0?'+':'')+a.attack)},dmg:field(a.damage),
-      ability:codes[a.stat]||'none',isProf:a.trained,dmgType:field(a.type),notes:field(compat?a.notes:a.notes||''),
+    const bonus=a.attack-(d.mods[a.stat]??0)-(a.trained?d.pb:0)
+    return {id:uid('weapon'),name:field(a.name),dmg:field(a.damage),
+      ability:codes[a.stat]||'none',isProf:a.trained,dmgType:field(a.type||''),notes:field(a.notes||''),
       ...(bonus?{modBonus:field(bonus)}:{})}
   })
 }
@@ -196,16 +201,16 @@ function matchIndex(key,items,raw,id){
   return byName>=0||!id?byName:items.findIndex(x=>x.id&&norm(x.id.replace(/^\d+-/,''))===norm(id.split(':').pop()))
 }
 // An explicit list such as "Воин 2 / Волшебник 3" conveys counts, not the order of level gains.
-function classList(raw,classes){
+function classList(raw,classes,resolve=name=>classes[matchIndex('job',classes,name)]?.id){
   const parts=raw.split(/\s*[/+,;]\s*/)
   if(parts.length<2||parts.length>classes.length)return
   const path=[]
   for(const part of parts){
     const match=part.match(/^(.+?)\s+(\d{1,2})\s*(?:ур\.?|lvl)?$/i)
     if(!match||!Number(match[2])||path.length+Number(match[2])>20)return
-    const c=classes[matchIndex('job',classes,match[1])]
-    if(!c||path.includes(c.id))return
-    path.push(...Array(Number(match[2])).fill(c.id))
+    const key=resolve(match[1])
+    if(!key||path.includes(key))return
+    path.push(...Array(Number(match[2])).fill(key))
   }
   return path
 }
@@ -249,18 +254,12 @@ function slotUse(slots,before,index,max){
   return useChecks?checks.filter(k=>slots[k].isChecked).length:filled??0
 }
 
-function writeSlots(slots,level,value,filled){
-  slots[slotKey(level)]={value,filled}
-  for(let n=0;n<value;n++)slots[checkKey(level,n)]={isChecked:n<filled}
-}
-
-function buildSheet({h,d,info,lines,makeMagic,coins,training,shieldBonus,hitDice,speed,hasCaster,edition}){
-  // The older 2024 exporter also writes derived UI fields. Keep its file
-  // shape intact. New files follow longstoryshort.app/schema/v1/character.json.
-  const compat=edition==='2024'
-  const numeric=n=>field(compat?n:String(n))
-  const multi=!compat&&d.jobs.length>1?Object.fromEntries(d.resources.filter(r=>r.die)
-    .map(r=>['d'+r.die,{max:r.max,current:r.left}])):{}
+function buildSheet({h,d,info,lines,makeMagic,coins,training,shieldBonus,hitDice,speed,edition,effects,effectBonuses,currentHP}){
+  // Both editions use longstoryshort.app/schema/v1/character.json. Persist
+  // the source values, leaving resolved counters and UI fields to the editor.
+  const numeric=n=>field(String(n))
+  const multi=d.jobs.length>1?Object.fromEntries(d.resources.filter(r=>hitDie(d,r))
+    .map(r=>['d'+hitDie(d,r),{max:r.max,current:r.left}])):{}
   const {c,prof}=d,auraBonus=d.auraBonus||0
   const stats={},saves={},skillData={},bonuses=[]
   function modifier(label,target,value){
@@ -279,27 +278,26 @@ function buildSheet({h,d,info,lines,makeMagic,coins,training,shieldBonus,hitDice
     modifier('Умения класса · '+skillLabel(skill),'skill.'+name,d.skillBonus[skill]-d.mods[skillStat[skill]]-isProf*d.pb)
   }
   passiveSkills.forEach((s,i)=>modifier('Пассивная проверка','passive.'+skillKeys[s],d.passive[i]-10-d.skillBonus[s]))
-  const text=Object.fromEntries(Object.entries(lines).map(([key,values])=>[key,makeText(key,values,compat)]))
+  const text=Object.fromEntries(Object.entries(lines).map(([key,values])=>[key,makeText(key,values)]))
   if(h.journal){
     let n=4
     while(text['notes-'+n])n++
-    text['notes-'+n]={...makeText('notes-'+n,[h.journal],compat),customLabel:'Заметки Кузницы'}
+    text['notes-'+n]={...makeText('notes-'+n,[h.journal]),customLabel:'Заметки Кузницы'}
   }
   const magic=makeMagic(h,d,text)
   const inner={
     jsonType:'character',template:'default',name:field(h.name),info,
     subInfo:named(Object.fromEntries(Object.keys(physical).map(k=>[k,h[k]]))),
     stats,saves,skills:skillData,proficiency:d.pb,prof:training,
-    vitality:{'hp-max':field(d.hp),'hp-current':field(d.hp-h.damage),'hp-temp':field(h.temp),
+    vitality:{'hp-max':field(d.hp),'hp-current':field(currentHP??(d.hp-h.damage)),'hp-temp':field(h.temp),
       'hp-dice-current':field(hitDice),'hp-dice-multi':multi,
-      ...compat&&{'hp-max-con-bonus':field(0)},'hit-die':field('d'+c.die),speed:field(String(speed)),
+      'hit-die':field('d'+c.die),speed:field(String(speed)),
       ac:numeric(d.ac-shieldBonus),initiative:numeric(d.initiative),shield:{value:d.shield,mod:String(shieldBonus)},darkvision:field(d.dark),
       isDying:h.damage===d.hp&&!isDead(h,d)&&h.deathSuccesses<3,deathFails:h.deathFails,deathSuccesses:h.deathSuccesses},
-    text,coins,resources:makeResources(d,text,compat),spellsInfo:magic.spellsInfo,spells:magic.standard,spellsPact:magic.pact,
-    ...compat&&hasCaster&&{casterClass:field(c.name)},
-    bonuses,...compat&&{bonusesSkills:{},bonusesStats:{},weapons:{}},weaponsList:exportAttacks(d,compat),
+    text,coins,resources:makeResources(d,text),spellsInfo:magic.spellsInfo,spells:magic.standard,spellsPact:magic.pact,
+    ...(effects?.length?{effects}:{}),bonuses:effectBonuses?bonuses.concat(effectBonuses):bonuses,weaponsList:exportAttacks(d),
     attunementsList:(h.attunements||[]).map(a=>({id:uid('attunement'),checked:a.checked,value:a.name})),
-    conditions:h.conditions,exhaustion:h.exhaustion,...compat&&{wizardStep:'initial',isDefault:true},
+    conditions:h.conditions,exhaustion:h.exhaustion,
     inspiration:h.inspiration,createdAt:new Date().toISOString()
   }
   const disabledBlocks={_id:crypto.randomUUID().replaceAll('-','').slice(0,24)}
@@ -308,5 +306,5 @@ function buildSheet({h,d,info,lines,makeMagic,coins,training,shieldBonus,hitDice
     linkAccess:'none',spells:magic.cards,data:JSON.stringify(inner),lastWriterSessionId:uid('sheet')}
 }
 
-export {skillKeys,unique,field,named,norm,bio,slotKey,makeText,buildSheet,writeSlots,slotUse,
+export {skillKeys,unique,field,named,norm,bio,slotKey,makeText,buildSheet,slotUse,
   plain,val,string,number,sheetNumbers,same,sheetLevel,getText,splitList,list,matchIndex,cleanLabel,classList,money,spellList}

@@ -66,7 +66,7 @@ export function changeCompanion(h,d,id,action,value,roll){
     message='Новый спутник после долгого отдыха'
   }else if(action==='revive'&&!c.current){
     const slot=d.magic.slotPools.find(p=>p.key===value&&p.left)
-    if(!slot||d.conditions.has('incapacitated')||h.damage>=d.hp||h.exhaustion===6)return
+    if(!slot||d.conditions.has('incapacitated')||h.damage>=d.hp||d.exhaustion===6)return
     h.spent[slot.key]=slot.max-slot.left+1
     state.damage=0
     message='Ячейка потрачена · восстановление после 1 минуты'

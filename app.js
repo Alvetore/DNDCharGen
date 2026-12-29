@@ -1,9 +1,13 @@
 import {create14,is14,calculate14,change14,inventory14,rest14} from './dnd-14.js'
-import {craftItem} from './rules.js'
-import {takeForm,exchangeWild} from './dnd-forms.js'
+import {craftItem,endArmorCurse,endOgreCurse} from './rules.js'
+import {takeForm,exchangeWild,recoverFormGear} from './dnd-forms.js'
 import {changeCompanion} from './dnd-companions.js'
 import {craftNames,brewDie,tickCrafted} from './dnd-crafted.js'
 import {craftedMenu} from './dnd-crafted-views.js'
+import {replicaMenu} from './dnd-replica-views.js'
+import {containerMenu} from './dnd-container-views.js'
+import {prepareContainer} from './rules.js'
+import {replicate} from './rules.js'
 import {classes14} from './dnd-14-classes.js'
 import {guide14} from './dnd-14-book.js'
 import {changeSpell14,cast14,methods14,rollsFor14} from './dnd-14-magic.js'
@@ -27,6 +31,7 @@ import {support14} from './dnd-14-support.js'
 import {weaponFollow14} from './dnd-14-weapon-rolls.js'
 import {luckyTest14,luckyDefense14} from './dnd-14-luck.js'
 import {chaosRoll14} from './dnd-14-wild.js'
+import {portents,recordPortents,usePortent,tidesRoll,classSurvival} from './dnd-class-actions.js'
 import {undeadAction14} from './dnd-14-undead-views.js'
 import {servantAction14,servantInput14} from './dnd-14-servant-views.js'
 import {servantPlan14} from './dnd-14-servants.js'
@@ -43,15 +48,33 @@ import {wildAction14} from './dnd-14-wild-views.js'
 import * as dictionary from './pf2-dictionary.js'
 import {classes, backgrounds, equipment} from './catalog.js'
 import {readEncounter,nextCombatant,advanceBastion,bastionOrders,pfEnemy} from './dnd-table.js'
-import {jobFor,jobCatalog,raceCatalog,wowJobs,wowFolk,toggleWarcraft} from './dnd-career.js'
+import {jobFor,jobKey,jobCatalog,raceCatalog,wowJobs,wowFolk,toggleWarcraft} from './dnd-career.js'
 import {readFaces,faceRoller} from './dnd-dice.js'
+import {relicAction,tinkerStats} from './dnd-gear-casting.js'
+import {weaponHit} from './dnd-weapon-properties.js'
+import {strikePlan,strikeRerolls,strikeTools} from './dnd-strikes.js'
 import {heroSpell,spellRolls,hasSpellRolls} from './dnd-spells.js'
-import {setCustomSpell,deathSave,needsDeathSave,setCondition} from './rules.js'
+import {healerKit,useHealerKit} from './dnd-healer.js'
+import {hasAzeroth,clearcasting,staggerReduction,addDeferred,azerothAction,useAzeroth} from './dnd-azeroth-feats.js'
+import {castFromItem,itemCasting,spendItemCharges,deviceExpert,prepareItemEffect,prepareItemAction} from './dnd-gear-casting.js'
+import {storageOptions,storeSpell,storedChoices,removeStoredSpell} from './dnd-stored-spells.js'
+import {finishItemRoll} from './dnd-item-actions.js'
+import {hurtAdder,rollLivingWeapon} from './dnd-living-weapons.js'
+import {rollItem,prepareRollItem,focusItems,prepareFocusItem,interceptHit} from './dnd-item-reactions.js'
+import {recoveryOptions,prepareItemRecovery} from './dnd-item-recovery.js'
+import {setCustomSpell,deathSave,needsDeathSave,setCondition,hitDieOption,spendHitDie} from './rules.js'
+import {healingDie,prepareFeatPower} from './rules.js'
+import {protectionType,protectionEffects} from './dnd-inscriptions.js'
 import {customBackground,campaignReward,featAvailable,castingOptions,castSpell,convertSorcery,useClassPower,soulStrike,restoreInitiativeFragment,restoreInitiativeTrinket,spend,resolveFocus,recoverSlots,changeLevel} from './rules.js'
-import {stopFocus,timedSpell,spellEffects,extraDamage,readBuff,buffKey,buffDuration,endInvisibility} from './dnd-session.js'
-import {activeSummon,summonSpells,summonPreset,spiritPreset,summonStats,changeSummonHP,saveSummon} from './dnd-summons.js'
-import {damageAfter,damageTypes,durations,tickEffects} from './dnd-effects.js'
-import {changeMagicItem,changeSpell,createHero, calculate, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, scoreChoices, changeGear, d20Test, damageRoll, coinLabels, coinTransaction, proficiencyOptions, skillLabel, setHitPoints,changeHitPoints,isDead} from './rules.js'
+import {initiativeRecovery,initiativePowers,useInitiativePower,psiPowers} from './rules.js'
+import {preparePotion,slotRecoveryPlan} from './rules.js'
+import {potionDurations,potionActions,resolvePotionAction} from './dnd-potions.js'
+import {applySharpness} from './dnd-sharpness.js'
+import {stopFocus,timedSpell,spellEffects,extraDamage,readBuff,buffKey,buffDuration,endInvisibility,applyCast,needsFocus,focusSource} from './dnd-session.js'
+import {activeSummon,summonSpells,summonPreset,spiritPreset,summonStats,changeSummonHP,saveSummon,dismissSummon} from './dnd-summons.js'
+import {prepareCube} from './dnd-summon-cube.js'
+import {damageAfter,damageTypes,durations,tickEffects,shotWithAmmo,attackDamage} from './dnd-effects.js'
+import {changeMagicItem,changeSpell,createHero, calculate, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, scoreChoices, changeGear, d20Test, damageRoll, coinLabels, coinTransaction, proficiencyOptions, skillLabel, setHitPoints,changeHitPoints,isDead,castingRestriction} from './rules.js'
 import * as view from './views.js'
 import {importFile, readNative, toLss} from './lss.js'
 import {kinds,configurePartner,changePartnerHealth,partnerInfo,partnerChecks,chooseMember} from './pf2-companions.js'
@@ -229,8 +252,11 @@ function refreshMagicItem(key,action){
   const tools=reader.querySelector('.magicReader')
   if(!reader.open||reader.dataset.key!==key||!tools)return
   tools.innerHTML=view.magicReaderTools(entryFor(key),h.refs.includes(key),d)
-  const next=action==='take'?'equip':action
-  tools.querySelector('[data-action="'+next+'"]'+(action.endsWith('Bonus')?'[aria-pressed=true]':''))?.focus({preventScroll:true})
+  const next=action==='take'?'[data-action=inscribe],[data-action=addCopy],[data-action=equip]':
+    action==='itemEffect'?'[data-action=stopItemEffect]':action==='stopItemEffect'?'[data-action=itemEffect]':
+    '[data-action="'+action+'"]'+(action.endsWith('Bonus')?'[aria-pressed=true]':'')
+  const focus=tools.querySelector(next)||tools.querySelector('[data-action=take]:enabled')
+  focus?.focus({preventScroll:true})
 }
 const readerLinks=(key,rank)=>[...reader.querySelectorAll('[data-action=read]')].filter(el=>
   el.dataset.value===key&&el.dataset.magicRank===rank)
@@ -739,7 +765,7 @@ function changeState(target){
   const level=Number(target.closest('.stateChip')?.dataset.level)
   const value=action==='stateToggle'?Number(target.getAttribute('aria-pressed')!=='true'):
     action==='stateOff'?0:level+(action==='stateMore'?1:-1)
-  const pending=['hpAmount','damageType','hpCritical','armorHit24','pfDamageType','pfCritical','pfWard','pfBlock']
+  const pending=['hpAmount','damageType','hpCritical','armorHit24','missileHit24','intercept24','pfDamageType','pfCritical','pfWard','pfBlock']
     .map($).filter(Boolean)
   if(isPF(h))setPFCondition(h,key,value)
   else setCondition(h,key,value)
@@ -759,6 +785,24 @@ function show(title,body){
   modal.innerHTML=`<div class="between modalBar"><h2 id="modalName">${esc(title)}</h2>${ib('close','x','Закрыть')}</div><div class="modalBody">${body}</div>`
   if(!modal.open) modal.showModal()
   else modal.querySelector('[data-action=close]').focus({preventScroll:true})
+}
+function showReplicas(message=''){
+  if(d?.replicas)show('Схемы и реплики',replicaMenu(h,d,message))
+}
+function useReplica(action,options){
+  if(!d?.replicas)return
+  const result=replicate(h,action,options)
+  if(result?.confirm){
+    const names=result.confirm.map(n=>'<li>'+esc(n)+'</li>').join('')
+    return show('Реплики исчезнут',`<ul>${names}</ul><p>Настройка на эти предметы прекратится. Содержимое контейнеров останется у вас.</p>
+      <div class="row wrapRow">${button('confirmReplica','Продолжить','','danger',JSON.stringify({action,options}))}${button('replicaMenu','Отмена')}</div>`)
+  }
+  if(!result)return showReplicas('Действие недоступно. Проверьте уровень, схемы и ресурсы.')
+  const top=modal.querySelector('.modalBody')?.scrollTop||0
+  render()
+  showReplicas(result)
+  modal.querySelector('.modalBody').scrollTop=top
+  if(action==='plan')modal.querySelector('[name="plan'+options.index+'"]')?.focus({preventScroll:true})
 }
 function openCampaignAward(id,focus=true){
   const panel=$('pfAward').closest('.pfAwards')
@@ -904,8 +948,8 @@ function showExport(){
     <p>В разделе <a href="https://longstoryshort.app/characters/list/" target="_blank" rel="noopener noreferrer">Мои персонажи ${icon('external-link',14)}</a> нажмите «.json» → «Загрузить .json» и выберите скачанный файл.</p>
     <p>Заклинания без карточек LSS попадут в лист текстом. Оба JSON содержат заметки${h.portrait?' и загруженное фото':''}.${h.portraitHidden?' Чтобы исключить фото из файла, нажмите «Удалить фото» в редакторе портрета.':''} Для резервной копии используйте JSON Кузницы.</p>`)
 }
-function askDice(label,groups,done,allowLuck=false,{html='',keep,toggle14}={}){
-  if(!groups.length)return done(dice)
+function askDice(label,groups,done,allowLuck=false,{html='',keep,toggle14,toggleStrike,clockwork,dream}={}){
+  if(!groups.length&&!toggleStrike)return done(dice)
   // Keep the initiating form or reference card intact on cancel.
   const dialog=document.createElement('dialog')
   dialog.id='diceChoice'
@@ -917,9 +961,21 @@ function askDice(label,groups,done,allowLuck=false,{html='',keep,toggle14}={}){
   const cancel=()=>{close();keep?.()}
   dialog.oncancel=e=>{e.preventDefault();cancel()}
   dialog.querySelector('[data-cancel]').onclick=cancel
+  if(dream)dialog.querySelector('[data-dream]').onclick=()=>{
+    close()
+    askDice(label+' · Мудрость снов',groups.slice(1),dream)
+  }
+  if(clockwork)dialog.querySelector('[data-clockwork]').onclick=()=>{
+    close()
+    askDice(label+' · Механистический амулет',groups.slice(1),clockwork)
+  }
   if(toggle14)for(const choice of dialog.querySelectorAll('[data-context14]'))choice.onclick=()=>{
     close()
     toggle14(choice.dataset.context14)
+  }
+  if(toggleStrike)for(const choice of dialog.querySelectorAll('[data-strike]'))choice.onclick=()=>{
+    close()
+    toggleStrike(choice.dataset.strike)
   }
   if(keep){
     const accept=dialog.querySelector('[data-keep]')
@@ -931,10 +987,10 @@ function askDice(label,groups,done,allowLuck=false,{html='',keep,toggle14}={}){
     close()
     // Let the player cancel any bonus dice before consuming the prediction.
     askDice(label+' · Знамение',groups.slice(1),next=>{
-      const face=usePortent14(h,d,Number(choice.dataset.portent))
+      const face=(d.classic?usePortent14:usePortent)(h,d,Number(choice.dataset.portent))
       if(!face)return
       const before=d
-      done(Object.assign(sides=>next(sides),{portent14:face}))
+      done(Object.assign(sides=>next(sides),{[d.classic?'portent14':'portent24']:face}))
       if(d===before)render()
     })
   }
@@ -973,6 +1029,58 @@ function askDice(label,groups,done,allowLuck=false,{html='',keep,toggle14}={}){
     submit(faceRoller(groups,faces),faces)
   }
   dialog.showModal()
+}
+// Each original 1 may be rerolled once. Accept the new face even on another 1.
+function healerRoll(label,groups,done){
+  const owner=h
+  askDice(label,groups,next=>{
+    const {count,sides}=groups[0]
+    const faces=Array.from({length:count},()=>next(sides))
+    function choose(start){
+      if(h!==owner)return
+      const i=faces.indexOf(1,start)
+      if(i<0)return done(faceRoller(groups,[faces]))
+      askDice('Лекарь · перебросить единицу?',[{count:1,sides}],roll=>{
+        faces[i]=roll(sides)
+        choose(i+1)
+      },false,{keep:()=>choose(i+1),html:'<p>Кость '+(i+1)+' · '+faces.join(' / ')+'</p><button type="button" class="wide" data-keep>Оставить 1</button>'})
+    }
+    choose(0)
+  })
+}
+// Pair the throws per die. Mixing a potion may call for low, high or
+// specific faces, so do not simply total the two groups or keep the higher.
+function askMixology(label,groups,done){
+  const doubled=groups.flatMap(g=>['Первый','Второй'].map(n=>({...g,label:[g.label,n+' бросок'].filter(Boolean).join(' · ')})))
+  askDice(label+' · Миксология',doubled,next=>{
+    const dialog=document.createElement('dialog')
+    dialog.id='diceChoice'
+    dialog.setAttribute('aria-labelledby','diceTitle')
+    const fields=groups.map(({count,sides,label},i)=>{
+      const first=Array.from({length:count},()=>next(sides))
+      return first.map((a,j)=>{
+        const b=next(sides)
+        const title=(label||'к'+sides)+(count>1?' · '+(j+1):'')
+        return view.formSelect('face'+i+'-'+j,title,a,[[a,'Первый · '+a],[b,'Второй · '+b]])
+      }).join('')
+    }).join('')
+    dialog.innerHTML='<div class="between modalBar"><h2 id="diceTitle">Миксология</h2><button class="square" aria-label="Отмена" data-cancel>×</button></div>'+
+      '<div class="modalBody"><form class="stack"><small>Выберите результат каждой кости.</small>'+fields+
+      '<div class="modalFoot"><button class="wide primary">Применить выбранные кости</button></div></form></div>'
+    const close=()=>{dialog.close();dialog.remove()}
+    dialog.oncancel=e=>{e.preventDefault();close()}
+    dialog.querySelector('[data-cancel]').onclick=close
+    dialog.querySelector('form').onsubmit=e=>{
+      e.preventDefault()
+      e.stopPropagation()
+      const data=new FormData(e.target)
+      const faces=groups.map((g,i)=>Array.from({length:g.count},(_,j)=>Number(data.get('face'+i+'-'+j))))
+      close()
+      done(faceRoller(groups,faces))
+    }
+    document.body.append(dialog)
+    dialog.showModal()
+  })
 }
 function rollRedSkill(name,weapon){
   if(!isRed(h)||!Object.hasOwn(d.bases,name))return
@@ -1030,10 +1138,14 @@ function luckTools14(){
   return {askDice,show,save,refresh:()=>{if(d===before)render()}}
 }
 function askTest(label,test,done,base=d){
+  if(test.tinker)base=tinkerStats(base)
+  if(test.storedMod!=null)base={...base,checks:base.checks.map((n,i)=>i===test.key?n-base.mods[i]+test.storedMod:n)}
+  if(test.shot)base={...base,attacks:base.attacks.map((a,i)=>i===test.key?test.shot:a)}
   const context=base.classic?rollContext14(base,test):{stats:base,html:''}
-  const chaos=chaosRoll14(h,context.stats,test)
+  const chaos=base.classic?chaosRoll14(h,context.stats,test):tidesRoll(h,context.stats,test)
   const stats=chaos?.stats||context.stats
-  const html=context.html+(chaos?'<button type="button" class="small'+(chaos.spend?' picked':'')+'" data-context14="chaos14" aria-pressed="'+!!chaos.spend+'">Поток хаоса · преимущество</button>':'')
+  const html=context.html+(chaos?'<button type="button" class="small'+(chaos.spend?' picked':'')+'" data-context14="'+(base.classic?'chaos14':'tides')+'" aria-pressed="'+!!chaos.spend+'">'+(base.classic?'Поток хаоса':'Волны хаоса')+' · преимущество</button>':'')
+  const omen=!base.classic&&stats.resources.find(r=>r.action==='portent')
   const complete=next=>{
     const before=d
     const spent=chaos?.spend?.(next)
@@ -1049,9 +1161,46 @@ function askTest(label,test,done,base=d){
   })
   if(preview.autoFail)return done(dice,base)
   groups[0].bonus=preview.modifier
+  if(test.failureDice)groups.push(test.failureDice)
   if(groups[0].count===2)groups[0].label=preview.notes.includes('Преимущество')?'Преимущество · лучший из двух':'Помеха · худший из двух'
   const finish=next=>stats.classic?luckyTest14(h,stats,label,test,next,complete,luckTools14()):complete(next)
+  const item=rollItem(h,stats,test)
+  const amulet=item?.entry.en==='Clockwork Amulet'&&prepareRollItem(h,test,item.id)
+  const owner=h
+  const replaceDie=amulet&&(next=>{
+    if(owner!==h||!amulet.apply())return toast('Амулет больше недоступен.')
+    const before=d
+    finish(Object.assign(n=>next(n),{clockwork24:true}))
+    if(before===d)render()
+  })
+  const weaver=!stats.classic&&stats.magicGear.weaver
+  const dream=weaver?.dream&&(next=>{
+    if(h!==owner||!changeMagicItem(h,weaver.id,'useDream',weaver.dream))return toast('Мудрость снов уже недоступна.')
+    const before=d
+    finish(Object.assign(n=>next(n),{dream24:weaver.dream}))
+    if(d===before)render()
+  })
   return askDice(label,groups,(next,faces)=>{
+    const foot=!stats.classic&&stats.magicGear.foot
+    const luckyFolk=['halfling','kithkin'].includes(stats.r.id)
+    if(foot&&!luckyFolk&&!['attack','strike','cantrip','spellAttack'].includes(test.kind)){
+      const rolled=Array.from({length:groups[0].count},()=>next(20))
+      const use=face=>{
+        let i=0
+        const replay=n=>i<rolled.length?rolled[i++]:next(n)
+        if(face){
+          if(h!==owner||!changeMagicItem(h,foot.id,'useFoot'))return toast('Кроличья лапка недоступна.')
+          rolled[rolled.indexOf(1)]=face
+          replay.foot24=face
+        }
+        const before=d
+        finish(replay)
+        if(face&&before===d)render()
+      }
+      if(!rolled.includes(1))return use()
+      return askDice('Кроличья лапка · перебросить 1 и уничтожить лапку',[{count:1,sides:20}],reroll=>use(reroll(20)),false,
+        {keep:()=>use(),html:'<p>Выпало '+rolled.join(' / ')+'</p><button type="button" class="wide" data-keep>Оставить исходный бросок</button>'})
+    }
     if(faces&&['halfling','kithkin'].includes(d.r.id)&&faces[0].includes(1)){
       return askDice('Удача · переброс единицы',[{count:1,sides:20}],reroll=>{
         let i=0
@@ -1059,7 +1208,11 @@ function askTest(label,test,done,base=d){
       })
     }
     finish(next)
-  },false,{html:html+(stats.classic&&!stats.sheep&&test.kind!=='deathSave'?portentButtons14(h,d):''),
+  },false,{html:html+(stats.classic&&!stats.sheep&&test.kind!=='deathSave'?portentButtons14(h,d):'')+
+    (omen?portents(h,omen).slice(0,omen.left).map((v,i)=>'<button type="button" class="small" data-portent="'+i+'">Знамение · взять '+v+'</button>').join(''):'')+
+    (dream?'<button type="button" class="small" data-dream>Мудрость снов · взять '+weaver.dream+' вместо к20</button>':'')+
+    (amulet?'<button type="button" class="small" data-clockwork>Механистический амулет · взять 10 вместо броска к20</button>':''),
+    clockwork:replaceDie,dream,
     toggle14:html?key=>askTest(label,{...test,[key]:!test[key]},done,base):null})
 }
 function rollAbilities(){
@@ -1069,26 +1222,60 @@ function rollAbilities(){
     render()
   })
 }
-function roll(label,sides,modifier,count,test,extras=[],follow,maximum=false){
+function roll(label,sides,modifier,count,test,extras=[],follow,options={}){
+  const {maximum}=options
   if(test?.kind==='attack'&&d?.classic){
     test=webAttack14(h,d,test)
     if(!test)return
   }
-  const finish=(next,stats)=>showRoll(label,sides,modifier,count,test,extras,follow,next,stats)
+  const finish=(next,stats)=>showRoll(label,sides,modifier,count,test,extras,follow,next,stats,options)
   if(test)return askTest(label,test,finish,test.stats14)
   const groups=count&&!maximum?[{count,sides,bonus:modifier}]:[]
   for(const [name,n,k,num=1] of extras)groups.push({label:(k<0?'Вычесть · ':'')+name,count:num,sides:n})
+  const plan=options.strike
+  const strikeOptions=plan?.choices.length?{html:
+    '<div class="stack strikeChoices"><small>Только для этого попадания'+(plan.manual?' · проверьте, что бонус ещё не учтён в формуле':'')+'</small>'+
+    plan.choices.map(o=>button('strikeChoice',o.label,o.active?'check':'','small'+(o.active?' picked':''),'',
+      'aria-pressed="'+o.active+'" data-strike="'+o.key+'"')).join('')+'</div>',toggleStrike:options.toggleStrike}:undefined
   if(maximum)return askDice(label,groups,next=>{
     // Only the spell's own damage is maximized. Hex still uses real dice,
     // including the second die on a critical hit.
     let remaining=count
     const fixed=n=>remaining-- > 0?sides:next(n)
-    showRoll(label+' · максимум',sides,modifier,count,null,extras,follow,fixed,d,true)
-  })
-  return askDice(label,groups,finish)
+    showRoll(label+' · максимум',sides,modifier,count,null,extras,follow,fixed,d,options)
+  },false,strikeOptions)
+  if(options.healer&&groups.length===1)return healerRoll(label,groups,finish)
+  return askDice(label,groups,finish,false,strikeOptions)
 }
-function rollAttackDamage(a,critical,prior=0,marked){
-  const parts=damageRoll(a.damage)
+function ammoDamageOptions(ammo){
+  const owner=h,record=h.magicItems.find(m=>m.key===ammo.id)
+  const spend=!ammo.copy&&!ammo.spent&&record
+  const extra=ammo.slaying?button('slayDamage','Подходящая цель · 6к10','dice-5','small'):''
+  const use=spend?button('spendAmmo','Списать боеприпас · −1','','small'):''
+  modal.querySelector('.rollActions').insertAdjacentHTML('beforebegin',
+    '<div class="stack"><small>'+esc(ammo.label+' · '+ammo.note)+'</small><div class="row wrapRow">'+extra+use+'</div></div>')
+  if(spend){
+    const control=modal.querySelector('[data-action=spendAmmo]')
+    control.onclick=()=>{
+      if(ammo.spent||owner!==h||!control.isConnected||!h.magicItems.includes(record)||(record.quantity||1)!==ammo.quantity||
+        !changeMagicItem(h,ammo.id,'consume'))return toast('Запас боеприпасов изменился.')
+      ammo.spent=true
+      render()
+      control.replaceWith('Списано · осталось '+(ammo.quantity-1))
+    }
+  }
+  if(extra){
+    const control=modal.querySelector('[data-action=slayDamage]')
+    control.onclick=()=>askDice('Боеприпас убийства · Тел Сл 17',[{count:6,sides:10}],next=>{
+      if(!control.isConnected)return
+      const values=Array.from({length:6},()=>next(10))
+      const n=values.reduce((sum,v)=>sum+v,0)
+      control.replaceWith('Силовой · '+values.join(' + ')+' = '+n+' · при успехе '+Math.floor(n/2))
+    })
+  }
+}
+function rollAttackDamage(a,critical,prior=0,marked,natural20=false){
+  const parts=attackDamage(a,d.classic)
   if(!parts&&!marked)return
   const extras=extraDamage(d,a)
   if(marked)extras.push(marked)
@@ -1096,21 +1283,41 @@ function rollAttackDamage(a,critical,prior=0,marked){
     `<p class="rollBadge" role="status">Всего за попадание · ${prior} ${raw<0?'−':'+'} ${Math.abs(raw)} = <b>${Math.max(0,prior+raw)}</b></p>`):null
   const weapon=d.classic&&weaponFollow14(d,a,critical,prior,{modal,askDice,h,render})||total
   const bonusAttack=d.classic&&(greatWeaponFollow14(h,d,a,critical)+beastFollow14(h,d,d.attacks.indexOf(a),critical))
-  const follow=bonusAttack?(...args)=>{
+  const lightning=a.armorer&&d.armorer?.stealth
+  const follow=lightning?(_,result)=>modal.querySelector('.rollActions').insertAdjacentHTML('beforeend',
+    button('armorLightning','Раз в свой ход · +'+(critical?2:1)+'к6','dice-5','',result,critical?'data-critical':'')):
+    bonusAttack?(...args)=>{
     weapon?.(...args)
     modal.querySelector('.rollActions').insertAdjacentHTML('beforeend',bonusAttack)
-  }:weapon
-  return rollDamage('Урон · '+a.name,parts||{count:0,sides:0,bonus:Number(a.damage)},extras,critical,follow,a)
+  }:a.ammo?()=>ammoDamageOptions(a.ammo):weapon
+  return rollDamage('Урон · '+a.name,parts||{count:0,sides:0,bonus:Number(a.damage)},extras,critical,follow,a,natural20)
 }
-function rollDamage(label,{sides,count,bonus,maximum},extras,critical,follow,attack){
+function rollDamage(label,parts,baseExtras,critical,follow,attack,natural20=false,picks=[]){
+  const hit=weaponHit(attack,critical,natural20)
+  critical=hit.critical
+  const strike=strikePlan(d,attack,parts,critical,picks)
+  let {sides,count,bonus}=strike||parts
+  let {maximum,spellFuel}=parts
+  const extras=baseExtras.map(row=>[...row])
+  if(strike)extras.push(...strike.extra)
+  if(hit.maximum)maximum=true
+  if(hit.fixed)bonus+=hit.fixed.amount
   if(critical){
     count*=2
     for(const e of extras)e[3]=(e[3]||1)*2
+    if(hit.silver&&sides)extras.push(['Посеребрённое оружие',sides,1])
+    if(strike?.pierceDie)extras.push(['Пронзатель',sides,1])
     if(d.classic&&attack&&sides)extras.push(...criticalDice14(d,attack,sides))
   }
-  return roll(label,sides,bonus,count,null,extras,follow,maximum)
+  const cantrip=attack?.spell||attack?.linkedSpell
+  if(cantrip&&!d.classic&&cantrip.en!=='True Strike')spellFuel=d.magicGear.spellFuel||clearcasting(d,cantrip)
+  if(hasAzeroth(d,'Ясность мысли'))for(const row of extras)if(row[0]==='Метка охотника')row[4]=true
+  const toggleStrike=key=>rollDamage(label,parts,baseExtras,critical,follow,attack,natural20,
+    picks.includes(key)?picks.filter(id=>id!==key):[...picks,key])
+  return roll(label,sides,bonus,count,null,extras,follow,{maximum,spellFuel,strike,toggleStrike,damage:true,healer:parts.healer,hitNote:hit.fixed?.label||attack?.hitNote})
 }
-function showRoll(label,sides,modifier,count,test,extras,follow,next,stats=d,maximum=false){
+function showRoll(label,sides,modifier,count,test,extras,follow,next,stats=d,options={},replacements={}){
+  const {maximum,spellFuel}=options
   const check=test&&d20Test(stats,test.kind,test.key,next)
   if(check?.autoFail)return show(label,'<p>Автоматический провал из-за состояния.</p>'+button('close','Закрыть','check','primary'))
   if(test?.commit14){
@@ -1118,13 +1325,18 @@ function showRoll(label,sides,modifier,count,test,extras,follow,next,stats=d,max
     render()
   }
   const values=check?check.rolls:Array.from({length:count},()=>next(sides))
+  const strike=options.strike,facesByGroup=strike?[values]:null
+  const effective=n=>strike?Math.max(n,strike.floor):n
+  const dieText=n=>n===effective(n)?n:n+'→'+effective(n)
   const bonus=check?check.modifier:modifier
-  let result=check?check.total:values.reduce((a,b)=>a+b,modifier)
+  let result=check?check.total:values.reduce((a,b)=>a+effective(b),modifier)
   const notes=[...(check?.notes||[])]
+  if(strike)notes.push(...strike.notes,...(replacements.notes||[]))
+  if(options.hitNote)notes.push(options.hitNote)
   if(test?.kind==='initiative'&&d.classic){
     const restored=initiative14(h,d,result)
     if(restored.length){notes.push(...restored);render()}
-  }else if(test?.kind==='initiative'&&d.c?.demonHunter&&restoreInitiativeFragment(h,d)){
+  }else if(test?.kind==='initiative'&&restoreInitiativeFragment(h,d)){
     notes.push('Раскалывание души · восстановлен 1 фрагмент')
     render()
   }else if(test?.kind==='initiative'&&restoreInitiativeTrinket(h,d)){
@@ -1138,18 +1350,30 @@ function showRoll(label,sides,modifier,count,test,extras,follow,next,stats=d,max
       render()
     }
   }
+  let initiative=[]
+  if(test?.kind==='initiative'&&!d.classic&&d.jobs){
+    // Mystic Focus can only trade the points held before this initiative roll.
+    const metabolic=initiativePowers(h,d).filter(o=>o.cost?.action==='metabolism')
+    const restored=initiativeRecovery(h,d)
+    if(restored.length){notes.push(...restored);render()}
+    initiative=[...metabolic,...initiativePowers(h,d).filter(o=>o.cost?.action!=='metabolism')]
+  }
   if(!count&&bonus&&extras.length)notes.push('Базовый урон · '+bonus)
-  for(const [name,n,k,num=1] of extras){
+  // Keep the actual faces for rerolls, matching dice and optional effects.
+  let ones=spellFuel&&effective(1)===1?values.filter(n=>n===1).length:0
+  for(const [name,n,k,num=1,fueled] of extras){
     const rolls=Array.from({length:num},()=>next(n))
-    const add=k*rolls.reduce((a,b)=>a+b,0)
+    if(strike)facesByGroup.push(rolls)
+    if(fueled===true&&!stats.classic&&effective(1)===1)ones+=rolls.filter(n=>n===1).length
+    const add=k*rolls.reduce((a,b)=>a+(k>0?effective(b):b),0)
     result+=add
-    notes.push(name+' · '+num+'к'+n+' '+sign(add)+(num>1?' ('+rolls.join(' + ')+')':''))
+    notes.push(name+' · '+num+'к'+n+' '+sign(add)+(num>1||k>0&&effective(rolls[0])!==rolls[0]?' ('+(k>0?rolls.map(dieText):rolls).join(' + ')+')':''))
   }
   const rawResult=result
-  if(extras.length)result=Math.max(0,result)
-  const attack=test?.kind==='attack'?d.attacks[test.key]:test?.kind==='cantrip'?d.cantrips[test.key]:null
+  if(extras.length||options.damage)result=Math.max(0,result)
+  const attack=test?.kind==='attack'?test.shot||d.attacks[test.key]:test?.kind==='cantrip'?d.cantrips[test.key]:null
   const belowAC=test?.ac14!=null&&!check.critical&&check.total<test.ac14
-  const damage=attack&&!test.charge14&&!belowAC&&!(d.classic&&check.miss)&&damageRoll(attack.damage)
+  const damage=attack&&!test.charge14&&!belowAC&&!check.miss&&attackDamage(attack,d.classic)
   const onHit=!follow&&test?.kind==='spellAttack'&&extraDamage(d,{spell:true})
   const face=check?.face??(sides===20&&count===1?values[0]:null)
   const highlight=check?.critical?'Критическое попадание · '+face+' на к20':
@@ -1160,29 +1384,127 @@ function showRoll(label,sides,modifier,count,test,extras,follow,next,stats=d,max
     else endInvisibility(h)
     render()
   }
-  const faces=values.join(check?' / ':' + ')
+  const faces=values.map(dieText).join(check?' / ':' + ')
   const diceFaces=d?.classic&&!test?'<span class="rolledFaces14">'+faces+'</span>':faces
   const spellHit=test?.cast14&&!check.miss?classicView.spellHit14(h,d,test.cast14,check.critical):''
   show(label,`<div class="diceResult row" role="status"><b>${result}</b><div>${count?values.length+'к'+sides+' '+(bonus?sign(bonus):'')+' · '+diceFaces:extras.length?'Дополнительный урон':'Фиксированный урон'}
     ${notes.length?`<small>${esc(notes.join(' · '))}</small>`:''}</div></div>
+    ${ones?`<p class="rollBadge" role="status">Если считать 1 за 2 на костях урона заклинания · <b>${Math.max(0,rawResult+ones)}</b></p>`:''}
     ${highlight?`<div class="rollBadge ${face===1?'rollMiss':'rollCrit'}" role="status">${icon(face===1?'x':'sparkles',18)}${highlight}</div>`:''}
     ${test?.note14?'<small>'+esc(test.note14)+'</small>':''}
     ${test?.after14?.(check)||''}
+    ${initiative.length?'<div class="row wrapRow">'+initiative.map(o=>button('initiativePower',o.label,'','small',o.key)).join('')+'</div>':''}
     <div class="rollActions row">${maximum||test?.web14?button('close','Закрыть','check','primary'):test?.feat14?button('feat14','К действиям черты','','primary',test.feat14):button('reroll','Бросить ещё','dices','primary')}
     ${d?.classic&&test?bonusButtons14(h,d,test.kind,result):''}
-    ${check?.critical&&(damage||onHit?.length)?button(damageAction,'Крит. урон','dice-5','picked',test.key,'data-critical'):''}
+    ${check?.critical&&(damage||onHit?.length)?button(damageAction,'Крит. урон','dice-5','picked',test.key,'data-critical'+(face===20?' data-natural20':'')):''}
     ${onHit?.length?button('hitBonus','Дополнительный урон','dice-5','',test.key):''}
     ${d?.classic&&test?.kind==='attack'&&check.critical?greatWeaponFollow14(h,d,attack,true):''}
     ${d?.classic&&test?.kind==='attack'&&!check.miss&&!belowAC?beastFollow14(h,d,test.key,check.critical):''}
-    ${damage?button(test.kind==='attack'?'damageRoll':'spellDamage','Урон · '+attack.damage,'dice-5','',test.key):''}</div>
+    ${damage?button(test.kind==='attack'?'damageRoll':'spellDamage','Урон · '+attack.damage,'dice-5','',test.key,face===20?'data-natural20':''):''}</div>
     ${spellHit||(d?.classic&&['attack','spellAttack'].includes(test?.kind)&&!check.miss?
       strikeOptions14(h,d,test.kind==='spellAttack'?'spell':test.key,check.critical,check.total,test.charge14?5:0,belowAC):'')}
     <h4>Другие кости</h4>${test||!count?view.diceControls():view.diceControls(count,clamp(modifier,-99,99))}`)
   const reroll=modal.querySelector('[data-action=reroll]')
-  if(reroll)reroll.onclick=()=>roll(label,sides,modifier,count,test,extras,follow)
-  if(follow)follow(values,result,rawResult)
+  if(attack?.ammo)for(const control of modal.querySelectorAll('[data-action=damageRoll]'))control.dataset.shot=attack.ammo.id
+  if(reroll)reroll.onclick=()=>roll(label,sides,modifier,count,test,extras,follow,options)
+  if(test?.key===1&&rollItem(h,stats,test)?.entry.en==='Ring of Evasion'){
+    const actions=modal.querySelector('.rollActions')
+    actions.insertAdjacentHTML('beforeend',button('evasionReaction','При провале · Кольцо уклонения −1','sparkles','small'))
+    const use=actions.querySelector('[data-action=evasionReaction]')
+    use.onclick=()=>itemReaction(test,use,message=>{
+      render()
+      const notice=document.createElement('small')
+      notice.setAttribute('role','status')
+      notice.textContent=message
+      use.replaceWith(notice)
+    })
+  }
+  for(const control of modal.querySelectorAll('[data-action=initiativePower]')){
+    const power=initiative.find(o=>o.key===control.dataset.value)
+    control.onclick=()=>askDice(power.label,power.dice?[power.dice]:[],next=>{
+      if(!control.isConnected)return
+      const applied=useInitiativePower(h,power.key,next)
+      if(!applied)return
+      render()
+      if(power.cost?.action==='metabolism'){
+        for(const other of modal.querySelectorAll('[data-action=initiativePower][data-value^=metabolism]'))if(other!==control)other.remove()
+      }
+      if(applied.bonus)modal.querySelector('.diceResult b').textContent=String(result+applied.bonus)
+      const note=document.createElement('small')
+      note.setAttribute('role','status')
+      note.textContent=applied.message
+      control.replaceWith(note)
+    })
+  }
+  if(follow)follow(values,result,rawResult,check)
+  if(strike){
+    const groups=[{count,sides,fixed:maximum},...extras.map(([label,sides,k,count=1])=>({label,sides,count,minus:k<0}))]
+    strikeActions(strike,groups,facesByGroup,replacements,rawResult,(faces,state)=>
+      showRoll(label,sides,modifier,count,test,extras,follow,faceRoller(groups,faces),stats,options,state))
+  }
   const primary=reroll||modal.querySelector('.rollActions button')
   primary.focus({preventScroll:true})
+}
+// Reroll only the chosen weapon dice. A new hit starts with fresh conditions.
+function strikeActions(plan,groups,faces,state,raw,apply){
+  const row=modal.querySelector('.rollActions'),used=state.used||[]
+  const choices=strikeRerolls(plan,groups,faces,used)
+  if(plan.combo){
+    row.insertAdjacentHTML('beforebegin','<label class="field">Неистовые кулаки · предыдущих попаданий в ближнем бою по этой цели за ход<input data-combo type="number" min="0" max="99" inputmode="numeric" value="'+(state.combo||0)+'"></label>')
+    const combo=modal.querySelector('[data-combo]')
+    combo.oninput=()=>{
+      state.combo=combo.validity.valid&&Number.isInteger(combo.valueAsNumber)?combo.valueAsNumber:0
+      modal.querySelector('.diceResult b').textContent=String(Math.max(0,raw+state.combo))
+    }
+    combo.oninput()
+  }
+  if(choices.length){
+    const title=plan.pierce?'Пронзатель · раз за ход':'Дебошир · перебросить 1'
+    row.insertAdjacentHTML('beforebegin','<div class="row wrapRow"><select data-strike-die aria-label="Кость для переброса">'+
+      choices.map(c=>view.option(c.key,c.label)).join('')+'</select>'+button('replaceDamage',title,'dices','small')+'</div>')
+    const action=modal.querySelector('[data-action=replaceDamage]')
+    action.onclick=()=>{
+      const choice=choices.find(c=>c.key===modal.querySelector('[data-strike-die]').value)
+      askDice(title+' · новый результат обязателен',[{count:1,sides:choice.sides}],roll=>{
+        if(!action.isConnected)return
+        const {i,j,key,sides}=choice,next=roll(sides)
+        const notes=[...(state.notes||[]),title+' · '+faces[i][j]+' → '+next]
+        faces[i][j]=next
+        apply(faces,{...state,used:[...used,key],notes})
+      })
+    }
+  }
+  if(!plan.savage||used.length)return
+  const first=state.other
+  const label=first?'Выбрать другой бросок · '+first.join(' + '):'Неистово атакующий · второй бросок оружия раз за ход'
+  row.insertAdjacentHTML('beforeend',button('savageDamage',label,'dices','small'))
+  const action=row.querySelector('[data-action=savageDamage]')
+  const choose=values=>{
+    if(!action.isConnected)return
+    const other=faces[0]
+    apply([values,...faces.slice(1)],{...state,other,notes:['Неистово атакующий · второй вариант '+other.join(' + ')]})
+  }
+  action.onclick=()=>first?choose(first):askDice('Неистово атакующий · только кости оружия',[groups[0]],
+    next=>choose(Array.from({length:groups[0].count},()=>next(groups[0].sides))))
+}
+function itemReaction(test,control,done){
+  const owner=h,item=rollItem(h,d,test)
+  const plan=item&&prepareRollItem(h,test,item.id)
+  if(!plan)return toast('Сейчас реакция недоступна.')
+  askDice(plan.label,plan.dice,next=>{
+    if(h!==owner||!control.isConnected||!modal.open)return
+    const message=plan.apply(next)
+    if(message)done(message)
+    else toast('Сейчас реакция недоступна.')
+  })
+}
+
+const focusTest={kind:'concentration',key:2}
+function checkConcentration(method,next=dice,stats=d,message){
+  const result=resolveFocus(h,method,next,stats,focusItems(h,stats).length>0)
+  if(!result)return
+  render()
+  show('Концентрация',view.focusCheck(h,{...result,message},d))
 }
 function activeGroup(){
   return d.magic.groups.find(g=>g.key===ui.group)||d.magic.groups[0]
@@ -1280,7 +1602,11 @@ function update(key,value){
     h.mode=value
     h.scores=value==='buy'?abilities.map(()=>8):copy?[...d.base]:[...standard]
   }else if(field==='hp') setHitPoints(h,d,value)
-  else if(field==='temp') h.temp=clamp(value,0,9999)
+  else if(field==='temp'){
+    h.temp=clamp(value,0,9999)
+    delete h.choices.armorField
+    delete h.choices.heroismTemp
+  }
   else if(field==='exhaustion') setCondition(h,'exhaustion',value)
   else if(field==='experience') h.experience=clamp(value,0,999999999)
   else if(field==='goldBg'){h.noBgPack=value==='none';h.goldBg=value==='true'}
@@ -1415,49 +1741,90 @@ function applyRedHumanity(delta){
     h.therapy.restored=restored
   },'redHumanity')
 }
+// Damage can consume the Guardian's field and death can end the enchantment.
+const armorBeforeDamage=()=>d.armorer?.active||h.choices?.heroismTemp||d.magicGear?.displacement?{choices:{...h.choices},effects:{...h.effects},temp:h.temp}:{}
 function applyDeathSave(mark,next,stats=d){
   if(!needsDeathSave(h,d))return
   if(mark==='roll'&&!next)return askTest('Спасбросок от смерти · Сл 10',{kind:'deathSave'},(roll,current)=>applyDeathSave(mark,roll,current))
   const {damage,deathSuccesses,deathFails,massiveDamage}=h
+  const suit=armorBeforeDamage()
   const outcome=deathSave(h,stats,mark,next)
   if(!outcome)return
   const {test,label}=outcome
   const rolled=test&&test.rolls.join(' / ')
   const message=!test?label:test.critical||test.face===1?label+' · к20 '+rolled:
     [label,'к20 '+rolled+' → '+test.total,...test.notes].join(' · ')
-  healthFeedback(message,()=>Object.assign(h,{damage,deathSuccesses,deathFails,massiveDamage}),
+  healthFeedback(message,()=>Object.assign(h,{damage,deathSuccesses,deathFails,massiveDamage,...suit}),
     test?.critical?'rollCrit':test?.face===1?'rollMiss':'')
 }
-function applyHealth(delta,critical=false,type='',next,source){
+function applyHealth(delta,critical=false,type='',next,source,intercept){
   const initial=delta
-  if(delta<0&&type&&!d.classic){
-    if(!next&&type==='Холод'&&d.magicGear.warmth&&!d.wards.immune.includes(type))
-      return askDice('Кольцо тепла · снижение урона',[{count:2,sides:8}],roll=>applyHealth(delta,critical,type,roll))
-    delta=-damageAfter(d,-delta,type,next,source)
-    if(!delta){$('hpResult').textContent=type+' · урон 0';return}
+  let protection,stagger
+  const settle=source==='deferred'
+  if(delta<0&&(type||source==='rangedWeapon'||intercept||staggerReduction(d,source))&&!d.classic){
+    if(!next){
+      const groups=[]
+      if(intercept==='missile')groups.push({count:1,sides:10,label:'Перчатки ловли снарядов'})
+      if(type==='Холод'&&d.magicGear.warmth&&!d.wards.immune.includes(type)&&
+        !(intercept==='trap'&&d.magicGear.thimble?.trapHp>=-delta))groups.push({count:2,sides:8,label:'Кольцо тепла'})
+      const owner=h,stats=d
+      if(groups.length)return askDice(groups.map(g=>g.label).join(' · ')+' · снижение урона',groups,roll=>{
+        if(h===owner&&d===stats)applyHealth(delta,critical,type,roll,source,intercept)
+      })
+    }
+    if(intercept){
+      protection=interceptHit(h,d,-delta,intercept,next)
+      if(!protection)return toast('Проверьте предмет и доступность защиты.')
+      delta=-protection.left
+    }
+    if(delta)delta=-damageAfter(d,-delta,type,next,source,n=>{stagger=n})
+    if(!delta&&!stagger&&!settle){
+      if(protection)return healthFeedback(protection.note+' · урон 0',()=>protection.undo?.())
+      $('hpResult').textContent=(type||'Дальнобойное оружие')+' · урон 0'
+      return
+    }
   }
   const {damage,temp,deathSuccesses,deathFails,massiveDamage}=h
+  const suit=armorBeforeDamage()
   const {focus,summons}=structuredClone({focus:h.focus,summons:h.summons})
   const classic=d.classic?{rage:h.rage,exhaustion:h.exhaustion,martial:{...h.martial},shape:structuredClone(h.shape),wild:structuredClone(h.wild),
     prey:structuredClone(h.prey),conjuration:structuredClone(h.conjuration),illusion:structuredClone(h.illusion),enchantment:structuredClone(h.enchantment),
     ongoing:structuredClone(h.ongoing),control:structuredClone(h.control),
-    spent:{...h.spent},choices:{...h.choices},portent:[...h.portent]}:{}
+    spent:{...h.spent},choices:{...h.choices},portent:[...h.portent]}:{spent:{...h.spent},choices:{...h.choices}}
   const lastHit=d.classic&&delta<0?$('lastHit14')?.value:null
   const target=h
   if(lastHit==='relentless'&&relentless14(h,d,delta,critical,type,source,askTest,apply))return
+  const survival=delta<0&&!d.classic&&classSurvival(h,d,$('lastHit24')?.value,-delta)
+  if(survival){
+    // A trap may already have consumed the thimble. Commit it only after the save.
+    protection?.undo?.()
+    const {name,key,stat,dc}=survival
+    return askTest(name+' · '+abilities[stat]+' Сл '+dc,{kind:'saveRoll',key:stat},(roll,stats)=>{
+      if(h!==target)return
+      if(protection?.undo)protection=interceptHit(h,d,-initial,intercept,next)
+      const check=d20Test(stats,'saveRoll',stat,roll)
+      apply({survive:key,dc,total:check.total,message:name+' · '+check.total+' против Сл '+dc+(check.total>=dc?' · успех':' · провал')})
+    })
+  }
   apply(lastHit)
   function apply(choice){
     if(h!==target)return
-    if(!changeHitPoints(h,d,delta,critical,type,source,choice)){
+    if(delta?!changeHitPoints(h,d,delta,critical,type,source,choice):isDead(h,d)){
+      protection?.undo?.()
       if(delta<0&&d.classic&&!isDead(h,d))$('hpResult').textContent=(type||'Урон')+' · 0'
       return
     }
+    if(stagger)addDeferred(h)
+    if(settle)delete h.choices.stagger
     const ward=d.classic?(h.spent.ward||0)-(classic.spent.ward||0):0
     const form=classic.shape?classic.shape.hp-(h.shape?.hp||0):0
     const sheep=classic.wild?.sheepHp?classic.wild.sheepHp-(h.wild?.sheepHp||0):0
     if(d.classic&&initial<0)delta=-damageAfter(d,-initial-ward,type,undefined,source)
     const failures=h.deathFails-(deathSuccesses===3?0:deathFails)
     const changes=[
+      protection?.note,
+      stagger&&'Пошатывание −'+stagger+' · отсрочено +1к6',
+      settle&&'Отсроченный вред · запас исчерпан',
       (type||source==='spell'||source?.trap)&&initial<0&&(source?.trap?'Ловушка'+(type?' · '+type:''):type||'Заклинание')+' '+(-initial)+' → '+(-delta),
       ward&&'Магическая защита −'+ward,
       classic.ongoing?.some(e=>e.id==='death-ward')&&!h.ongoing.some(e=>e.id==='death-ward')&&'Защита от смерти · остался 1 хит',
@@ -1469,7 +1836,10 @@ function applyHealth(delta,critical=false,type='',next,source){
       failures>0&&'Провалы '+sign(failures),
       h.massiveDamage&&'Мгновенная смерть'
     ].filter(Boolean)
-    healthFeedback(changes.join(' · '),()=>Object.assign(h,{damage,temp,deathSuccesses,deathFails,massiveDamage,focus,summons,...classic}))
+    healthFeedback(changes.join(' · '),()=>{
+      protection?.undo?.()
+      Object.assign(h,{damage,temp,deathSuccesses,deathFails,massiveDamage,focus,summons,...classic,...suit})
+    })
     if(h.focus?.checks.length>focus?.checks.length)show('Концентрация',view.focusCheck(h))
   }
 }
@@ -1556,11 +1926,12 @@ function refreshGiftSpells(form){
   hint.hidden=!hint.innerHTML
   if(!spellChoice.value)spellChoice.innerHTML='<option value="">Нет совпадений</option>'
 }
-function showSpellRolls(sourceKey,spell,level,cast=false,after,feedback='',weaponIndex=0){
-  const index=d.magic.sources.findIndex(s=>s.key===sourceKey)
-  if(index<0)return
-  const src=d.magic.sources[index],plan=spellRolls(d,src,spell,level,weaponIndex)
-  if(!hasSpellRolls(plan))return
+function showSpellRolls(sourceKey,spell,level,cast=false,after,feedback='',weaponIndex=0,natural20=false){
+  // Keep the device's fixed DC and attack even after the last scroll is gone.
+  const src=typeof sourceKey==='object'?sourceKey:d.magic.sources.find(s=>s.key===sourceKey)
+  if(!src)return
+  const plan=spellRolls(d,src,spell,level,weaponIndex)
+  if(!hasSpellRolls(plan)&&!feedback)return
   const body=view.spellRollMenu(src,spell,plan,cast,!cast,feedback)
   if(after)modal.querySelector('.rollActions').insertAdjacentHTML('afterend',body)
   else show(spell.name,body)
@@ -1569,19 +1940,19 @@ function showSpellRolls(sourceKey,spell,level,cast=false,after,feedback='',weapo
   if(picker)picker.onchange=()=>showSpellRolls(sourceKey,spell,Number(picker.value))
   const weapon=panel.querySelector('[name=rollWeapon]')
   if(weapon)weapon.onchange=()=>showSpellRolls(sourceKey,spell,level,cast,false,'',Number(weapon.value))
-  const more=()=>showSpellRolls(sourceKey,spell,level,cast,true,'',weaponIndex)
+  const more=(_values,_result,_raw,check)=>showSpellRolls(sourceKey,spell,level,cast,true,'',weaponIndex,check?.face===20)
   if(plan.test)panel.querySelector('[data-action=castTest]').onclick=()=>roll(plan.test.label,20,0,1,plan.test,[],more)
   const attack=panel.querySelector('[data-action=castAttack]')
-  if(attack)attack.onclick=()=>roll('Атака · '+spell.name,20,0,1,plan.strike?{kind:'strike',key:plan.strike}:{kind:'spellAttack',key:index},[],more)
+  if(attack)attack.onclick=()=>roll('Атака · '+spell.name,20,0,1,plan.strike?{kind:'strike',key:plan.strike}:{kind:'spellAttack',key:src},[],more)
   for(const button of panel.querySelectorAll('[data-action=castDie],[data-action=castCrit]')){
     button.onclick=()=>{
       const r=plan.rolls[Number(button.dataset.value)],crit=button.dataset.action==='castCrit'
       const extras=r.hit?extraDamage(d,{...plan.strike,spell}):[]
-      if(plan.strikeDice)extras.unshift([...plan.strikeDice])
+      if(plan.strikeDice)extras.unshift([...plan.strikeDice,d.magicGear.spellFuel])
       rollDamage(r.label+' · '+spell.name,r,extras,crit,values=>{
         const note=plan.orb&&new Set(values).size<values.length?'Совпали к8 · можно атаковать новую цель в пределах 30 фт.':''
         showSpellRolls(sourceKey,spell,level,cast,true,note,weaponIndex)
-      })
+      },d.classic?undefined:plan.strike,natural20)
     }
   }
 }
@@ -1594,10 +1965,110 @@ function updateOwnSpellForm(form){
   form.elements.mode.disabled=!leveled
   form.elements.ritual.disabled=!leveled||!book&&form.elements.mode.value==='once'
 }
-function performCast(token,method,options){
+function showItemOutcome(outcome){
+  const {name,spent,die,count=1,spell,ram,cost}=outcome
+  const cast=spell&&!die,reason=cast&&castingRestriction(h,d,spell)
+  show(name,'<div class="stack">'+view.info(outcome.label,outcome.result||'')+
+    '<small>'+esc(spent)+'</small><p>'+esc(outcome.note)+'</p>'+
+    (outcome.creature?view.link(outcome.creature):'')+
+    (die?button('finishItemRoll','Бросить '+count+'к'+die,'dices','primary'):'')+
+    (ram?button('ramAttack','Атака · 1к20 +7','dices','primary')+
+      button('ramDamage','Урон · '+cost*2+'к10','dice-5'):'')+
+    (cast?view.link('spells/'+spell.id)+(reason?view.info('Недоступно',reason):
+      (needsFocus(spell,spell.level)&&h.focus?'<small>Новая концентрация прервёт текущую.</small>':'')+
+      button('wonderCast','Сотворить · Сл 15','sparkles','primary')):'')+
+    button('close','Готово','check','small')+'</div>')
+  const owner=h
+  if(die){
+    const control=modal.querySelector('[data-action=finishItemRoll]')
+    control.onclick=()=>askDice(outcome.label,[{count,sides:die}],next=>{
+      if(h!==owner||!control.isConnected)return
+      const final=finishItemRoll(outcome,Array.from({length:count},()=>next(die)))
+      if(final)showItemOutcome(final)
+    })
+  }
+  if(cast&&!reason)modal.querySelector('[data-action=wonderCast]').onclick=()=>{
+    if(h!==owner||castingRestriction(h,d,spell))return
+    applyCast(h,spell,spell.level,{self:spell.en==='Invisibility'})
+    render()
+    showSpellRolls({label:name,dc:15,stat:-1,attack:7,gearAttack:0},spell,spell.level,true,false,outcome.note+' · '+spent)
+  }
+  if(ram){
+    const damage=critical=>rollDamage('Кольцо барана · Силовой урон',{count:cost*2,sides:10,bonus:0},
+      extraDamage(d,{spell:true}),critical,()=>modal.querySelector('.rollActions').insertAdjacentHTML('afterend',
+        view.info('Отталкивание',cost*5+' фт.')))
+    modal.querySelector('[data-action=ramDamage]').onclick=()=>damage(false)
+    modal.querySelector('[data-action=ramAttack]').onclick=()=>roll(name,20,0,1,{kind:'spellAttack',key:{attack:7,stat:-1}},[],(_faces,_result,_raw,check)=>{
+      const actions=modal.querySelector('.rollActions')
+      if(check.miss)return
+      const crit=check.critical
+      actions.insertAdjacentHTML('beforeend',button('ramDamage',(crit?'Крит · ':'Урон · ')+cost*(crit?4:2)+'к10','dice-5'))
+      actions.querySelector('[data-action=ramDamage]').onclick=()=>damage(crit)
+    })
+  }
+}
+function showDeviceCast(id,spell,source){
+  const cast=itemCasting(h,d,id,spell,source)
+  if(!cast)return
+  show(cast.spell.name,view.castMenu(cast,h.focus,d.attacks,focusSource(h)))
+  const choice=modal.querySelector('[name=deviceSource]')
+  if(choice)choice.onchange=()=>showDeviceCast(id,spell,choice.value)
+}
+function performDeviceCast(target,options){
+  const {value:token,method}=target.dataset
+  const cast=itemCasting(h,d,...token.split('|'))
+  const action=cast?.options.find(o=>o.method===method)
+  if(!action||action.unavailable)return
+  const owner=h
+  const apply=next=>{
+    if(owner!==h||!target.isConnected)return
+    const result=castFromItem(h,token,method,options,next)
+    if(!result)return show(cast.spell.name,view.info(cast.source,'Этот способ сотворения больше недоступен.'))
+    if(reader.open)reader.close()
+    render()
+    if(!result.success)return show(cast.spell.name,view.info(cast.source,result.message))
+    showSpellRolls(result.caster,result.spell,result.level,true,false,result.message)
+  }
+  if(cast.check)return askTest(cast.check.label+' · Сл '+cast.check.dc,cast.check,apply)
+  if(action.risk)return askDice('Веер порвётся на '+action.risk+' или меньше',[{count:1,sides:100}],apply)
+  if(action.saveCharge)return askDice('Вор · на 6 заряды сохранятся',[{count:1,sides:6}],apply)
+  return apply(dice)
+}
+function performCast(token,method,options={}){
   const cast=castingOptions(h,d,token)
   const choice=cast?.options.find(o=>o.method===method)
   const pool=choice?.pool
+  if(choice?.staff&&options.applyStaff){
+    const owner=h,staff=choice.staff
+    options={...options,applyStaff:false,staff}
+    if(staff==='Анафема')return askDice('Анафема · выше '+pool.level+' сохранит ячейку',[{count:1,sides:6}],next=>{
+      if(h===owner)performCast(token,method,{...options,staffDie:next(6)})
+    })
+  }
+  const rollClass=(label,key,count,sides)=>{
+    const owner=h
+    return askDice(label,[{count,sides}],next=>{
+      if(h===owner)performCast(token,method,{...options,[key]:Array.from({length:count},()=>next(sides))})
+    })
+  }
+  if(choice?.wish&&!options.wish)return rollClass('Желание · долгих отдыхов до восстановления','wish',2,4)
+  if(choice?.surge&&!options.surge)return rollClass('Всплеск дикой магии','surge',choice.surge,100)
+  if(choice?.overchannel?.count&&options.applyOverchannel&&!options.backlash)return rollClass('Перегрузка · Некротический урон себе','backlash',choice.overchannel.count,12)
+  if(choice?.recoverDie&&options.recoverDie==null){
+    const owner=h
+    return askDice('Дар восстановления заклинаний · '+pool.level+' на к4 сохранит ячейку',[{count:1,sides:4}],next=>{
+      if(h===owner)performCast(token,method,{...options,recoverDie:next(4)})
+    })
+  }
+  if(options.markDice&&!options.markFaces){
+    const plan=cast?.aberrant?.choices.find(c=>c.key===options.markDice)
+    if(!plan)return toast('Выбранных Костей хитов уже нет.')
+    const owner=h
+    return askDice(cast.aberrant.name,plan.groups,next=>{
+      const markFaces=plan.groups.flatMap(g=>Array.from({length:g.count},()=>next(g.sides)))
+      if(h===owner)performCast(token,method,{...options,markFaces})
+    })
+  }
   const message=castSpell(h,token,method,options)
   modal.close()
   render()
@@ -1610,7 +2081,11 @@ function performCast(token,method,options){
     show('Новое существо',view.summonEditor(h,d,index,{spell,level:pool?.level||cast.spell.level,slotted:!!pool?.level,
       recast:index>=0,wildCompanion:cast.wildCompanion,phantom:choice.phantom,sourceKey:cast.sourceKey,minuteDragon:options?.minuteDragon,
       shadowBeast:cast.shadowBeast,minuteBeast:options?.minuteBeast}))
-  }else if(message)showSpellRolls(cast.sourceKey,cast.spell,pool?.level||choice.level||cast.spell.level,true)
+  }else if(message){
+    const src=options.applyOverchannel?{...d.magic.sources.find(s=>s.key===cast.sourceKey),overchannel:true}:cast.sourceKey
+    showSpellRolls(src,cast.spell,(pool?.level||choice.level||cast.spell.level)+Number(options.staff==='Благодарение'),true,false,
+      choice.surge||choice.wish||options.applyOverchannel||options.markDice?message:'')
+  }
 }
 function chooseForm(form){
   const fields=form.elements
@@ -1665,13 +2140,418 @@ document.addEventListener('click',e=>{
     case 'wandBonus':
     case 'rodBonus':
     case 'itemBonus':
-    case 'attune':{
+    case 'confirmEraseTattoo':case 'attune':{
       if(!h||isPF(h))return
+      if(action==='attune'&&d.magicGear.items.some(m=>m.id===v&&m.entry.en==='Thayan Spell Tattoo'&&m.attuned)){
+        if(reader.open)reader.close()
+        return show('Снять настройку?',view.info('Тэйская заклинательная татуировка','После снятия настройки татуировка исчезнет навсегда.')+
+          button('confirmEraseTattoo','Снять настройку и стереть','','primary',v))
+      }
+      if(action==='confirmEraseTattoo'){
+        if(!d.magicGear.items.some(m=>m.id===v&&m.entry.en==='Thayan Spell Tattoo'&&m.attuned)||!changeMagicItem(h,v,'attune'))return
+        modal.close()
+        return render()
+      }
       if(!changeMagicItem(h,v,action==='removeMagic'?'remove':action,Number(target.dataset.bonus))){
         target.textContent=action==='take'?'Уже 100 предметов':d.magicGear.items.find(m=>m.entry.key===v)?.reason||'Проверьте лимит настройки'
         return
       }
       return refreshMagicItem(v,action)
+    }
+    case 'influencePerfume':
+      if(d.effects.perfume&&['Обман','Убеждение'].includes(v))return askTest(v+' · влияние в 5 фт.',{kind:'skill',key:v},
+        (next,stats)=>showRoll(v,20,0,1,{kind:'skill',key:v},[],null,next,stats),{...d,influence:true})
+      return
+    case 'castOffArmor':case 'holdShield':{
+      if(!changeMagicItem(h,v,action))return toast('Проверьте снаряжение и состояние героя.')
+      return refreshMagicItem(v,action)
+    }
+    case 'settingsItem':case 'perfume':case 'recordDream':case 'pickLock':case 'sphereControl':case 'sphereHit':{
+      const item=d?.magicGear?.items.find(m=>m.id===v)
+      if(!item?.active)return
+      const owner=h
+      if(reader.open)reader.close()
+      if(action==='settingsItem'&&item.details)return show(item.entry.name,view.settingsMenu(item))
+      if(action==='recordDream')return askDice('Ткач снов · к20 до следующего долгого отдыха',[{count:1,sides:20}],next=>{
+        if(owner!==h||!changeMagicItem(h,v,action,next(20)))return toast('Нет доступного применения.')
+        render()
+        toast('Мудрость снов · '+d.magicGear.weaver.dream)
+      })
+      if(action==='perfume'){
+        if(!changeMagicItem(h,v,action))return toast('Флакон недоступен.')
+        render()
+        return toast('Парфюм · 1 час. Для влияния в 5 фт. выберите бросок в разделе защиты.')
+      }
+      if(action==='sphereHit')return roll('Сфера аннигиляции · Силовой урон',10,0,8)
+      const sphere=action==='sphereControl'
+      const test=sphere?{kind:'skill',key:'Тайная магия'}:{kind:'test',key:1}
+      const label=sphere?'Сфера · контроль Сл 25':'Взлом · Ловкость'
+      return askTest(label,test,(next,stats)=>showRoll(label,20,0,1,test,[],null,next,stats),{...d,sphereControl:sphere,pickingLock:!sphere})
+    }
+    case 'returnPoint':{
+      const place=target.parentElement.querySelector('[data-return-point]').value
+      if(!changeMagicItem(h,v,action,place))return toast('Проверьте место возврата и настройку камня.')
+      return refreshMagicItem(v,action)
+    }
+    case 'containerMenu':case 'containerEdit':{
+      const owner=h,item=d?.magicGear?.items.find(m=>m.id===v)
+      if(!item?.containerRule)return
+      const open=()=>show(item.label||item.entry.name,containerMenu(d.magicGear.items.find(m=>m.id===v)))
+      if(action==='containerMenu'){
+        if(reader.open)reader.close()
+        return open()
+      }
+      const form=target.form
+      if(form&&!form.reportValidity())return
+      const input={}
+      if(form)for(const el of form.elements)if(el.name)input[el.name]=el.type==='checkbox'?el.checked:
+        el.type==='number'||el.tagName==='SELECT'?Number(el.value):el.value
+      const op=target.dataset.op
+      const plan=prepareContainer(h,v,op,input)
+      if(!plan)return toast('Сейчас нельзя применить это свойство.')
+      return askDice(item.label||item.entry.name,plan.dice,next=>{
+        if(owner!==h||!target.isConnected)return
+        if(!plan.apply(next))return toast('Проверьте значения и условия применения.')
+        render()
+        open()
+      })
+    }
+    case 'studyBook':case 'finishBook':{
+      const item=d?.magicGear?.items.find(m=>m.id===v)
+      if(!item?.study||item.study.hours===48)return
+      if(action==='studyBook'){
+        if(reader.open)reader.close()
+        return show(item.entry.name,view.studyMenu(item))
+      }
+      if(!changeMagicItem(h,v,'studyBook',48))return toast(item.study.blocked||'Проверьте книгу и доступность наград.')
+      modal.close()
+      render()
+      return toast(abilities[item.study.stat]+' +'+item.study.gain+' · добавлено в награды мастера')
+    }
+    case 'component':{
+      const choice=target.parentElement.querySelector('[data-item-option]')?.value
+      if(!changeMagicItem(h,v,action,choice))return toast('Проверьте кольцо и подготовку заклинания.')
+      return refreshMagicItem(d.magicGear.items.find(m=>m.id===v).entry.key,action)
+    }
+    case 'runeType':case 'specifyRing':case 'specifyVariant':case 'specifySummon':case 'itemAction':case 'cubeSummon':{
+      const owner=h,item=d?.magicGear?.items.find(m=>m.id===v)
+      const choice=target.dataset.property||target.parentElement.querySelector('[data-item-option]')?.value
+      const cube=action==='cubeSummon'
+      if(!item||!choice&&!cube)return toast('Сначала выберите вариант.')
+      if(action==='specifySummon'||action==='specifyVariant'){
+        if(!changeMagicItem(h,v,action,choice))return toast('Проверьте, нет ли такого предмета в рюкзаке или в настройках.')
+        render()
+        if(reader.open)readArticle(choice)
+        return
+      }
+      if(action!=='itemAction'&&!cube){
+        if(!changeMagicItem(h,v,action,choice))return toast(action==='specifyRing'?'Проверьте, нет ли такого кольца в рюкзаке или в настройках.':'Тип руны уже выбран или настройка недоступна.')
+        refreshMagicItem(item.entry.key,action)
+        if(action==='specifyRing'&&reader.open)readArticle(choice)
+        return
+      }
+      const workDone=target.parentElement.querySelector('[name=golemReady],[name=haveTools]')?.checked
+      if(choice==='shock'&&!workDone)return toast('Подтвердите, что используете Инструменты ремонтника.')
+      if(choice==='construct'&&!workDone)return toast('Подтвердите завершение работы и оплату материалов.')
+      if(choice==='awaken'&&!workDone)return toast('Подтвердите, что куст рос 30 дней.')
+      const plan=cube?prepareCube(h,v,choice):prepareItemAction(h,v,choice,workDone)
+      if(!plan)return toast('Сейчас нельзя применить это свойство.')
+      const finish=next=>{
+        if(owner!==h||!target.isConnected)return
+        const outcome=plan.apply(next)
+        if(!outcome)return toast('Запас или свойство изменились. Выберите заново.')
+        if(cube&&!outcome.summoned){
+          refreshMagicItem(item.entry.key,action)
+          return toast(outcome.message)
+        }
+        if(reader.open)reader.close()
+        render()
+        if(outcome.summoned){
+          const message=outcome.message||[outcome.name,outcome.result,outcome.spent].filter(Boolean).join(' · ')
+          return show('Призванные существа',view.info(message,outcome.note||'')+view.summonMenu(h,d))
+        }
+        showItemOutcome(outcome)
+      }
+      return plan.check?askTest(plan.label,plan.check,finish):askDice(plan.label,plan.dice,finish)
+    }
+    case 'resetPowers':{
+      const item=d?.magicGear?.items.find(m=>m.id===v)
+      if(!item||!changeMagicItem(h,v,action,target.dataset.reset))return
+      return refreshMagicItem(item.entry.key,action)
+    }
+    case 'itemRecovery':{
+      const item=d.magicGear.items.find(m=>m.id===v)
+      const plan=recoveryOptions(h,d,v)
+      if(plan)return show(item.label||item.entry.name,view.itemRecoveryMenu(item,plan))
+      return
+    }
+    case 'livingAttack':case 'livingDamage':case 'holdDamage':
+      if(reader.open)reader.close()
+      return rollLivingWeapon(h,v,action,{roll,rollDamage,modal,button})
+    case 'hurtAdder':{
+      const box=target.parentElement
+      const message=hurtAdder(h,v,box.querySelector('[data-adder-damage]').valueAsNumber,box.querySelector('[data-adder-type]').value)
+      if(!message)return toast('Укажите урон навершию целым положительным числом.')
+      refreshMagicItem(d.magicGear.items.find(m=>m.id===v).entry.key,action)
+      const note=reader.open&&reader.querySelector('.magicReader > [role=status]')
+      if(note)note.textContent=message
+      else toast(message)
+      return
+    }
+    case 'itemEffect':case 'stopItemEffect':case 'applyItemRecovery':{
+      const owner=h,item=d.magicGear.items.find(m=>m.id===v)
+      const recovery=action==='applyItemRecovery'
+      const weight=target.parentElement.querySelector('[data-ride-weight]')
+      const plan=recovery?prepareItemRecovery(h,v,modal.querySelector('[name=recoverItemTarget]')?.value):
+        prepareItemEffect(h,v,action==='stopItemEffect',{mode:target.dataset.effectMode,size:target.parentElement.querySelector('[data-ride-size]')?.value,weight:weight?.valueAsNumber})
+      if(!plan&&weight)return toast('Проверьте размер и общий вес пассажиров с грузом.')
+      const stale=()=>recovery?show('Восстановление',view.info('Запас изменился','Выберите, что восстановить, ещё раз.')):
+        toast('Сейчас нельзя применить это свойство.')
+      if(!plan)return stale()
+      const finish=next=>{
+        if(owner!==h||!target.isConnected)return
+        const message=plan.apply(next)
+        if(!message)return stale()
+        if(recovery||item.activation?.tentacle&&modal.contains(target))modal.close()
+        refreshMagicItem(item.entry.key,recovery?'itemRecovery':action)
+        const note=reader.open&&reader.querySelector('.magicReader > [role=status]')
+        if(note)note.textContent=message
+        else toast(message)
+      }
+      if(plan.check)return askTest(plan.label,plan.check,finish)
+      return askDice(plan.label,plan.dice,finish)
+    }
+    case 'endWard':{
+      if(!Object.hasOwn(protectionEffects,v)||!h.effects?.[v])return
+      delete h.effects[v]
+      return render()
+    }
+    case 'readWard':case 'chooseWard':case 'rollWard':case 'clearWard':{
+      const owner=h,item=d.magicGear?.items.find(m=>m.id===v)
+      const from=target.dataset.type
+      if(!item?.wardScrolls?.includes(from))return
+      const read=action==='readWard'
+      const apply=type=>{
+        if(owner!==h||!target.isConnected||!changeMagicItem(h,v,read?'readWard':'wardType',read?from:{type,from}))
+          return toast('Сейчас свиток недоступен.')
+        refreshMagicItem(item.entry.key,action)
+        toast(read?'Свиток прочитан · '+from+' · 5 минут':type?'Защита · '+type:'Укажите новый тип существ')
+      }
+      if(action==='rollWard')return askDice('Свиток защиты · тип существ',[{count:1,sides:100}],next=>apply(protectionType(next(100))))
+      return apply(action==='clearWard'?'':target.parentElement.querySelector('[data-ward]')?.value)
+    }
+    case 'rodSetup':case 'rodFound':case 'absorbSpell':case 'moveRod':case 'rodLoad':
+    case 'enterPlane':case 'exitPlane':case 'planeDie':case 'skipPlaneDice':{
+      const owner=h,item=d.magicGear?.items.find(m=>m.id===v)
+      if(!item)return
+      const apply=(kind,value,text)=>{
+        const damage=h.damage
+        if(owner!==h||!target.isConnected||!changeMagicItem(h,v,kind,value))return toast('Проверьте значения и доступность предмета.')
+        refreshMagicItem(item.entry.key,action)
+        if(kind==='planeDie')toast('Демиплан · восстановлено хитов '+(damage-h.damage))
+        else if(text)toast(text)
+      }
+      if(action==='rodSetup'){
+        if(reader.open)reader.close()
+        return show(item.entry.name,view.rodSetup(item.id))
+      }
+      if(action==='rodFound')return askDice('Начальная энергия жезла',[{count:1,sides:10}],next=>{
+        const left=next(10)
+        apply('setEnergy',{total:left,left},'Энергия · '+left+' ур.')
+      })
+      if(action==='absorbSpell')return apply(action,Number(target.parentElement.querySelector('[data-energy]').value),'Заклинание поглощено')
+      if(action==='moveRod'){
+        if(reader.open)reader.close()
+        const test={kind:'skill',key:'Атлетика'},label='Неподвижный жезл · Атлетика Сл 30'
+        return askTest(label,test,(next,stats)=>showRoll(label,20,0,1,test,[],null,next,stats),{...d,movingRod:true})
+      }
+      if(action==='rodLoad'){
+        const load=target.parentElement.querySelector('[data-load]').valueAsNumber
+        return apply(action,load,load>8000?'Перегрузка · жезл падает':'Нагрузка в пределах 8 000 фунтов')
+      }
+      if(action==='enterPlane')return apply(action,target.parentElement.querySelector('[data-guests]').valueAsNumber)
+      if(action==='planeDie'){
+        const sides=Number(target.dataset.sides)
+        const option=healingDie(d,{hitDie:sides})
+        return askDice('Час на демиплане · лечение',option.maximum?[]:[option],next=>apply(action,{sides,face:option.maximum?sides:next(sides)}))
+      }
+      return apply(action)
+    }
+    case 'consume':case 'addCopy':{
+      if(!d?.magicGear||!changeMagicItem(h,v,action,target.dataset.spell))return
+      return refreshMagicItem(v,action)
+    }
+    case 'inscribe':{
+      const item=d.magicGear.items.find(m=>m.id===v)
+      if(!item?.rule)return
+      const from=target.dataset.from
+      show(item.scrolls?'Запись на свитке':'Вплетённое заклинание',view.inscriptionMenu(item,h.wow,from))
+      const search=modal.querySelector('[data-inscription-search]')
+      search.oninput=()=>{
+        const select=modal.querySelector('[data-inscription]')
+        select.innerHTML=view.inscriptionOptions(item,h.wow,from,search.value.trim())
+        modal.querySelector('[data-action=writeSpell]').disabled=!select.selectedOptions[0]||select.selectedOptions[0].disabled
+      }
+      return search.focus()
+    }
+    case 'writeSpell':{
+      const spell=modal.querySelector('[data-inscription]').value
+      if(!changeMagicItem(h,v,'inscribe',{spell,from:target.dataset.from}))return
+      modal.close()
+      return refreshMagicItem(v,'inscribe')
+    }
+    case 'storeSpell':{
+      const item=d.magicGear.items.find(m=>m.id===v)
+      if(!item?.storageLimit||item.storedLevels>=item.storageLimit)return
+      if(item.away)return toast(item.effect)
+      const own=storageOptions(h,d,item,true),other=storageOptions(h,d,item,false)
+      show(item.label||item.entry.name,view.storedSpellMenu(item,own.length>0))
+      const form=$('storedSpellForm'),fields=form.elements
+      const choices=()=>fields.source.value==='own'?own:other
+      const levels=()=>{
+        const row=choices().find(o=>o.key===fields.spell.value)
+        fields.level.innerHTML=view.storageLevelOptions(row)
+        form.querySelector('[data-caster]').textContent=view.storageCaster(row?.src,d)
+        const save=form.querySelector('button')
+        save.disabled=!row
+        save.textContent=row?.src?'Записать · −1 ячейка':'Записать без расхода ячейки героя'
+      }
+      const options=()=>{
+        const external=form.querySelector('[data-external]')
+        external.hidden=fields.source.value==='own'
+        for(const el of external.querySelectorAll('input,select'))el.disabled=external.hidden
+        fields.spell.innerHTML=view.storageSpellOptions(choices(),fields.query.value)
+        levels()
+      }
+      fields.source.onchange=fields.query.oninput=options
+      fields.spell.onchange=levels
+      return options()
+    }
+    case 'forgetStoredSpell':case 'confirmForgetSpell':{
+      const item=d.magicGear.items.find(m=>m.id===v)
+      if(!item?.storageLimit)return
+      const {spell,source}=target.dataset
+      const row=storedChoices(item).find(o=>o.sourceKey===source&&o.spell.id===spell)
+      if(!row)return
+      if(action==='forgetStoredSpell')return show('Убрать запись?',view.info(row.spell.name+' · '+row.level+' ур.',
+        'Для исправления ошибки. Заклинание не сработает, ячейка не вернётся.')+
+        button('confirmForgetSpell','Убрать запись','','danger',v,'data-spell="'+esc(spell)+'" data-source="'+esc(source)+'"')+
+        button('close','Отмена'))
+      if(!removeStoredSpell(h,item,spell,source))return
+      modal.close()
+      return refreshMagicItem(item.entry.key,'storeSpell')
+    }
+    case 'relicSetup':case 'relicAction':{
+      const owner=h,item=d.magicGear.items.find(m=>m.id===v)
+      if(!item)return
+      if(action==='relicSetup'){
+        if(reader.open)reader.close()
+        return show(item.entry.name,view.relicForm(item))
+      }
+      const mode=target.dataset.property
+      if(mode==='attach'||mode==='detach'){
+        const id=mode==='attach'?target.parentElement.querySelector('[data-ruby]').value:''
+        if(changeMagicItem(h,v,'relicSetup',id))return refreshMagicItem(item.entry.key,action)
+        return
+      }
+      const dicePlan=mode==='fireSave'?[{count:1,sides:20}]:mode==='give'||mode==='drink'&&!d.effects.hope?[{count:4,sides:4,bonus:4}]:[]
+      return askDice(item.entry.name,dicePlan,next=>{
+        if(h!==owner||!target.isConnected)return
+        const result=relicAction(h,v,mode,next)
+        if(!result)return toast('Свойство сейчас недоступно.')
+        if(reader.open)reader.close()
+        render()
+        return show(item.entry.name,view.info(item.entry.name,result))
+      })
+    }
+    case 'itemCast':return showDeviceCast(v,target.dataset.spell||target.parentElement.querySelector('[data-device-spell]').value,target.dataset.source)
+    case 'potionAction':{
+      const owner=h,option=potionActions(h,d).find(o=>o.key===v)
+      if(!option)return
+      const finish=(next,stats=d)=>{
+        if(h!==owner||!target.isConnected)return
+        const roll=v==='poison'?d20Test(stats,'poisonSave',2,next):next
+        const result=resolvePotionAction(h,d,v,roll,setCondition)
+        if(!result)return
+        render()
+        show(option.label,view.info(result,option.note)+button('close','Готово','check','small'))
+      }
+      if(v==='poison')return askTest(option.label,{kind:'poisonSave',key:2},finish)
+      return askDice(option.label,option.dice,finish)
+    }
+    case 'sharpness':{
+      const select=target.parentElement.querySelector('[data-sharpness]')
+      if(!select)return
+      const choice=select.value,ammo=choice.startsWith('ammo:')
+      const result=applySharpness(h,v,ammo?'ammo':choice,ammo?Number(choice.slice(5)):1)
+      if(!result){
+        select.focus()
+        target.parentElement.querySelector('[role=status]').textContent='Выберите доступную цель.'
+        return
+      }
+      refreshMagicItem(v,action)
+      return toast(result)
+    }
+    case 'usePotion':{
+      const box=target.closest('[data-potion]')
+      if(!box||!d.potionState)return
+      const select=box.querySelector('[data-potion-choice]'),status=box.querySelector('[role=status]')
+      const choice=select?.value??box.dataset.potion
+      if(!choice){
+        select?.focus()
+        status.textContent='Выберите вариант зелья.'
+        return
+      }
+      const owner=h,plan=preparePotion(h,v,choice,target.hasAttribute('data-ally'))
+      if(!plan){status.textContent='Сейчас это зелье недоступно.';return}
+      const ask=plan.mixology&&plan.dice.length&&box.querySelector('[name=mixology]')?.checked?askMixology:askDice
+      return ask(plan.label,plan.dice,next=>{
+        if(owner!==h||!target.isConnected)return
+        const message=plan.apply(next)
+        if(!message){status.textContent='Запас или выбранная ячейка изменились. Флакон сохранён.';return}
+        refreshMagicItem(v,action)
+        const note=reader.open&&reader.dataset.key===v&&reader.querySelector('.magicReader > [role=status]')
+        if(note)note.textContent=message
+        else toast(message)
+      })
+    }
+    case 'chargeItem':{
+      const item=d?.magicGear?.items.find(m=>m.id===v)
+      const group=target.closest('[data-charge-pool]')
+      const pool=item?.pools.find(p=>p.key===group?.dataset.chargePool)
+      if(!pool)return
+      const op=target.dataset.chargeOp,recover=op==='recover'
+      const input=group.querySelector('input'),quantity=input?.valueAsNumber
+      const initial=op==='initial'&&pool.initial&&!pool.max
+      const min=initial?pool.initial.count+pool.initial.bonus:1
+      const limit=initial?pool.initial.count*pool.initial.sides+pool.initial.bonus:op==='spend'||op==='thief'?pool.left:pool.max-pool.left
+      if(!recover&&(!Number.isInteger(quantity)||quantity<min||quantity>limit)){
+        input?.focus()
+        return toast('Введите количество от '+min+' до '+limit+'.')
+      }
+      if(op==='thief'&&(!item.active||pool.uses||!deviceExpert(d)))return
+      if(op==='thief'){
+        return askDice('Вор · на 6 заряды сохранятся',[{count:1,sides:6}],roll=>{
+          if(!target.isConnected)return
+          const notes=spendItemCharges(h,item,pool.key,quantity,true,roll)
+          if(!notes)return
+          refreshMagicItem(item.entry.key,action)
+          const status=reader.open&&reader.querySelector('.magicReader > [role=status]')
+          if(status)status.textContent=notes.join(' · ')
+          else toast(notes.join(' · '))
+        })
+      }
+      const update=roll=>{
+        const amount=op==='spend'?-quantity:quantity
+        if(!target.isConnected||!changeMagicItem(h,v,'charges',{key:pool.key,action:initial?'initial':recover?'recover':'adjust',amount,roll}))
+          return toast('Зарядить предмет или изменить запас сейчас нельзя.')
+        refreshMagicItem(item.entry.key,action)
+        const after=d.magicGear.items.find(m=>m.id===v).pools.find(p=>p.key===pool.key)
+        const gain=after.left-pool.left
+        toast(after.label+' '+after.left+'/'+after.max+' ('+sign(gain)+')'+(after.warning?' · '+after.warning:''))
+      }
+      if(recover&&pool.roll)return askDice([item.label||item.entry.name,pool.label,pool.when||'Начальный запас'].join(' · '),[pool.roll],update)
+      return update()
     }
     case 'recoverPact':{
       if(!h||isPF(h))return
@@ -2444,8 +3324,57 @@ document.addEventListener('click',e=>{
       if(bastionOrders(h).length)return finish()
       return askDice('Бастион · событие недели',[{count:1,sides:100}],next=>finish(next(100)))
     }
+    case 'azerothFeat':{
+      const action=azerothAction(h,d,v)
+      if(!action)return
+      const [,label,sides,count=1]=action
+      if(v==='cold'||v==='fire')return roll(label,sides,0,count)
+      const owner=h,stats=d
+      return askDice(label,sides?[{sides,count}]:[],next=>{
+        if(h!==owner||d!==stats)return
+        const result=useAzeroth(h,d,v,next)
+        if(!result)return
+        if(v==='deferred'){
+          applyHealth(-result.total,false,'Силовой',undefined,'deferred')
+          return toast(result.faces.join(' + ')+' = '+result.total+' Силовой')
+        }
+        render()
+        toast(result.label+(sides?' · '+result.total:''))
+      })
+    }
     case 'effects':return show('Эффекты и защита',view.effectEditor(h,d))
     case 'tick':tickEffects(h);if(d.crafted)tickCrafted(h);break
+    case 'tickMinute':return show('Пропустить минуту?', '<p>Все таймеры листа сдвинутся на 10 раундов. Короткие эффекты могут закончиться.</p>'+
+      button('advanceMinute','Пропустить минуту','clock','primary')+button('close','Отмена'))
+    case 'tickHour':return show('Пропустить час?', '<p>Все таймеры листа сдвинутся на 600 раундов. Короткие эффекты закончатся. Отдых не засчитается.</p>'+
+      button('advanceHour','Пропустить час','clock','primary')+button('close','Отмена'))
+    case 'tickDay':return show('Пропустить сутки?', '<p>Все таймеры листа сдвинутся на 24 часа. Отдых и восстановление на рассвете отметьте отдельно.</p>'+
+      button('advanceDay','Пропустить сутки','clock','primary')+button('close','Отмена'))
+    case 'advanceMinute':case 'advanceHour':case 'advanceDay':{
+      const rounds=action==='advanceMinute'?10:action==='advanceDay'?14400:600
+      modal.close()
+      tickEffects(h,rounds)
+      if(d.crafted)tickCrafted(h,rounds)
+      return render()
+    }
+    case 'replicaMenu':return showReplicas()
+    case 'confirmReplica':{
+      const {action,options}=JSON.parse(v)
+      return useReplica(action,{...options,confirmed:true})
+    }
+    case 'replica':{
+      const data=target.form?new FormData(target.form):new FormData()
+      if(v==='make'&&!data.has('tools'))return toast('Подтвердите, что держите Инструменты ремонтника.')
+      if(v==='store'){
+        const name=data.get('name')?.trim()
+        if(!name)return toast('Укажите оружие или фокусировку.')
+        return useReplica(v,{name,spell:data.get('spell')})
+      }
+      const options={copy:Number(data.get('copy')),copies:data.getAll('copies').map(Number),
+        key:data.get('key'),slot:data.get('slot'),tools:data.has('tools'),attune:data.has('attune')}
+      if(v==='more'||v==='less')return useReplica('charge',{...options,delta:v==='more'?1:-1})
+      return useReplica(v,options)
+    }
     case 'craftMenu':
       if(d.crafted?.levels[v])show(craftNames[v],craftedMenu(h,d,v))
       return
@@ -2467,7 +3396,18 @@ document.addEventListener('click',e=>{
       if(v==='brewDie')return askDice('Укрепляющий бальзам',[{count:1,sides:brewDie(d)}],use)
       return use(dice)
     }
-    case 'powers':return show('Умения класса',view.classMenu(h,d))
+    case 'powers':return show(d.resources.some(r=>r.featId)?'Умения и черты':'Умения класса',view.classMenu(h,d))
+    case 'featPower':{
+      const owner=h,[key,pick]=v.split(':')
+      const plan=prepareFeatPower(h,key,Number(pick))
+      if(!plan)return
+      return askDice(plan.label,plan.dice,next=>{
+        if(h!==owner)return
+        const message=plan.apply(next)
+        render()
+        show('Умения и черты',view.classMenu(h,d,message||'Сейчас это умение недоступно.'))
+      })
+    }
     case 'wildMenu':
       if(d.wildShape)show('Дикий облик',view.wildMenu(h,d))
       return
@@ -2478,10 +3418,18 @@ document.addEventListener('click',e=>{
         toast(v.startsWith('create')?'Добавлена ячейка '+v.slice(6)+' ур.':'Восстановлено 1 применение Дикого облика')
       }
       return
-    case 'takeForm':
-      if(!takeForm(h,d,v,$('wearInForm')?.checked))return
+    case 'setFormGear':
+      for(const field of modal.querySelectorAll('[data-form-item]'))field.value=v
+      return
+    case 'recoverFormGear':
+      if(recoverFormGear(h,d,v))render()
+      return
+    case 'takeForm':{
+      const selected=new Map([...modal.querySelectorAll('[data-form-item]')].map(el=>[el.dataset.formItem,el.value]))
+      if(!takeForm(h,d,v,selected))return
       modal.close()
       return render()
+    }
     case 'leaveForm':
       h.beastForm=null
       modal.close()
@@ -2503,12 +3451,42 @@ document.addEventListener('click',e=>{
       if(op==='repair')return askDice('Ремонт · Стальной защитник',[{count:2,sides:8,bonus:c.mod}],change)
       return change()
     }
+    case 'armorLightning':{
+      if(!d.armorer?.stealth)return
+      const total=v!==''&&Number.isFinite(i)?(_,result)=>modal.querySelector('.diceResult').insertAdjacentHTML('afterend',
+        '<p class="rollBadge" role="status">Всего за попадание · '+i+' + '+result+' = <b>'+Math.max(0,i+result)+'</b></p>'):null
+      return roll('Метатель молний · дополнительный урон Электричеством',6,0,target.hasAttribute('data-critical')?2:1,null,[],total)
+    }
+    case 'armorPower':{
+      if(!d.armorer?.active||!v.startsWith('armor'))return
+      const message=useClassPower(h,v)
+      render()
+      return toast(message||'Сейчас это умение недоступно.')
+    }
+    case 'intervention':{
+      const src=d.magic.sources.find(s=>s.jobId==='cleric')
+      const cast=src&&castingOptions(h,d,src.key+'|intervention|'+modal.querySelector('[name=intervention]')?.value)
+      if(cast)return show(cast.spell.name,view.castMenu(cast,h.focus,d.attacks,focusSource(h)))
+      return
+    }
+    case 'recordPortents':{
+      const owner=h,r=d.resources.find(r=>r.key===v&&r.action==='portent')
+      if(!r)return
+      return askDice('Знамение',[{count:r.max,sides:20}],next=>{
+        if(h!==owner||!recordPortents(h,r,Array.from({length:r.max},()=>next(20))))return
+        render()
+        show('Умения класса',view.classMenu(h,d,'Знамение · '+portents(h,r).join(' / ')))
+      })
+    }
     case 'usePower':{
+      const psi=v.startsWith('psi:')&&psiPowers(d).find(p=>p.key===v)
       const use=next=>{
         const message=useClassPower(h,v,next)
         render()
-        show('Умения класса',view.classMenu(h,d,message||'Сейчас это умение недоступно.'))
+        show('Умения класса',view.classMenu(h,d,message||'Сейчас это умение недоступно.',message&&psi?.conditional?psi.pool.key:null))
       }
+      if(psi?.count)return askDice(psi.label,[psi],use)
+      if(v.startsWith('zealotHeal:')&&!d.effects.hope&&!d.effects.vitality)return askDice('Воин богов · самоисцеление',[{count:Number(v.split(':')[1]),sides:12}],use)
       const resource=d.resources.find(r=>r.key===v)
       if(resource?.action==='shape')return show('Дикий облик',view.wildMenu(h,d))
       if(resource?.action==='soulFragments')return askDice('Скалывание душ',[soulStrike(d)],use)
@@ -2523,29 +3501,43 @@ document.addEventListener('click',e=>{
     }
     case 'endFocus':stopFocus(h);return render()
     case 'focusTarget':h.focus.self=!h.focus.self;return render()
-    case 'focusBonus':return show(heroSpell(h,h.focus.id).name,view.focusBonusForm())
+    case 'focusBonus':return show(focusSource(h).name,view.focusBonusForm())
     case 'clearFocusBonus':delete h.focus.bonus;return render()
-    case 'focusCheck':return show('Концентрация',view.focusCheck(h))
-    case 'resolveFocus':{
-      const resolve=(next,stats=d)=>{
-        const result=resolveFocus(h,v,next,stats)
+    case 'focusCheck':return show('Концентрация',view.focusCheck(h,null,d))
+    case 'focusItem':{
+      const owner=h,base=modal.querySelector('[name=focusTotal]')
+      if(v!=='bangle'&&base&&!base.reportValidity())return
+      const plan=prepareFocusItem(h,v||modal.querySelector('[name=focusDice]')?.value,base?.valueAsNumber)
+      if(!plan)return toast('Сейчас это свойство недоступно.')
+      return askDice(plan.label,plan.dice,next=>{
+        if(h!==owner||!target.isConnected||!modal.open)return
+        const result=plan.apply(next)
+        if(!result)return toast('Состояние изменилось. Проверьте доступные свойства.')
         render()
-        show('Концентрация',view.focusCheck(h,result))
-      }
-      return v==='roll'?askTest('Концентрация · Телосложение',{kind:'concentration',key:2},resolve):resolve(dice)
+        show('Концентрация',view.focusCheck(h,result,d))
+      })
+    }
+    case 'sharpenerReaction':
+      if(h.focus?.failedCheck)return itemReaction(focusTest,target,message=>checkConcentration('keep',dice,d,message))
+      return
+    case 'acceptFailure':
+      if(h.focus?.failedCheck)return checkConcentration('fail')
+      return
+    case 'resolveFocus':{
+      if(h.focus?.failedCheck)return
+      const resolve=(next,stats=d)=>checkConcentration(v,next,stats)
+      return v==='roll'?askTest('Концентрация · Телосложение',focusTest,resolve):resolve(dice)
     }
     case 'buffs':return show('Бафы от союзников',view.buffMenu(h))
     case 'dropBuff':
       h.buffs.splice(i,1)
       render()
       return show('Бафы от союзников',view.buffMenu(h))
+    case 'itemSummons':if(reader.open)reader.close()
     case 'summons':return show('Призванные существа',view.summonMenu(h,d))
     case 'editSummon':return show(i<0?'Новое существо':'Изменить существо',view.summonEditor(h,d,i))
     case 'dropSummon':
-      if(h.summons[i].battle){
-        delete h.summons[i].battle
-        h.summons[i].temp=0
-      }else h.summons.splice(i,1)
+      if(!dismissSummon(h,i))return
       render()
       return show('Призванные существа',view.summonMenu(h,d))
     case 'summonEffect':{
@@ -2561,7 +3553,13 @@ document.addEventListener('click',e=>{
       return
     }
     case 'effect':{
-      if(!Object.hasOwn(durations,v)||isPF(h))return
+      if(!Object.hasOwn(durations,v)||isPF(h)||['armorGiant','armorFlight','willToSurvive'].includes(v))return
+      if(Object.hasOwn(protectionEffects,v)||Object.hasOwn(potionDurations,v)&&v!=='resistance'){
+        if(!h.effects[v])return
+        delete h.effects[v]
+        render()
+        return show('Эффекты и защита',view.effectEditor(h,d))
+      }
       if(h.effects[v])delete h.effects[v]
       else h.effects[v]=durations[v][1]
       target.setAttribute('aria-pressed',!!h.effects[v])
@@ -2569,6 +3567,12 @@ document.addEventListener('click',e=>{
       target.querySelector('use').setAttribute('href','./assets/icons.svg#'+(h.effects[v]?'check':'plus'))
       return render()
     }
+    case 'endOgreCurse':
+      if(endOgreCurse(h))render()
+      return
+    case 'endArmorCurse':
+      if(endArmorCurse(h))render()
+      return show('Эффекты и защита',view.effectEditor(h,d))
     case 'ward':{
       const [k,type]=v.split('_')
       if(isPF(h)||!Object.hasOwn(h.wards,k)||!damageTypes.includes(type))return
@@ -2613,14 +3617,29 @@ document.addEventListener('click',e=>{
       return $('coin-gp').select()
     case 'editAttunements':return show('Записи настройки',view.attunementEditor(h,d))
     case 'spellAttack':return roll('Атака · '+d.magic.sources[i].label,20,0,1,{kind:action,key:i})
+    case 'strikeReaction':{
+      const effect=strikeTools(d).find(o=>o.key===v&&o.sides)
+      if(effect)return roll(effect.label,effect.sides,effect.bonus,1)
+      return
+    }
     case 'hitBonus':return rollDamage('При попадании',{sides:0,count:0,bonus:0},extraDamage(d,{spell:true}),target.hasAttribute('data-critical'))
     case 'attack':case 'cantrip':{
       const a=action==='attack'?d.attacks[i]:d.cantrips[i]
       if(!a||d.classic&&a.blocked)return
-      return roll('Атака · '+a.name,20,0,1,{kind:action,key:i})
+      const ammo=target.closest('.attackRow')?.querySelector('[data-ammo]')
+      const shot=ammo?.value&&shotWithAmmo(a,d.magicGear.items.find(m=>m.id===ammo.value))
+      if(shot)ammo.value=''
+      return roll('Атака · '+a.name+(shot?' · '+shot.ammo.label:''),20,0,1,{kind:action,key:i,shot})
     }
-    case 'damageRoll':case 'spellDamage':
-      return rollAttackDamage(action==='damageRoll'?d.attacks[i]:d.cantrips[i],target.hasAttribute('data-critical'))
+    case 'damageRoll':case 'spellDamage':{
+      const attack=action==='damageRoll'?d.attacks[i]:d.cantrips[i]
+      const ammo=target.closest('.attackRow')?.querySelector('[data-ammo]')
+      const key=target.dataset.shot||ammo?.value
+      const shot=key&&shotWithAmmo(attack,d.magicGear.items.find(m=>m.id===key))
+      if(key&&!shot)return toast('Проверьте запас боеприпасов.')
+      if(shot&&ammo)ammo.value=''
+      return rollAttackDamage(shot||attack,target.hasAttribute('data-critical'),0,undefined,target.hasAttribute('data-natural20'))
+    }
     case 'portrait':return $('portrait').click()
     case 'cancelCrop':return crop.close()
     case 'saveCrop':return crop.close('save')
@@ -2696,25 +3715,24 @@ document.addEventListener('click',e=>{
       h.race=i;h.line=0
       break
     case 'job':
-    case 'wowJob':
-    case 'confirmWowJob':{
+    case 'wowJob':{
       const warcraft=action!=='job'
       if(h.job===i&&(jobCatalog(h)===wowJobs)===warcraft)return
-      if(action==='wowJob'&&h.path.length)return show('Сменить основной класс?',
-        '<p>Классы Азерота не поддерживают мультиклассирование. Все уровни героя перейдут в класс «'+esc(wowJobs[i].name)+'».</p>'+
-        button('confirmWowJob','Сменить класс','','primary wide',i))
+      const next=(warcraft?wowJobs:classes)[i]
+      const conflict=d.jobs.slice(1).find(j=>j.id===next.id&&j.c!==next)
+      if(conflict)return toast('Сначала перераспределите уровни класса «'+conflict.c.name+'». Он использует ту же таблицу.')
       h.wowJob=warcraft
-      h.path=warcraft?[]:h.path.map(k=>k===d.c.id?classes[i].id:k)
+      h.path=h.path.map(k=>k===jobKey(d.c)?jobKey(next):k)
       h.job=i;h.subclass=h.gear=h.order=0
       h.plus1=h.plus2=-1
       h.armor=h.shield='auto'
       h.style=['fighter','paladin'].includes(jobFor(h).id)?'Оборона':'Стрельба'
-      h.choices=Object.fromEntries(Object.entries(h.choices).filter(([k])=>!k.startsWith('class')&&!k.startsWith('mastery')))
+      const keepPet=d.jobs.slice(1).some(j=>j.c.hunter)
+      h.choices=Object.fromEntries(Object.entries(h.choices).filter(([k])=>keepPet&&/^class(Pet|Hunter)/.test(k)||!k.startsWith('class')&&!k.startsWith('mastery')))
       for(const k of ['cantrip','book','prepared','style']) delete h.picks[k]
-      for(const k of Object.keys(h.spent)) if(/^(r\d+|slot\d+|pact\d+|hitDice|petSpell|totemKnowledge|soulFragments)/.test(k)) delete h.spent[k]
+      for(const k of Object.keys(h.spent)) if(/^(r\d+|slot\d+|pact\d+|hitDice|totemKnowledge)/.test(k)||k==='petSpell'&&!keepPet||k==='soulFragments'&&d.c.demonHunter) delete h.spent[k]
       h.createdSlots=[]
       h.wildSlots=[]
-      if(action==='confirmWowJob'){modal.close();return render()}
       break
     }
     case 'power14':return action14(h,d,v,target,{askDice,askTest,show,done:finishAction14})
@@ -2787,6 +3805,37 @@ document.addEventListener('click',e=>{
     }
     case 'condition14':return update('condition',v)
     case 'sneak14':return roll('Скрытая атака',6,0,d.sneak)
+    case 'healerKit':return show('Комплект целителя',view.healerMenu(h,d))
+    case 'useHealerKit':{
+      const option=healerKit(h,d)?.options.find(o=>o.key===v)
+      if(!option)return
+      const before={spent:{...h.spent},choices:{...h.choices},damage:h.damage}
+      const owner=h,apply=next=>{
+        if(h!==owner)return
+        const result=useHealerKit(h,v,next)
+        if(!result)return
+        modal.close()
+        const sum=result.die+' + '+option.bonus
+        const message=result.stabilized?'Состояние стабильно · 0 хитов':
+          (option.self?'Лечение себе':'Союзник тратит Кость хитов')+' · '+(option.double?'('+sum+') × 2':sum)+' · +'+result.healed+' хитов'
+        healthFeedback(message+' · комплект −1',()=>Object.assign(h,before))
+        toast(message)
+      }
+      return !option.sides||option.maximum?apply(dice):healerRoll('Лекарь · '+(option.self?'себе':'союзнику'),[option],apply)
+    }
+    case 'hitDie24':case 'durable24':{
+      const quick=action==='durable24'
+      const option=hitDieOption(h,d,d.resources.find(r=>r.key===v),quick)
+      if(!option)return
+      const apply=next=>{
+        const damage=h.damage,spent={...h.spent}
+        const result=spendHitDie(h,v,quick,next)
+        if(!result)return
+        const sum=result.die+(result.die<option.minimum?' → '+option.minimum:'')+(result.bonus?sign(result.bonus):'')
+        healthFeedback('Кость хитов · '+(result.double?'('+sum+') × 2':sum)+' · восстановлено '+result.healed,()=>Object.assign(h,{damage,spent}))
+      }
+      return option.maximum?apply(dice):askDice(quick?'Стойкий · Бонусное действие':'Лечение на коротком отдыхе',[option],apply)
+    }
     case 'hitDie14':case 'song14':return hitDie14(h,d,v,action==='song14',{askDice,done:finishAction14})
     case 'take14':case 'drop14':case 'buy14':case 'sell14':{
       if(!is14(h))return
@@ -2885,8 +3934,8 @@ document.addEventListener('click',e=>{
     case 'toggleClassGear':return tradeGear(target,action,v)
     case 'buy':case 'removeItem':case 'takeGear':case 'dropGear':
       return tradeGear(target,action,i)
-    case 'restSlots':return show('Восстановление ячеек',view.recoveryMenu(d))
-    case 'rest':if(is14(h))rest14(h,d,v==='long');else rest(h,d,v==='long',v==='recover');toast('Ресурсы восстановлены после отдыха');break
+    case 'restSlots':return show('Короткий отдых',view.recoveryMenu(d))
+    case 'rest':if(is14(h))rest14(h,d,v==='long');else rest(h,d,v==='long'||v==='tireless',v==='recover',v==='tireless');toast('Ресурсы восстановлены после отдыха');break
     case 'slotDetails':return show('Ячейки заклинаний',view.slotDetails(d))
     case 'ownSpell':{
       show(v?'Изменить заклинание':'Своё заклинание',view.ownSpellForm(d,h.customSpells.find(s=>s.id===v)))
@@ -2907,21 +3956,33 @@ document.addEventListener('click',e=>{
       const cast=castingOptions(h,d,v)
       if(!cast)return
       const only=cast.options.length===1&&cast.options[0]
-      const choose=cast.stone||cast.material||timedSpell(cast.spell)||['armor','longstrider'].includes(spellEffects[cast.spell.en])||only?.pool?.level&&cast.undead?.length
-      if(!choose&&only&&(!only.pool?.level||!cast.hasFreeUse&&only.pool.level===cast.spell.level))return performCast(v,only.method)
-      return show(cast.spell.name,view.castMenu(cast,h.focus,d.attacks,h.focus&&heroSpell(h,h.focus.id)))
+      const choose=cast.stone||cast.material||cast.aberrant||timedSpell(cast.spell)||['armor','longstrider'].includes(spellEffects[cast.spell.en])||only?.pool?.level&&cast.undead?.length
+      if(!choose&&!cast.staff&&!cast.overchannel&&only&&!only.pool?.rod&&(!only.pool?.level||!cast.hasFreeUse&&only.pool.level===cast.spell.level))return performCast(v,only.method)
+      return show(cast.spell.name,view.castMenu(cast,h.focus,d.attacks,focusSource(h)))
     }
-    case 'castWith':return performCast(v,target.dataset.method,{
-      minuteDragon:modal.querySelector('[name=dragonDuration]')?.value==='minute',
-      minuteBeast:modal.querySelector('[name=beastDuration]')?.value==='minute',
-      self:modal.querySelector('[name=self]')?.value!=='off',choice:modal.querySelector('[name=choice]')?.value,
-      weapon:modal.querySelector('[name=weapon]')?.value,heal:Number(modal.querySelector('[name=heal]')?.value)
-    })
+    case 'castItemWith':case 'castWith':{
+      const options={
+        applyStaff:modal.querySelector('[name=staff]')?.checked,
+        markDice:modal.querySelector('[name=markDice]')?.value,
+        applyOverchannel:modal.querySelector('[name=overchannel]')?.checked&&!!castingOptions(h,d,v)?.options.find(o=>o.method===target.dataset.method)?.overchannel,
+        minuteDragon:modal.querySelector('[name=dragonDuration]')?.value==='minute',
+        minuteBeast:modal.querySelector('[name=beastDuration]')?.value==='minute',
+        self:modal.querySelector('[name=self]')?.value!=='off',choice:modal.querySelector('[name=choice]')?.value,
+        weapon:modal.querySelector('[name=weapon]')?.value,heal:Number(modal.querySelector('[name=heal]')?.value)
+      }
+      return action==='castItemWith'?performDeviceCast(target,options):performCast(v,target.dataset.method,options)
+    }
+    case 'cloakTurn':
+      if(!d.magicGear?.displacement||!h.effects.cloakHit)return
+      delete h.effects.cloakHit
+      break
     case 'applyHp':{
       const amount=positiveAmount($('hpAmount'))
       if(!amount)return
       const physical=d.classic&&($('physical14')?.value||($('mundane14')?.checked?'mundane':undefined))
-      const source=$('armorHit24')?.checked?'attack':$('spellDamage14')?.checked?'spell':physical||undefined
+      const source=$('missileHit24')?.checked?'rangedWeapon':$('armorHit24')?.checked?'attack':$('spellDamage14')?.checked?'spell':physical||undefined
+      if(v==='damage'&&source==='rangedWeapon'&&!$('damageType').value&&d.effects.armorReduction)
+        return toast('Укажите тип урона для расчёта защиты доспеха и щита.')
       if(v==='damage'&&source==='spell'&&physical)return toast('Выберите один источник урона.')
       const type=$('damageType').value
       if(v==='damage'&&source==='attack'&&!damageTypes.slice(0,3).includes(type))
@@ -2929,7 +3990,8 @@ document.addEventListener('click',e=>{
       if(v==='damage'&&physical&&!damageTypes.slice(0,3).includes(type))
         return toast('Выберите дробящий, колющий или рубящий урон.')
       const trap=v==='damage'&&d.classic&&$('trap14')?.checked
-      return applyHealth(v==='damage'?-amount:amount,$('hpCritical')?.checked,type,undefined,trap?{kind:source,trap:true}:source)
+      const intercept=v==='damage'&&!d.classic&&$('intercept24')?.value
+      return applyHealth(v==='damage'?-amount:amount,$('hpCritical')?.checked,type,undefined,trap?{kind:source,trap:true}:source,intercept)
     }
     case 'spend':case 'restore':return changeResource(v,action==='spend'?1:-1)
     case 'resource':
@@ -3120,12 +4182,15 @@ function updateRedNumber(input,commit){
 }
 document.addEventListener('change',e=>{
   const el=e.target
+  if(el.matches('[data-replicas] select[name^="plan"]'))return useReplica('plan',{index:Number(el.name.slice(4)),key:el.value})
   if(el.dataset.magicChoice&&h&&systemOf(h)==='dnd5e24'){
     const {magicChoice,itemKey}=el.dataset
+    const part=el.closest('[data-part]')?.dataset.part
     if(!changeMagicItem(h,itemKey,magicChoice,el.value))return toast('Атака или свойство больше недоступны.')
     refreshMagicItem(itemKey,magicChoice)
     const root=reader.open?reader:$('editor')
-    root.querySelector('[data-magic-choice="'+magicChoice+'"][data-item-key="'+itemKey+'"]')?.focus({preventScroll:true})
+    const section=part&&root.querySelector('[data-part="'+part+'"]')
+    ;(section||root).querySelector('[data-magic-choice="'+magicChoice+'"][data-item-key="'+itemKey+'"]')?.focus({preventScroll:true})
     return
   }
   if(el.hasAttribute('data-red-gun')&&isRed(h))return changeGun(h,d,el,redTools(el))
@@ -3352,6 +4417,35 @@ document.addEventListener('submit',e=>{
     if(e.target.elements.deflect)e.target.elements.deflect.checked=false
     return healthFeedback(result.message,result.undo,'',true)
   }
+  if(e.target.id==='rodSetup'){
+    const total=e.target.elements.total.valueAsNumber,left=e.target.elements.left.valueAsNumber
+    if(!changeMagicItem(h,e.target.dataset.id,'setEnergy',{total,left}))
+      return formError('Энергия должна быть от 0 до числа поглощённых уровней. Предел жезла — 50 уровней.')
+    modal.close()
+    return render()
+  }
+  if(e.target.id==='itemSettings'){
+    const id=e.target.dataset.id
+    if(!changeMagicItem(h,id,'configureItem',data.getAll('setting')))return formError('Проверьте длину фраз, условия и обязательные поля.')
+    modal.close()
+    return render()
+  }
+  if(e.target.id==='studyBookForm'){
+    const hours=e.target.elements.hours.valueAsNumber
+    if(hours>=48||!changeMagicItem(h,e.target.dataset.id,'studyBook',hours))return formError('Укажите целое число от 0 до 47. Для 48 часов подтвердите завершение изучения.')
+    modal.close()
+    return render()
+  }
+  if(e.target.id==='storedSpellForm'){
+    const id=e.target.dataset.id,fields=e.target.elements
+    const item=d.magicGear.items.find(m=>m.id===id)
+    const row=fields.source.value==='own'?{token:fields.spell.value,slot:fields.level.value}:
+      {spell:fields.spell.value,level:Number(fields.level.value),stat:Number(fields.stat.value),mod:fields.mod.valueAsNumber,
+       attack:fields.attack.valueAsNumber,dc:fields.dc.valueAsNumber}
+    if(!item?.storageLimit||!storeSpell(h,id,row))return formError('Проверьте параметры, доступные ячейки и свободные уровни предмета.')
+    modal.close()
+    return refreshMagicItem(item.entry.key,'storeSpell')
+  }
   if(e.target.id==='ownSpell'){
     const row=Object.fromEntries(data)
     for(const k of ['level','stat','count','sides','scale','bonus'])row[k]=Number(row[k])
@@ -3364,20 +4458,38 @@ document.addEventListener('submit',e=>{
     const tome=d.magic.groups.find(g=>g.book)
     return toast(row.inBook&&!tome?.pool.some(s=>s.id===id)?'Сохранено. Для записи в книгу нужен более высокий уровень волшебника.':'Заклинание сохранено')
   }
+  if(e.target.id==='relicForm'){
+    const key=e.target.dataset.item
+    const value=data.get('tattoo')|| (data.has('gem')?data.getAll('gem').map(Number):data.getAll('bead').filter(Boolean).map(Number))
+    if(!changeMagicItem(h,key,'relicSetup',value))return formError('Проверьте камни, заклинание или количество бусин (3–6).')
+    modal.close()
+    return render()
+  }
   if(e.target.id==='restSlots'){
     const chosen=[]
     for(const [key,value] of data)if(key.includes(':')&&Number(value)){
       const [source,pool]=key.split(':')
       chosen.push({source,pool,count:Number(value)})
     }
-    if(!chosen.length)return formError('Выберите хотя бы одну ячейку.')
-    if(!recoverSlots(h,chosen,{sorcery:data.has('sorcery'),grimoire:data.has('grimoire')}))return formError('Превышен лимит уровней или выбрано больше ячеек, чем потрачено.')
-    modal.close()
-    render()
-    return toast('Короткий отдых завершён. Выбранные ячейки восстановлены.')
+    const swaps=[0,1].map(i=>({from:data.get('forget'+i),to:data.get('remember'+i)})).filter(s=>s.from||s.to)
+    if(!chosen.length&&!swaps.length)return formError('Выберите ячейку или замену заклинания.')
+    const options={swaps,sorcery:data.has('sorcery'),grimoire:data.has('grimoire')}
+    const plan=slotRecoveryPlan(h,d,chosen,options)
+    if(!plan)return formError(swaps.length?'Проверьте ячейки и пары заклинаний. Для каждой замены нужны два разных заклинания без повторов.':'Превышен лимит уровней или выбрано больше ячеек, чем потрачено.')
+    const owner=h,form=e.target
+    const finish=roll=>{
+      if(owner!==h||!form.isConnected)return
+      const damage=h.damage
+      if(!recoverSlots(h,chosen,options,roll))return formError('Проверьте доступные ячейки и подготовленные заклинания.')
+      modal.close()
+      render()
+      return toast('Короткий отдых завершён.'+(chosen.length?' Ячейки восстановлены.':'')+
+        (swaps.length?' Заменено заклинаний · '+swaps.length:'')+(plan.healing?' Хиты +'+(damage-h.damage):''))
+    }
+    return plan.healing?askDice('Алая книга заклинаний · лечение',[plan.healing],finish):finish(dice)
   }
   if(e.target.id==='focusBuff'){
-    const bonus=readBuff({...Object.fromEntries(data),kind:'custom',name:heroSpell(h,h.focus.id).name,left:0,value:Number(data.get('value'))})
+    const bonus=readBuff({...Object.fromEntries(data),kind:'custom',name:focusSource(h).name,left:0,value:Number(data.get('value'))})
     if(!bonus)return formError('Проверьте значение бонуса.')
     h.focus.bonus=bonus
     modal.close()
@@ -3394,7 +4506,7 @@ document.addEventListener('submit',e=>{
   }
   if(e.target.classList.contains('summonHp')){
     const delta=Number(data.get('amount'))*Number(e.submitter?.value)
-    if(!changeSummonHP(h,d,Number(e.target.dataset.index),delta,data.get('type'),data.has('reaction')))return
+    if(!changeSummonHP(h,d,Number(e.target.dataset.index),delta,data.get('type'),data.has('reaction'),data.has('holdOn')))return
     render()
     return show('Призванные существа',view.summonMenu(h,d))
   }

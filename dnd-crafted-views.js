@@ -1,5 +1,6 @@
 import {button,esc,info,link,formSelect} from './views.js'
-import {craftNames,brews,hops,stones,elixirs,focusPool,elixirEffect,brewDie} from './dnd-crafted.js'
+import {equipment} from './catalog.js'
+import {craftNames,brews,hops,stones,elixirs,focusPool,elixirEffect,brewDie,tinkersPool,tinkersItems} from './dnd-crafted.js'
 
 const check=(name,label,checked=false)=>`<label class="row"><input type="checkbox" name="${name}" ${checked?'checked':''}>${esc(label)}</label>`
 const act=(value,label,disabled=false)=>button('craftItem',label,'','small',value,disabled?'disabled':'')
@@ -13,6 +14,7 @@ const stack=items=>[...new Set(items)].map(x=>{
 }).join(', ')
 function summary(c,p,key){
   switch(key){
+    case 'tinkersMagic':return c.tinkered.length?stack(c.tinkered)+' · до Долгого отдыха':''
     case 'stone':return c.stone?(c.stone.held?'При вас':'Передан')+' · спасбросок Телосложения · '+c.stone.effects.map(tag).join(' + '):''
     case 'elixir':return [stack(c.elixirs),c.pending?'Выберите эффект × '+c.pending:''].filter(Boolean).join(' · ')
     case 'brew':return [c.brew?'Во фляге · '+c.brew.effects.join(' + '):'',
@@ -24,7 +26,7 @@ export function craftedPanel(h,d,paper){
   const p=d.crafted
   if(!p)return ''
   return Object.keys(p.levels).map(key=>{
-    const text=summary(h.crafted,p,key),ready=h.crafted.ready.includes(key)
+    const text=summary(h.crafted,p,key),ready=key==='tinkersMagic'?tinkersPool(d)?.left:h.crafted.ready.includes(key)
     if(paper)return text?info(craftNames[key],text):''
     return `<div class="between wrapRow"><div class="info">${link(p.keys[key],craftNames[key])}</div>
       ${button('craftMenu',ready?'Создать':text?'Управлять':'Открыть','sparkles','small',key,'aria-haspopup="dialog"')}</div>
@@ -93,13 +95,27 @@ function atlasMenu(c,d,ready){
   }
   return html
 }
-const menus={stone:stoneMenu,elixir:elixirMenu,brew:brewMenu,atlas:atlasMenu}
+function tinkersMenu(c,d){
+  const pool=tinkersPool(d)
+  let html='<p>Действием Магия создайте одну вещь в свободном месте в пределах 5 фт. Вещь исчезнет после Долгого отдыха.</p>'
+  if(pool?.left)html+=group(formSelect('first','Временный предмет',null,tinkersItems)+
+    tools('Держу Инструменты ремонтника')+act('tinkersMagic','Создать · осталось '+pool.left+' из '+pool.max))
+  else html+='<small>Применения восстановятся после Долгого отдыха.</small>'
+  for(const name of new Set(c.tinkered)){
+    const item=equipment.find(e=>e.name===name)
+    const n=c.tinkered.filter(v=>v===name).length
+    html+=group('<div class="between wrapRow">'+(item?link('equipment/'+item.id,name):esc(name))+' × '+n+
+      '<input type="hidden" name="first" value="'+esc(name)+'">'+act('dropTinkered','Убрать один')+'</div>')
+  }
+  return html
+}
+const menus={stone:stoneMenu,elixir:elixirMenu,brew:brewMenu,atlas:atlasMenu,tinkersMagic:tinkersMenu}
 export function craftedMenu(h,d,key,message){
   const c=h.crafted,p=d.crafted,ready=c.ready.includes(key)
   const text=summary(c,p,key)
   return `<div class="stack" data-craft="${key}">
     ${message?'<p role="status">'+esc(message)+'</p>':''}
     ${link(p.keys[key],'Правила умения')}${text?info('Сейчас',text):''}
-    ${ready?'':'<small>Создание доступно при завершении '+(key==='brew'?'Короткого или Долгого':'Долгого')+' отдыха.</small>'}
+    ${ready||key==='tinkersMagic'?'':'<small>Создание доступно при завершении '+(key==='brew'?'Короткого или Долгого':'Долгого')+' отдыха.</small>'}
     ${menus[key](c,d,ready)}</div>`
 }

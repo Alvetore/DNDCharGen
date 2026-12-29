@@ -1,9 +1,17 @@
 // Bump the revision when publishing changed app files.
 const prefix='forge24:'+self.registration.scope+':'
-const version=prefix+'3.2.51-1'
+const version=prefix+'3.2.52-1'
 const root=new URL(self.registration.scope)
 const files=[
   'dnd-forms.js','dnd-companions.js','dnd-crafted.js','dnd-crafted-views.js',
+  'dnd-armorer.js','dnd-replicas.js','dnd-replica-views.js','dnd-charges.js',
+  'dnd-item-spells.js','dnd-gear-casting.js','dnd-inscriptions.js','dnd-potions.js','dnd-sharpness.js',
+  'dnd-item-powers.js','dnd-item-recovery.js','dnd-item-actions.js','dnd-item-reactions.js','dnd-wonder.js','dnd-weapon-properties.js',
+  'dnd-item-summons.js','dnd-summon-cube.js','dnd-stored-spells.js',
+  'dnd-item-details.js','dnd-item-containers.js','dnd-container-views.js','dnd-devices.js','dnd-relic-spells.js',
+  'dnd-living-weapons.js','dnd-rods.js','dnd-lss-effects.js','dnd-class-actions.js',
+  'dnd-feats.js','dnd-strikes.js','dnd-azeroth-feats.js','dnd-healer.js',
+  'dnd-azeroth-features.js','dnd-azeroth-domains.js',
   'dnd-spells.js','dnd-dice.js','dnd-spirits.js','dnd-check.js',
   './','style.css','app.js','views.js','book.js','book-data.js','catalog.js',
   'red.js','red-views.js','red-sheet.js','red.css','assets/red-mark.svg','assets/red-city.webp','assets/red-deck.svg','assets/red-garage.svg',

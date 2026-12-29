@@ -1,4 +1,6 @@
-import {tickSummons} from './dnd-summons.js'
+import {tickSummons,summonRecord} from './dnd-summons.js'
+import {returnItem} from './dnd-item-summons.js'
+import {book} from './book.js'
 import {spells} from './catalog.js'
 import {heroSpell,slotFocusRounds,spellFields} from './dnd-spells.js'
 import {skills,abilities,skillLabel} from './dnd-skills.js'
@@ -64,8 +66,8 @@ export function buffDuration(kind){
   const spell=spells.find(s=>spellEffects[s.en]===kind)
   return spell?rounds(spell,spell.level):10
 }
-function rounds(s,level){
-  const focus=slotFocusRounds(s,level)
+function rounds(s,level,itemVariant){
+  const focus=slotFocusRounds(s,level,itemVariant)
   if(focus!==undefined)return focus
   const duration=spellFields(s).Длительность||''
   const [,n,unit]=duration.match(/(\d+) (минут|час|дн|раунд)/)||[]
@@ -73,7 +75,15 @@ function rounds(s,level){
 }
 export function stopFocus(h){
   h.focus=null
-  h.summons=h.summons.filter(s=>!s.bound)
+  h.summons=h.summons.filter(s=>{
+    if(s.bound&&s.fromItem)returnItem(h,s)
+    return !s.bound
+  })
+}
+export const focusSource=h=>h.focus&&(h.focus.item?book.get(h.focus.id):heroSpell(h,h.focus.id))
+export function focusOnSummon(h,row){
+  stopFocus(h)
+  h.focus={id:row.fromItem,item:true,left:row.left,checks:[]}
 }
 export function endInvisibility(h){
   if(h.focus?.kind==='invisible'&&h.focus.self)stopFocus(h)
@@ -82,12 +92,17 @@ export function endInvisibility(h){
 export function applyCast(h,s,level,options={}){
   const kind=spellEffects[s.en]
   endInvisibility(h)
+  if(options.noFocus&&['Beast Sense','Alter Self'].includes(s.en))return
+  if(s.en==='Alter Self'&&options.itemVariant==='appearance')return
   if(s.en==='Summon Dragon'&&options.minuteDragon===true||s.en==='Summon Beast'&&options.minuteBeast===true)return
   if(needsFocus(s,level)){
     stopFocus(h)
-    h.focus={id:s.id,level,left:rounds(s,level),kind:kind||'',self:options.self!==false,
+    h.focus={id:s.id,level,left:rounds(s,level,options.itemVariant),kind:kind||'',self:options.self!==false,
       choice:choice(kind,options.choice),checks:[]}
+    if(s.en==='Dominate Monster'&&level===8&&options.itemVariant==='sleepwalker')h.focus.itemVariant='sleepwalker'
     if(options.phantom===true&&['Summon Beast','Summon Fey'].includes(s.en))h.focus.phantom=true
+    if(options.markWind===true&&s.en==='Gust of Wind')h.focus.markWind=true
+    if(options.sunChild===true&&s.en==='Faerie Fire')h.focus.sunChild=true
     if(kind==='elemental')h.focus.weapon=text(options.weapon,140)
   }else if(kind==='shield')h.effects.shield=1
   else if(['longstrider','armor'].includes(kind)&&options.self!==false)h.effects[kind]=rounds(s,level)
@@ -95,14 +110,43 @@ export function applyCast(h,s,level,options={}){
 export function readSession(h,input){
   const f=input.focus,s=f&&typeof f.id==='string'&&heroSpell(h,f.id)
   if(s&&integer(f.level,s.level,9)&&needsFocus(s,f.level)&&integer(f.left,1,14400)){
-    applyCast(h,s,f.level,f)
-    if(h.focus){
-      h.focus.left=Math.min(h.focus.left,f.left)
-      if(Array.isArray(f.checks))h.focus.checks=f.checks.filter(n=>integer(n,10,30)).slice(0,100)
-      if(f.bonus?.kind==='custom'){
-        const bonus=readBuff({...f.bonus,name:s.name,left:0})
-        if(bonus)h.focus.bonus=bonus
-      }
+    // Only the rod has a longer concentration timer. Other item options
+    // (such as the brooch's concentration-free disguise) cannot be saved here.
+    const {self,choice,weapon,phantom,markWind,sunChild,itemVariant}=f
+    applyCast(h,s,f.level,{self,choice,weapon,phantom,markWind,sunChild,itemVariant:itemVariant==='sleepwalker'?itemVariant:undefined})
+    if(h.focus)h.focus.left=Math.min(h.focus.left,f.left)
+  }
+  // An item focus and its creature are one effect. Restore both together or
+  // neither, using the shorter timer if an external editor changed one side.
+  h.summons=[]
+  if(Array.isArray(input.summons))for(const data of input.summons.slice(0,20)){
+    const row=summonRecord(data,h.focus)
+    if(!row)continue
+    if(row.bound&&row.fromItem){
+      const item=h.magicItems.find(m=>m.key===row.fromItem)
+      if(h.focus||f?.id!==row.fromItem||!integer(f.left,1,14400)||!item||row.itemCopy||item.broken||item.summonWait)continue
+      row.left=Math.min(row.left,f.left)
+      focusOnSummon(h,row)
+    }
+    h.summons.push(row)
+  }
+  if(h.focus){
+    if(Array.isArray(f.checks))h.focus.checks=f.checks.filter(n=>integer(n,10,30)).slice(0,100)
+    const failed=f.failedCheck
+    if(failed?.dc&&failed.dc===h.focus.checks[0]){
+      const {dc,total,rolls,ring}=failed
+      if(total===undefined&&rolls===undefined)h.focus.failedCheck={dc}
+      else if(Number.isSafeInteger(total)&&total<dc&&Array.isArray(rolls)&&
+        rolls.length>=1&&rolls.length<=2&&rolls.every(n=>integer(n,1,20)))
+        h.focus.failedCheck={dc,total,rolls:rolls.slice()}
+      if(h.focus.failedCheck&&Number.isSafeInteger(ring?.base)&&(total===undefined||ring.base===total)&&
+        Array.isArray(ring.rolls)&&integer(ring.rolls.length,1,2)&&ring.rolls.every(n=>integer(n,1,12))&&
+        ring.base+ring.rolls.reduce((a,b)=>a+b,0)<dc)
+        h.focus.failedCheck.ring={base:ring.base,rolls:ring.rolls.slice()}
+    }
+    if(s&&f.bonus?.kind==='custom'){
+      const bonus=readBuff({...f.bonus,name:s.name,left:0})
+      if(bonus)h.focus.bonus=bonus
     }
   }
   if(Array.isArray(input.buffs))h.buffs=input.buffs.slice(0,30).map(readBuff).filter(Boolean)
@@ -111,7 +155,7 @@ export function readSession(h,input){
 }
 export function tickSession(h,count){
   tickSummons(h,count)
-  if(h.focus&&(h.focus.left-=count)<=0)stopFocus(h)
+  if(h.focus&&!h.focus.item&&(h.focus.left-=count)<=0)stopFocus(h)
   if(h.buffs)h.buffs=h.buffs.filter(b=>!b.left||(b.left-=count)>0)
   for(const key of Object.keys(h.conditionRounds||{}))if((h.conditionRounds[key]-=count)<=0){
     delete h.conditionRounds[key]
@@ -144,7 +188,10 @@ export function rollBonuses(d,{attack,save,stat,key}){
 export function concentrationDC(h,d,damage){
   if(!h.focus||damage<=0)return
   if(d.classic)return d.magic.focusedConjuration?undefined:Math.max(10,Math.floor(damage/2))
-  const spell=heroSpell(h,h.focus.id)
+  const spell=focusSource(h)
+  if(d.traits?.includes('Дар железного разума')||
+    spell.en==='Otto’s Irresistible Dance'&&d.traits?.includes('Дар безудержного веселья')||
+    h.focus.sunChild&&d.traits?.includes('Дитя солнца'))return
   if(spell.en==="Hunter's Mark"&&d.counts.ranger>=13)return
   if(!h.focus.phantom&&spell.school==='Призыв'&&d.jobs.some(j=>j.sub?.name==='Призыватель'&&j.levels>=10))return
   return Math.min(30,Math.max(10,Math.floor(damage/2)))
@@ -152,6 +199,7 @@ export function concentrationDC(h,d,damage){
 export function extraDamage(d,attack){
   if(!attack||attack.save)return []
   const extras=[]
+  if(!d.classic&&attack.weaponDice)extras.push([...attack.weaponDice])
   // PHB 2014 p. 85 keys Improved Divine Smite to the weapon category.
   // A thrown javelin is still a melee weapon, though the attack is ranged.
   if(d.classic&&d.counts.paladin>=11&&(attack.item?.weapon&&!attack.item.ranged||attack.natural&&!attack.ranged)&&!attack.blocked)
@@ -161,6 +209,7 @@ export function extraDamage(d,attack){
   if(d.effects.minor)extras.push(['Призыв малых элементалей',8,1,d.effects.minor])
   if(attack.elemental)extras.push(['Стихийное оружие · '+attack.elemental.choice,4,1,attack.elemental.bonus])
   if(d.effects.moonlight&&(attack.item?.group.startsWith('melee')||attack.name==='Безоружный удар'))extras.push(['Источник лунного света',6,1,2])
+  if(!d.classic&&d.effects.potionPugilism&&attack.name==='Безоружный удар')extras.push(['Кулачный бой · силовой',6,1])
   if(!attack.spell&&!attack.linkedSpell||attack.spell?.en==='True Strike'||attack.linkedSpell?.en==='True Strike'){
     if(d.classic&&d.effects.favor)extras.push(['Божественное благоволение · излучение',4,1])
     if(d.effects.mantle)extras.push([d.classic?'Мантия крестоносца · излучение':'Ореол крестоносца',4,1])

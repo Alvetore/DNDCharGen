@@ -194,13 +194,15 @@ test('LSS edits distinguish all unchecked, edited filled totals and the pact slo
     return fromLss({...f,data:JSON.stringify(data)}).hero
   }
   const clear=edit((slots,pact)=>{
-    for(const obj of [slots,pact])for(const field of Object.values(obj))if('isChecked' in field)field.isChecked=false
+    // Older files also carried individual checkboxes, sometimes with a stale total.
+    for(let i=0;i<4;i++)slots['level-1-slot-'+i]={isChecked:false}
+    for(let i=0;i<2;i++)pact['level-3-slot-'+i]={isChecked:false}
   })
   assert.deepEqual(calculate(clear).magic.slots,[4,2])
   assert.deepEqual(calculate(clear).magic.pact,[0,0,2])
   assert.equal(clear.adjustments.slots,undefined)
   assert.deepEqual(clear.spent,{slot0:0,pact2:0})
-  const count=edit((slots,pact)=>{slots['slots-1'].filled=3;pact['slots-1'].filled=2})
+  const count=edit((slots,pact)=>{slots['slots-1'].filled=3;pact['slots-3'].filled=2})
   assert.deepEqual(count.spent,{slot0:3,pact2:2})
 })
 test('Lessons, level feats and campaign rewards grant spells with their own ability and limits',()=>{

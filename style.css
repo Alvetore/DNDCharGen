@@ -110,10 +110,22 @@ header{height:60px;background:#0e121cf7;border-bottom:1px solid #ffffff1a}
 }
 .speciesArt.alternate:before{background-image:url(assets/portraits-alt.webp)}
 .speciesArt.expansion:before{min-width:100cqh;aspect-ratio:1;background-image:url(assets/portraits-expansion.webp);background-size:600% 400%}
+.formGearList{display:grid;gap:4px;margin-top:8px}
+.formGearRow{display:grid;grid-template-columns:minmax(0,1fr) min(46%,142px);align-items:center;gap:8px;padding:3px 0;border-top:1px solid #ffffff20;overflow-wrap:anywhere}
+.formGearRow select{width:100%;min-width:0;min-height:36px;font-size:14px;padding:4px 6px}
 .magicItem{border-top:1px solid #ffffff20;padding:8px 0;overflow-wrap:anywhere}
 .magicItem small{display:block;margin:3px 0 6px}
 .magicItem .row{gap:5px}
 .magicItem .small{min-height:34px;padding:5px 9px}
+.itemCharges.row{gap:5px;margin:6px 0}
+.itemCharges strong{font-variant-numeric:tabular-nums;margin-right:3px}
+.itemCharges input{width:3.5rem;min-width:0;padding:5px;text-align:center;min-height:34px}
+.itemCharges button{max-width:100%;white-space:normal}
+.itemUse.row{gap:5px;margin:6px 0;min-width:0}
+.itemUse strong{font-variant-numeric:tabular-nums}
+.itemUse select{flex:1 1 11rem;min-width:0;max-width:100%}
+.itemUse button,.magicReader [data-potion] select,.magicItem [data-potion] select{max-width:100%;min-width:0;white-space:normal}
+.magicItem [data-potion],.magicReader [data-potion]{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
 .magicReader{margin-bottom:14px}
 .magicReader .pfReaderTools{margin-bottom:5px}
 .magicReader small{display:block;color:var(--sub);line-height:1.45}
@@ -439,6 +451,8 @@ li::marker{color:var(--gold)}
 .attackName{font-weight:750}
 .attackName small{font-weight:500}
 .attackNotes{grid-column:1/-1;color:var(--sub);font-size:13px}
+.attackNotes select[data-magic-choice="weaponMode"],.attackNotes select[data-ammo]{width:auto;max-width:100%;padding:5px 8px;font-size:inherit}
+.itemUse [data-ride-weight]{flex:1 1 11rem;min-width:0;max-width:100%}
 .attackNotes .mastered{color:#8cd6bf}
 button.rollValue{gap:6px;color:var(--gold);padding:8px 11px;min-height:38px;max-width:100%;font-variant-numeric:tabular-nums}
 button.rollValue svg{width:16px}

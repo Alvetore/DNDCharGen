@@ -1,0 +1,200 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {book} from '../book.js'
+import {classes,spells} from '../catalog.js'
+import {createHero,readHero,calculate,rest,changeMagicItem,castingOptions,castSpell,d20Test} from '../rules.js'
+import {tickEffects} from '../dnd-effects.js'
+import {mishap} from '../dnd-relic-spells.js'
+import {itemChoices,itemCasting,castFromItem,relicAction,prepareItemEffect} from '../dnd-gear-casting.js'
+import {sheet,castMenu,relicForm} from '../views.js'
+
+const spell=en=>spells.find(s=>s.en===en)
+const hero=(id,j='wizard',extra={})=>{
+  const e=[...book.values()].find(e=>e.key.startsWith('items/'+id+'-'))
+  return readHero({...createHero(),race:3,bg:11,level:5,job:classes.findIndex(c=>c.id===j),armor:'none',shield:'no',
+    magicItems:[{key:e.key,equipped:true}],attunements:e.attune?[{name:e.name,checked:true}]:[],...extra})
+}
+const load=h=>readHero(JSON.parse(JSON.stringify(h)))
+const current=h=>calculate(h).magicGear.items[0]
+const key=h=>h.magicItems[0].key
+const setup=(h,value)=>changeMagicItem(h,key(h),'relicSetup',value)
+const menu=(h,en)=>itemCasting(h,calculate(h),key(h),spell(en).id)
+const cast=(h,c,method,die=20,random=()=>1)=>castFromItem(h,c.token,method||c.options[0]?.method,{},()=>die,random)
+const noDice=()=>assert.fail('unexpected roll')
+
+test('plane shift and wizard hat failures resolve d100 tables, the amulet never consumes a slot',()=>{
+  const h=hero(15836,'fighter')
+  const c=menu(h,'Plane Shift')
+  assert.equal(c.check.dc,15)
+  assert.doesNotMatch(castMenu(c),/свиток/i)
+  assert.match(cast(h,c,null,1,n=>n===100?61:3).message,/План Огня/)
+  assert.equal(cast(h,c).success,true)
+  assert.deepEqual(h.spent,{})
+  for(const amulet of [true,false])for(let i=1;i<=100;i++){
+    for(const max of [true,false])assert.ok(mishap(amulet,n=>n===100?i:max?n:1))
+  }
+})
+
+test('hat excludes known spells, costly materials and wrong-level slots, and only success requires a rest',()=>{
+  const h=hero(15951,'wizard',{level:20})
+  const d=calculate(h),rows=itemChoices(d.magicGear.items[0])
+  const pages=d.magic.groups.find(g=>g.book)
+  assert.ok(rows.every(o=>o.level>0&&o.slot.level===o.level&&!pages.selected.includes(o.spell)))
+  assert.equal(menu(h,'Gate'),undefined)
+  assert.equal(menu(h,'Clone'),undefined)
+  const c=menu(h,'Scrying')
+  assert.equal(c.check.dc,15)
+  assert.equal(cast(h,c,null,1,()=>101),undefined)
+  assert.deepEqual(h.spent,{})
+  assert.match(cast(h,c,null,1,n=>n===100?2:4).message,/Огненный шар/)
+  assert.equal(h.spent.slot4,1)
+  assert.ok(cast(h,c).success)
+  assert.equal(h.spent.slot4,2)
+  assert.equal(cast(h,c),undefined)
+  const back=load(h)
+  assert.equal(itemChoices(current(back)).length,0)
+  rest(back,calculate(back),false)
+  assert.ok(itemChoices(current(back)).length>0)
+})
+
+test('tome grants one spell from the wizard book without spending a slot, reset at dawn',()=>{
+  const h=hero(16142)
+  const c=menu(h,'Shield')
+  assert.ok(cast(h,c).success)
+  assert.deepEqual(h.spent,{})
+  rest(h,calculate(h),true)
+  assert.equal(itemChoices(current(h)).length,0)
+  assert.ok(changeMagicItem(h,key(h),'resetPowers','dawn'))
+  assert.ok(cast(h,c).success)
+})
+
+test('candle burns in full minutes, grants advantage and free prepared first-level spells, Gate only on first lighting',()=>{
+  let h=hero(15871,'cleric')
+  const gate=menu(h,'Gate')
+  const token='job|prepared|'+spell('Cure Wounds').id
+  assert.ok(prepareItemEffect(h,key(h)).apply(noDice))
+  assert.equal(cast(h,gate),undefined)
+  assert.equal(d20Test(calculate(h),'test',1,()=>11).rolls.length,2)
+  assert.ok(castingOptions(h,calculate(h),token).options.some(o=>o.method==='candle'))
+  assert.ok(castSpell(h,token,'candle'))
+  assert.deepEqual(h.spent,{})
+  tickEffects(h,11)
+  h=load(h)
+  assert.ok(prepareItemEffect(h,key(h),true).apply(noDice))
+  assert.equal(h.magicItems[0].candleLeft,2380)
+  assert.equal(cast(h,gate),undefined)
+  assert.equal(d20Test(calculate(h),'test',1,()=>11).rolls.length,1)
+  assert.ok(prepareItemEffect(h,key(h)).apply(noDice))
+  tickEffects(h,2380)
+  assert.equal(current(load(h)).active,false)
+  h=hero(15871)
+  assert.ok(cast(h,menu(h,'Gate')).success)
+  assert.equal(current(load(h)).active,false)
+})
+
+test('book grants mental protections during attunement and the ruby attaches to a real weapon until unattuned',()=>{
+  const h=hero(15857)
+  const d=calculate(h)
+  assert.ok(d.wards.resist.includes('Психический'))
+  for(const k of ['charmed','frightened'])assert.ok(d.conditionImmunity.has(k))
+  assert.ok(changeMagicItem(h,key(h),'attune'))
+  assert.ok(!calculate(h).wards.resist.includes('Психический'))
+  const r=hero(16087),w=current(r).weapons[0]
+  assert.equal(setup(r,'fake'),false)
+  assert.ok(setup(r,w.id))
+  assert.equal(current(load(r)).rubyWeapon,w.id)
+  assert.ok(changeMagicItem(r,key(r),'attune'))
+  assert.equal(r.magicItems[0].rubyWeapon,undefined)
+})
+
+test('cauldron keeps its brewed potion for 24 hours and the rebirth delay for seven days',()=>{
+  const h=hero(15877,'druid',{damage:12})
+  const use=(mode,roll=noDice)=>relicAction(h,key(h),mode,roll)
+  assert.ok(use('brew'))
+  assert.ok(use('rebirth'))
+  assert.equal(use('brew'),undefined)
+  assert.equal(use('rebirth'),undefined)
+  assert.equal(use('drink',()=>0),undefined)
+  assert.ok(use('drink',()=>1))
+  assert.equal(h.damage,4)
+  assert.equal(use('drink'),undefined)
+  rest(h,calculate(h),true)
+  assert.ok(use('brew'))
+  tickEffects(h,14399)
+  assert.equal(current(load(h)).brewLeft,1)
+  tickEffects(h,1)
+  assert.equal(use('drink'),undefined)
+  tickEffects(h,100800-14400-4800)
+  assert.ok(use('rebirth'))
+})
+
+test('four independent gem types, protection only while rubies remain, destruction totals remaining stones',()=>{
+  let h=hero(15955)
+  assert.match(relicForm(current(h)),/Алмаз/)
+  assert.equal(setup(h,[11,1,1,1]),false)
+  assert.ok(setup(h,[1,1,3,4]))
+  assert.equal(setup(h,[10,20,30,40]),false)
+  assert.ok(calculate(h).wards.resist.includes('Огонь'))
+  const c=menu(h,'Wall of Fire')
+  assert.equal(c.caster.dc,18)
+  assert.ok(cast(h,c).success)
+  assert.equal(cast(h,c),undefined)
+  h=load(h)
+  assert.ok(!calculate(h).wards.resist.includes('Огонь'))
+  assert.deepEqual(current(h).gems,[1,0,3,4])
+  assert.match(relicAction(h,key(h),'fireSave',()=>1),/8 урона/)
+  assert.equal(current(load(h)).active,false)
+})
+
+test('prayer beads of the same kind expend separately at second level and reset on dawn',()=>{
+  let h=hero(15998,'cleric')
+  assert.match(relicForm(current(h)),/Лечение ран/)
+  assert.equal(setup(h,[1,2]),false)
+  assert.ok(setup(h,[2,1,2]))
+  const c=menu(h,'Cure Wounds')
+  assert.deepEqual(c.options.map(o=>o.method),['bead1','bead3'])
+  assert.equal(cast(h,c,'bead3').level,2)
+  assert.equal(cast(h,c,'bead3'),undefined)
+  h=load(h)
+  assert.equal(cast(h,c,'bead1').level,2)
+  rest(h,calculate(h),true)
+  assert.equal(menu(h,'Cure Wounds'),undefined)
+  assert.match(sheet(h,calculate(h)),/Бусина 1, Бусина 3/)
+  assert.ok(changeMagicItem(h,key(h),'resetPowers','dawn'))
+  assert.equal(menu(h,'Cure Wounds').options.length,2)
+})
+
+test('wind fan failure risk rises until dawn, failed casts do not apply the spell or repair the fan',()=>{
+  const h=hero(16171)
+  const c=()=>menu(h,'Gust of Wind')
+  const first=c()
+  assert.equal(first.caster.dc,13)
+  assert.ok(cast(h,first).success)
+  assert.equal(cast(h,first),undefined)
+  assert.equal(cast(h,c(),null,101),undefined)
+  assert.ok(cast(h,c(),null,21).success)
+  assert.equal(c().options[0].risk,40)
+  assert.ok(changeMagicItem(h,key(h),'resetPowers','dawn'))
+  assert.equal(c().options[0].risk,0)
+  for(let i=0;i<5;i++)assert.ok(cast(h,c(),null,100).success)
+  assert.equal(cast(h,c(),null,100).success,false)
+  assert.equal(current(load(h)).active,false)
+})
+
+test('tattoo checks its spell, uses slots without disappearing and disappears on a free cast',()=>{
+  const h=hero(22367)
+  assert.equal(setup(h,spell('Fire Bolt').id),false)
+  assert.equal(setup(h,spell('Gate').id),false)
+  assert.ok(setup(h,spell('Cure Wounds').id))
+  const c=menu(h,'Cure Wounds')
+  assert.equal(cast(h,c,'slot2').level,3)
+  assert.equal(h.spent.slot2,1)
+  assert.equal(current(load(h)).tattoo,spell('Cure Wounds').id)
+  assert.equal(cast(h,c,'erase').level,1)
+  assert.equal(h.magicItems.length,0)
+  assert.equal(h.attunements[0].checked,false)
+  const noncaster=hero(22367,'fighter')
+  assert.ok(setup(noncaster,spell('Cure Wounds').id))
+  const {caster}=menu(noncaster,'Cure Wounds')
+  assert.deepEqual([caster.dc,caster.attack],[13,5])
+})

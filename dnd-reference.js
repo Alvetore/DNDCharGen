@@ -1,10 +1,15 @@
 import {facts} from './dnd-facts.js'
 import {budget} from './dnd-table.js'
 import {wowJobs,wowFeats,wowSpells} from './dnd-career.js'
+import {azerothGuides} from './dnd-azeroth-feats.js'
+import {addAzerothFeatures} from './dnd-azeroth-features.js'
+import {addDomainFeatures} from './dnd-azeroth-domains.js'
 import {beasts,hunterFamilies,petBenefits,shamanTotems} from './dnd-azeroth.js'
 import {extraFeats,extraBackgrounds,pugilist} from './dnd-options.js'
 import {species} from './species.js'
 import {magicItems,creatures,warcraft} from './dnd-atlas.js'
+import {completeChargeFields} from './dnd-charges.js'
+import {inscriptionRule,itemDC} from './dnd-inscriptions.js'
 import {glossary} from './dnd-glossary.js'
 import {spirits,spiritArticle} from './dnd-spirits.js'
 
@@ -580,7 +585,7 @@ const tips={
   'Bag of Holding':'Внутри помещается до 500 фунтов вещей общим объёмом до 64 кубических футов. При перегрузке или разрыве содержимое теряется в Астральном плане.',
   'Boots of Elvenkind':'Шаги не издают звуков. На проверки Скрытности для бесшумного перемещения вы получаете Преимущество.',
   'Goggles of Night':'В темноте доступно зрение на 60 футов. Если оно уже есть, его дальность увеличивается на 60 футов.',
-  'Winged Boots':'Дают полёт со скоростью ходьбы. При окончании эффекта проверьте, где можно приземлиться.',
+  'Winged Boots':'Действием Магия потратьте 1 из 4 зарядов на полёт со скоростью 30 футов в течение часа. В конце действия снижайтесь на 30 футов за раунд до приземления. На рассвете верните 1к4 заряда.',
   'Cloak of Elvenkind':'С надетым плащом вы проверяете Скрытность с Преимуществом, а другие существа проверяют Восприятие для обнаружения вас с Помехой.',
   'Amulet of Health':'При ношении настроенного амулета Телосложение становится 19, если оно было ниже.',
   'Gauntlets of Ogre Power':'Сила становится 19, если без перчаток она ниже этого значения.',
@@ -630,16 +635,18 @@ const summonTools={
 function itemTip(key,en){
   if(studyBooks[en])return 'Посвятите изучению книги 48 часов за 6 дней. '+studyBooks[en]+' увеличивается на 2, максимум до 30. Магия книги вернётся через 100 лет.'
   if(summonTools[en])return summonTools[en]+' действием Магия. Он ходит сразу после вас и остаётся до часа. Повторный призыв доступен на рассвете.'
-  const enchanted=en.match(/^Enspelled (Armor|Staff|Weapon)(?: \((cantrip|level (\d))\))?$/)
+  const enchanted=inscriptionRule(en)
   if(enchanted){
-    const level=Number(enchanted[3]||0)
-    const dc=[13,13,13,15,15,17,17,18,18][level]
-    const ability=enchanted[2]?'Сл '+dc+', атака +'+(dc-8)+'.':'Уровень заклинания не выше 8-го.'
+    const {level,kind}=enchanted,dc=itemDC(level)
+    const ability=level!=null?'Сл '+dc+', атака +'+(dc-8)+'.':'Уровень заклинания не выше 8-го.'
+    if(kind==='Scroll')return 'Сотворите записанное заклинание из списка своего класса без материальных компонентов. '+
+      (level!==null?ability+' ':'')+(level===0?'':('Если уровень слишком высок, проверьте заклинательную характеристику со Сл '+(level===null?'10 + уровень заклинания':10+level)+'. При провале запись исчезает. '))+
+      'После сотворения свиток рассыпается. Прерванное сотворение сохраняет свиток.'
     const rule={Armor:'Наденьте доспех. Доступны Иллюзия или Ограждение.',Staff:'Держите посох. На последнем заряде бросьте к20. На 1 посох теряет магию.',Weapon:'Держите оружие. Допустимы Воплощение, Некромантия, Преобразование, Призыв и Прорицание.'}
-    return rule[enchanted[1]]+' Для сотворения вплетённого заклинания потратьте 1 заряд. '+ability+' На рассвете верните 1к6 из 6 зарядов.'
+    return rule[kind]+' Для сотворения вплетённого заклинания потратьте 1 заряд. '+ability+' На рассвете верните 1к6 из 6 зарядов.'
   }
   if(en.startsWith('Wand of the War Mage,'))return 'Держа палочку, добавьте '+(en.endsWith('or +3')?'+1, +2 или +3 по редкости':en.slice(-2))+' к атакам заклинаниями. При таких атаках игнорируйте укрытие наполовину.'
-  if(key==='items/16522-potion-of-healing')return 'Лечение зависит от редкости. Обычное 2к4 + 2, большое 4к4 + 4, превосходное 8к4 + 8, высшее 10к4 + 20.'
+  if(key==='items/16522-potion-of-healing')return 'Лечение зависит от редкости. Обычное 2к4 + 2, большое 4к4 + 4, отличное 8к4 + 8, превосходное 10к4 + 20.'
   if(en.startsWith('Quaal’s Feather Token'))return 'Одноразовое перо. Вид определяет результат, от якоря или лодки до дерева, птицы, опахала или кнута.'
   if(en.startsWith('Potion of Mana'))return 'Верните одну израсходованную ячейку. Уровень до '+({22234:1,22235:3,22236:5}[parseInt(key.slice(6))]||'1, 3 или 5 по редкости')+'.'
   if(en.startsWith("Troll's Blood Elixir"))return 'Восстановите '+({22230:4,22231:2,22232:6,22233:8}[parseInt(key.slice(6))]||'2, 4, 6 или 8 по редкости')+' хитов сразу и столько же в начале каждого хода в течение минуты, пока остаётся хотя бы 1 хит.'
@@ -651,7 +658,6 @@ function itemTip(key,en){
   if(/^Ioun Stone \(.*absorption\)/.test(en))return 'Реакцией можно нейтрализовать направленное на вас заклинание подходящего уровня. Ведите учёт поглощённых уровней.'
   if(/^Rod of the Pact Keeper/.test(en))return 'Бонус к атакам и Сл заклинаний Колдуна равен '+(en.match(/\+\d/)?.[0]||'+1, +2 или +3 по редкости')+'. Жезл также позволяет вернуть ячейку Магии договора.'
   if(/^(Instrument of the Bards|Anstruth harp|Canaith mandolin|Cli lyre|Doss lute|Fochlucan bandore|Mac-Fuirmidh cittern|Ollamh harp)$/.test(en))return 'Настроившийся Бард может сотворять заклинания инструмента. У каждого заклинания своё использование до рассвета.'
-  if(/^Spell Scroll(?: \(|$)/.test(en))return 'Свиток позволяет один раз сотворить записанное заклинание из списка вашего класса. Если уровень слишком высок, проверьте заклинательную характеристику со Сл 10 + уровень заклинания.'
   if(/^Figurine of Wondrous Power(?: \(|$)/.test(en))return 'Действием Магия бросьте фигурку в свободное место. Она становится существом, которое выполняет ваши указания. Время действия и перезарядка зависят от разновидности.'
   if(/^Manual of Golems \(/.test(en))return 'Руководство задаёт вид создаваемого голема. Подготовьте материалы, время на работу и проверьте, достаточно ли у создателя ячеек заклинаний.'
   if(/^Horn of Valhalla \(/.test(en))return 'Действием Магия призовите духов воинов. Материал рога определяет число воинов и требуемые владения.'
@@ -668,11 +674,41 @@ function itemTip(key,en){
     if(str)return 'Сила становится равна '+str+', если ранее была ниже. '+(giant[1]?'Длительность 1 час.':'Эффект действует, пока пояс надет и настроен.')
   }
 }
+// 2024 Arcane Archer. The fighter's level determines the die for all eight options.
+const arcaneShots=[
+  ['bursting','Взрывной','Bursting','Две кости Силового урона по цели и существам в 10 футах от неё.',
+    'Сначала нанесите урон атаки. Затем бросьте две Кости чародейного выстрела. Цель и все существа в исходящей от неё 10-футовой Эманации получают столько Силового урона. Спасброска нет, союзники тоже могут пострадать.'],
+  ['banishing','Изгоняющий','Banishing','Одна кость Психического урона. Спасбросок Харизмы позволяет избежать изгнания.',
+    'При попадании добавьте одну Кость чародейного выстрела Психического урона. При провале спасброска Харизмы цель попадает в безопасный демиплан, становится Недееспособной и получает Скорость 0. В конце своего следующего хода она возвращается на прежнее место или в ближайшее свободное пространство.'],
+  ['seeking','Ищущий','Seeking','Вместо атаки цель делает спасбросок Ловкости против урона оружия и двух костей Силового урона.',
+    'Выберите существо, которое видели в последнюю минуту. Бросок атаки не требуется. Боеприпас огибает углы, игнорирует Укрытие наполовину и на три четверти. За пределами максимальной дистанции оружия он исчезает.\nПри провале спасброска Ловкости вы узнаёте положение цели. Она получает урон попадания и ещё две Кости чародейного выстрела Силового урона. При успехе цель получает половину суммарного урона, а её положение остаётся скрытым.'],
+  ['enfeebling','Ослабляющий','Enfeebling','Одна кость Некротического урона. При провале спасброска Телосложения цель отравлена и наносит меньше урона.',
+    'При попадании добавьте одну Кость чародейного выстрела Некротического урона. Если цель провалит спасбросок Телосложения, она станет Отравленной до конца своего следующего хода. Пока действует это отравление, при каждом попадании цели броском атаки вычитайте одну Кость чародейного выстрела из урона этой атаки.'],
+  ['piercing','Пронзающий','Piercing','Линия 30 × 1 фут сквозь укрытия. Спасбросок Ловкости против урона оружия и двух костей Колющего урона.',
+    'Вместо броска атаки проведите от себя Линию длиной 30 футов и шириной 1 фут. Боеприпас проходит сквозь твёрдые предметы, игнорируя укрытия. Все существа на Линии делают спасбросок Ловкости. При провале каждое получает урон попадания и ещё две Кости чародейного выстрела Колющего урона. При успехе урон сокращается вдвое.'],
+  ['shadow','Тьмяной','Shadow','Одна кость Психического урона. Спасбросок Мудрости позволяет избежать ослепления.',
+    'При попадании добавьте одну Кость чародейного выстрела Психического урона. Если цель проваливает спасбросок Мудрости, она Ослеплена до конца своего следующего хода.'],
+  ['grasping','Удерживающий','Grasping','Одна кость Рубящего урона. При провале спасброска Силы цель опутана на срок до минуты.',
+    'При попадании добавьте одну Кость чародейного выстрела Рубящего урона. Провал спасброска Силы даёт состояние Опутанный на минуту. Повторный Удерживающий выстрел прекращает предыдущий эффект.\nЦель или существо, способное до неё дотянуться, может действием снять путы. Нужна успешная проверка Силы (Атлетика) против Сл Чародейного выстрела.'],
+  ['beguiling','Чарующий','Beguiling','Две кости Психического урона. Спасбросок Мудрости позволяет избежать очарования.',
+    'При попадании добавьте две Кости чародейного выстрела Психического урона. При провале спасброска Мудрости цель Очарована вами или выбранным союзником в пределах 30 футов от цели до конца её следующего хода. Эффект заканчивается раньше, если тот, кто очаровал цель, атакует её, наносит ей урон или вынуждает совершить спасбросок.']
+]
 export function expandBook(book){
   function insert(type,key,name,detail,brief,full,fields,related,meta={}){
     const wow=type===13
     book.set(key,{type,key,name,detail,brief,full,fields,related,source:key,local:true,shortText:true,wow,...meta})
   }
+  const shots='class/fighter/arcane-shots',feature='class/fighter#feature.arcane.arcane-shot'
+  const shotKeys=arcaneShots.map(([,name])=>shots+'@'+name+' выстрел')
+  insert(7,shots,'Чародейные выстрелы','Чародейный стрелок · Воин','Раз в ход при дальнобойной атаке оружием со свойством Боеприпас.',
+    'На 3-м уровне Воина выберите два варианта. На 7-м, 10-м, 15-м и 18-м уровнях добавьте по одному. Изучая новый выстрел, можно заменить один из известных.\nИщущий и Пронзающий выстрелы заменяют бросок атаки. Другой вариант можно выбрать при попадании. Запас равен модификатору Интеллекта, минимум 1. Короткий или Долгий отдых возвращает весь запас.',
+    {'Кость выстрела':'к6 с 3-го уровня, к8 с 10-го, к10 с 15-го, к12 с 18-го','Сл спасброска':'8 + бонус владения + модификатор Интеллекта'},shotKeys,{job:'Воин',en:'Arcane Shot Options'})
+  book.get(feature).related.push(shots)
+  book.get('class/fighter@Чародейный стрелок').related.push(shots)
+  arcaneShots.forEach(([slug,name,en,brief,full],i)=>{
+    insert(7,shotKeys[i],name+' выстрел','Чародейный стрелок · Воин · от 3 ур.',brief,full,{},[shots,feature],
+      {job:'Воин',en:en+' Shot',source:shots+'#'+slug+'-shot'})
+  })
   for(const [key,name,en,group,brief,related] of glossary){
     const cut=brief.search(/\.\s+[А-ЯЁ]/)
     insert(9,key,name,group+' · '+en,cut<0?group+' · '+en:brief.slice(0,cut+1),cut<0?brief:brief.slice(cut+2),{},related,{en,group})
@@ -707,10 +743,13 @@ export function expandBook(book){
     const effects=Object.entries(translated).filter(([k,v])=>!['Сокровища','Вес','Инструменты'].includes(k)).map(([k,v])=>k+' '+v).join(' · ')
     const summary=itemTip(key,en)||effects
     const brief=summary||terms||use||numbers||en+' · '+kind
-    const lines=[use,terms,numbers].filter(t=>t&&t!==brief)
+    const scroll=inscriptionRule(en)?.kind==='Scroll'
+    const lines=[use,terms,scroll?null:numbers].filter(t=>t&&t!==brief)
+    if(scroll)lines.push('Вор с 13-го уровня читает свитки любых классов. Для заговоров и заклинаний 1-го уровня проверка не нужна. Для остальных требуется проверка Интеллекта (Магия) со Сл 10 + уровень заклинания.')
     const full=lines.join('\n')||(attune?'Чтобы использовать свойства, требующие настройки, посвятите предмету Короткий отдых.':'Для использования предмета настройка не нужна.')
     const related=attune?links('attunement short-rest'):kind==='Зелье'?links('bonus-action healing'):links('magic utilize')
     const info={Название:en,Настройка:attune?'Требуется':'Не требуется',...extra,...translated,Книга:publication}
+    completeChargeFields(en,info)
     insert(isWow?13:8,key,name,detail,brief,full,info,[...refs,...related],
       {en,publication,group:isWow?'Магические предметы':kind,kind,rarity,attune,magicItem:true,srd:!!srd,srdText:srd})
   }
@@ -734,8 +773,10 @@ export function expandBook(book){
     const spell=wowSpells.find(s=>'spells/'+s.id===key)
     const branches=job&&!job.heroic?job.sub.map(s=>'\n'+s.name+'\n'+s.features.map(([n,t])=>n+' ур. · '+t).join('\n')).join('\n'):''
     const [params,terms,refs]=facts[key]||[{},'',[]]
-    const body=[facts[key]?text.split(' · ')[0]:text.trim()+branches,terms].filter(Boolean).join('\n')
-    insert(13,key,name,detail,brief,body,{...fields,...params},job?['class/'+job.id]:refs,{group,kind:feat?.kind,publication:wow,spell})
+    const guide=feat&&azerothGuides[parseInt(feat.id,10)]
+    const body=guide?[text.split('\n')[0],guide[0],...guide.slice(2)].join('\n\n'):
+      [facts[key]?text.split(' · ')[0]:text.trim()+branches,terms].filter(Boolean).join('\n')
+    insert(13,key,name,detail,guide?.[1]||brief,body,{...fields,...params},job?['class/'+job.id]:refs,{group,kind:feat?.kind,publication:wow,spell})
   }
   for(const [id,c] of spirits){
     const source='spells/'+id,spell=book.get(source)
@@ -760,6 +801,8 @@ export function expandBook(book){
     if(c.demonHunter)entry.related.push('spells/10195-hunters-mark','spells/10288-jump','spells/10506-feather-fall','spells/10219-counterspell')
     if(c.evoker)entry.related.push(...c.sub[0].features.slice(1).map(f=>'class/sorcerer#'+f[2]))
   }
+  addAzerothFeatures(book,insert)
+  addDomainFeatures(book,insert)
   const hunter='class/wow/hunter',pets=hunter+'/pets',shaman='class/wow/shaman',totems=shaman+'#feature.totems'
   const beastKeys=Object.values(beasts).map(b=>b.key)
   const petSpells=Object.values(petBenefits).map(b=>b.key)

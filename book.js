@@ -82,6 +82,31 @@ for(const b of backgrounds){
 }
 
 expandBook(book)
+// Older inventories and LSS attunements address items by their original name.
+// Keep it stable and display the current index name alongside it.
+const itemAliases=new Map()
+export const canonicalItemName=name=>itemAliases.get(name)??name
+for(const [key,name] of [
+  ['spells/12468-sylunes-viper','Гадюка Силунэ'],
+  ['bestiary/29351-karas-chembryl','Карас Шембриль'],
+  ['items/16840-fochlucan-bandore','Бандура Фохлукан'],
+  ['items/22164-hearthstone','Камень возвращения']
+]){
+  const entry=book.get(key)
+  if(entry.magicItem)itemAliases.set(name,entry.name)
+  entry.indexName=name
+  entry.nameHint=name
+  entry.searchNames=[...(entry.searchNames||[]),name]
+}
+export function classFeatureKey(c,id){
+  if(c.hunter&&id==='feature.pet-specialization')return c.path+'/pets'
+  if(c.deathKnight)id=id.replace(/^feature\.(blood|frost|unholy)\./,'feature.')
+  if(c.path&&book.has(c.path+'#'+id))return c.path+'#'+id
+  if(c.demonHunter&&['feature.spellcasting','feature.fighting-style'].includes(id))return c.path
+  const key='class/'+c.id+'#'+id
+  if(c.deathKnight&&!/^feature\.(ASI-|aura-|extra-attack|epic-boon|channel-divinity)/.test(id))return c.path
+  return c.path&&!book.has(key)?c.path:key
+}
 addSkills(book)
 // Divine Aid is a monster bonus action, not an alias for Aid or Divine Favor.
 const divineAidNames=['Божественная помощь','Divine Aid']

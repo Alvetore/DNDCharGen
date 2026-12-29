@@ -90,8 +90,8 @@ test('variable rod respects attunement, saves its choice and stacks only with ot
   assert.equal(changeMagicItem(h,rod.key,'wandBonus',2),false)
   assert.ok(changeMagicItem(h,rod.key,'rodBonus',2))
   const file=toLss(h),data=JSON.parse(file.data)
-  assert.equal(data.spellsInfo.mod.value,base.attack+2)
-  assert.equal(data.spellsInfo.save.value,base.dc+2)
+  assert.equal(data.spellsInfo.mod.value,String(base.attack+2))
+  assert.equal(data.spellsInfo.save.value,String(base.dc+2))
   for(const copy of [fromLss(file).hero,readHero(JSON.parse(JSON.stringify(h)))]){
     const d=calculate(copy)
     assert.equal(d.magic.sources[0].dc,base.dc+2)

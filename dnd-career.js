@@ -36,6 +36,16 @@ export function toggleWarcraft(h){
   h.wow=!h.wow
 }
 export const jobFor=h=>jobCatalog(h)[h.job]
+// A class's rules ID owns its level table, resources and choice keys. The
+// full path keeps each Azeroth variant distinct in saves and in the editor.
+export const jobKey=c=>c.path||c.id
+export const careerJobs=[...classes,...wowJobs]
+const byKey=new Map(careerJobs.map(c=>[jobKey(c),c]))
+export function levelChoices(h,d,level){
+  return careerJobs.filter(c=>(!c.path||h.wow||d.jobs.some(j=>j.c===c))&&
+    !d.jobs.some(j=>j.id===c.id&&j.c!==c&&
+      (j.c===d.c||j.levels>1||h.path[level-2]!==jobKey(j.c))))
+}
 export function raceFor(h){
   if(raceCatalog(h)===species)return species[h.race]
   const r=wowFolk[h.race],line=r.variants[h.line]||r.variants[0]
@@ -52,10 +62,9 @@ export function classRequirement(c,scores){
   return list?list.map(i=>stats[i]).join(c.id==='fighter'?' или ':' и ')+' 13+':'Только основной класс'
 }
 export function normalizePath(h){
-  if(jobCatalog(h)===wowJobs){h.path=[];return}
-  const id=classes[h.job].id
-  h.path=Array.isArray(h.path)?h.path.slice(0,h.level-1).map(k=>typeof k==='string'&&Object.hasOwn(requirements,k)?k:id):[]
-  while(h.path.at(-1)===id)h.path.pop()
+  const primary=jobKey(jobFor(h))
+  h.path=Array.isArray(h.path)?h.path.slice(0,h.level-1).map(k=>byKey.has(k)?k:primary):[]
+  while(h.path.at(-1)===primary)h.path.pop()
 }
 function hunterCompanion(h,level){
   const family=hunterFamilies.find(f=>f.name===h.choices.classPet)||hunterFamilies.find(f=>f.name==='Волк')
@@ -70,10 +79,11 @@ function hunterCompanion(h,level){
 export function progression(h){
   const primary=jobFor(h),jobs=[],steps=[],counts={}
   for(let i=0;i<h.level;i++){
-    const c=i&&h.path?.[i-1]?classes.find(c=>c.id===h.path[i-1]):primary
+    const c=i&&h.path?.[i-1]?byKey.get(h.path[i-1]):primary
     const id=c.id
     counts[id]=(counts[id]||0)+1
-    let job=jobs.find(j=>j.c===c)
+    let job=jobs.find(j=>j.id===id)
+    if(job&&job.c!==c)throw Error('«'+job.c.name+'» и «'+c.name+'» используют один базовый класс. Оставьте только один вариант в распределении уровней.')
     if(!job){
       const choice=i?h.choices['sub_'+id]:h.subclass
       job={c,id,subclass:Number.isInteger(choice)&&c.sub[choice]?choice:0,levels:0}
@@ -86,7 +96,10 @@ export function progression(h){
   for(const job of jobs){
     const {c,levels:l,sub}=job
     job.row=Object.fromEntries(c.labels.filter(k=>!k.startsWith('Ячейки заклинаний на')).map((k,i)=>[k,c.levels[l-1][i]]))
-    job.features=[...c.features,...(sub?.features||[])].filter(x=>x[0]<=l).sort((a,b)=>a[0]-b[0])
+    // Death Knight recommendations repeat the class features for the
+    // same levels. Show each choice once, using the specialization entry.
+    const base=c.deathKnight&&sub?c.features.filter(([n,name])=>!sub.features.some(f=>f[0]===n&&f[1]===name)):c.features
+    job.features=[...base,...(sub?.features||[])].filter(x=>x[0]<=l).sort((a,b)=>a[0]-b[0])
     if(c.hunter&&sub?.name==='Повелитель зверей'){
       job.pet=hunterCompanion(h,l)
       if(job.pet.specialized)job.features=job.features.map(f=>f[2]==='feature.roving'?[6,'Специализация питомца','feature.pet-specialization']:f)

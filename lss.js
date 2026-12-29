@@ -1,19 +1,28 @@
 import {classes, backgrounds, equipment, spells, specialOptions} from './catalog.js'
 import {species,originalPortraitStyle} from './species.js'
-import {jobFor,raceFor,jobCatalog,raceCatalog,progression,toggleWarcraft,wowJobs,wowFolk,wowSpells} from './dnd-career.js'
+import {jobFor,jobKey,careerJobs,raceFor,jobCatalog,raceCatalog,progression,toggleWarcraft,wowJobs,wowFolk,wowSpells} from './dnd-career.js'
 import {beasts,hunterFamilies} from './dnd-azeroth.js'
 import {heroSpell} from './dnd-spells.js'
 import {weaponDamage} from './dnd-effects.js'
+import {exportEffects,pauseEffects,splitEffects,restoreEffects} from './dnd-lss-effects.js'
+import {replicaProfile,readReplicas,spellStorage} from './dnd-replicas.js'
+import {chargePools,isLooseItem} from './dnd-charges.js'
+import {itemPowers,runeTypes,ringMaterial,absorptionLimit,studyAbility,returnPoint,readItemPowers} from './dnd-item-powers.js'
+import {summonRule,summonFamily,readSummonWait} from './dnd-item-summons.js'
+import {inscriptionRule,inscribedSpell,spellTitle,stockLimit,isAmmunition,storageLimit,readStoredSpells,storageSpell,protectionTypes} from './dnd-inscriptions.js'
+import {changeMagicItem} from './rules.js'
+import {armorModels} from './dnd-armorer.js'
+import {craftNames,tinkersPool,tinkersItems} from './dnd-crafted.js'
 import {abilities, calculate, clamp, createHero, readHero, skillStat, skills, origins, codes, coinRates, physical, passiveSkills, packContents, trainingKeys, ancientLessons, repeatableInvocations} from './rules.js'
 import {cards} from './lss-cards.js'
-import {backgroundFor,rewardDetails,languageChoices,coinValue,spend,deathKnightRunes,thirdEyeModes} from './rules.js'
-import {book,featKey} from './book.js'
+import {armors,backgroundFor,rewardDetails,languageChoices,coinValue,spend,deathKnightRunes,thirdEyeModes} from './rules.js'
+import {book,canonicalItemName,featKey,classFeatureKey} from './book.js'
 import {isPF,readPF} from './pf2.js'
 import {isRed,readRed} from './red.js'
 import {legacyRed} from './red-legacy.js'
 import {is14,read14} from './dnd-14.js'
 import {toLss14,fromLss14} from './dnd-14-lss.js'
-import {skillKeys,unique,field,named,norm,bio,slotKey,makeText,buildSheet,writeSlots,slotUse,
+import {skillKeys,unique,field,named,norm,bio,slotKey,makeText,buildSheet,slotUse,
   plain,val,string,number,sheetNumbers,same,sheetLevel,getText,splitList,list,decodeSheet,matchIndex,cleanLabel,classList,money,spellList} from './lss-common.js'
 export {decodeSheet}
 
@@ -21,6 +30,7 @@ const byCard=new Map(spells.filter(s=>cards[s.id]).map(s=>[cards[s.id],s]))
 // External editors may discard forge24. Preserve the catalogue even for identical names.
 const wowLabel=name=>name+' (WoW)'
 const byTitle=new Map(spells.flatMap(s=>[[norm(s.en),s],[norm(s.name),s]]))
+for(const entry of book.values())if(entry.indexName&&entry.spell)byTitle.set(norm(entry.indexName),entry.spell)
 for(const s of wowSpells){
   for(const name of [s.name,s.en]){
     byTitle.set(norm(wowLabel(name)),s)
@@ -55,9 +65,9 @@ function makeMagic(h,d,text){
   const standard={},pact={}
   for(const [key,values] of [['slot',d.magic.slots],['pact',d.magic.pact||[]]])values.forEach((value,i)=>{
     if(!value)return
-    const warlock=key==='pact'||d.c.id==='warlock'&&d.jobs.length===1, slots=warlock?pact:standard, level=warlock?0:i
+    const warlock=key==='pact'||d.c.id==='warlock'&&d.jobs.length===1, slots=warlock?pact:standard
     const filled=clamp(h.spent[key+i],0,value)
-    writeSlots(slots,level,value,filled)
+    slots[slotKey(i)]={value,filled}
   })
   const primary=d.magic.sources[0]
   const lists=unique(d.magic.sources.flatMap(src=>{
@@ -67,7 +77,7 @@ function makeMagic(h,d,text){
   }))
   const spellsInfo={
     base:{name:'base',value:primary?abilities[primary.stat]:'',code:codes[primary?.stat??3]},
-    ...named({save:primary?primary.dc:'',mod:primary?.attack??''}),available:{classes:lists}
+    ...named({save:String(primary?.dc??''),mod:String(primary?.attack??'')}),available:{classes:lists}
   }
   return {standard,pact,spellsInfo,cards:{mode:'cards',edition:'2024',prepared:[...prepared],book:[...book],granted:[],slotless:[]}}
 }
@@ -76,11 +86,19 @@ const packs=equipment.filter(item=>item.group==='item_pack')
 // LSS has a single subclass field and groups class levels by name. Keep the
 // remaining choices readable in the sheet if an editor drops the native copy.
 const levelLabel='Уровни · '
-const subclassLabel=c=>'Подкласс · '+c.name+' · '
+const classLabel=c=>c.path?wowLabel(c.name):c.name
+const subclassLabel=c=>'Подкласс · '+classLabel(c)+' · '
 const spellLabel=(src,g)=>'Магия · '+(g.label.startsWith(src.label+' · ')?g.label:src.label+' · '+g.label)+' — '
 function addClassRows(lines,h,d){
+  const suit=d.armorer
+  if(suit?.active){
+    const timer=suit.enlarged?h.effects.armorGiant:suit.flight?h.effects.armorFlight:0
+    lines.traits.unshift(['Арканный доспех',d.worn.name,suit.model,abilities[suit.stat],
+      suit.model==='Дредноут'&&suit.size,timer&&timer+' р.',
+      h.choices.armorField&&'Защитное поле '+h.temp].filter(Boolean).join(' · '))
+  }
   if(d.jobs.length<2)return
-  const rows=[levelLabel+progression(h).steps.map(t=>t.c.name).join(' → ')]
+  const rows=[levelLabel+progression(h).steps.map(t=>classLabel(t.c)).join(' → ')]
   for(const {c,sub} of d.jobs.slice(1))if(sub)rows.push(subclassLabel(c)+sub.name)
   lines.traits.unshift(...rows)
   // Prepared cards are a set in LSS: one spell can belong to both classes.
@@ -89,6 +107,445 @@ function addClassRows(lines,h,d){
     const names=g.selected.filter(s=>!s.custom).map(s=>s.wow?wowLabel(s.name):s.name)
     if(names.length)lines['notes-3'].push(spellLabel(src,g)+names.join(' | '))
   }
+}
+
+// A standalone LSS sheet has no forge24 state. Recognize only our explicit
+// markers and keep ordinary item names, including identical purchases, as text.
+const planPrefix=i=>'Схема Артефактора '+(i===8?'(Бронник)':i+1)+' · '
+const magicPrefix='Магический предмет · '
+// Keep the historical LSS resource name for the amulet's daily use.
+const chargeName=(m,p)=>(p.uses&&!p.supply?'Заряды':p.label)+' · '+(m.label||m.entry.name)
+// A generic potion and its lowest-rarity variant can share the same name.
+const magicName=e=>e.kind==='Зелье'&&e.rarity==='редкость варьируется'?e.name+' ('+e.rarity+')':e.name
+const summoning=e=>summonRule(e)||summonFamily(e)
+const newSummonRow=e=>summoning(e)&&!chargePools(e,{}).length
+// Prior to text version 9 these rows were plain inventory names. Leave
+// unrelated player notes intact, including a note named after the same ring.
+const wornNames=new Set(['Ring of Djinni Summoning','Ring of Feather Falling','Ring of Mind Shielding','Ring of Regeneration',
+  'Ring of Spell Storing','Ring of X-ray Vision','Adventurer’s Ring',"Boon Companions' Bands",'Ring of Dedicated Focus',
+  'Spell Component Ring',"Scholar's Anchoring Bangle",'Plate Armor of Etherealness','Ioun Stone','Belt of Giant Strength',
+  'Instrument of the Bards','Amulet of Proof against Detection and Location','Dread Helm','Pole of Angling',
+  'Pole of Collapsing','Instrument of Illusions'])
+const wornRow=e=>wornNames.has(e.en)||e.en.startsWith('Ioun Stone (')||/^Belt of \w+ Giant Strength$/.test(e.en)
+const v10Names=new Set(['Dark Shard Amulet','Hat of Wizardry','Scarlet Spellbook','Candle of the Deep','Lantern of Revealing',
+  'Driftglobe','Eversmoking Bottle','Gloves of Missile Snaring',"Thief's Thimble",'Cloak of Displacement',"Thespian's Playbill",
+  'Nature’s Mantle','Saddle of the Cavalier','Horseshoes of Speed','Horseshoes of a Zephyr','Boots of False Tracks','Portable Hole',
+  'Sweeping Broom','Dictation Quill',"Spell-Slinger's Puppet",'Hearthstone',
+  'Amulet of the Planes','Apparatus of Kwalish','Bag of Devouring','Bag of Holding','Book of Exalted Deeds',
+  'Candle of Invocation','Cauldron of Rebirth','Charlatan’s Die','Cloak of Billowing','Cloak of Many Fashions',
+  'Clothes of Mending','Daern’s Instant Fortress','Decanter of Endless Water','Deck of Illusions','Deck of Many Things',
+  'Dimensional Shackles','Efreeti Bottle','Enduring Spellbook','Ersatz Eye','Folding Boat',
+  'Hat of Many Spells','Helm of Brilliance','Heward’s Handy Haversack','Horn of Blasting','Iron Bands of Bilarro',
+  'Iron Flask','Lock of Trickery','Mirror of Life Trapping','Necklace of Prayer Beads','Orb of Direction',
+  'Orb of Time','Perfume of Bewitching','Pipe of Smoke Monsters','Pot of Awakening','Prosthetic Limb',
+  'Quiver of Ehlonna','Robe of Useful Items','Rope of Climbing','Rope of Entanglement','Rope of Mending',
+  'Ruby of the War Mage','Sphere of Annihilation','Talisman of the Sphere','Talking Doll','Tankard of Sobriety',
+  'Tome of the Stilled Tongue','Veteran’s Cane','Well of Many Worlds','Wind Fan','Boots of the Winding Path',
+  'Harper Pin','Tome of the Dragon','Silver Harper Pin','Mechanical Wonder','Mechanical Domestic Wonder',
+  'Mechanical Flying Wonder',"Conjurer's Canopy",'Dream Weaver',"Elocutionist's Lexicon",'Ensorcelled Missive',
+  'Homeward Compass','Lucky Foot',"Magewright's Gloves",'Orb of Divination Detection',"Secret Keeper's Circlet",
+  'Universal Pantograph','Workshop Wrecker','Thayan Spell Tattoo'])
+const v10Row=e=>studyAbility(e)!=null||e.en.startsWith('Manual of Golems')||v10Names.has(e.en)
+const v11Names=new Set(['Animated Shield','Armor of Gleaming','Cast-Off Armor','Shield of Expression','Smoldering Armor',
+  'Rod of Absorption','Immovable Rod','Rod of Security','Staff of Adornment','Staff of the Adder','Tentacle Rod','Scroll of Protection',
+  "Aviana's Feather",'Crown of the Ogre King','Goblin Jumper Cables','Judgment Armor',"Philosopher's Stone",'Staff of Light and Shadow'])
+const v12Names=new Set(['Boots of Speed','Broom of Flying','Cap of Water Breathing','Carpet of Flying','Ear Horn of Hearing',
+  'Flame Tongue','Ring of Invisibility','Wings of Flying','Mechanical Gyrocopter Wonder','Mechanical Mobility Wonder','Experimental Goblin Jetpack'])
+const wornVersion=e=>v12Names.has(e.en)?12:v11Names.has(e.en)?11:v10Row(e)?10:wornRow(e)?9:0
+const magicEntries=new Map([...book.values()].filter(e=>e.magicItem&&(wornVersion(e)||summoning(e)||chargePools(e,{}).length||isLooseItem(e)||e.kind==='Зелье'||isAmmunition(e)||inscriptionRule(e.en)||itemPowers(e).length)).map(e=>[magicName(e),e]))
+for(const entry of magicEntries.values())if(entry.indexName)magicEntries.set(entry.indexName,entry)
+const canBreak=e=>summonRule(e)||e.en==='Horn of Blasting'||e.en==='Staff of the Adder'
+// Each list belongs to a single item or numbered replica. Real charges stay
+// in LSS resource counters, independently of these time-of-day limits.
+const powerHeadings={dawn:'Потрачено до рассвета — ',dusk:'Потрачено до сумерек — ',long:'Потрачено до долгого отдыха — ',short:'Потрачено до короткого отдыха — '}
+function splitItemRow(row){
+  const text=row.replace(/ \(надето\)$/,'')
+  // The destination is player text, so keep its punctuation and separators.
+  const place=text.indexOf(' · Возврат — «')
+  if(place>=0)return [text.slice(0,place),text.slice(place+3)]
+  return text.split(/ · (?=Потрачено до |Тип руны — |Перерыв призыва|Предмет разрушен|Кольцо лишилось магии|Бутылка лишилась магии|Состояние — |Вложено — |Компонент — |Поглощено уровней — |Зрение использовано|Изучение — |Хиты напёрстка — )/)
+}
+const waitHeading='Перерыв призыва (раунды) — '
+const brokenLabel=e=>e.en==='Ring of Djinni Summoning'?'Кольцо лишилось магии':e.en==='Efreeti Bottle'?'Бутылка лишилась магии':'Предмет разрушен'
+const signed=n=>n>=0?'+'+n:String(n)
+function wornLabel(m){
+  if(m.study)return ' · Изучение — '+m.study.hours+'/48 ч.'
+  if(m.trapHp!=null)return ' · Хиты напёрстка — '+m.trapHp+'/30'
+  if(m.returnPoint)return ' · Возврат — «'+m.returnPoint+'»'
+  if(m.storageLimit)return ' · Вложено — '+(m.storedSpells.map(s=>spellTitle(storageSpell(s.spell))+
+    ' ['+s.level+' ур., '+abilities[s.stat]+' '+signed(s.mod)+', атака '+signed(s.attack)+', Сл '+s.dc+']').join(' | ')||'нет')
+  if(m.absorbLimit)return ' · Поглощено уровней — '+m.absorbed
+  if(m.component&&!m.component.custom)return ' · Компонент — '+spellTitle(m.component)
+  if(m.xrayUsed)return ' · Зрение использовано до долгого отдыха'
+  return ''
+}
+function parseStorage(entry,text){
+  if(text==='Вложено — нет')return {storedSpells:[]}
+  if(!text.startsWith('Вложено — '))return
+  const rows=[]
+  for(const part of text.slice('Вложено — '.length).split(' | ')){
+    const m=/^(.+) \[([1-5]) ур\., (\S+) ([+-]\d{1,2}), атака ([+-]\d{1,2}), Сл (\d{1,2})\]$/.exec(part)
+    if(!m)return
+    rows.push({spell:inscriptionIds.get(m[1]),level:Number(m[2]),stat:abilities.indexOf(m[3]),mod:Number(m[4]),attack:Number(m[5]),dc:Number(m[6])})
+  }
+  const storedSpells=readStoredSpells(entry,rows)
+  if(storedSpells.length===rows.length)return {storedSpells}
+}
+function powerLabel(m){
+  let suffix=''
+  for(const [reset,heading] of Object.entries(powerHeadings)){
+    const powers=m.powers.filter(p=>p.reset===reset)
+    if(!powers.length)continue
+    const labels=powers.filter(p=>m.usedPowers.includes(p.key)).map(p=>p.label)
+    suffix+=' · '+heading+(labels.join(' | ')||'нет')
+  }
+  return suffix
+}
+// One bounded property per item. Full records, including containers and
+// player-entered text, stay in the native save rather than the LSS notes.
+const itemStatus={
+  energy:'энергия жезла',staffMode:'форма посоха',retreat:'демиплан',
+  gems:'самоцветы',beads:'бусины',fanUses:'применения веера',candleLeft:'остаток свечи в раундах',
+  tattoo:'татуировка',efreetUses:'открытия бутылки',deviceDamage:'урон диву',dream:'Мудрость снов',consumed:'израсходовано'
+}
+const statusHeading='Состояние — '
+const persistentStates=new Map([
+  ["Aviana's Feather",['крылья убраны','крылья раскрыты']],
+  ['Immovable Rod',['жезл свободен','жезл зафиксирован']]
+])
+function statusLabel(m){
+  const states=persistentStates.get(m.entry?.en)
+  if(states)return statusHeading+states[m.activation?.left?1:0]
+  for(const [key,name] of Object.entries(itemStatus)){
+    const raw=m[key]
+    if(raw==null)continue
+    if(key==='energy')return statusHeading+name+' '+raw.left+' из '+raw.total
+    if(key==='retreat')return statusHeading+name+' '+raw.guests+' сущ., '+raw.left+' р., перерыв '+raw.wait+' р., лечение '+raw.heals+' ч.'
+    const value=key==='tattoo'?spellTitle(storageSpell(raw)):Array.isArray(raw)?raw.join(', '):raw
+    return statusHeading+name+(raw===true?'':' '+value)
+  }
+}
+function parsePowers(entry,parts){
+  const status=parts.find(s=>s.startsWith(statusHeading))
+  if(!status)return parseLimits(entry,parts)
+  const result=parseLimits(entry,parts.filter(s=>s!==status))
+  if(!result||result.broken||parts.indexOf(status)!==parts.lastIndexOf(status))return
+  const states=persistentStates.get(entry.en)
+  if(states){
+    const index=states.indexOf(status.slice(statusHeading.length))
+    if(index>=0)return {...result,effectRounds:index===1}
+    return
+  }
+  for(const [key,name] of Object.entries(itemStatus)){
+    const prefix=statusHeading+name
+    if(!status.startsWith(prefix))continue
+    const text=status.slice(prefix.length).trim()
+    let value
+    if(key==='energy'){
+      const [left,total]=text.split(' из ').map(Number)
+      value={left,total}
+    }else if(key==='retreat'){
+      const [guests,left,wait,heals]=text.match(/\d+/g)?.map(Number)||[]
+      value={guests,left,wait,heals}
+    }else value=key==='tattoo'?inscriptionIds.get(text):key==='consumed'?true:key==='staffMode'?text:
+      key==='beads'||key==='gems'?text.split(', ').map(Number):Number(text)
+    const state={}
+    readItemPowers(entry,state,{[key]:value,usedPowers:result.usedPowers})
+    // Validate against both the item's rules and the canonical rendering.
+    if(statusLabel(state)!==status)return
+    if(state.dream&&!result.usedPowers?.includes('dream'))return
+    if(state.fanUses&&(state.fanUses<6)!==!!result.usedPowers?.includes('fan'))return
+    return {...result,[key]:state[key]}
+  }
+}
+function parseLimits(entry,parts){
+  if(!parts.length)return {} // Earlier exports had no usage status.
+  if(parts.length===1){
+    const text=parts[0]
+    if(studyAbility(entry)!=null){
+      const hours=/^Изучение — (\d|[1-3]\d|4[0-8])\/48 ч\.$/.exec(text)
+      if(hours)return {studyHours:Number(hours[1])}
+    }
+    if(entry.en==="Thief's Thimble"){
+      const hp=/^Хиты напёрстка — (\d|[12]\d|30)\/30$/.exec(text)
+      if(hp)return {trapDamage:30-Number(hp[1])}
+    }
+    if(entry.en==='Hearthstone'){
+      const place=returnPoint(/^Возврат — «(.+)»$/.exec(text)?.[1])
+      if(place)return {returnPoint:place}
+    }
+    if(storageLimit(entry))return parseStorage(entry,text)
+    if(absorptionLimit(entry)&&/^Поглощено уровней — (?:\d|1\d|20)$/.test(text))return {absorbed:Number(text.split(' ').at(-1))}
+    if(entry.en==='Ring of X-ray Vision'&&text==='Зрение использовано до долгого отдыха')return {xrayUsed:true}
+    if(entry.en==='Spell Component Ring'&&text.startsWith('Компонент — ')){
+      const spell=storageSpell(inscriptionIds.get(text.slice('Компонент — '.length)))
+      if(ringMaterial(spell))return {component:spell.id}
+    }
+  }
+  if(parts.length===1&&canBreak(entry)){
+    const text=parts[0],state={}
+    if(text===brokenLabel(entry)){
+      readItemPowers(entry,state,{broken:true})
+      return state.broken?state:undefined
+    }
+    if(text.startsWith(waitHeading)){
+      const values=text.slice(waitHeading.length).split(' | ')
+      if(values.length>2||!values.every(v=>/^\d{1,6}$/.test(v)))return
+      readSummonWait(entry,state,{summonWait:values.map(Number)})
+      return state.summonWait?.join(' | ')===values.join(' | ')?state:undefined
+    }
+  }
+  if(entry.en==='Prismatic Rune'){
+    const type=runeTypes.find(t=>parts[0]==='Тип руны — '+t)
+    if(type&&parts.length===1)return {runeType:type}
+    return
+  }
+  const powers=itemPowers(entry)
+  const resets=new Set(powers.map(p=>p.reset))
+  if(parts.length!==resets.size)return
+  const used=new Set()
+  for(const part of parts){
+    const reset=[...resets].find(k=>part.startsWith(powerHeadings[k]))
+    if(!reset)return
+    resets.delete(reset)
+    const text=part.slice(powerHeadings[reset].length)
+    if(text==='нет')continue
+    for(const label of text.split('|')){
+      const power=powers.find(p=>p.reset===reset&&p.label===label.trim())
+      if(!power||used.has(power.key))return
+      used.add(power.key)
+    }
+  }
+  return {usedPowers:powers.filter(p=>used.has(p.key)).map(p=>p.key)}
+}
+function applyPowers(item,powers){
+  const {usedPowers,runeType,summonWait,broken,absorbed,xrayUsed,component,storedSpells,studyHours,trapDamage,returnPoint}=powers
+  if(powers.effectRounds)item.effectRounds=true
+  else if(powers.effectRounds===false)delete item.effectRounds
+  for(const key of Object.keys(itemStatus))if(powers[key]!=null)item[key]=powers[key]
+  if(returnPoint)item.returnPoint=returnPoint
+  if(trapDamage)item.trapDamage=trapDamage
+  else if(trapDamage===0)delete item.trapDamage
+  if(studyHours)item.studyHours=studyHours
+  else if(studyHours===0)delete item.studyHours
+  if(storedSpells?.length)item.storedSpells=storedSpells
+  else if(storedSpells)delete item.storedSpells
+  if(absorbed)item.absorbed=absorbed
+  else if(absorbed===0)delete item.absorbed
+  if(xrayUsed)item.xrayUsed=true
+  if(component)item.component=component
+  if(summonWait)item.summonWait=summonWait
+  if(broken)item.broken=true
+  if(runeType)item.runeType=runeType
+  if(!usedPowers)return
+  if(usedPowers.length)item.usedPowers=usedPowers
+  else delete item.usedPowers
+}
+const inscriptionIds=new Map([...spells,...wowSpells].map(s=>[spellTitle(s),s.id]))
+const blankSpell='Без заклинания'
+const blankWard='Тип не определён'
+function stockLabel(m,item){
+  const label=magicPrefix+magicName(m.entry)
+  if(m.scrolls||m.wardScrolls){
+    // Merge consecutive copies only. A later blank scroll must stay in place.
+    const groups=[]
+    for(const id of item.scrolls||item.wardScrolls){
+      if(groups.at(-1)?.id===id)groups.at(-1).count++
+      else groups.push({id,count:1})
+    }
+    return label+' · '+groups.map(({id,count})=>
+      (m.wardScrolls?id||blankWard:id?spellTitle(inscribedSpell(m.rule,id)):blankSpell)+' × '+count).join(' | ')
+  }
+  if(m.quantity)return label+' × '+m.quantity+(m.ammunition&&m.enhancement?.variable?' · +'+m.enhancement.bonus:'')
+  return label+' · '+(m.inscribed?spellTitle(m.inscribed):blankSpell)
+}
+function parseMagicRow(row){
+  const [base,...usage]=splitItemRow(row.slice(magicPrefix.length))
+  const [name,detail,...extra]=base.split(' · ')
+  const [title,count,...suffix]=name.split(' × ')
+  const entry=magicEntries.get(title)
+  if(!entry||extra.length||suffix.length)return
+  const stock={},wowSpellsUsed=new Set(),rule=inscriptionRule(entry.en)
+  const validCount=n=>/^[1-9]\d?$/.test(n)&&Number(n)<=stockLimit
+  if(entry.en==='Scroll of Protection'){
+    if(count!=null||!detail||usage.length)return
+    stock.wardScrolls=[]
+    for(const part of detail.split(' | ')){
+      const [name,n,...rest]=part.split(' × ')
+      const type=name===blankWard?'':name
+      if(!name||!protectionTypes.includes(type)||rest.length||!validCount(n)||stock.wardScrolls.length+Number(n)>stockLimit)return
+      for(let i=0;i<Number(n);i++)stock.wardScrolls.push(type)
+    }
+  }else if(entry.kind==='Зелье'||isAmmunition(entry)||isLooseItem(entry)){
+    if(!validCount(count)&&!((isAmmunition(entry)||isLooseItem(entry))&&count==='0'))return
+    if(entry.en==='Ammunition, +1, +2, or +3'&&/^\+[123]$/.test(detail))stock.bonus=Number(detail)
+    else if(detail!=null)return
+    stock.quantity=Number(count)
+  }else if(count!=null)return
+  else if(detail!=null){
+    if(!rule)return
+    const scroll=rule.kind==='Scroll',ids=[]
+    for(const part of scroll?detail.split(' | '):[detail]){
+      const [text,n,...rest]=scroll?part.split(' × '):[part,'1']
+      if(rest.length||!validCount(n)||ids.length+Number(n)>stockLimit)return
+      const spell=inscribedSpell(rule,inscriptionIds.get(text))
+      if(!spell&&text!==blankSpell)return
+      if(spell?.wow)wowSpellsUsed.add(spell.id)
+      for(let i=0;i<Number(n);i++)ids.push(spell?.id||'')
+    }
+    if(scroll)stock.scrolls=ids
+    else stock.inscribed=ids[0]
+  }else if(!chargePools(entry,{}).length&&!usage.length&&!summoning(entry)&&!wornVersion(entry))return // v4 charged items had no spell suffix.
+  const powers=parsePowers(entry,usage)
+  if(powers?.tattoo&&storageSpell(powers.tattoo)?.wow)wowSpellsUsed.add(powers.tattoo)
+  for(const row of powers?.storedSpells||[])if(storageSpell(row.spell)?.wow)wowSpellsUsed.add(row.spell)
+  if(powers?.component&&storageSpell(powers.component)?.wow)wowSpellsUsed.add(powers.component)
+  if(powers)return {entry,stock,wowSpellsUsed,row,powers}
+}
+function removeLegacyItemRows(h,old,version){
+  // An unrelated notes edit copies the full LSS block into h.blocks. Before
+  // v6 uncharged powers, before v7 supplies, and before v8 summoning
+  // devices were just names, appended after the player's own text.
+  // Remove at most one confirmed generated occurrence. Never infer ownership
+  // from a bare name on a standalone sheet.
+  const block=h.blocks.find(b=>b.key==='items')
+  if(!block)return
+  const prior=getText(old,'items').split('\n'),lines=block.text.split('\n')
+  for(const item of h.magicItems){
+    const entry=book.get(item.key)
+    const power=version<6&&itemPowers(entry).length&&!(version>=4&&entry.fields.Заряды)
+    const stock=version<7&&(isLooseItem(entry)||chargePools(entry,item)[0]?.supply)
+    if(!power&&!stock&&!(version<8&&newSummonRow(entry))&&version>=wornVersion(entry))continue
+    const label=entry.name+(item.equipped?' (надето)':'')
+    const count=prior.filter(row=>row===label).length
+    if(count&&lines.filter(row=>row===label).length===count)lines.splice(lines.lastIndexOf(label),1)
+  }
+  block.text=lines.join('\n')
+}
+function readMagicRows(h,sheet,old,version){
+  const text=getText(sheet,'items')
+  if(old&&text===getText(old,'items'))return
+  if(old&&version<12)removeLegacyItemRows(h,old,version)
+  const found=new Map(),consumed=new Set()
+  for(const row of text.split('\n')){
+    if(!row.startsWith(magicPrefix))continue
+    const parsed=parseMagicRow(row)
+    if(parsed)found.set(parsed.entry,found.has(parsed.entry)?null:parsed)
+  }
+  for(const parsed of found.values()){
+    if(!parsed)continue
+    const {entry,stock,wowSpellsUsed,row}=parsed
+    let item=h.magicItems.find(m=>m.key===entry.key)
+    if(stock.quantity===0){
+      if(item)h.magicItems.splice(h.magicItems.indexOf(item),1)
+      consumed.add(row)
+      continue
+    }
+    if(!item&&!old&&changeMagicItem(h,entry.key,'take'))item=h.magicItems.at(-1)
+    if(!item)continue
+    if(!h.wow&&old&&[...wowSpellsUsed].some(id=>id!==item.inscribed&&id!==item.component&&id!==item.tattoo&&!item.storedSpells?.some(r=>r.spell===id)&&!item.scrolls?.includes(id)))continue
+    if(!h.wow&&!old&&(entry.wow||wowSpellsUsed.size))toggleWarcraft(h)
+    Object.assign(item,stock)
+    applyPowers(item,parsed.powers)
+    item.equipped=row.endsWith(' (надето)')
+    consumed.add(row)
+  }
+  removeGeneratedRows(h,'items',consumed)
+}
+function readReplicaRows(h,sheet,old){
+  const p=replicaProfile(h,progression(h).jobs)
+  if(!p)return
+  const rows=getText(sheet,'traits').split('\n'),items=getText(sheet,'items').split('\n')
+  const r=h.replicas
+  for(const {index,plan} of p.slots){
+    const prefix=planPrefix(index)
+    const chosen=old?plan:p.options.find(x=>(index!==8||x.armor)&&rows.includes(prefix+x.name))
+    if(!chosen)continue
+    if(!old){
+      if(r.plans.includes(chosen.key))continue
+      r.plans[index]=chosen.key
+    }
+    removeGeneratedRows(h,'traits',new Set([prefix+chosen.name]))
+  }
+  const consumed=new Set()
+  if(p.level>=11){
+    const stored=spellStorage(h,calculate(h).magic)
+    const prefix='Хранящий заклинания предмет · '
+    const line=items.find(row=>row.startsWith(prefix))
+    if(line){
+      const [title,...parts]=line.slice(prefix.length).split(' · ')
+      const name=parts.join(' · ').trim(),spell=stored.options.find(s=>s.name===title)
+      if(name&&name.length<=80&&spell&&(!old||stored.spell===spell&&stored.name===name)){
+        if(!old)r.stored={spell:spell.id,name}
+        consumed.add(line)
+      }
+    }
+  }
+  if(p.level>=6){
+    for(const level of [1,2]){
+      const marker='Вытягивание энергии · ячейка '+level+'-го уровня'
+      if(!rows.includes(marker)||old&&r.slot!==level)continue
+      if(!old)r.slot=level
+      removeGeneratedRows(h,'traits',new Set([marker]))
+      break
+    }
+  }
+  const counts=new Map()
+  for(const row of items){
+    const number=/^Реплика №([1-7]) · /.exec(row)?.[1]
+    if(number)counts.set(number,(counts.get(number)||0)+1)
+  }
+  for(const row of items){
+    if(!row.startsWith('Реплика №'))continue
+    const [base,...usage]=splitItemRow(row)
+    const match=/^Реплика №([1-7]) · (.+?)(?: · заряды (\d{1,3}))?$/.exec(base)
+    if(!match)continue
+    const copy=Number(match[1]),key=r.plans.find(k=>k&&book.get(k).name===match[2])
+    if(!key)continue
+    const powers=parsePowers(book.get(key),usage)
+    if(!powers||(old||usage.length)&&counts.get(match[1])!==1)continue
+    let item=r.items.find(m=>m.copy===copy)
+    if(!old){
+      if(item)continue
+      item={key,copy}
+      if(match[3]!=null)item.charges=Number(match[3])
+      r.items.push(item)
+    }else{
+      if(!item||item.key!==key)continue
+      if(match[3]!=null){
+        const [pool]=chargePools(book.get(key),item)
+        if(!pool||Number(match[3])>pool.max)continue
+        item.charges=Number(match[3])
+      }
+    }
+    item.equipped=row.endsWith(' (надето)')
+    applyPowers(item,powers)
+    consumed.add(row)
+  }
+  if(!old)h.replicas=readReplicas(r)
+  removeGeneratedRows(h,'items',consumed)
+}
+function readArcaneSuit(h,sheet,old){
+  const job=progression(h).jobs.find(j=>j.id==='artificer'&&j.sub?.name==='Бронник')
+  if(!job)return
+  const marker=s=>getText(s,'traits').split('\n').find(row=>row.startsWith('Арканный доспех · '))
+  const line=marker(sheet)
+  if(!line)return
+  const [,armor,model,ability,...state]=line.split(' · ')
+  if(!armors.some(a=>a.name===armor)||!armorModels.includes(model)||
+     ![abilities[3],abilities[Number(model==='Лазутчик')]].includes(ability))return
+  removeGeneratedRows(h,'traits',new Set([line]))
+  if(old&&marker(old)===line)return
+  h.armor=armor
+  Object.assign(h.choices,{arcaneArmor:'yes',arcaneSuit:armor,armorModel:model,armorStat:ability===abilities[3]?'int':'base'})
+  if(model==='Дредноут'){
+    h.choices.armorSize=state.find(s=>['Большой','Огромный','Нет места'].includes(s))||'Большой'
+    const timer=state.find(s=>/^([1-9]|10) р\.$/.test(s))
+    if(timer)h.effects.armorGiant=parseInt(timer)
+  }
+  if(model==='Лазутчик'&&job.levels>=15&&state.includes('1 р.'))h.effects.armorFlight=1
+  const field=state.find(s=>/^Защитное поле ([1-9]|1\d|20)$/.test(s))
+  if(field)return Math.min(job.levels,Number(field.split(' ').at(-1)))
 }
 
 function removeGeneratedRows(h,key,rows){
@@ -104,7 +561,7 @@ function readClassRows(h,sheet,levels,warnings){
     return matches.length===1?matches[0].slice(prefix.length):''
   }
   const raw=read(levelLabel)
-  const path=raw.split(' → ',21).map(name=>classes.find(c=>c.name===name)?.id)
+  const path=raw.split(' → ',21).map(name=>careerJobs.find(c=>classLabel(c)===name)).map(c=>c&&jobKey(c))
   if(path.every(Boolean))consumed.add(levelLabel+raw)
   if(levels){
     // The explicit class totals and primary class always win over stale text.
@@ -134,7 +591,7 @@ function sheetDetails(h,d,detailed){
   const traits=d.jobs.flatMap(j=>j.features.flatMap(([level,name,id])=>{
     const header=(d.jobs.length>1?j.c.name+' ':'')+level+' ур. · '+name
     if(!detailed)return [header]
-    const entry=book.get('class/'+j.id+'#'+id)
+    const entry=book.get(classFeatureKey(j.c,id))
     const value=j.row[name]
     return [header+(value?' · '+value:''),entry?.name===name&&entry.brief].filter(Boolean)
   }))
@@ -179,17 +636,18 @@ function sheetDetails(h,d,detailed){
 }
 
 const classItemLabel=g=>'Подкласс · '+g.source+' · '+g.name
-export const toLss=input=>is14(input)?toLss14(input):exportSheet(input,3)
+export const toLss=input=>is14(input)?toLss14(input):exportSheet(input,12)
 function exportSheet(input,version){
   // Use the same validation for local saves and the optional round-trip copy.
   // Export the persistent character sheet, keeping the temporary form in forge24.
-  const h=readHero(input),d=calculate(h.beastForm?{...h,beastForm:null}:h)
+  const h=readHero(input),d=calculate(h.beastForm||h.effects.potionGas?
+    {...h,beastForm:null,effects:{...h.effects,potionGas:0}}:h)
   const detailed=version>=2
   const {c,r,b,prof}=d
-  const charClass=d.jobs.length>1?d.jobs.map(j=>j.c.name+' '+j.levels).join(' / '):c.path?wowLabel(c.name):c.name
+  const charClass=d.jobs.length>1?d.jobs.map(j=>classLabel(j.c)+' '+j.levels).join(' / '):classLabel(c)
   const info=named({charClass,charSubclass:d.sub?.name||'',level:h.level,background:b.name,
     playerName:h.player,race:raceCatalog(h)===wowFolk?wowLabel(r.name):r.name,alignment:h.alignment,experience:h.experience||''})
-  info.size=field(d.size==='Маленький'?'small':'medium')
+  info.size=field((d.armorer?.baseSize||d.size)==='Маленький'?'small':'medium')
   const lines={
     prof:['Инструменты:','Языки:','Доспехи: '+d.armor,'Оружие: '+d.arms],
     ...sheetDetails(h,d,detailed),
@@ -203,15 +661,44 @@ function exportSheet(input,version){
   if(version>=3)for(const g of d.classGear)if(!g.hidden)
     lines.equipment.push(classItemLabel(g)+(g.pool?' × '+g.count:''))
   if(version>=3)for(const name of d.crafted.items)lines.equipment.push('Создано · '+name)
-  lines.items.push(...d.magicGear.items.map(m=>m.entry.name+(m.equipped?' (надето)':'')))
+  if(d.replicas)for(const {index,plan} of d.replicas.slots)if(plan)lines.traits.push(planPrefix(index)+plan.name)
+  if(d.replicas?.slot)lines.traits.push('Вытягивание энергии · ячейка '+d.replicas.slot+'-го уровня')
+  const stored=d.replicas?.storage
+  if(stored?.spell)lines.items.push('Хранящий заклинания предмет · '+stored.spell.name+' · '+stored.name)
+  const resources=[...d.resources]
+  for(const m of d.magicGear.items){
+    let label=m.label||m.entry.name
+    // Reconstruct the original text to distinguish old rows from edits.
+    const introduced=wornVersion(m.entry)
+    const legacyName=version<7&&(m.loose||m.pools[0]?.supply)||version<8&&newSummonRow(m.entry)||version<introduced
+    if(version>=4&&!legacyName){
+      if(version>=5&&!m.copy&&(m.quantity||m.rule))label=stockLabel(m,h.magicItems.find(i=>i.key===m.id))
+      else if(!m.copy&&(m.pools.length||version>=6&&m.powers.length||version>=8&&summoning(m.entry)||introduced))label=magicPrefix+label
+      if(version>=8&&m.summonWait)label+=' · '+waitHeading+m.summonWait.join(' | ')
+      if(version>=8&&m.broken&&canBreak(m.entry))label+=' · '+brokenLabel(m.entry)
+      if(version>=10){
+        const status=statusLabel(m)
+        if(status)label+=' · '+status
+      }
+      if(version>=9)label+=wornLabel(m)
+      if(version>=6&&m.powers.length)label+=powerLabel(m)
+      if(version>=6&&m.runeType)label+=' · Тип руны — '+m.runeType
+      for(const p of m.pools)if(p.max)resources.push({key:m.id+'-'+p.key,location:'items',name:chargeName(m,p),
+        max:p.max,left:p.left,reset:'manual',recovery:p.when?p.when+' +'+p.restore:'Без автоматического восстановления'})
+    }else if(!legacyName&&m.copy&&m.pools.length)label+=' · заряды '+m.pools[0].left
+    lines.items.push(label+(m.equipped?' (надето)':''))
+  }
   lines.prof=[proficiencyText(lines.prof.join('\n'),prof,true)]
-  const coins={total:field(d.gold)}
+  const coins={}
   for(const [key,value] of Object.entries(d.coins))coins[key]=field(value)
   const training={}
   for(const [key,slot] of Object.entries(trainingKeys))if(d.training[key])training[slot]=field(true)
   const shieldBonus=d.shield&&d.training.shield?2:0
-  return {...buildSheet({h,d,info,lines,makeMagic,coins,training,shieldBonus,hitDice:d.resources.find(r=>r.key==='hitDice').left,
-    speed:d.speed+5*h.exhaustion,hasCaster:d.magic.sources.some(s=>s.key==='job'),edition:'2024'}),forge24:h,forge24TextVersion:version}
+  const active={...h,conditions:h.conditions.filter(k=>d.conditions.has(k)||k==='incapacitated'&&h.effects.willToSurvive),exhaustion:d.exhaustion}
+  const hitDice=resources.filter(r=>r.hitDie).reduce((sum,r)=>sum+r.left,0)
+  const {base=d,effects,bonuses}=version>=12?exportEffects(h,d):{}
+  return {...buildSheet({h:active,d:{...base,resources},info,lines,makeMagic,coins,training,shieldBonus,hitDice,
+    effects,effectBonuses:bonuses,currentHP:d.hp-h.damage,speed:base.speed+5*base.exhaustion,edition:'2024'}),forge24:h,forge24TextVersion:version}
 }
 
 const matches=[
@@ -229,6 +716,41 @@ function catalogIndex(key,normal,extra,raw,id,wasExtra){
   return tagged?-1:index
 }
 const subNames={lifedomain:'Домен жизни',champion:'Чемпион',thief:'Вор',collegeoflore:'Коллегия знаний',pathoftheberserker:'Путь берсерка',evoker:'Воплотитель',circleoftheland:'Круг земли',warrioroftheopenhand:'Воин открытой ладони',oathofdevotion:'Клятва преданности',hunter:'Охотник',draconicsorcery:'Драконье чародейство',fiendpatron:'Исчадие'}
+
+// LSS v1 has no level field on feats. Only our complete ordered sequence
+// (origin, grants, each level slot, each exact reference blurb) is evidence
+// of that order. Never scan free text, rewards or a later matching line.
+function readLevelFeats(h,sheet,totals){
+  if(h.level<4)return
+  const rows=getText(sheet,'feats').split('\n')
+  const trial=structuredClone({...h,portrait:''})
+  const initial=calculate(trial)
+  const slots=initial.advances.filter(a=>!a.reward)
+  if(!slots.length)return
+  const asi='Увеличение характеристик'
+  if(initial.traitLabels.filter(n=>n===asi).length!==slots.length)return
+  const lines=name=>[name,book.get(featKey(name))?.brief].filter(Boolean).join('\n').split('\n')
+  let index=0,slot=0,matched=false
+  for(let name of initial.traitLabels){
+    if(name===asi){
+      const {level,options}=slots[slot++]
+      const exact=options.filter(f=>f.name===rows[index])
+      if(exact.length!==1)return
+      name=exact[0].name
+      trial.choices['feat'+level]=name
+      if(name!==asi)matched=true
+    }
+    for(const text of lines(name))if(rows[index++]!==text)return
+  }
+  if(!matched)return
+  // Validate prerequisites with the reconstructed *base* scores. Applying
+  // a half-feat after inferScores would count its ability increase twice.
+  inferScores(trial,totals,[])
+  const current=calculate(trial)
+  if(current.advances.some(a=>a.blocked.has(a.feat.name)||a.feat.name!==trial.choices['feat'+a.level]))return
+  if(current.traitLabels.flatMap(lines).join('\n')!==rows.slice(0,index).join('\n'))return
+  for(const a of current.advances)h.choices['feat'+a.level]=a.feat.name
+}
 
 function inferScores(h,totals,warnings){
   // LSS stores final scores. Work backwards through the background, ASIs and capstone.
@@ -440,11 +962,16 @@ function readCounters(h,sheet,old,{resolve}){
     if(amount||Object.hasOwn(h.spent,key))h.spent[key]=amount
   }
   const hitDice=number(sheet.vitality?.['hp-dice-current'])
-  const maximum=d.resources.find(r=>r.key==='hitDice').max
-  if(hitDice!=null)setSpent('hitDice',maximum-hitDice,maximum)
+  const dice=d.resources.filter(r=>r.hitDie)
+  for(const r of dice){
+    const multi=number(sheet.vitality?.['hp-dice-multi']?.['d'+r.hitDie]?.current)
+    const left=(d.jobs.length>1?multi:null)??(r.key==='hitDice'?hitDice:null)
+    if(left!=null)setSpent(r.key,r.max-left,r.max)
+  }
   for(const [key,values] of [['slot',d.magic.slots],['pact',d.magic.pact||[]]])values.forEach((max,i)=>{
     if(!max)return
-    const pact=key==='pact'||d.c.id==='warlock'&&d.jobs.length===1,slots=pact?sheet.spellsPact:sheet.spells,index=pact?0:i
+    const pact=key==='pact'||d.c.id==='warlock'&&d.jobs.length===1,slots=pact?sheet.spellsPact:sheet.spells
+    const index=pact&&!slots?.[slotKey(i)]?0:i
     if(!slots?.[slotKey(index)])return
     const before=pact?old?.spellsPact:old?.spells
     setSpent(key+i,slotUse(slots,before,index,max),max)
@@ -452,11 +979,29 @@ function readCounters(h,sheet,old,{resolve}){
   if(!sheet.resources||typeof sheet.resources!=='object')return
   const natural=d.resources.filter(r=>!r.key.startsWith('custom')&&!/^(slot|pact)\d+$/.test(r.key)&&r.key!=='hitDice')
   const charged=new Map(Object.entries(sheet.spellsInfo?.charges||{}).map(([id,ref])=>[ref,byCard.get(id)?.name]))
+  const pools=new Map()
+  for(const m of d.magicGear.items)for(const p of m.pools)pools.set(chargeName(m,p),{m,p})
+  const counts=new Map()
+  for(const r of Object.values(sheet.resources))if(r?.location==='items'&&!r.isDeleted){
+    const name=string(r.name)
+    counts.set(name,(counts.get(name)||0)+1)
+  }
   h.resources=[]
   for(const [id,r] of Object.entries(sheet.resources)){
     if(!r||r.isDeleted)continue
     const name=string(r.name),max=resolve(r.maxExpr)??number(r.max)??number(r.resolvedMax)
     if(!name||!max||max<1)continue
+    if(r.location==='items'&&counts.get(name)===1&&pools.has(name)){
+      const {m,p}=pools.get(name)
+      const item=m.copy?h.replicas.items.find(x=>x.copy===m.copy):h.magicItems.find(x=>x.key===m.id)
+      const left=number(r.current)
+      const limit=p.initial&&!p.max?chargePools(m.entry,{chargeLimit:max})[0].max:p.max
+      if(item&&limit===max&&Number.isInteger(left)&&left>=0&&left<=max){
+        if(p.initial)item.chargeLimit=max
+        item[p.key]=left
+        continue
+      }
+    }
     const canonical=charged.get(id)||(id==='resource:class:magical-cunning'?'Магическая искусность':name)
     const index=natural.findIndex(x=>norm(x.name)===norm(canonical)&&x.max===max)
     const existing=index>=0?natural.splice(index,1)[0]:null
@@ -467,6 +1012,9 @@ function readCounters(h,sheet,old,{resolve}){
       h.resources.push({name,max,short,...(manual?{manual:true}:{})})
     }
     if(key==='soulTrinkets')h.trinkets=clamp(number(r.current)??h.trinkets,0,existing.max)
+    // The LSS counter only knows whether the first use remains. A spent
+    // use in native data may also contain Wish's delay or Overchannel's count.
+    else if(['intervention','overchannel'].includes(existing?.action)&&h.spent[key]>max&&number(r.current)===0)continue
     else setSpent(key,max-(number(r.current)??max),existing?.max??max)
   }
 }
@@ -493,18 +1041,30 @@ function importItems(h,sheet,old,version){
   let equipment=getText(sheet,'equipment')||plain(sheet.equipment)
   let previous=old&&getText(old,'equipment')
   if((!old||equipment!==previous)&&(!old||sheet.text?.equipment!=null||sheet.equipment!=null)){
-    const {classGear:gear,crafted}=calculate(h)
-    // A flat LSS sheet without forge24 keeps the item names as ordinary text.
+    const d=calculate(h),{classGear:gear,crafted}=d
+    // Only the explicit source marker distinguishes a temporary item from a purchase.
+    const tinkers=!old&&tinkersPool(d)
+    if(tinkers){
+      const prefix='Создано · '+craftNames.tinkersMagic+' · '
+      equipment=equipment.split('\n').filter(line=>{
+        const name=line.slice(prefix.length)
+        if(!line.startsWith(prefix)||!tinkersItems.includes(name)||h.crafted.tinkered.length>=100)return true
+        h.crafted.tinkered.push(name)
+        return false
+      }).join('\n')
+      if(h.crafted.tinkered.length)spend(h,tinkers,h.crafted.tinkered.length)
+    }
     // With the original state, match only generated copies, once per bottle.
     if(old&&crafted.grants.length){
       const current=equipment.split('\n'),prior=previous.split('\n'),c=h.crafted
-      for(const {kind,name,effect} of crafted.grants){
+      for(const {kind,name,effect,item} of crafted.grants){
         const row='Создано · '+name,index=prior.lastIndexOf(row)
         if(index<0)continue
         prior.splice(index,1)
         const kept=current.lastIndexOf(row)
         if(kept>=0)current.splice(kept,1)
         else if(kind==='elixir')c.elixirs.splice(c.elixirs.indexOf(effect),1)
+        else if(kind==='tinkersMagic')c.tinkered.splice(c.tinkered.indexOf(item),1)
         else if(kind==='pending')c.pending=0
         else if(kind==='atlas'||kind==='stone')c[kind].held=false
         else if(kind==='brew')delete c.brew
@@ -589,9 +1149,13 @@ function readNumbers(h,sheet,old,math){
       const score=resolve(e?.customModifier)??apply(target,apply('stat.'+codes[i]+'.check',apply('check.all',raw)))
       return score-current.skillBonus[k]
     }))
-    diff('passive',passiveSkills.map(k=>{
+    diff('passive',passiveSkills.map((k,i)=>{
       const base=10+current.skillBonus[k]+(adj.skills?.[skills.indexOf(k)]||0)
-      return (number(skillEntry(sheet,k)?.customPassive)??apply('passive.'+skillKeys[k],base))-base
+      // A condition such as Poisoned already modifies the local passive
+      // value. Its LSS bonus must not become a second permanent penalty.
+      const natural=current.passive[i]+(adj.skills?.[skills.indexOf(k)]||0)
+      const target='passive.'+skillKeys[k]
+      return (number(skillEntry(sheet,k)?.customPassive)??apply(target,layers.has(target)?base:natural))-natural
     }))
     diff('saving',codes.map((k,i)=>{
       const e=sheet.saves?.[k]
@@ -611,7 +1175,7 @@ function readNumbers(h,sheet,old,math){
     diff('slots',Array.from({length:9},(_,i)=>{
       const natural=current.magic.slots[i]||0
       if(pact&&!natural)return 0
-      const n=number((pact?sheet.spellsPact:sheet.spells)?.[slotKey(pact?0:i)])
+      const n=number(pact?sheet.spellsPact?.[slotKey(i)]??sheet.spellsPact?.[slotKey(0)]:sheet.spells?.[slotKey(i)])
       const key=(pact?'pactSlot.':'spellSlot.')+(i+1)
       return apply(key,n??(layers.has(key)?0:natural))-natural
     }))
@@ -622,11 +1186,11 @@ function readNumbers(h,sheet,old,math){
     if(n==null&&!layers.has(target))continue
     const explicit=n!=null
     // speed.walk bonuses, including a standalone "set", describe pre-exhaustion speed.
-    n??=key==='speed'?current.speed+5*h.exhaustion:current[key]
+    n??=key==='speed'?current.speed+5*current.exhaustion:current[key]
     if(key==='hp')n+=number(v['hp-max-bonus'])||0
     if(key==='ac'&&explicit&&v.shield?.value)n+=apply('shield',resolve(v.shield.mod)??2)
     n=apply(target,n)
-    if(key==='speed')n=Math.max(0,n-5*h.exhaustion)
+    if(key==='speed')n=Math.max(0,n-5*current.exhaustion)
     const delta=Math.round(n-current[key]+(adj[key]||0))
     if(delta)adj[key]=delta
     else delete adj[key]
@@ -659,7 +1223,10 @@ function readAttacks(h,sheet,old,{apply,resolve}){
     seen.set(name,ordinal+1)
     const prev=old?.weaponsList.filter(a=>string(a.name)===name)[ordinal]
     const existing=d.attacks.filter(a=>a.name===name)[ordinal]
-    if(prev&&existing&&attack===number(prev.mod)&&damage===string(prev.dmg)&&notes===string(prev.notes)&&
+    // Keep an unchanged built-in weapon dynamic, even in a standalone LSS file.
+    if(existing?.armorer&&existing.stat===stat&&existing.trained===trained&&existing.attack===attack&&
+       existing.damage===damage&&existing.type===type&&existing.notes===notes)continue
+    if(prev&&existing&&attack===existing.attack&&damage===string(prev.dmg)&&notes===string(prev.notes)&&
       string(prev.ability)===w.ability&&prev.isProf===trained&&norm(string(prev.dmgType)).startsWith(norm(type))){
       const custom=prior.filter(a=>a.name===name)[ordinal]
       if(custom)h.attacks.push(custom)
@@ -667,19 +1234,33 @@ function readAttacks(h,sheet,old,{apply,resolve}){
     }
     // LSS stores final weapon values. Retain the unmodified attack in the
     // hero, including after edits to notes or damage, so re-equipping is reversible.
-    if(prev&&existing?.weaponBonus){
-      const gear=h.magicItems.find(m=>m.key===existing.weaponKey)
+    if(prev&&existing?.unarmed?.bonus){
+      const n=existing.unarmed.bonus
+      const baseDamage=weaponDamage(damage,-n)
+      if(baseDamage!==null){
+        h.choices.unarmedApply='apply'
+        const keepType=existing.type===type
+        if(!keepType)delete h.choices.unarmedType
+        h.attacks.push({name,stat,trained,bonus:attack-base-n,damage:baseDamage,
+          type:keepType?existing.unarmed.normal:type,notes})
+        continue
+      }
+      delete h.choices.unarmedApply
+    }
+    if(prev&&existing?.weaponKey){
+      const gear=existing.replicaCopy?h.replicas.items.find(m=>m.copy===existing.replicaCopy):h.magicItems.find(m=>m.key===existing.weaponKey)
       const baseDamage=weaponDamage(damage,-existing.weaponBonus)
       if(gear&&baseDamage!==null){
         gear.weaponTarget=existing.weaponTarget
-        h.attacks.push({name,stat,trained,bonus:attack-base-existing.weaponBonus,damage:baseDamage,type,notes})
+        const baseType=type===existing.type?existing.baseWeaponType:type
+        h.attacks.push({name,stat,trained,bonus:attack-base-existing.weaponBonus-(existing.singingBonus||0),damage:baseDamage,type:baseType,notes})
         continue
       }
       if(gear)gear.weaponTarget=''
     }
     // Editing a linked cantrip's text keeps its exported attack, which includes
     // gear. Older exports may still contain the original, unmodified attack.
-    const included=prev&&existing?.gearAttack&&number(w.mod)===number(prev.mod)?existing.gearAttack:0
+    const included=prev&&existing?.gearAttack&&attack===existing.attack?existing.gearAttack:0
     h.attacks.push({name,stat,trained,bonus:attack-base-included,damage,type,notes})
   }
 }
@@ -719,7 +1300,7 @@ function readNotes(h,sheet,old,fields,notes,warnings){
     const text=sheet.effects.filter(e=>string(e?.name)).map(e=>[string(e.name),e.disabled?'выключен':'активен',string(e.description)].filter(Boolean).join(' · ')).join('\n')
     if(text)h.blocks.push({key:'effects',title:'Эффекты LSS',text})
   }
-  if(Array.isArray(sheet.attunementsList))h.attunements=sheet.attunementsList.filter(a=>string(a)||a?.checked).map(a=>({name:string(a),checked:!!a.checked}))
+  if(Array.isArray(sheet.attunementsList))h.attunements=sheet.attunementsList.filter(a=>string(a)||a?.checked).map(a=>({name:canonicalItemName(string(a)),checked:!!a.checked}))
   const custom=list(sheet.bonuses).filter(b=>b&&typeof b.target==='string'&&!old?.bonuses.some(x=>x.target===b.target&&x.label===b.label&&x.expr===b.expr))
   if(custom.length){
     const text=custom.map(b=>[string(b.label)||string(b.source?.label),b.target,string(b.mode),number(b.value)??string(b.expr),b.disabled?'выключен':''].join(' ')).join('\n')
@@ -729,7 +1310,8 @@ function readNotes(h,sheet,old,fields,notes,warnings){
 }
 
 export function fromLss(file,resolved={}){
-  const sheet=decodeSheet(file),{info}=sheet
+  let sheet=decodeSheet(file)
+  const {info}=sheet
   // sheetEdition controls layout in LSS. Only the rules edition and native
   // copy can identify the game. Keep unmarked legacy files on the old path.
   const edition=String(file.edition??sheet.edition??'').trim()
@@ -738,7 +1320,7 @@ export function fromLss(file,resolved={}){
   if(classic&&edition==='2024'||file.forge24&&(classic||edition==='2014'))
     throw Error('Редакция LSS не совпадает с копией Кузницы. Проверьте редакцию исходного листа.')
   if(edition==='2014'||classic)return fromLss14(file,sheet,resolved)
-  const version=[2,3].includes(file.forge24TextVersion)?file.forge24TextVersion:1
+  const version=[2,3,4,5,6,7,8,9,10,11,12].includes(file.forge24TextVersion)?file.forge24TextVersion:1
   let h=createHero(),prior=null
   if(file.forge24){
     try{
@@ -747,21 +1329,29 @@ export function fromLss(file,resolved={}){
       prior=exportSheet(h,version)
     }catch{h=createHero()}
   }
-  const savedForm=h.beastForm
+  const effects=splitEffects(sheet)
+  sheet=effects.sheet
+  if(prior&&version>=12)pauseEffects(h)
+  const savedForm=h.beastForm,savedGas=h.effects.potionGas
+  delete h.effects.potionGas
   h.beastForm=null
-  let old=prior&&JSON.parse(prior.data)
+  const previous=prior&&splitEffects(JSON.parse(prior.data))
+  let old=previous?.sheet
   const fields=file.dndBratislavaBuilder?.fields??{}
   const warnings=[],notes=[],missing=[]
   const classText=string(info.charClass)
   const keepPath=old&&resolved.job===undefined&&(!classText||classText===string(old.info.charClass))
-  const levels=resolved.job===undefined&&!keepPath&&classList(classText,classes)
+  const levels=resolved.job===undefined&&!keepPath&&classList(classText,careerJobs,name=>{
+    const c=careerJobs[catalogIndex('job',classes,wowJobs,name)]
+    return c&&jobKey(c)
+  })
   let changedCatalog=false
   for(const [key,label,field,normal,extra,flag] of matches){
     const raw=string(info[field])||string(info[field]?.id)||string(fields[field])||string(old?.info[field])
     if(key==='bg'&&h.bg===-1&&raw===h.customBg.name&&resolved.bg===undefined)continue
     const kept=key==='job'&&old&&h.path.length&&raw===string(old.info.charClass)
     const wasExtra=key==='job'?jobCatalog(h)===extra:key==='race'&&raceCatalog(h)===extra
-    const selected=resolved[key]??(kept?h.job:levels&&key==='job'?classes.findIndex(c=>c.id===levels[0]):
+    const selected=resolved[key]??(kept?careerJobs.indexOf(jobFor(h)):levels&&key==='job'?careerJobs.findIndex(c=>jobKey(c)===levels[0]):
       catalogIndex(key,normal,extra,raw,string(info[field]?.id),wasExtra))
     if(!Number.isInteger(selected)||selected<0||selected>=normal.length+(extra?.length||0)){
       const items=extra?[...normal,...extra.map(x=>({name:wowLabel(x.name)}))]:normal
@@ -791,15 +1381,16 @@ export function fromLss(file,resolved={}){
     if(h.level!==levels.length)throw Error('Сумма уровней классов расходится с общим уровнем в файле LSS. Проверьте поля класса и уровня.')
   }else if(!keepPath)h.path=[]
   const classRows=levels||h.path.length?readClassRows(h,sheet,levels,warnings):new Set()
+  if(levels&&!old&&!h.wow&&progression(h).jobs.some(j=>j.c.path))toggleWarcraft(h)
   if(info.level==null||val(info.level)==='')warnings.push('Нет отдельного поля уровня LSS. Проверьте уровень перед добавлением.')
   if(!h.name)warnings.push('В файле нет имени персонажа. Его можно задать в разделе «Личность».')
   h.player=string(info.playerName)
   h.experience=number(info.experience)??0
   for(const k of Object.keys(physical))h[k]=string(sheet.subInfo?.[k])
   h.inspiration=val(sheet.inspiration)===true
-  h.exhaustion=clamp(number(sheet.exhaustion),0,6)
+  if(!old||number(sheet.exhaustion)!==number(old.exhaustion))h.exhaustion=clamp(number(sheet.exhaustion),0,6)
   for(const k of ['deathFails','deathSuccesses'])h[k]=clamp(number(sheet.vitality?.[k]),0,3)
-  h.conditions=list(sheet.conditions).map(string).filter(Boolean)
+  if(!old||JSON.stringify(sheet.conditions)!==JSON.stringify(old.conditions))h.conditions=list(sheet.conditions).map(string).filter(Boolean)
   for(const type of ['webp','jpeg']){
     const src=string(sheet.avatar?.[type])
     if(src&&src.length<399970&&/^(?:data:image\/(?:jpeg|webp);base64,)?[A-Za-z0-9+/=]+$/.test(src)){
@@ -821,14 +1412,16 @@ export function fromLss(file,resolved={}){
     if(sub)notes.push('Подкласс LSS: '+sub)
   }
   if(subIndex>=0)h.subclass=subIndex
-  if(jobFor(h).deathKnight){
+  const chosenJobs=progression(h).jobs
+  const knight=chosenJobs.find(j=>j.c.deathKnight)
+  if(knight){
     const rune=getText(sheet,'traits').split('\n').find(line=>deathKnightRunes.includes(line.trim()))
     if(rune){
-      h.choices.classRune=rune.trim()
+      h.choices[knight===chosenJobs[0]?'classRune':'paladin_classRune']=rune.trim()
       classRows.add(rune)
     }
   }
-  const seer=progression(h).jobs.find(j=>j.sub?.name==='Прорицатель'&&j.levels>=10)
+  const seer=chosenJobs.find(j=>j.sub?.name==='Прорицатель'&&j.levels>=10)
   if(seer){
     const rows=getText(sheet,'traits').split('\n')
     const eye=thirdEyeModes.find(mode=>rows.includes('Третий глаз · '+mode))
@@ -838,7 +1431,7 @@ export function fromLss(file,resolved={}){
       classRows.add('Третий глаз · '+eye)
     }
   }
-  if(jobFor(h).hunter&&jobFor(h).sub[h.subclass]?.name==='Повелитель зверей'){
+  if(chosenJobs.some(j=>j.c.hunter&&j.sub?.name==='Повелитель зверей')){
     const petLine=s=>getText(s,'traits').split('\n').find(row=>row.startsWith('Питомец охотника · '))
     const line=petLine(sheet)
     if(line&&(!old||line!==petLine(old))){
@@ -888,6 +1481,18 @@ export function fromLss(file,resolved={}){
     }
     const {combatStyles:available,extraStyles,jobs}=calculate(h)
     const traits=getText(sheet,'traits').split('\n').map(s=>s.trim())
+    const mods=jobs.find(j=>j.sub?.name==='Реаниматор')?.special.choices
+    if(mods?.length){
+      const names=unique(traits.filter(name=>mods[0].options.includes(name)))
+      for(const [i,name] of names.slice(0,mods.length).entries())h.choices[mods[i].key]=name
+    }
+    for(const job of jobs)for(const choice of job.special.choices){
+      if(!choice.quick)continue
+      const selected=traits.find(line=>choice.options.includes(line))
+      if(!selected)continue
+      h.choices[choice.key]=selected
+      classRows.add(selected)
+    }
     // Styles appear in the same order as their classes. Later lists exclude
     // styles already selected, so refresh them after restoring each choice.
     const stylePicks=traits.filter(s=>available.includes(s)||jobs.some(j=>j.styles?.includes(s)))
@@ -897,6 +1502,15 @@ export function fromLss(file,resolved={}){
       if(!j.styles||!stylePicks.length)continue
       const current=calculate(h).jobs.find(job=>job.id===j.id)
       if(current.styles.includes(stylePicks[0]))h.choices['style_'+j.id]=stylePicks.shift()
+    }
+    const archer=jobs.find(j=>j.special.path==='arcane-shots')
+    if(archer){
+      const slots=archer.special.choices
+      const selected=unique(traits.filter(line=>slots[0].options.includes(line)))
+      for(const [i,name] of selected.slice(0,slots.length).entries()){
+        h.choices[slots[i].key]=name
+        classRows.add(name)
+      }
     }
     const warlock=jobs.find(j=>j.id==='warlock')
     if(warlock){
@@ -926,17 +1540,23 @@ export function fromLss(file,resolved={}){
   }
   const math=sheetNumbers(sheet,h.level,warnings)
   const scores=math.totals
+  if(!prior)readLevelFeats(h,sheet,scores)
   if(!prior||calculate(h).scores.some((x,i)=>x!==scores[i]))inferScores(h,scores,warnings)
   readNotes(h,sheet,old,fields,notes,warnings)
+  readMagicRows(h,sheet,old,version)
+  readReplicaRows(h,sheet,old)
   removeGeneratedRows(h,'traits',classRows)
   if(profChanged||JSON.stringify([sheet.skills,sheet.saves,sheet.prof])!==JSON.stringify([old.skills,old.saves,old.prof])||list(sheet.bonuses).some(b=>b?.target?.startsWith?.('prof.')))
     readProf(h,sheet,math,file.wizard?.choices)
   readMastery(h,sheet,old)
   importItems(h,sheet,old,version)
+  const fieldHits=readArcaneSuit(h,sheet,old)
   readNumbers(h,sheet,old,math)
+  if(fieldHits&&fieldHits===h.temp)h.choices.armorField=fieldHits
   readAttacks(h,sheet,old,math)
   readSpells(h,file,sheet,prior,notes,warnings)
   readCounters(h,sheet,old,math)
+  restoreEffects(h,effects,old&&previous,warnings)
   if(Object.keys(h.adjustments).length)warnings.push('Отличия от авторасчёта сохранены в поправках LSS. Их можно сбросить на листе.')
   if(!prior)warnings.push('Перенесены данные листа. Проверьте классовые выборы и способности из дополнений.')
   h.notes=unique([h.notes,...notes].filter(Boolean)).join('\n\n')
@@ -945,6 +1565,7 @@ export function fromLss(file,resolved={}){
     h.attacks.some(a=>a.name.length>250||a.damage.length>250||a.notes.length>6000))
     warnings.push('Объём текста или ресурсов превышает лимит Кузницы. Часть данных будет обрезана. Сохраните исходный файл.')
   h.beastForm=savedForm
+  if(savedGas)h.effects.potionGas=savedGas
   return {hero:readHero(h),warnings:unique(warnings),missing:[]}
 }
 

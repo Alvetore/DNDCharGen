@@ -31,6 +31,11 @@ export function readiness(h,d){
   if(!h.name.trim())rows.push({text:'Укажите имя в разделе «Личность».',step:7,rule:start})
   const count=missing(d)
   if(count)rows.push({text:'Не выбрано заклинаний — '+count+'.',step:5,rule:'mechanics/spellcasting'})
+  if(d.replicas){
+    const {slots,known,warning}=d.replicas,rule='class/artificer#feature.replicate-magic-item'
+    if(known.length<slots.length)rows.push({text:'Не выбрано схем Артефактора — '+(slots.length-known.length)+'.',step:1,rule})
+    if(warning)rows.push({text:warning,step:1,rule})
+  }
   if(d.gold<0)rows.push({text:'Покупки превышают доступное золото.',step:6,rule:start})
   if(h.mode==='buy'&&points(h.scores)<27)rows.push({text:'Остались очки характеристик — '+(27-points(h.scores))+'.',step:3,rule:start})
   for(const text of gearNotes(d))rows.push({text,step:6,rule:gearRule})

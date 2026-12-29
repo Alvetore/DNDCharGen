@@ -1,5 +1,7 @@
 import {book} from './book.js'
+import {equipment} from './catalog.js'
 import {skills,skillLabel} from './dnd-skills.js'
+import {tempGrant} from './dnd-feats.js'
 
 // Only individual beasts. The bestiary also contains swarms and spell stat blocks.
 const forms=[...book.values()].filter(e=>e.group==='Зверь'&&e.cr&&!/^Swarm of /i.test(e.en)&&!e.pf).map(entry=>{
@@ -56,13 +58,83 @@ export function canCastInForm(wild,spell){
   const components=spell.custom?spell.components:book.get('spells/'+spell.id)?.fields.Компоненты
   return wild.level>=18&&!/стоимост|расходу|потребля|\d+\s*(?:зм|см|мм|эм|пм|gp|sp|cp|pp)|consum/i.test(components||'')
 }
+// A merged item reappears automatically. A dropped item is still owned, but
+// remains on the ground even after a timeout, rest or forced reversion.
+const normalized=s=>s.toLowerCase().replaceAll('ё','е').trim()
+const labels=new Map(equipment.map(e=>[normalized(e.name),e.name]))
+export function readFormGear(keys){
+  // Both free-form inventories can contain a single 6000-character entry.
+  return Array.isArray(keys)?[...new Set(keys.slice(0,2000).filter(k=>typeof k==='string'&&k.length<=6020&&
+    /^(?:items\/\d+-|replica-\d+$|(?:kit|attack):\d+:.)/.test(k)))]:[]
+}
+export function gearAway(h,id){
+  if(h.droppedGear?.includes(id))return 'drop'
+  if(h.beastForm&&!h.beastForm.wear&&!h.beastForm.kept?.includes(id))return 'merge'
+}
+export function formInventory(h,carried,worn,shield,items){
+  const formGear=[],seen=new Map()
+  function add(id,label){
+    const away=gearAway(h,id)
+    formGear.push({id,label,away})
+    return !away
+  }
+  for(const m of items)add(m.id,m.label||m.entry.name)
+  // The text inventory stores packs as one string. A duplicate's ordinal is
+  // local to that name, so removing an unrelated purchase cannot move it.
+  const armorName=worn&&normalized(worn.name)
+  let armorKept=false,shieldKept=false
+  function physical(name){
+    if(!name||/^(?:[зспэм]м|выбранный выше)$/.test(name))return true
+    const n=seen.get(name)||0
+    seen.set(name,n+1)
+    const label=labels.get(name)||name[0].toUpperCase()+name.slice(1)
+    const kept=add('kit:'+n+':'+name,label+(n?' №'+(n+1):''))
+    if(kept&&(name===armorName||worn?.base===16&&name==='кольчуга'))armorKept=true
+    if(kept&&name==='щит')shieldKept=true
+    return kept
+  }
+  carried=carried.filter(physical)
+  // Armour and shields can be selected manually without being listed in a pack.
+  if(worn&&!seen.has(armorName)&&!(worn.base===16&&seen.has('кольчуга')))physical(armorName)
+  if(shield&&!seen.has('щит'))physical('щит')
+  const attacks=new Map()
+  const formAttacks=h.attacks.filter(a=>{
+    const name=normalized(a.name)
+    if(seen.has(name))return carried.includes(name)
+    const n=attacks.get(name)||0
+    attacks.set(name,n+1)
+    return add('attack:'+n+':'+name,a.name+' · атака'+(n?' №'+(n+1):''))
+  })
+  const valid=new Set(formGear.map(r=>r.id))
+  if(h.droppedGear?.length)h.droppedGear=h.droppedGear.filter(id=>valid.has(id))
+  if(h.beastForm?.kept)h.beastForm.kept=h.beastForm.kept.filter(id=>valid.has(id))
+  return {formGear,formAttacks,carried,worn:armorKept&&worn,shield:shieldKept&&shield,armorAway:!!worn&&!armorKept}
+}
+export function recoverFormGear(h,d,id){
+  if(!h.droppedGear?.includes(id)||!d.formGear?.some(r=>r.id===id)||h.damage>=d.hp||d.conditions.has('incapacitated'))return false
+  h.droppedGear=h.droppedGear.filter(k=>k!==id)
+  if(h.beastForm&&!h.beastForm.wear)(h.beastForm.kept??=[]).push(id)
+  return true
+}
 export function takeForm(h,d,key,wear=false){
   const wild=d.wildShape
   const pool=d.resources.find(r=>r.action==='shape')
-  if(!wild||!wild.known.some(f=>f.key===key)||!pool?.left||h.damage>=d.hp||h.exhaustion>=6||d.conditions.has('incapacitated'))return false
+  if(!wild||!wild.known.some(f=>f.key===key)||!pool?.left||h.damage>=d.hp||d.exhaustion>=6||d.conditions.has('incapacitated'))return false
+  const kept=[],dropped=[]
+  if(wear instanceof Map){
+    for(const {id,away} of d.formGear){
+      if(away==='drop')continue
+      const choice=wear.get(id)||'merge'
+      if(choice==='drop')dropped.push(id)
+      else if(choice==='wear')kept.push(id)
+      else if(choice!=='merge')return false
+    }
+  }else if(typeof wear!=='boolean')return false
   h.spent[pool.key]=pool.max-pool.left+1
   h.beastForm={key,left:wild.duration,wear:wear===true}
-  h.temp=Math.max(h.temp,wild.temp)
+  if(kept.length)h.beastForm.kept=kept
+  if(dropped.length)h.droppedGear.push(...dropped)
+  h.temp=Math.max(h.temp,tempGrant(d,wild.temp))
   return true
 }
 // Only one slot per feature can be created between long rests. Keep these
@@ -74,7 +146,7 @@ export function readWildSlots(values){
 export function wildExchanges(h,d){
   const level=d.wildShape?.level
   const pool=d.resources.find(r=>r.action==='shape')
-  if(!pool||level<5||h.damage>=d.hp||h.exhaustion>=6||d.conditions.has('incapacitated'))return []
+  if(!pool||level<5||h.damage>=d.hp||d.exhaustion>=6||d.conditions.has('incapacitated'))return []
   if(!pool.left)return d.magic.slotPools.filter(s=>s.left).map(slot=>({key:slot.key,slot,pool}))
   const options=[]
   const add=(slotLevel,cost)=>{

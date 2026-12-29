@@ -42,10 +42,11 @@ test('exports LSS v2 wrapper, abilities, gameplay, equipment and ProseMirror res
   assert.equal(data.vitality['hp-current'].value,d.hp-2)
   assert.equal(data.vitality['hp-temp'].value,5)
   assert.equal(data.vitality['hp-dice-current'].value,1)
-  assert.equal(data.spells['level-1-slot-0'].isChecked,true)
-  assert.equal(data.spells['level-1-slot-1'].isChecked,false)
+  assert.deepEqual(data.spells,{'slots-1':{value:2,filled:1}})
   assert.deepEqual(data.spellsPact,{})
-  assert.equal(data.weaponsList.find(w=>w.name.value==='Длинный лук').mod.value,'+7')
+  const bow=data.weaponsList.find(w=>w.name.value==='Длинный лук')
+  assert.equal(bow.mod,undefined)
+  assert.equal(d.mods[1]+(bow.isProf?d.pb:0)+(bow.modBonus?.value||0),7)
   assert.deepEqual([data.coins.gp.value,data.coins.sp.value,data.coins.cp.value],[11,2,6])
   assert.doesNotMatch(JSON.stringify(data.text.equipment),/\d+ ЗМ/)
   assert.equal(data.text.features.value.data.type,'doc')
@@ -78,8 +79,10 @@ test('card IDs, wizard spellbook, text fallback, pact magic and noncasters',()=>
   const warlock=toLss(makeHero('warlock',{level:9,spent:{slot4:1}}))
   const pact=JSON.parse(warlock.data)
   assert.deepEqual(pact.spells,{})
-  assert.deepEqual(pact.spellsPact['slots-1'],{value:2,filled:1})
+  assert.deepEqual(pact.spellsPact,{'slots-5':{value:2,filled:1}})
   assert.equal(fromLss(pact).hero.spent.slot4,1)
+  pact.spellsPact={'slots-1':{value:2,filled:2}}
+  assert.equal(fromLss(pact).hero.spent.slot4,2)
   const fighter=JSON.parse(toLss(makeHero('fighter')).data)
   assert.deepEqual(fighter.spells,{})
   assert.deepEqual(fighter.spellsPact,{})
@@ -279,7 +282,7 @@ test('edits in LSS take precedence over the optional local snapshot',()=>{
   data.vitality['hp-current'].value=0
   data.vitality['hp-dice-current'].value=5
   data.spells['slots-1'].filled=0
-  for(let i=0;i<4;i++)data.spells['level-1-slot-'+i].isChecked=false
+  for(let i=0;i<4;i++)data.spells['level-1-slot-'+i]={isChecked:false}
   data.text.equipment=paragraph('Новый рюкзак')
   data.text['notes-1']=paragraph('Договор')
   data.coins={cp:field(37)}

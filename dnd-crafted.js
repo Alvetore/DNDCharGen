@@ -1,10 +1,16 @@
+import {articles} from './book-data.js'
+
 // Only record what the player actually made. The opportunity to create a
 // batch belongs to a completed rest, independently of the items still held.
-export const craftNames={stone:'Камень преобразования',elixir:'Экспериментальный эликсир',brew:'Таинственные отвары',atlas:'Атлас приключений'}
+export const craftNames={stone:'Камень преобразования',elixir:'Экспериментальный эликсир',brew:'Таинственные отвары',atlas:'Атлас приключений',tinkersMagic:'Магия вещей'}
 const features={
   stone:'feature.transmuter.transmuters-stone',elixir:'feature.alchemist.experimental-elixir',
-  brew:'feature.brews.Mystic Brew',atlas:'feature.сartographer.adventurers-atlas'
+  brew:'feature.brews.Mystic Brew',atlas:'feature.сartographer.adventurers-atlas',tinkersMagic:'feature.tinkers-magic'
 }
+const restFeatures=Object.keys(features).filter(k=>k!=='tinkersMagic')
+export const tinkersItems=articles['class/artificer#'+features.tinkersMagic][1].split('\n')
+  .filter(row=>row.includes('\t')).flatMap(row=>row.split('\t')).filter(item=>item!=='—').sort((a,b)=>a.localeCompare(b,'ru'))
+export const tinkersPool=d=>d.resources.find(r=>r.job==='artificer'&&(r.key==='tinkersMagic'||r.key==='artificer_tinkersMagic'))
 export const stones=['Тёмное зрение','Скорость','Звук','Кислота','Огонь','Холод','Электричество','Яд','Могучее сложение','Чувство вибрации']
 export const elixirs=['Лечение','Проворность','Устойчивость','Смелость','Полёт']
 export const brews=['Коричный дракон','Небесный хмель','Укрепляющий бальзам','Синяя молния','Удача пьяницы','Пошатывающийся монах']
@@ -12,7 +18,8 @@ export const hops=['Излучение','Холод','Некротический
 const choices=(list,allowed,max)=>Array.isArray(list)?[...new Set(list.slice(0,max).filter(x=>allowed.includes(x)))]:[]
 const count=(n,max)=>Number.isInteger(n)?Math.min(max,Math.max(0,n)):0
 export function readCrafted(raw){
-  const c={ready:choices(raw?.ready,Object.keys(features),4),elixirs:[],pending:count(raw?.pending,5)}
+  const c={ready:choices(raw?.ready,restFeatures,restFeatures.length),elixirs:[],pending:count(raw?.pending,5),tinkered:[]}
+  if(Array.isArray(raw?.tinkered))c.tinkered=raw.tinkered.slice(0,100).filter(x=>tinkersItems.includes(x))
   if(Array.isArray(raw?.elixirs))c.elixirs=raw.elixirs.slice(0,100).filter(x=>elixirs.includes(x))
   const effects=choices(raw?.stone?.effects,stones,2)
   if(effects.length)c.stone={effects,held:raw.stone.held===true}
@@ -31,10 +38,11 @@ export function tickCrafted(h,n=1){
 }
 export function restCrafted(h,d,long){
   const c=h.crafted
-  c.ready=Object.keys(d.crafted.levels).filter(key=>long||key==='brew')
+  c.ready=restFeatures.filter(key=>d.crafted.levels[key]&&(long||key==='brew'))
   delete c.brew
   tickCrafted(h,long?4800:600)
   if(long){
+    c.tinkered=[]
     c.elixirs=[]
     c.pending=0
   }
@@ -65,6 +73,8 @@ export function craftedProfile(h,jobs,mods){
   }
   if(brew&&c.brew)grants.push({kind:'brew',name:'Таинственный отвар · '+c.brew.effects.join(' + ')+(c.brew.strong?' (8 ч)':'')})
   if(mapped)grants.push({kind:'atlas',name:'Магическая карта · Атлас приключений'})
+  if(levels.tinkersMagic)for(const item of c.tinkered)
+    grants.push({kind:'tinkersMagic',item,name:craftNames.tinkersMagic+' · '+item})
   return {levels,keys,grants,items:grants.map(g=>g.name),held,active,mapped,resist,stoneOptions,stoneMax,brewOptions,brewMax,
     strong:held.includes('Могучее сложение'),atlasMax:Math.max(2,1+mods[3]),
     batch:elixir>=15?5:elixir>=9?4:elixir>=5?3:2,
@@ -96,6 +106,19 @@ export function changeCrafted(h,d,action,o,roll,spend){
     return true
   }
   switch(action){
+    case 'tinkersMagic':{
+      const pool=tinkersPool(d)
+      if(!p.levels.tinkersMagic||!pool?.left||!o.tools||!tinkersItems.includes(first)||c.tinkered.length>=100)return
+      spend(h,pool)
+      c.tinkered.push(first)
+      return first+' · до завершения Долгого отдыха.'
+    }
+    case 'dropTinkered':{
+      const index=c.tinkered.indexOf(first)
+      if(!p.levels.tinkersMagic||index<0)return
+      c.tinkered.splice(index,1)
+      return 'Убрано из снаряжения · '+first
+    }
     case 'stone':
     case 'transform':
       if(action==='stone'?!ready('stone'):!stone||!c.stone||!o.cast)return

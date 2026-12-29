@@ -138,7 +138,7 @@ test('all three War Mage wands only increase spell attacks when equipped and att
     assert.equal(d.cantrips[1].attack,before.cantrips[1].attack)
     assert.equal(d.cantrips[2].dc,before.cantrips[2].dc)
     assert.deepEqual(d.attacks,before.attacks)
-    assert.equal(JSON.parse(toLss(h).data).spellsInfo.mod.value,src.attack+n)
+    assert.equal(JSON.parse(toLss(h).data).spellsInfo.mod.value,String(src.attack+n))
     assert.ok(changeMagicItem(h,key,'equip'))
     assert.equal(calculate(h).magicGear.spell,0)
     assert.ok(changeMagicItem(h,key,'equip'))

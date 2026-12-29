@@ -46,7 +46,9 @@ test('each magic item can be calculated in isolation',()=>{
     if(!e.magicItem)continue
     const allowed=e.fields.Классы?.split(', ')||[]
     const index=classes.findIndex(c=>allowed.includes(c.name))
-    const d=calculate(make({level:5,job:index<0?job('wizard'):index,magicItems:[{key:e.key,equipped:true}],
+    const dwarf=['Dwarven Thrower','Whelm'].includes(e.en)
+    if(dwarf)assert.equal(changeMagicItem(make({race:race('human'),refs:[e.key]}),e.key,'attune'),false,e.key)
+    const d=calculate(make({level:5,race:dwarf?race('dwarf'):3,job:index<0?job('wizard'):index,magicItems:[{key:e.key,equipped:true}],
       attunements:e.attune?[{name:e.name,checked:true}]:[]}))
     const item=d.magicGear.items[0]
     assert.ok(item.active,e.key)

@@ -2,6 +2,8 @@ import {book} from './book.js'
 import {spells} from './catalog.js'
 import {wowSpells} from './dnd-career.js'
 import {spirits,spiritStats} from './dnd-spirits.js'
+import {readCubeSummon} from './dnd-summon-cube.js'
+import {summonChoice,returnItem,tickSummonWaits,waitTime} from './dnd-item-summons.js'
 
 export const summonSpells=[...spells,...wowSpells].filter(s=>s.info.includes('Вызов существ')&&s.en!=='Wish'||
   ['Animate Dead','Create Undead','Animate Objects','Danse Macabre','Phantom Steed','Tiny Servant'].includes(s.en))
@@ -53,6 +55,7 @@ export function summonPreset(key){
     attack:hit?Number(hit[1].replace('−','-')):null,damage:hit?.[3]||hit?.[2]||'',dc:null}
 }
 export function summonRecord(data,focus){
+  if(data?.fromItem)return readItemCreature(data)
   if(!data||!clean(data.name,60)||!number(data.hp,1,9999)||!number(data.ac,1,99))return
   const spell=spellFor(data.spell)
   const card=spirits.get(spell?.id)
@@ -82,16 +85,74 @@ export function summonRecord(data,focus){
     const battle=summonRecord(data.battle)
     if(battle)row.battle=battle
   }
+  if(data.cube===true)return readCubeSummon(row,data)
   return row
+}
+
+// Keep only the origin, remaining time and damage from the save. Read the
+// creature's actual profile from the same bestiary as the manual editor.
+function readItemCreature(data){
+  const o=summonChoice(data)
+  if(!o||!(o.animals?o.animals.includes(data.key):data.key===o.creature))return
+  const preset=o.preset||summonPreset(data.key)
+  const left=number(data.left,1,o.rounds)
+  if(!preset||o.rounds&&!left)return
+  const row=summonRecord({...preset,key:data.key,lost:data.lost,temp:data.temp})
+  if(!row||row.lost>=row.hp)return
+  row.fromItem=data.fromItem
+  row.itemChoice=o.key
+  if(left)row.left=left
+  if(number(data.itemCopy,1,7))row.itemCopy=data.itemCopy
+  if(o.count){
+    row.ordinal=number(data.ordinal,1,o.count,1)
+    row.name='Дух воина №'+row.ordinal
+  }
+  if(o.hostile||o.training&&data.hostile===true)row.hostile=true
+  if(o.roll?.sides===100&&data.defiant===true)row.defiant=true
+  if(o.noAttack)row.attack=null
+  if(o.fly)row.speed+=', Полёт 30 фт.'
+  if(o.travel)row.name='Ездовой козёл'
+  if(o.concentration)row.bound=true
+  else if(o.after&&!o.transform&&!o.preset)row.name=o.label
+  return row
+}
+
+// Build the whole group before paying. No half-filled horn or paired lions
+// when the sheet has less space than the chosen action needs.
+export function itemCreatures(h,d,item,action){
+  const forms=action.pair||Array(action.count||1).fill(action)
+  if(h.summons.length+forms.length>20)return
+  const rows=forms.map((o,i)=>summonRecord({fromItem:item.entry.key,itemCopy:item.copy,itemChoice:o.key,
+    key:o.creature,left:o.rounds,lost:item.deviceDamage,ordinal:i+1,hostile:!!o.training&&!d.training[o.training],defiant:action.total<=10}))
+  if(rows.every(Boolean))return rows
+}
+export function dismissSummon(h,index){
+  const row=h.summons[index]
+  if(!row)return false
+  if(row.battle){
+    delete row.battle
+    row.temp=0
+  }else{
+    if(row.fromItem)returnItem(h,row)
+    h.summons.splice(index,1)
+  }
+  return true
 }
 export function tickSummons(h,count){
   if(!h.summons)return
+  if(h.system!=='dnd5e14')tickSummonWaits(h,count)
   h.summons=h.summons.filter(row=>{
     if(row.battle&&(row.battle.left-=count)<=0){
       delete row.battle
       row.temp=0
     }
-    return row.left===undefined||(row.left-=count)>0
+    if(row.left===undefined)return true
+    if((row.left-=count)>0){
+      if(row.fromItem&&row.bound&&h.focus?.id===row.fromItem)h.focus.left=row.left
+      return true
+    }
+    if(row.fromItem)returnItem(h,row,-row.left)
+    return false
   })
 }
 export function undeadTargets(h,d){
@@ -114,7 +175,44 @@ export function summonStats(d,row){
   const traits=[],resistances=[...spirit?.resist||[]]
   if(spirit)traits.push(spirit.action+' · атак за действие '+spirit.attacks,...spirit.traits)
   if(active.shadowBeast)traits.push('Звери дурных знамений · враги в пределах 5 фт. от зверя совершают с Помехой спасброски против ваших заклинаний.')
-  if(active.left)traits.push((active.minuteDragon?'Дракон-спутник · без концентрации':active.minuteBeast?'Вызов зверя · без концентрации':'Боевая форма')+' · осталось раундов '+active.left+'.')
+  const immune=[...spirit?.immune||[]],weak=[...spirit?.weak||[]],rolls=[...spirit?.rolls||[]]
+  if(row.fromItem){
+    const o=summonChoice(row)
+    const fields=entry?.fields||{}
+    if(row.left)traits.push('Осталось · '+waitTime(row.left))
+    if(row.defiant)traits.push('Кошмар не подчиняется вам.')
+    if(o.manual){
+      const {kind,absorption,damage,count,sides}=o.manual
+      traits.push('Мультиатака · 2 атаки.'+(kind==='Clay'?' Со Спешкой 3.':''))
+      if(absorption)traits.push('Поглощение · '+absorption+' восстанавливает хиты на величину урона.')
+      if(kind==='Clay'||kind==='Flesh'){
+        if(row.lost*2>=row.hp)rolls.push({label:'Берсерк · в начале хода на 6',count:1,sides:6,bonus:0})
+        traits.push(kind==='Clay'?'Полученный целью урон Кислотой снижает её максимум хитов.':
+          'После урона Огнём Помеха на атаки и проверки до конца следующего хода.')
+      }
+      rolls.push({label:'К урону вблизи · '+damage,count,sides,bonus:0})
+    }else if(row.key==='bestiary/21291-efreeti'){
+      traits.push('Мультиатака · 3 атаки. Сопротивление магии.')
+      rolls.push({label:'Раскалённый клинок · Огонь',count:2,sides:12,bonus:0},
+        {label:'Метание пламени · 120 фт. · Огонь',count:7,sides:6,bonus:0})
+    }else if(o.concentration){
+      traits.push('Мультиатака · 3 атаки. Сопротивление магии.')
+      rolls.push({label:'Грозовой клинок · Электричество',count:2,sides:6,bonus:0},
+        {label:'Грозовой разряд · 120 фт. · Звук',count:3,sides:8,bonus:0},
+        {label:'Создание смерча · Сила Сл 17 · Звук',count:6,sides:6,bonus:0})
+    }else if(row.hostile)traits.push(o.training?'Духи атакуют вас. Требуется владение · '+o.requirement+'.':'Враждебен всем существам.')
+    else if(o.count)traits.push('Дружественный дух. Выполняет ваши приказы.')
+    else if((o.after||o.travel)&&!o.transform)traits.push('Ход сразу после вас. Возврат при 0 хитов, по сроку или касанием действием Магия.')
+    else if(!o.animals&&!o.uncontrolled&&!o.transform&&!o.consumePot)traits.push('Ход сразу после вас. Отпустить Бонусным действием.')
+    if(o.note)traits.push(o.note)
+    if(row.key==='bestiary/21472-nightmare')rolls.push({label:'Копыта · Огонь',count:3,sides:6,bonus:0})
+    for(const [field,list,label] of [['Сопротивление урону',resistances,'Сопротивление'],['Иммунитеты',immune,'Иммунитеты'],['Уязвимость',weak,'Уязвимость']]){
+      if(!fields[field])continue
+      const text=fields[field].replace(/^к урону /,'')
+      list.push(...text.split(/[;,] /))
+      traits.push(label+' · '+text)
+    }
+  }else if(active.left)traits.push((active.cube?'Куб вызова · без концентрации':active.minuteDragon?'Дракон-спутник · без концентрации':active.minuteBeast?'Вызов зверя · без концентрации':'Боевая форма')+' · осталось раундов '+active.left+'.')
   let hp=row.hp,dc=row.dc,speed=row.speed,type=row.type,extra=0
   if(row.phantom){
     hp=Math.max(1,Math.floor(hp/2))
@@ -171,12 +269,12 @@ export function summonStats(d,row){
   const invalid=familiar&&(!entry||!summonForms(d,row.spell).includes(entry))
   if(invalid)traits.push('Для текущего класса выберите допустимый облик фамильяра.')
   return {...active,hp,dc,speed,type,temp:row.temp,lost:row.lost,extra,traits,resistances,familiar,durable,reaction:familiar&&master,current:Math.max(0,hp-row.lost),
-    immune:spirit?.immune||[],weak:spirit?.weak||[],rolls:spirit?.rolls||[],
+    immune,weak,rolls,
     canAttack:!invalid&&(!familiar||!!row.battle||!!chain||!!necro)&&row.lost<hp&&active.attack!=null}
 }
 export function saveSummon(h,d,data,index=-1){
   const previous=h.summons[index]
-  if(index!==-1&&!previous||!previous&&h.summons.length>=20)return false
+  if(index!==-1&&!previous||!previous&&h.summons.length>=20||previous?.cube||data?.cube||previous?.fromItem||data?.fromItem)return false
   const existing=activeSummon(h,data.spell)
   if(existing>=0&&existing!==index)return false
   const recast=data.recast===true&&existing>=0
@@ -206,10 +304,11 @@ export function saveSummon(h,d,data,index=-1){
   }
   return true
 }
-export function changeSummonHP(h,d,index,delta,type,reaction=false){
+export function changeSummonHP(h,d,index,delta,type,reaction=false,holdOn=false){
   const row=h.summons[index]
   if(!row||!Number.isInteger(delta)||!delta||Math.abs(delta)>9999)return false
   const stats=summonStats(d,row)
+  if(delta<0&&type&&summonChoice(row)?.manual?.absorption===type)delta=-delta
   if(delta<0){
     if(stats.immune.includes(type))return true
     const resist=stats.durable&&row.temp&&type&&!['Некротический','Психический','Силовой','Излучение'].includes(type)
@@ -221,6 +320,7 @@ export function changeSummonHP(h,d,index,delta,type,reaction=false){
     delta+=absorbed
   }
   row.lost=stats.hp-Math.min(stats.hp,Math.max(0,stats.current+delta))
-  if((row.spell===battleSpell||spellFor(row.spell)?.en==='Summon Dragon')&&row.lost===stats.hp)h.summons.splice(index,1)
+  if(row.lost===stats.hp&&holdOn&&type!=='Электричество'&&row.fromItem&&row.key==='bestiary/29384-domestic-wonder')row.lost--
+  if((row.fromItem||row.cube||row.spell===battleSpell||spellFor(row.spell)?.en==='Summon Dragon')&&row.lost===stats.hp)dismissSummon(h,index)
   return true
 }

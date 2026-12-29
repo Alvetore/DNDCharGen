@@ -85,7 +85,8 @@ test('an LSS edit retains one bonus, and imported attacks never get an implicit 
   choose(h,item,'0:Длинный меч')
   const file=toLss(h),data=JSON.parse(file.data)
   const row=data.weaponsList[0]
-  assert.deepEqual([row.mod.value,row.modBonus.value,row.dmg.value],['+9',2,'1к8+6'])
+  assert.deepEqual([row.mod,row.modBonus.value,row.dmg.value],[undefined,2,'1к8+6'])
+  assert.equal(calculate(fromLss(file).hero).attacks[0].attack,9)
   row.notes.value='Изменено в LSS'
   file.data=JSON.stringify(data)
   const again=fromLss(file).hero
