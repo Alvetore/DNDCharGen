@@ -1,6 +1,6 @@
 // Bump the revision when publishing changed app files.
 const prefix='forge24:'+self.registration.scope+':'
-const version=prefix+'3.3.0-1'
+const version=prefix+'3.3.1-1'
 const root=new URL(self.registration.scope)
 const files=[
   'dnd-forms.js','dnd-companions.js','dnd-crafted.js','dnd-crafted-views.js',
@@ -15,6 +15,14 @@ const files=[
   'dnd-spells.js','dnd-dice.js','dnd-spirits.js','dnd-check.js',
   './','style.css','app.js','views.js','book.js','book-data.js','catalog.js',
   'cp2020-data.js','cp2020.js','cp2020-book.js','cp2020-views.js','cp2020.css',
+  'cp2020-guide-art.js','assets/cp2020-index-west.webp','assets/cp2020-index-east.webp',
+  'assets/cp2020-roles.webp','assets/cp2020-skills.webp','assets/cp2020-rules.webp',
+  'assets/cp2020-equipment.webp','assets/cp2020-cyberware.webp','assets/cp2020-net.webp',
+  'assets/cp2020-transport.webp','assets/cp2020-range.webp','assets/cp2020-museum.webp',
+  'assets/cp2020-venues.webp','assets/cp2020-lifestyle.webp','assets/cp2020-city.webp',
+  'assets/cp2020-bay.webp','assets/cp2020-business.webp','assets/cp2020-street.webp',
+  'assets/cp2020-britain.webp','assets/cp2020-europe.webp','assets/cp2020-east.webp',
+  'assets/cp2020-frontier.webp','assets/cp2020-chrome.webp','assets/cp2020-chips.webp',
   'cp2020-lifepath.js','cp2020-life-events.js','cp2020-life-family.js','cp2020-lifepath-views.js',
   'cp2020-hit.js','cp2020-hit-views.js',
   'cp2020-martial.js','cp2020-melee-weapons.js','cp2020-melee.js','cp2020-melee-views.js',

@@ -437,6 +437,7 @@ function openGuide(catalog,type=ALL){
   if(catalog===pfGuide&&!shelves.has(catalog))return loadPathfinder(()=>openGuide(catalog,type))
   if(catalog===redGuide&&!shelves.has(catalog))loadShelf(prepareRedGuide())
   ref=shelves.get(catalog)
+  guide.classList.toggle('cpBook',catalog===cpGuide)
   guide.classList.toggle('redBook',catalog===redGuide)
   guide.classList.toggle('book14',catalog===guide14)
   guide.innerHTML=view.reference(guideSystem(catalog))

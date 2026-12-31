@@ -46,6 +46,7 @@ import {isRed,roles,roleLabel} from './red.js'
 import {isCP} from './cp2020.js'
 import {roles as cpRoles} from './cp2020-data.js'
 import {cpGuide} from './cp2020-book.js'
+import {cpCover,cpArticleArt} from './cp2020-guide-art.js'
 import {magicPanel} from './pf2-magic-views.js'
 
 import {guide14} from './dnd-14-book.js'
@@ -2408,7 +2409,7 @@ export function referenceFilters(type,catalog=dndGuide,group=''){
 const plurals=new Intl.PluralRules('ru')
 export const articleCount=n=>n.toLocaleString('ru')+' '+({one:'статья',few:'статьи',many:'статей'})[plurals.select(n)]
 function cover(type,guide=dndGuide){
-  if(guide===cpGuide)return `<span class="cover cpCover" aria-hidden="true">${icon(['scan-face','target','book-open','backpack','map','landmark','dice-5','earth','mountain','map-pin','notebook-pen'][type],28)}</span>`
+  if(guide===cpGuide)return cpCover(type)
   if(guide===guide14)return type===9?art14(0,'mm'):type===8?art14(0,'dmg'):type===1?art14(0,'feats'):art14(type,'reference')
   if(guide===redGuide&&type===12)return '<span class="cover redBookArt" aria-hidden="true" data-edge-cover></span>'
   if(guide===redGuide)return `<span class="cover redBookArt" aria-hidden="true" style="--x:${type%4*100/3}%;--y:${Math.floor(type/4)*100/3}%"></span>`
@@ -2457,7 +2458,7 @@ export function school14(school){
 }
 const featArt14=['PHB','XGE','TCE','BPGG','BMT','RLW','PAM','SCAG','SDQ','SCC','FTD']
 function thumb(e){
-  if(e.cp2020)return `<span class="thumb">${cover(e.type,cpGuide)}</span>`
+  if(e.cp2020)return `<span class="thumb cpThumb">${cpArticleArt(e)}</span>`
   if(e.classic){
     if(e.spell)return school14(e.spell.school)
     const tile=e.type===1?art14(featArt14.indexOf(e.bookCode)+1,'feats'):
@@ -2743,7 +2744,7 @@ export function previewArticle(key){
   const e=entryFor(key)
   const quick=e.spell?[shortCasting(e),e.fields['Дистанция'],e.fields['Длительность']]:
     [e.fields['Урон'],e.fields['Мастерство'],e.fields['Класс защиты']].filter(Boolean)
-  return `<strong>${esc(e.name)}</strong><small>${esc(e.detail)}</small>${quick.length?' <div>'+esc(quick.join(' · '))+'</div>':''}<p>${esc(e.brief)}</p>`
+  return `${e.cp2020?thumb(e):''}<strong>${esc(e.name)}</strong><small>${esc(e.detail)}</small>${quick.length?' <div>'+esc(quick.join(' · '))+'</div>':''}<p>${esc(e.brief)}</p>`
 }
 function relatedLinks(keys){
   let group=''
@@ -2931,6 +2932,7 @@ function redDescription(e){
 function articleBrief(e,back,spellSource){
   if(e.hazardSkills)return hazardBrief(e)
   const brief=inlineRule(e.brief)
+  if(e.cp2020)return `<div class="cpBrief"><span class="cpIllustration">${cpArticleArt(e)}</span><p class="brief">${brief}</p></div>`
   if(spellSource)return `<p class="brief"><strong class="pfEffectFacts">${esc(spellSource)}</strong>${brief}</p>`
   if(e.pf&&e.type===22&&e.group==='Семейство'&&back?.key){
     const actor=entryFor(back.key)
@@ -3018,7 +3020,7 @@ export function article(key,back=false,saved=false,level,pinned,carried=false,d,
   const pfDetail=spellSource?e.detail.replace(/^(\d+) ранг/,'Базовый ранг $1'):e.detail
   const conflict=e.edition==='Требует сверки'
   const edition=conflict?'Редакция требует сверки':e.edition==='Без отметки'||e.name.includes('[Legacy]')?'':e.edition
-  const detail=e.red?e.detail:e.pf?['PF2e',edition,pfDetail,e.en,e.otherName&&'PF2R · '+e.otherName].filter(Boolean).join(' · '):e.type===5?'Предыстория':e.category&&lines.length>1&&lines[0].length<70?lines.shift():e.detail
+  const detail=e.red||e.cp2020?e.detail:e.pf?['PF2e',edition,pfDetail,e.en,e.otherName&&'PF2R · '+e.otherName].filter(Boolean).join(' · '):e.type===5?'Предыстория':e.category&&lines.length>1&&lines[0].length<70?lines.shift():e.detail
   if(e.indexName)fields.push(['В указателе DnD.su',e.indexName])
   // Only fold exact duplicates into the summary. Keep different units and qualifiers.
   if(lines[0]===e.brief)lines.shift()
@@ -3040,7 +3042,7 @@ export function article(key,back=false,saved=false,level,pinned,carried=false,d,
   const pack14=pinned!==undefined&&d?.classic&&e.item14
   const quantity14=pack14&&d.items.find(row=>row.item.id===e.item14.id)?.n
   return `<div class="readerBar row">
-    ${back?ib('readBack','arrow-left','Назад'):thumb(e)}
+    ${back?ib('readBack','arrow-left','Назад'):e.cp2020?'':thumb(e)}
     <div class="articleTitle"><h2 id="articleName" tabindex="-1">${esc(e.name)}</h2><small>${esc(detail)}</small></div>
     ${bookmark(e,saved)}${ib('closeReader','x','Закрыть описание')}</div>
     <div class="readerPages${sidebar?' withLinks':''}">
@@ -3087,7 +3089,7 @@ export function article(key,back=false,saved=false,level,pinned,carried=false,d,
       ${sidebar?related:''}
     </div>
     <div class="readerFoot">
-      ${sidebar?button('readRelated',e.red?'Связанные статьи':!e.pf&&(e.type===3||e.type===6)?'Умения':'К списку','list-checks','plain'):''}
+      ${sidebar?button('readRelated',e.red||e.cp2020?'Связанные статьи':!e.pf&&(e.type===3||e.type===6)?'Умения':'К списку','list-checks','plain'):''}
       ${e.cp2020?`<small>Cyberpunk 2020 · ${esc(e.publication)}</small>`:
       e.classic?`<small>Кузница героев · D&amp;D 5e14</small>${source?`<a href="${esc(source)}" target="_blank" rel="noopener noreferrer">На dnd.su ${icon('external-link',15)}</a>`:''}`:e.red?`<small>Cyberpunk RED · ${esc(e.publication)}</small>`:
       e.pf?`<small>${esc(e.publication||'Кузница · Pathfinder 2e')}</small><div class="row"><a target="_blank" rel="noopener noreferrer" href="${esc(e.original)}" title="Archives of Nethys">${e.original.includes('Search.aspx')?'Поиск AoN':'Оригинал'} ${icon('external-link',14)}</a><a target="_blank" rel="noopener noreferrer" href="${esc(source)}" title="Открыть на PF2.ru">PF2.ru ${icon('external-link',14)}</a></div>`:source?`<small>${e.local?(e.srd?'Кузница · DnD.su · SRD 5.2 (CC BY 4.0)':'Кузница · данные DnD.su'):'Перевод — команда DnD.su'}</small><a target="_blank" rel="noopener noreferrer" href="${esc(source)}"><span>На next.dnd.su</span>${icon('external-link',15)}</a>`:'<small>Кузница героев · адаптация 5e14</small>'}

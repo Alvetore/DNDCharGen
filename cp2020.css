@@ -12,13 +12,129 @@
   clip-path:polygon(0 100%,0 58%,6% 58%,6% 28%,10% 28%,10% 8%,11% 8%,11% 28%,15% 28%,15% 67%,23% 67%,23% 41%,27% 41%,27% 32%,32% 32%,32% 74%,39% 74%,39% 58%,47% 58%,47% 80%,56% 80%,56% 67%,62% 67%,62% 48%,68% 48%,68% 16%,69% 16%,69% 48%,72% 48%,72% 64%,77% 64%,77% 37%,81% 37%,81% 22%,88% 22%,88% 79%,95% 79%,95% 50%,100% 50%,100% 100%)
 }
 .pfSystems [data-value=cp2020]>svg{color:#74e9da}
-.cover.cpCover{
-  background:repeating-linear-gradient(125deg,#62fbe010 0 2px,transparent 2px 16px),linear-gradient(110deg,#12484f,#141e32);
-  display:grid;place-items:center;color:#72e6d6
+/* Справочник открывается независимо от системы активного героя. */
+#guide.cpBook,#reader[data-key^="cp2020/"],#peek:has(.cpThumb){
+  --gold:#a7d6d1;--edge:#3b4a52;--line:#2b363e;--panel:#13191f;
+  background:linear-gradient(135deg,#1c262e,#10151b 65%);border-color:#45515a;border-radius:6px
 }
-.cpSections{grid-template-columns:repeat(2,minmax(0,1fr))}
-.sectionGrid .cpCover{inset:0;aspect-ratio:auto}
-.sectionGrid .cpCover svg{color:#87efe2;width:44%;height:64%;position:absolute;right:5%;top:8%;opacity:.85}
+.cpBook #guideTitle h2,#reader[data-key^="cp2020/"] #articleName{font-family:Manrope,Arial,sans-serif;font-weight:800}
+.cpBook .guideSearch{background:#0d1218;border-color:#35404a;border-radius:4px}
+.cpBook .guideSearch:focus-within{border-color:var(--gold);box-shadow:none}
+#guide.cpBook .systemSwitch{background:#1b2b30;border-color:#4b6a6e;color:var(--gold)}
+.cpBook #guideTitle .guideScope{line-height:38px}
+.cpBook :is(#refSystem,#refSection){padding:0;min-height:0;border:0;overflow:hidden}
+#guide.cpBook .guideBar button{border-radius:4px}
+.cpBook #refFilters select{background:#1b252e;border-radius:4px}
+.cpBook #refFilters .filtered{border-color:#618e90;color:var(--gold)}
+#reader[data-key^="cp2020/"] .readerBar{background:linear-gradient(105deg,#233138,var(--panel))}
+#reader[data-key^="cp2020/"] :is(.expanded summary,.related button.plain):hover{color:#e6eeed}
+#reader[data-key^="cp2020/"] .readerBody dl{border-radius:4px;background:#0e151b}
+#reader[data-key^="cp2020/"] .readerFoot small{display:block;min-width:0;overflow-wrap:anywhere}
+#reader[data-key^="cp2020/"] .readerFoot button{flex:none}
+#peek .cpThumb{float:right;width:60px;margin:0 0 6px 12px}
+#peek:has(.cpThumb) strong{font:800 16px/1.26 Manrope,Arial,sans-serif}
+#peek:has(.cpThumb) div{color:var(--gold)}
+.cpArt{
+  position:absolute;inset:-1.6%;background-position:var(--x) var(--y);background-size:400% 400%;background-repeat:no-repeat
+}
+.cpArt-index-west{background-image:url(assets/cp2020-index-west.webp)}
+.cpArt-index-east{background-image:url(assets/cp2020-index-east.webp)}
+.cpArt-roles{background-image:url(assets/cp2020-roles.webp);background-size:400% 300%}
+.cpArt-skills{background-image:url(assets/cp2020-skills.webp)}
+.cpArt-rules{background-image:url(assets/cp2020-rules.webp)}
+.cpArt-equipment{background-image:url(assets/cp2020-equipment.webp)}
+.cpArt-cyberware{background-image:url(assets/cp2020-cyberware.webp)}
+.cpArt-net{background-image:url(assets/cp2020-net.webp)}
+.cpArt-transport{background-image:url(assets/cp2020-transport.webp)}
+.cpArt-range{background-image:url(assets/cp2020-range.webp)}
+.cpArt-museum{background-image:url(assets/cp2020-museum.webp)}
+.cpArt-venues{background-image:url(assets/cp2020-venues.webp)}
+.cpArt-lifestyle{background-image:url(assets/cp2020-lifestyle.webp)}
+/* Виды районов на листе слегка смещены вниз. Обрезаем края соседних кадров. */
+.cpArt-city{background-image:url(assets/cp2020-city.webp);inset:-10% -6% -2%}
+.cpArt-bay{background-image:url(assets/cp2020-bay.webp)}
+.cpArt-business{background-image:url(assets/cp2020-business.webp)}
+.cpArt-street{background-image:url(assets/cp2020-street.webp)}
+.cpArt-britain{background-image:url(assets/cp2020-britain.webp)}
+.cpArt-europe{background-image:url(assets/cp2020-europe.webp)}
+.cpArt-east{background-image:url(assets/cp2020-east.webp)}
+.cpArt-frontier{background-image:url(assets/cp2020-frontier.webp)}
+.cpArt-chrome{background-image:url(assets/cp2020-chrome.webp)}
+.cpArt-chips{background-image:url(assets/cp2020-chips.webp)}
+.cpArt-index-west,.cpArt-index-east{background-size:200% 300%}
+.sectionGrid .cpCover{inset:0;aspect-ratio:auto;container-type:size;overflow:hidden;background:#0d1217}
+.cpCover .cpArt{
+  inset:50% auto auto 50%;translate:-50% -50%;aspect-ratio:9/4;
+  width:104%;width:max(104cqw,234cqh)
+}
+.cpSections [data-value="9"]{grid-column:span 2}
+.sectionGrid.cpSections button{
+  min-width:0;min-height:0;height:clamp(125px,17dvh,165px);gap:4px;
+  font:800 clamp(15px,1.5vw,19px)/1.17 Manrope,Arial,sans-serif;
+  color:#f6f5f1;border:1px solid #46515a;border-radius:3px;overflow-wrap:anywhere
+}
+.sectionGrid.cpSections button:after{
+  background:linear-gradient(0deg,#070b10fa,#080e15de 18%,#0b111939 51%,transparent 78%),
+    linear-gradient(50deg,#04090d80,transparent 60%)
+}
+.cpSections small{color:#c2cbd0;font-variant-numeric:tabular-nums}
+.cpSections small:before{
+  content:"";display:inline-block;width:14px;height:8px;transform:skew(-22deg);margin:0 7px 0 2px;
+  background:repeating-linear-gradient(90deg,#d34c47 0 3px,transparent 3px 5px)
+}
+.cpSections button>svg{color:#acb9c3;flex:none}
+.sectionGrid.cpSections button:is(:hover,:focus-visible){border-color:#e2675d}
+.thumb.cpThumb,.refRow .cpThumb,.cpIllustration{background:#0b0f13;border:1px solid #424e58;border-radius:3px}
+.cpThumb :is(.cpArt-index-west,.cpArt-index-east){inset-inline:-66%}
+.refRow .cpThumb{display:block;width:46px}
+.cpBook .refHeadline small{color:var(--gold)}
+.refRow [data-value^="cp2020/role/"] .cpThumb{width:clamp(54px,8vw,86px)}
+@container (min-width:440px){
+  .refRow [data-value^="cp2020/role/"] .refInfo{gap:6px}
+  .refRow [data-value^="cp2020/role/"] .refHeadline>span{font-size:17px}
+  .refRow [data-value^="cp2020/role/"] .refPreview{white-space:normal;line-height:1.45;font-size:13px}
+}
+.cpBrief{display:flex;align-items:center;gap:16px;margin:0 0 14px}
+.cpIllustration{display:block;position:relative;overflow:hidden;flex:none;width:132px;aspect-ratio:1}
+.cpIllustration:has(.cpArt-index-west,.cpArt-index-east){width:min(44%,267px);aspect-ratio:9/4}
+.readerBody .cpBrief .brief{min-width:0;border:0;padding:0;margin:0}
+@container (max-width:440px){
+  .refRow .cpThumb{width:39px}
+  .cpBook .refHeadline{display:grid;gap:2px;grid-template-columns:minmax(0,1fr)}
+  .cpBook .refHeadline small{max-width:none;text-align:left;text-wrap:pretty}
+}
+@media(max-width:980px){
+  .sectionGrid.cpSections{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .sectionGrid.cpSections button{height:clamp(114px,15vw,138px);padding:10px}
+  .cpSections button>svg{display:none}
+}
+@media(min-width:661px){
+  .cpBook #guideTitle{flex-basis:clamp(224px,26vw,260px)}
+}
+@media(max-width:660px){
+  .sectionGrid.cpSections{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .cpSections [data-value="9"]{grid-column:auto}
+  .cpSections [data-value="10"]{grid-column:span 2}
+  .sectionGrid.cpSections button{padding:9px;height:clamp(98px,29vw,140px);font-size:clamp(14px,3.8vw,18px)}
+  .cpBrief{gap:11px;margin-bottom:10px}
+  .cpIllustration{width:clamp(88px,26vw,118px)}
+  #reader[data-key^="cp2020/"] .readerFoot button+small{text-align:right;text-wrap:balance;font-size:11px;line-height:1.35}
+}
+@media(max-width:480px){
+  .cpBook #refFilters:has(.select:nth-child(3)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cpBook #refFilters .select:nth-child(3){grid-column:1/-1}
+  .cpBrief:has(.cpArt-index-west,.cpArt-index-east){display:block}
+  .cpIllustration:has(.cpArt-index-west,.cpArt-index-east){width:100%;margin-bottom:10px}
+}
+@media(max-width:400px){
+  .cpBook .guideBar{gap:4px}
+  .cpBook .systemSwitch{width:50px;white-space:normal;text-align:center;padding:2px;line-height:1.1}
+  .cpBook #guideTitle .guideScope{font-size:clamp(14px,4.2vw,16px);padding-right:15px;letter-spacing:-.3px}
+  .cpBook .guideScope svg{width:14px}
+}
+@media(hover:none),(prefers-reduced-motion:reduce){
+  .cpSections button:is(:hover,:focus-visible) .cpCover{scale:1;transition:none}
+}
 @media screen{
   :root[data-system=cp2020]{
     --page:#0c1019;--panel:#141e2b;--line:#2a3c4c;--edge:#375061;--gold:#70e1d2;
@@ -399,8 +515,7 @@ button.cpRead{justify-self:start;min-height:32px;text-align:left;font-size:13px}
   .cpStock small,.cpStock strong,.cpOwned small{font-size:12px}
   .cpOrder .cpPair{grid-template-columns:minmax(0,1fr)}
   .cpOwned>button:first-child{font-size:13px}
-  .cpRanks,.cpSections{grid-template-columns:minmax(0,1fr)}
-  .cpSections button{height:92px}
+  .cpRanks{grid-template-columns:minmax(0,1fr)}
   .cpStats{grid-template-columns:repeat(2,minmax(0,1fr))}
   .cpRoles button{padding:9px;gap:5px;flex-wrap:wrap;align-content:flex-start}
   .cpRoles button svg:first-child{width:17px}
