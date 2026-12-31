@@ -93,6 +93,10 @@ import * as pfView from './pf2-views.js'
 import {isRed,bankTransfer,setRedFunds,adjustRedFunds,roles,roleLabel,createRed,calculateRed,toggleFreeStats,changeRedHealth,changeRedHumanity} from './red.js'
 import {askRedCheck,spendLuck} from './red-check.js'
 import * as redView from './red-views.js'
+import {isCP,createCP,calculateCP,changeCP} from './cp2020.js'
+import * as cpView from './cp2020-views.js'
+import {cpGuide} from './cp2020-book.js'
+import {ukRecordNote} from './cp2020-uk.js'
 import {captureRedView,restoreRedView,selectRedPage,changeHitZone,sheetHit} from './red-sheet.js'
 import {kitItem} from './red-market.js'
 import {changePurchase,changeBackpack,equipBackpack,unequipBackpack,grantedOnly,buyOutfit,repairArmor,toggleGlove,toggleChair,toggleFrame,toggleTechSlot,writeOff} from './red-gear.js'
@@ -166,14 +170,17 @@ function storedKeys(name,book){
   return []
 }
 const shelves=new Map()
+const guides={dnd5e24:dndGuide,dnd5e14:guide14,pf2e:pfGuide,red:redGuide,cp2020:cpGuide}
+const guideSystem=catalog=>Object.keys(guides).find(key=>guides[key]===catalog)
 function loadShelf(catalog){
-  const scope=catalog===pfGuide?'pf2e.':catalog===redGuide?'red.':catalog===guide14?'14.':''
+  const scope=catalog===dndGuide?'':catalog===guide14?'14.':guideSystem(catalog)+'.'
   const saved=new Set(storedKeys(scope+'bookmarks',catalog.book))
   const recent=storedKeys(scope+'recent',catalog.book).slice(0,3)
   shelves.set(catalog,{catalog,scope,saved,recent})
 }
 loadShelf(dndGuide)
 loadShelf(guide14)
+loadShelf(cpGuide)
 $('pfLoading').oncancel=e=>e.preventDefault()
 async function loadPathfinder(resume){
   const loading=$('pfLoading')
@@ -279,7 +286,7 @@ function readArticle(key,previous,rank,origin){
   const spellRank=previous?.rank??rank
   if(Number.isInteger(spellRank))reader.dataset.spellRank=String(spellRank)
   else delete reader.dataset.spellRank
-  const sameSystem=h&&!isRed(h)&&shelf.catalog===activeGuide()
+  const sameSystem=h&&Array.isArray(h.refs)&&shelf.catalog===activeGuide()
   const level=isPF(h)?(key==='pf/class/'+h.profession||[11,13].includes(entryFor(key)?.type)?h.level:undefined):d?.jobs?.find(j=>key==='class/'+j.id)?.levels
   reader.innerHTML=view.article(key,trail.at(-1),shelf.saved.has(key),level,sameSystem?h.refs.includes(key):undefined,h?.magicItems?.some(m=>m.key===key),sameSystem?d:undefined,spellRank,sameSystem&&h.wow&&!modal.open)
   dictionary.localDescription(entryFor(key),$('pfLocal'))
@@ -432,7 +439,7 @@ function openGuide(catalog,type=ALL){
   ref=shelves.get(catalog)
   guide.classList.toggle('redBook',catalog===redGuide)
   guide.classList.toggle('book14',catalog===guide14)
-  guide.innerHTML=view.reference(catalog===pfGuide?'pf2e':catalog===redGuide?'red':catalog===guide14?'dnd5e14':'dnd5e24')
+  guide.innerHTML=view.reference(guideSystem(catalog))
   section(type,true)
   if(!guide.open)guide.showModal()
   if(matchMedia('(pointer:fine)').matches)$('refQuery').focus()
@@ -541,15 +548,15 @@ function save(){
   $('status').innerHTML=memoryOnly?icon('cloud-off',16)+'Не сохранено · скачайте JSON':icon('cloud-check',17)+(localApp?'Сохранено на устройстве':'Сохранено в браузере')
 }
 const lastHeroes=new Map(),positions=new Map()
-const systemOf=hero=>isRed(hero)?'red':isPF(hero)?'pf2e':is14(hero)?'dnd5e14':'dnd5e24'
-const activeGuide=()=>system==='pf2e'?pfGuide:system==='red'?redGuide:system==='dnd5e14'?guide14:dndGuide
+const systemOf=hero=>isCP(hero)?'cp2020':isRed(hero)?'red':isPF(hero)?'pf2e':is14(hero)?'dnd5e14':'dnd5e24'
+const activeGuide=()=>guides[system]
 const siteTitle=document.title
 function setSystem(key){
   system=key
   const red=key==='red',classic=key==='dnd5e14'
   const mark=red?'./assets/red-mark.svg':classic?'./assets/dnd14-mark.svg':'./assets/mark.svg'
   document.documentElement.dataset.system=key
-  document.title=red?'Cyberpunk RED · Кузница героев':siteTitle
+  document.title=red||key==='cp2020'?view.systemNames[key]+' · Кузница героев':siteTitle
   document.querySelector('meta[name=theme-color]').content=red?'#0a0b0e':classic?'#0d191b':'#0c1019'
   document.querySelector('link[rel=icon]').href=mark
   document.querySelector('.brand img').src=mark
@@ -610,7 +617,7 @@ function use(id,hero,step=0){
   setSystem(systemOf(h))
   lastHeroes.set(system,current)
   document.querySelector('main').classList.remove('noHero')
-  screenView=isRed(h)?redView:isPF(h)?pfView:is14(h)?classicView:view
+  screenView=isCP(h)?cpView:isRed(h)?redView:isPF(h)?pfView:is14(h)?classicView:view
   ui.pfAssist=false
   if(isPF(h))try{ui.pfAssist=localStorage.getItem(prefix+'pfAssist.'+current)==='1'}catch{}
   ui.builderStep=0
@@ -651,7 +658,7 @@ function render(keepView=true,redSource){
   const folk=search&&{query:search.value,rarity:$('pfRarity').value,scroll:$('editor').querySelector('.pfGallery').scrollTop}
   const scroll=$('results')?.scrollTop||0
   const side=keepView?($('jumpLinks')||$('steps')).scrollLeft:0
-  d=isRed(h)?calculateRed(h):isPF(h)?calculatePF(ui.pfAssist?h:sheetHero(h)):is14(h)?calculate14(h,ui.step===8):calculate(h)
+  d=isCP(h)?calculateCP(h):isRed(h)?calculateRed(h):isPF(h)?calculatePF(ui.pfAssist?h:sheetHero(h)):is14(h)?calculate14(h,ui.step===8):calculate(h)
   if(h.coins&&d.coins!==h.coins)h.coins=null
   const playing=ui.step===8
   if(playing)renderSheetNav(keepView)
@@ -703,10 +710,11 @@ function go(step,group=''){
   }catch{}
   document.querySelector('main').classList.toggle('playing',playing)
   const heading=document.querySelector('.intro h1')
-  if(isRed(h))heading.innerHTML='Cyberpunk <em>RED</em>'
+  if(isCP(h))heading.innerHTML='Cyberpunk <em>2020</em>'
+  else if(isRed(h))heading.innerHTML='Cyberpunk <em>RED</em>'
   else heading.textContent=isPF(h)?(playing?'Лист · PF2e':'Создание · PF2e'):(playing?'Лист персонажа':'Создание персонажа')+(is14(h)?' · 5e14':'')
   $('steps').setAttribute('aria-label',playing?'Разделы листа':'Этапы создания')
-  $('tools').innerHTML=isRed(h)?redView.introActions(playing):view.introActions(playing,isPF(h))
+  $('tools').innerHTML=isCP(h)?cpView.introActions(playing):isRed(h)?redView.introActions(playing):view.introActions(playing,isPF(h))
   for(const btn of $('nav').querySelectorAll('button')){
     const active=btn.dataset.action===(playing?'step':'builder')
     btn.classList.toggle('active',active)
@@ -936,10 +944,10 @@ function showExport(){
       ${button('download','JSON Кузницы героев','file-json')}${button('json','Посмотреть JSON','file-text')}</div>
     <p>Поля PDF можно редактировать. Длинные записи попадут на дополнительные страницы. Для переноса героя в Кузницу сохраните JSON.</p>
     <p class="redCredit">${redView.credit}</p>`)
-  if(isPF(h))return show('Экспорт · Pathfinder 2e',`<p>${esc(nameOf(h))} · ${d.c.name+' · '+h.level+' ур.'}</p>
+  if(isPF(h)||isCP(h))return show('Экспорт · '+(isCP(h)?'Cyberpunk 2020':'Pathfinder 2e'),`<p>${esc(nameOf(h))} · ${isCP(h)?d.role.name:d.c.name+' · '+h.level+' ур.'}</p>
     <div class="exportGrid">${button('download','JSON Кузницы героев','download','primary')}
     ${button('print','Печать / Сохранить в PDF','printer')}${button('json','Посмотреть JSON','file-text')}</div>
-    <p>JSON сохраняет выборы, заметки, текущий ход${h.portrait?' и загруженное фото':''}. Импортируйте его в Кузницу на другом устройстве.</p>`)
+    <p>JSON сохраняет выборы, заметки, ${isCP(h)?'состояние персонажа':'текущий ход'}${h.portrait?' и загруженное фото':''}. Импортируйте его в Кузницу на другом устройстве.</p>`)
   show('Экспорт героя',`<p>${esc(nameOf(h))} · ${d.c.name} · ${h.level} ур.</p>
     <div class="exportGrid">${button('lss','JSON для LongStoryShort','download','primary')}
       ${button('download','JSON Кузницы героев','file-json')}
@@ -1558,6 +1566,14 @@ function refreshManualScores(){
   save()
 }
 function update(key,value){
+  if(isCP(h)){
+    const open=Array.from($('editor').querySelectorAll('[data-cp-group][open]'),el=>el.dataset.cpGroup)
+    changeCP(h,key,value)
+    render()
+    for(const id of open)$('editor').querySelector('[data-cp-group="'+id+'"]')?.setAttribute('open','')
+    $('editor').querySelector('[data-key="'+CSS.escape(key)+'"]')?.focus({preventScroll:true})
+    return
+  }
   if(is14(h)){
     if(key==='levelFilter14')ui.spellLevel=value
     else if(key==='gearFilter14')ui.queryFilter=value
@@ -2677,6 +2693,112 @@ document.addEventListener('click',e=>{
     case 'createDnd':use(null,{...createHero(),name:''});showEdit();return
     case 'createPF':return use(null,createPF())
     case 'createRed':return use(null,createRed())
+    case 'createCP':return use(null,createCP())
+    case 'cpRole':
+      if(!isCP(h))return
+      changeCP(h,'role',v)
+      render()
+      return $('editor').querySelector('[data-action=cpRole][aria-pressed=true]').focus({preventScroll:true})
+    case 'cpGreenwar':
+      if(isCP(h))return cpView.greenwar(h,{show,modal,render,askDice})
+      return
+    case 'cpVegasReferee':
+      if(isCP(h))return cpView.vegasReferee({show,modal,askDice})
+      return
+    case 'cpLife':
+      if(isCP(h))return cpView.lifePath(h,{show,modal,render,toast,dice})
+      return
+    case 'cpTour':
+      if(isCP(h))return cpView.tourJournal(h,{show,modal,save,render})
+      return
+    case 'cpTourReferee':
+      if(isCP(h))return cpView.tourReferee({show,modal,askDice},h.eurotour?.current,d.salary)
+      return
+    case 'cpCityReferee':
+      if(isCP(h))return cpView.cityReferee(h.ncZone,h.ncSite,{show,modal,askDice})
+      return
+    case 'cpDataTerm':
+      if(isCP(h))return cpView.dataTerm(h,{show,modal,askDice,render})
+      return
+    case 'cpNorthReferee':
+      if(isCP(h))return cpView.northReferee({show,modal,askDice})
+      return
+    case 'cpSnowmobile':
+      if(isCP(h))return cpView.snowmobile({show,modal})
+      return
+    case 'cpEurope':
+      if(isCP(h))return cpView.europeTools(h,{show,modal,askDice,render,toast})
+      return
+    case 'cpEuropeLife':
+      if(isCP(h))return cpView.europeLife(h,v,{askDice,render,toast})
+      return
+    case 'cpIncome':
+      if(isCP(h))return cpView.incomeDialog(h,{show,modal,askDice,render,toast})
+      return
+    case 'cpReputation':
+      if(isCP(h))return cpView.reputationDialog(h,{show,modal,askDice,render,toast})
+      return
+    case 'cpTrain':
+      if(isCP(h))return cpView.trainingDialog(h,{show,modal,render,toast})
+      return
+    case 'cpSoftware':
+      if(isCP(h)&&h.role==='netrunner')return cpView.softwareDialog(h,{show,modal,askDice,render,toast})
+      return
+    case 'cpDeck':
+      if(isCP(h)&&h.role==='netrunner')return cpView.deckDialog(h,v,{show,modal,render,toast})
+      return
+    case 'cpFortress':
+      if(isCP(h))return cpView.fortressDialog(h,{show,modal,toast,askDice,roll:dice,key:prefix+'cp2020.fortress',
+        check:preset=>cpView.netDialog(h,{show,modal,askDice,toast},preset)})
+      return
+    case 'cpLDL':
+      if(isCP(h)&&h.role==='netrunner')return cpView.ldlDialog(h,{show,modal,render,toast,askDice})
+      return
+    case 'cpNetEffects':
+      if(isCP(h)&&h.role==='netrunner')return cpView.effectsDialog(h,v,{show,modal,render,toast,askDice})
+      return
+    case 'cpNet':
+      if(isCP(h)&&h.role==='netrunner')return cpView.netDialog(h,{show,modal,askDice,toast})
+      return
+    case 'cpMelee':
+      if(isCP(h))return cpView.meleeDialog(h,v,{show,modal,askDice,render,toast})
+      return
+    case 'cpVehicle':
+      if(isCP(h))return cpView.vehicleDialog(h,v,{show,modal,askDice,render,toast})
+      return
+    case 'cpArea':
+      if(isCP(h))return cpView.areaDialog(h,v,{show,modal,askDice,render,toast})
+      return
+    case 'cpCare':
+      if(isCP(h)&&h.wounds)return cpView.careDialog(h,{show,modal,askDice,render,toast})
+      return
+    case 'cpTrauma':
+      if(isCP(h))return cpView.traumaDialog(h,{show,modal,askDice,render,toast})
+      return
+    case 'cpSurgery':
+      if(isCP(h))return cpView.surgeryDialog(h,{show,modal,askDice,render,toast})
+      return
+    case 'cpMedicalBill':
+      if(isCP(h))return cpView.medicalBillDialog(h,{show,modal,render,toast})
+      return
+    case 'cpDrugs':
+      if(isCP(h))return cpView.drugsDialog(h,{show,modal,askDice,render,toast},v?i:null)
+      return
+    case 'cpPharmacy':
+      if(isCP(h))return cpView.pharmacyDialog(h,{show,modal,askDice,render,toast},v?i:null)
+      return
+    case 'cpShoot':
+      if(isCP(h))return cpView.shooting(h,i,{show,modal,askDice,render,toast})
+      return
+    case 'cpHit':
+      if(isCP(h))return cpView.hitDialog(h,{show,modal,askDice,render})
+      return
+    case 'cpMarket':case 'cpWear':case 'cpRemove':case 'cpRepair':case 'cpDetect':
+      if(isCP(h))return cpView.marketAction(h,target,{modal,askDice,show,render,toast})
+      return
+    case 'cpRoll':case 'cpBudget':case 'cpQuick':case 'cpAge':case 'cpEvents':case 'cpLuck':case 'cpReport':case 'cpVegasStart':
+      if(isCP(h))return cpView.action(h,d,target,{askDice,show,render,toast})
+      return
     case 'redTemplate':return openTemplate(isRed(h)?h.role:'rockerboy',show,askDice,hero=>use(null,hero),isRed(h)&&h.edge.enabled)
     case 'redRole':
       if(!isRed(h)||h.creation||!Object.hasOwn(roles,v)||Object.keys(h.previousRoles).length)return
@@ -3244,7 +3366,7 @@ document.addEventListener('click',e=>{
     case 'buildHero':return use(v)
     case 'copy':{
       const hero=structuredClone(heroes.get(v))
-      hero.name=(isRed(hero)?nameOf(hero).slice(0,62):nameOf(hero))+' · копия'
+      hero.name=(isRed(hero)||isCP(hero)?nameOf(hero).slice(0,62):nameOf(hero))+' · копия'
       return use(null,hero)
     }
     case 'delete':return show('Удалить героя?',`<p>«${esc(nameOf(heroes.get(v)))}» будет удалён из библиотеки.</p><div class="row">${button('confirmDelete','Удалить','trash-2','danger',v)}${button('library','Отмена')}</div>`)
@@ -4067,7 +4189,7 @@ document.addEventListener('click',e=>{
       return updateGuide()
     case 'bookmark':return toggleBookmark(v)
     case 'about':
-      return show('О проекте',`<p>Независимый конструктор персонажей для D&D 5e14, D&D 5e24, Pathfinder 2e Remaster и Cyberpunk RED. Персонажи и портреты хранятся локально.</p><p>Cyberpunk RED · R. Talsorian Games. ${redView.credit} Вертикальный бланк включён с разрешения на использование в Кузнице.</p><p>Доступны «Уличная крыса», «Бегущий по грани» и «Идеал», Ночной рынок и становление. На листе есть ролевые действия, магазины оружия, травмы и лечение. Для Нетраннера доступна настройка кибердеки, для Кочевника — семейный автопарк. Мастерская учитывает стоимость материалов. В «Соло удачи 2045» можно вести контракты наёмника, получать снаряжение на миссию и пилотировать силовую броню ACPA. Ситуативные эффекты и изменения изготовленных предметов записывайте вручную. Полные тексты книг и дополнений в приложение не входят.</p><p>Памятки Pathfinder подготовлены по книгам Paizo. В расширенном справочнике использованы игровые данные PF2e для Foundry VTT и терминология <a href="https://gitlab.com/gnuraco/pf2r" target="_blank" rel="noopener">PF2R</a> от Doctor и сообщества. Часть карточек содержит только параметры. Русские названия народов и универсальных родословных сверены с <a href="https://pf2.ru/ancestries" target="_blank" rel="noopener">PF2.ru</a>. В D&D добавлены памятки Кузницы, параметры и фрагменты SRD на английском. Часть карточек содержит только параметры. Русский перевод полных описаний основной подборки D&D — команда <a href="https://next.dnd.su/" target="_blank" rel="noopener">DnD.su</a>. Названия навыков соответствуют листу Long Story Short (SRD). У каждой переведённой статьи есть ссылка на источник. Дополнительные материалы и варианты 5e14 согласуйте с мастером.</p><p>${localApp?'Справочник входит в приложение. Перед удалением приложения сохраните героев в JSON.':'Когда внизу страницы появится «Доступно офлайн», можно открыть этот же адрес без интернета в том же браузере.'} Внешним ссылкам нужна сеть.</p><p>В D&D 5e14 есть материалы «Книги игрока», Занатара, Таши и Морденкайнена, а также магические предметы из «Руководства мастера» 2014 года. Настройка, заряды и бонусы предметов учитываются вручную. В бестиарии собраны существа из «Энциклопедии чудовищ» 2014 года и варианты из указателя DnD.su. В конструкторе 83 предыстории. Для гильдий Равники и колледжей Стриксхейвена расширены списки заклинаний. В разделе «Черты» доступны 105 статей из 11 книг. В справочнике 524 заклинания из 13 книг. В конструкторе 110 подклассов из пяти книг. Волшебники традиций хронургии и гравитургии могут изучать дюнамантию. Для остальных волшебников её можно включить с разрешения мастера. Бонусные черты предысторий и особые эффекты 33 черт дополнений учитываются вручную. В справочнике используются краткие памятки и ссылки на DnD.su. Особые условия черт и ситуативные эффекты проверяйте по описанию.</p><p>Includes material from the System Reference Document 5.1 (“SRD 5.1”) and the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd">dndbeyond.com/srd</a>. Licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><a href="https://github.com/Alvetore/DNDCharGen/blob/main/SOURCES.md">Все источники и лицензии</a>${pfView.notice}`)
+      return show('О проекте',`<p>Независимый конструктор персонажей для D&D 5e14, D&D 5e24, Pathfinder 2e Remaster, Cyberpunk RED и Cyberpunk 2020. Персонажи и портреты хранятся локально.</p><p>Cyberpunk 2020 · R. Talsorian Games. Термины и правила сверены с <a href="https://drive.google.com/file/d/1-Uxh6sAk-d-9uY2aFmSHkt5y3jId0iDw/view?usp=sharing" target="_blank" rel="noopener noreferrer">русским переводом второй редакции, версия 2.01</a>. В справочнике указаны страницы печатного издания.</p><p>Cyberpunk RED · R. Talsorian Games. ${redView.credit} Вертикальный бланк включён с разрешения на использование в Кузнице.</p><p>Доступны «Уличная крыса», «Бегущий по грани» и «Идеал», Ночной рынок и становление. На листе есть ролевые действия, магазины оружия, травмы и лечение. Для Нетраннера доступна настройка кибердеки, для Кочевника — семейный автопарк. Мастерская учитывает стоимость материалов. В «Соло удачи 2045» можно вести контракты наёмника, получать снаряжение на миссию и пилотировать силовую броню ACPA. Ситуативные эффекты и изменения изготовленных предметов записывайте вручную. Полные тексты книг и дополнений в приложение не входят.</p><p>Памятки Pathfinder подготовлены по книгам Paizo. В расширенном справочнике использованы игровые данные PF2e для Foundry VTT и терминология <a href="https://gitlab.com/gnuraco/pf2r" target="_blank" rel="noopener">PF2R</a> от Doctor и сообщества. Часть карточек содержит только параметры. Русские названия народов и универсальных родословных сверены с <a href="https://pf2.ru/ancestries" target="_blank" rel="noopener">PF2.ru</a>. В D&D добавлены памятки Кузницы, параметры и фрагменты SRD на английском. Часть карточек содержит только параметры. Русский перевод полных описаний основной подборки D&D — команда <a href="https://next.dnd.su/" target="_blank" rel="noopener">DnD.su</a>. Названия навыков соответствуют листу Long Story Short (SRD). У каждой переведённой статьи есть ссылка на источник. Дополнительные материалы и варианты 5e14 согласуйте с мастером.</p><p>${localApp?'Справочник входит в приложение. Перед удалением приложения сохраните героев в JSON.':'Когда внизу страницы появится «Доступно офлайн», можно открыть этот же адрес без интернета в том же браузере.'} Внешним ссылкам нужна сеть.</p><p>В D&D 5e14 есть материалы «Книги игрока», Занатара, Таши и Морденкайнена, а также магические предметы из «Руководства мастера» 2014 года. Настройка, заряды и бонусы предметов учитываются вручную. В бестиарии собраны существа из «Энциклопедии чудовищ» 2014 года и варианты из указателя DnD.su. В конструкторе 83 предыстории. Для гильдий Равники и колледжей Стриксхейвена расширены списки заклинаний. В разделе «Черты» доступны 105 статей из 11 книг. В справочнике 524 заклинания из 13 книг. В конструкторе 110 подклассов из пяти книг. Волшебники традиций хронургии и гравитургии могут изучать дюнамантию. Для остальных волшебников её можно включить с разрешения мастера. Бонусные черты предысторий и особые эффекты 33 черт дополнений учитываются вручную. В справочнике используются краткие памятки и ссылки на DnD.su. Особые условия черт и ситуативные эффекты проверяйте по описанию.</p><p>Includes material from the System Reference Document 5.1 (“SRD 5.1”) and the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd">dndbeyond.com/srd</a>. Licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><a href="https://github.com/Alvetore/DNDCharGen/blob/main/SOURCES.md">Все источники и лицензии</a>${pfView.notice}`)
     default:return
   }
   render()
@@ -4077,7 +4199,32 @@ document.addEventListener('click',e=>{
     root.querySelector('[data-action=portraitStyle][aria-pressed=true]').focus({preventScroll:true})
   }
 })
+function updateCPNumber(input,commit){
+  const key=input.dataset.cpNumber
+  const [field,id]=key.split('.')
+  const previous=id?h[field][id]:h[field]
+  if(!input.validity.valid){
+    if(commit){
+      input.value=previous
+      toast('Введите число от '+input.min+' до '+input.max+' с шагом '+(input.step||1)+'.')
+    }
+    return
+  }
+  if(input.value===''&&!commit&&field!=='armor')return
+  const value=field==='armor'&&input.value===''?null:Number(input.value)
+  if(commit)input.value=value
+  if(previous===value)return
+  changeCP(h,key,value)
+  d=calculateCP(h)
+  if(ui.step!==8)$('summary').innerHTML=cpView.summary(h,d)
+  if(field==='armor')$('cpProtection').innerHTML=cpView.protection(h,d)
+  if(field==='loss')$('cpLoss').textContent=d.loss
+  if(field==='ukRecord')$('cpUKRecord').textContent=ukRecordNote(h.ukRecord)
+  if(ui.step===8&&field==='money')$('cpBalance').textContent=h.money.toLocaleString('ru-RU')
+  save()
+}
 document.addEventListener('input',e=>{
+  if(isCP(h)&&e.target.dataset.cpNumber)return updateCPNumber(e.target,false)
   if(e.target.form?.id==='purse')return previewMoney(e.target.form)
   if(e.target.hasAttribute('data-red-life-text')&&isRed(h)){
     const error=changeLife(h,e.target)
@@ -4182,6 +4329,7 @@ function updateRedNumber(input,commit){
 }
 document.addEventListener('change',e=>{
   const el=e.target
+  if(isCP(h)&&el.dataset.cpNumber)return updateCPNumber(el,true)
   if(el.matches('[data-replicas] select[name^="plan"]'))return useReplica('plan',{index:Number(el.name.slice(4)),key:el.value})
   if(el.dataset.magicChoice&&h&&systemOf(h)==='dnd5e24'){
     const {magicChoice,itemKey}=el.dataset
@@ -4321,7 +4469,7 @@ document.addEventListener('change',e=>{
     return
   }
   if(el.id==='refSection')return section(Number(el.value))
-  if(el.id==='refSystem')return openGuide({dnd5e24:dndGuide,dnd5e14:guide14,pf2e:pfGuide,red:redGuide}[el.value])
+  if(el.id==='refSystem')return openGuide(guides[el.value])
   if(el.dataset.refFilter==='group'&&ref.catalog===pfGuide&&refType===10){
     const panel=$('refFilters')
     const previous=new Map([...panel.querySelectorAll('select')].map(s=>[s.dataset.refFilter,s.value]))
@@ -4621,7 +4769,7 @@ modal.addEventListener('close',()=>{
   pendingFile=''
   pendingHero=null
   // The equipment step reuses the same search controls and results list.
-  modal.querySelector('.dndShop')?.remove()
+  modal.querySelector('.dndShop,.cpShot')?.remove()
 })
 function acceptImport(hero,step){
   if(isPF(hero)&&!shelves.has(pfGuide))return loadPathfinder(()=>acceptImport(hero,step))

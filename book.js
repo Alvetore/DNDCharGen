@@ -1,4 +1,5 @@
 import {guide14} from './dnd-14-book.js'
+import {cpGuide} from './cp2020-book.js'
 import {azerothFeats} from './dnd-azeroth.js'
 import {addSkills} from './dnd-skills.js'
 import {options,expandBook} from './dnd-reference.js'
@@ -157,7 +158,7 @@ export function spellSearch(query=''){
 export const dndGuide={book,sections,sectionOrder,sectionCounts,filters}
 // RED builds its index from the character and market tables on first use.
 export const redGuide={book:new Map()}
-export const guideFor=key=>key.startsWith('pf/')?pfGuide:key.startsWith('red/')?redGuide:key.startsWith('14/')?guide14:dndGuide
+export const guideFor=key=>key.startsWith('cp2020/')?cpGuide:key.startsWith('pf/')?pfGuide:key.startsWith('red/')?redGuide:key.startsWith('14/')?guide14:dndGuide
 export const entryFor=key=>guideFor(key).book.get(key)
 const indexes=new WeakMap()
 function index(e){

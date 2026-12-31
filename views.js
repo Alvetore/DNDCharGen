@@ -43,6 +43,9 @@ import {proficiencyText} from './lss.js'
 import {peoples,classes as pfClasses,inventory as pfInventory} from './pf2-play.js'
 import {isPF} from './pf2.js'
 import {isRed,roles,roleLabel} from './red.js'
+import {isCP} from './cp2020.js'
+import {roles as cpRoles} from './cp2020-data.js'
+import {cpGuide} from './cp2020-book.js'
 import {magicPanel} from './pf2-magic-views.js'
 
 import {guide14} from './dnd-14-book.js'
@@ -190,6 +193,7 @@ export function standardPortrait(i,style){
   return sprite(i,portraitAtlas(i,style))
 }
 export const portrait=(h,style=portraitMode(h))=>style==='custom'?`<img src="${esc(h.portrait)}" alt="">`:
+  isCP(h)?icon('scan-face',30):
   isRed(h)?icon(roles[h.role][2],28):is14(h)?art14(h.race,style,h.line):standardPortrait(isPF(h)?peoples[h.ancestry].art:raceCatalog(h)[h.race].art??h.race,style)
 export function portraitChoices(h){
   const options=[['male','Мужской'],['female','Женский']]
@@ -2327,9 +2331,9 @@ export function editor(h,d,ui){
   return pack+[raceStep,classStep,bgStep,statsStep,profStep,spellStep,gearStep,personalStep][i](h,d,ui)+
     `<div class="between bottom">${i?button('step','Назад','arrow-left','',i-1):button('import','Импорт JSON','upload','plain')}${button('step','Далее · '+steps[i+1],'arrow-right','primary next',i+1)}</div>`
 }
-export const systemNames={dnd5e24:'D&D 5e24',dnd5e14:'D&D 5e14',pf2e:'Pathfinder 2e · Remaster',red:'Cyberpunk RED'}
+export const systemNames={dnd5e24:'D&D 5e24',dnd5e14:'D&D 5e14',pf2e:'Pathfinder 2e · Remaster',red:'Cyberpunk RED',cp2020:'Cyberpunk 2020'}
 export function library(heroes,current,android=false,filter='',ordering=false){
-  const system=h=>isRed(h)?systemNames.red:isPF(h)?'PF2e':is14(h)?systemNames.dnd5e14:systemNames.dnd5e24
+  const system=h=>isCP(h)?systemNames.cp2020:isRed(h)?systemNames.red:isPF(h)?'PF2e':is14(h)?systemNames.dnd5e14:systemNames.dnd5e24
   const systems=new Set(heroes.map(([,h])=>system(h)))
   const selected=systems.has(filter)?filter:''
   const list=heroes.filter(([,h])=>!selected||selected===system(h))
@@ -2344,7 +2348,7 @@ export function library(heroes,current,android=false,filter='',ordering=false){
     'aria-pressed="'+(s===selected)+'"'+(ordering?' data-ordering':''))).join('')+'</div>':''
   return actions+tabs+`<div class="libraryList">${list.map(([id,h],i)=>{
     const name=nameOf(h)
-    const hero=`<div class="portrait">${portrait(h)}</div><span>${esc(name)} ${id===current?icon('check'):''}<small>${esc(system(h))} · ${isRed(h)?roleLabel(h):describe(h)+' · '+h.level+' ур.'}</small></span>`
+    const hero=`<div class="portrait">${portrait(h)}</div><span>${esc(name)} ${id===current?icon('check'):''}<small>${esc(system(h))} · ${isCP(h)?cpRoles[h.role].name:isRed(h)?roleLabel(h):describe(h)+' · '+h.level+' ур.'}</small></span>`
     if(ordering)return `<div class="libraryItem" data-hero-id="${esc(id)}">
       <div class="libraryHero">${hero}</div>
       ${ib('moveHero','chevron-up','Переместить выше · '+name,-1,i===0?'disabled':'')}
@@ -2356,7 +2360,7 @@ export function library(heroes,current,android=false,filter='',ordering=false){
 }
 export const systemSwitch=(key,inGuide=false)=>{
   const pf=key==='pf2e'
-  const label=pf?'PF2e':key==='red'?(inGuide?'RED':'<span class="redLong">Cyberpunk </span>RED'):key==='dnd5e14'?'D&amp;D 14':'D&amp;D 24'
+  const label=pf?'PF2e':key==='cp2020'?(inGuide?'CP 2020':'<span class="cpBrand">Cyberpunk</span> 2020'):key==='red'?(inGuide?'RED':'<span class="redLong">Cyberpunk </span>RED'):key==='dnd5e14'?'D&amp;D 14':'D&amp;D 24'
   const body=`<span>${label}</span>${icon('chevrons-up-down',16)}`
   if(inGuide)return `<label class="systemSwitch row ${pf?'pfActive':''}">${body}
     <select id="refSystem" data-action="refSystem" aria-label="Система справочника">
@@ -2366,9 +2370,9 @@ export const systemSwitch=(key,inGuide=false)=>{
 }
 export const resumeHero=hero=>hero?button('resumeHero','Вернуться к герою','arrow-left','','','title="'+esc(nameOf(hero))+'"'):''
 export function emptySystem(pf,catalog,hero){
-  return `<div class="systemHome"><div><h1>${pf?'Pathfinder 2e · Remaster':catalog===guide14?'D&amp;D 5e14':'D&amp;D 5e24'}</h1>
+  return `<div class="systemHome"><div><h1>${catalog===cpGuide?'Cyberpunk 2020':pf?'Pathfinder 2e · Remaster':catalog===guide14?'D&amp;D 5e14':'D&amp;D 5e24'}</h1>
     ${hero?'':'<p>У вас пока нет героев этой системы. Справочник уже доступен.</p>'}</div>
-    <div class="row wrapRow">${resumeHero(hero)}${button(pf?'createPF':catalog===guide14?'create14':'createDnd','Создать героя','plus','primary')}${button('import','Импорт JSON','upload')}</div></div>
+    <div class="row wrapRow">${resumeHero(hero)}${button(catalog===cpGuide?'createCP':pf?'createPF':catalog===guide14?'create14':'createDnd','Создать героя','plus','primary')}${button('import','Импорт JSON','upload')}</div></div>
     <div class="between"><h2>Справочник</h2>${button('reference','Поиск','search','small')}</div>${guideCovers(catalog)}`
 }
 export function reference(system='dnd5e24'){
@@ -2404,6 +2408,7 @@ export function referenceFilters(type,catalog=dndGuide,group=''){
 const plurals=new Intl.PluralRules('ru')
 export const articleCount=n=>n.toLocaleString('ru')+' '+({one:'статья',few:'статьи',many:'статей'})[plurals.select(n)]
 function cover(type,guide=dndGuide){
+  if(guide===cpGuide)return `<span class="cover cpCover" aria-hidden="true">${icon(['scan-face','target','book-open','backpack','map','landmark','dice-5','earth','mountain','map-pin','notebook-pen'][type],28)}</span>`
   if(guide===guide14)return type===9?art14(0,'mm'):type===8?art14(0,'dmg'):type===1?art14(0,'feats'):art14(type,'reference')
   if(guide===redGuide&&type===12)return '<span class="cover redBookArt" aria-hidden="true" data-edge-cover></span>'
   if(guide===redGuide)return `<span class="cover redBookArt" aria-hidden="true" style="--x:${type%4*100/3}%;--y:${Math.floor(type/4)*100/3}%"></span>`
@@ -2421,10 +2426,10 @@ function cover(type,guide=dndGuide){
 }
 export function guideCovers(guide,scope){
   const {sections,sectionOrder,sectionCounts}=guide
-  const grid=order=>`<div class="sectionGrid ${guide===redGuide?'redSections':'pfSections'}">${order.map(i=>`<button data-action="refType" data-value="${i}">
+  const grid=order=>`<div class="sectionGrid ${guide===cpGuide?'cpSections':guide===redGuide?'redSections':'pfSections'}">${order.map(i=>`<button data-action="refType" data-value="${i}">
     ${cover(i,guide)}<span>${sections[i]}<small>${articleCount(sectionCounts[i])}</small></span>${icon('chevron-right')}
   </button>`).join('')}</div>`
-  if(guide===redGuide||guide===guide14)return grid(sectionOrder)
+  if(guide===cpGuide||guide===redGuide||guide===guide14)return grid(sectionOrder)
   if(!guide.player)return grid(sectionOrder.slice(0,11))+'<h3>Ведущему и дополнения</h3>'+grid(sectionOrder.slice(11))
   if(!scope)return grid(guide.player)+`<h3>Ведущему</h3>`+grid(guide.gm)
   return scopeButtons(scope)+(scope==='gm'?button('pfEncounter','Боевая сцена','swords','small'):'')+grid(guide[scope])
@@ -2452,6 +2457,7 @@ export function school14(school){
 }
 const featArt14=['PHB','XGE','TCE','BPGG','BMT','RLW','PAM','SCAG','SDQ','SCC','FTD']
 function thumb(e){
+  if(e.cp2020)return `<span class="thumb">${cover(e.type,cpGuide)}</span>`
   if(e.classic){
     if(e.spell)return school14(e.spell.school)
     const tile=e.type===1?art14(featArt14.indexOf(e.bookCode)+1,'feats'):
@@ -3082,7 +3088,8 @@ export function article(key,back=false,saved=false,level,pinned,carried=false,d,
     </div>
     <div class="readerFoot">
       ${sidebar?button('readRelated',e.red?'Связанные статьи':!e.pf&&(e.type===3||e.type===6)?'Умения':'К списку','list-checks','plain'):''}
-      ${e.classic?`<small>Кузница героев · D&amp;D 5e14</small>${source?`<a href="${esc(source)}" target="_blank" rel="noopener noreferrer">На dnd.su ${icon('external-link',15)}</a>`:''}`:e.red?`<small>Cyberpunk RED · ${esc(e.publication)}</small>`:
+      ${e.cp2020?`<small>Cyberpunk 2020 · ${esc(e.publication)}</small>`:
+      e.classic?`<small>Кузница героев · D&amp;D 5e14</small>${source?`<a href="${esc(source)}" target="_blank" rel="noopener noreferrer">На dnd.su ${icon('external-link',15)}</a>`:''}`:e.red?`<small>Cyberpunk RED · ${esc(e.publication)}</small>`:
       e.pf?`<small>${esc(e.publication||'Кузница · Pathfinder 2e')}</small><div class="row"><a target="_blank" rel="noopener noreferrer" href="${esc(e.original)}" title="Archives of Nethys">${e.original.includes('Search.aspx')?'Поиск AoN':'Оригинал'} ${icon('external-link',14)}</a><a target="_blank" rel="noopener noreferrer" href="${esc(source)}" title="Открыть на PF2.ru">PF2.ru ${icon('external-link',14)}</a></div>`:source?`<small>${e.local?(e.srd?'Кузница · DnD.su · SRD 5.2 (CC BY 4.0)':'Кузница · данные DnD.su'):'Перевод — команда DnD.su'}</small><a target="_blank" rel="noopener noreferrer" href="${esc(source)}"><span>На next.dnd.su</span>${icon('external-link',15)}</a>`:'<small>Кузница героев · адаптация 5e14</small>'}
     </div>`
 }

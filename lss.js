@@ -19,6 +19,7 @@ import {armors,backgroundFor,rewardDetails,languageChoices,coinValue,spend,death
 import {book,canonicalItemName,featKey,classFeatureKey} from './book.js'
 import {isPF,readPF} from './pf2.js'
 import {isRed,readRed} from './red.js'
+import {isCP,readCP} from './cp2020.js'
 import {legacyRed} from './red-legacy.js'
 import {is14,read14} from './dnd-14.js'
 import {toLss14,fromLss14} from './dnd-14-lss.js'
@@ -1570,6 +1571,7 @@ export function fromLss(file,resolved={}){
 }
 
 export function readNative(file){
+  if(isCP(file))return readCP(file)
   if(is14(file))return read14(file)
   if(isRed(file))return readRed(file)
   if(isPF(file))return readPF(file)
@@ -1579,6 +1581,6 @@ export function readNative(file){
 
 export function importFile(raw,resolved){
   const file=JSON.parse(raw.replace(/^\uFEFF/,''))
-  if(is14(file)||isRed(file)||isPF(file)||file?.version===1&&file.job!==undefined)return {hero:readNative(file),native:true}
+  if(isCP(file)||is14(file)||isRed(file)||isPF(file)||file?.version===1&&file.job!==undefined)return {hero:readNative(file),native:true}
   return legacyRed(file,resolved?.legacyIndex)??fromLss(file,resolved)
 }

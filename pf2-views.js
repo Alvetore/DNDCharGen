@@ -1723,6 +1723,7 @@ export function systems(current){
       ${button('createRed','Идеал · с нуля','plus')}
       ${button('redTemplate','Герой по шаблону','dices')}
     </div>`}
+    ${row('cp2020','createCP','binary','Вторая редакция · 10 ролей · 9 характеристик')}
     ${current?'':row('wow','createWow','sparkles','D&amp;D 5e24 · Азерот · 9 классов и 16 видов')}
     </div><p>${current?'Откроется последний герой выбранной системы.':'Система закрепляется за новым героем. Все герои доступны в общей библиотеке.'}</p>`
 }
