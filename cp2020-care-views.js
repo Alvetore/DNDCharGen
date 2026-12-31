@@ -88,7 +88,8 @@ function rollReport(result,face,extra){
   const retry=kind==='stabilize'?'Продолжайте спасброски против смерти каждый ход.':'Повторить попытку лечения можно на следующий день.'
   return `<div class="cpTotal"><strong>${labels[kind]} · ${success?'успех':'неудача'}</strong>
     <div>${formula} = ${total} · СЛ ${difficulty}</div>
-    ${fumble?'<div class="cpAlert">Сбой · 1к10 ('+fumble+') · см. с. 43</div>':''}</div>
+    ${fumble?'<div class="cpAlert">Сбой · 1к10 ('+fumble+'). Последствия для пациента уточните у Рефери.</div>'+
+      button('read','Таблица сбоев','book-open','plain small','cp2020/rule/fumble'):''}</div>
     ${success?'':'<div>'+retry+'</div>'}`
 }
 

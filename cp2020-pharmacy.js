@@ -7,7 +7,7 @@ export {pharmacyEffects,pharmacySideEffects,pharmacyDurations,pharmacyPlan} from
 
 export function pharmacySkill(h){
   if(!isCP(h))throw Error('Нужен персонаж Cyberpunk 2020.')
-  const d=calculateCP(h),rank=h.ranks.pharmaceuticals||0
+  const d=calculateCP(h),rank=d.ranks.pharmaceuticals||0
   const reason=requirement(h,'pharmaceuticals')||(!rank?'Для броска нужен навык «Фармацевтика».':'')
   return {tech:d.current.tech,rank,reason,base:skillBase(h,d,'pharmaceuticals')}
 }

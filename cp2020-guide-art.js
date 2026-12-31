@@ -12,9 +12,9 @@ function atlas(sheet,names,columns=4){
   })
 }
 
-const covers=['crew','repair','dice','case','london','stocks','strip','rail','snow','skyline','stage']
+const covers=['crew','repair','dice','case','london','stocks','strip','rail','snow','skyline','stage','freeway']
 atlas('index-west',covers.slice(0,6),2)
-atlas('index-east',[...covers.slice(6),'freeway'],2)
+atlas('index-east',covers.slice(6),2)
 atlas('roles',[
   'solo','rockerboy','netrunner','media',
   'nomad','fixer','cop','corporate',
@@ -163,10 +163,16 @@ const skills={
 }
 const rules={
   budget:'file',career:'crew',pickup:'study',training:'strength',lifepath:'life',income:'credit',
+  living:'calculator',cityRates:'taxi',fashion:'fashion',housing:'capsule',services:'courier',
   check:'dice',reputation:'fame',fumble:'dice',luck:'luck',initiative:'watch',movement:'jump',
+  difficulties:'tools',duration:'watch',round:'watch',ambush:'shadow',
+  boosters:'reflex',chipset:'chip',chipOptions:'chipMind',connectors:'plugs',recognition:'optic',
+  customRole:'file',customSkill:'study',languages:'speech',
+  familyHistory:'life',lifeEvents:'dice',relationships:'deal',sponsor:'contract',
+  npc:'file',teams:'crew',session:'briefing',encounters:'eastside',
   humanity:'avatar',body:'strength',wounds:'pulse',saves:'pulse',care:'aid',drugs:'drugs',
   pharmacy:'lab',trauma:'trauma',medicalBill:'credit',bodyBank:'limb',sculpting:'sculpting',
-  surgery:'surgery',armor:'vest',hit:'target',cover:'barrier',shooting:'range',automatic:'smg',
+  surgery:'surgery',armor:'vest',hit:'target',cover:'barrier',shooting:'range',ammo:'ammo',automatic:'smg',
   shotgun:'shotgun',area:'grenade',scatter:'dice',vehicle:'car',collision:'freeway',
   melee:'boxing',martialArts:'karate',parry:'foil',
   net:'netrunner',netCombat:'duel',ldl:'network',fortress:'fortress',demons:'demon',
@@ -210,6 +216,7 @@ const gear={
 
 // Конкретные предметы внутри одной группы могут выглядеть совсем по-разному.
 const items={
+  'g-hi-profile':'camera',
   'w-derringer':'pocket','w-barrett-arasaka':'hunting','w-winchester-m70':'hunting',
   'w-caws':'shotgun','uk-double-barrel':'shotgun','uk-sawed-off':'shotgun','uk-caws-11':'shotgun',
   'w-microwaver':'emitter','w-militech-laser':'laser','w-militech-taser':'stunner',
@@ -310,7 +317,7 @@ const items={
   'cb-ambunaught':'trauma','cb-arasaka-riot-viii':'truck','cb-punknaught':'truck',
   'cb-pedicab':'taxi','cb-pedicab-ride':'taxi','cb-cab-hailer':'taxi',
   'g-dataterm':'terminal','g-account':'credit','g-insurance':'file','g-trauma-team':'trauma',
-  'g-air':'plane','g-maglev':'train','g-taxi':'taxi','g-av-taxi':'aerodyne','g-cable-tv':'terminal',
+  'g-air':'mask','g-maglev':'train','g-taxi':'taxi','g-av-taxi':'aerodyne','g-cable-tv':'terminal',
   'nc-bus':'bus','nc-rail':'train','nc-taxi':'taxi','nc-av':'aerodyne','nc-fine':'parking','nc-tow':'truck',
   'nc-honda':'car','nc-luxus':'car','nc-omega':'car','nc-mileage':'freeway','nc-air-license':'pad',
   'nc-car-license':'car','nc-driver':'car','nc-print':'terminal','nw-goggles':'goggles','nw-twin-otter':'bushplane',
@@ -366,6 +373,7 @@ function itemArt(e){
     if(e.fields['Тип']==='Снегоход')return 'snowmobile'
     const model=vehicleProfile(catalog.get(id))
     if(model?.skill==='pilotFixed')return 'plane'
+    if(model?.skill==='pilotAV')return 'aerodyne'
     if(model?.type==='other'||model?.type==='tilt')return skills[model.skill]
     return model?.type
   }
@@ -509,6 +517,14 @@ function nightCityArt(id){
 }
 
 const guides={
+  world:{
+    timeline:'watch',regions:'map',wars:'duel',orbit:'planet',city:'downtown',law:'court',
+    permits:'holster',fuel:'fields',slang:'speech',nomads:'caravan',clubs:'guitar',screamsheets:'recorder',
+    companies:'board',contracts:'contract',exchange:'exchange',news:'camera',
+    ebm:'electronics',zetatech:'chip',network54:'tv',orbital:'plane',microtech:'terminal',
+    biotechnica:'dna',infocomp:'file',maf:'shares',wns:'press',petrochem:'factory',
+    trauma:'trauma',worldsat:'radar',arasaka:'security',militech:'rifle'
+  },
   uk:{
     entry:'visa',money:'credit',roads:'train',food:'pub',code:'court',convictions:'file',police:'patrol',
     wight:'tv',training:'strength',branches:'beret',press:'press',media:'media',music:'guitar',

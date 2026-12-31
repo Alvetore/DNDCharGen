@@ -2736,11 +2736,17 @@ document.addEventListener('click',e=>{
     case 'cpIncome':
       if(isCP(h))return cpView.incomeDialog(h,{show,modal,askDice,render,toast})
       return
+    case 'cpLiving':
+      if(isCP(h))return cpView.livingDialog(h,{show,modal,render,toast})
+      return
     case 'cpReputation':
       if(isCP(h))return cpView.reputationDialog(h,{show,modal,askDice,render,toast})
       return
     case 'cpTrain':
       if(isCP(h))return cpView.trainingDialog(h,{show,modal,render,toast})
+      return
+    case 'cpNeural':
+      if(isCP(h))return cpView.neuralDialog(h,v,{show,modal,askDice,render,toast})
       return
     case 'cpSoftware':
       if(isCP(h)&&h.role==='netrunner')return cpView.softwareDialog(h,{show,modal,askDice,render,toast})

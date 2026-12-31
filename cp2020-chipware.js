@@ -14,7 +14,7 @@ const recognition={
   secretary:['Имя и должность по лицу','Семейные данные и адрес','Переписка и звонки за два года','Личные события, даты и подарки']
 }
 const visual=(id,name,price,note)=>chip('visual-'+id,76,name,price,note,{
-  levels:3,fields:{
+  levels:3,chip:{type:'visual',targets:id==='military-old'?recognition.military:recognition[id]},fields:{
     'Оборудование':'TimesSquare Plus','Проверка':'ИНТ + уровень чипа + 1к10 + подходящие знания',
     ...Object.fromEntries((id==='military-old'?recognition.military:recognition[id]).map((v,i)=>[
       ['Легко · 10','Средне · 15','Сложно · 20','Очень сложно · 25'][i],v]))

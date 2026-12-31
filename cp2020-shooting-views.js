@@ -2,10 +2,12 @@ import {button,esc,icon,option} from './views.js'
 import {formula} from './dnd-dice.js'
 import {calculateCP,checkCP,zones} from './cp2020.js'
 import {skills} from './cp2020-data.js'
+import {fumbleHint} from './cp2020-fumbles.js'
 import {ammoOptions,ammoStock,catalog,loadAmmo} from './cp2020-market.js'
 import {firearm} from './cp2020-firearms.js'
 import {distances,fireModes,shotPlan,resolveShot,hitDice,shotHits} from './cp2020-shooting.js'
 import {vehicleDialog} from './cp2020-driving-views.js'
+import {linkField} from './cp2020-neural-views.js'
 import {rivalField,selectRival,rivalText} from './cp2020-reputation-views.js'
 
 const options=(values,current)=>Object.entries(values).map(([id,name])=>option(id,name,current)).join('')
@@ -31,7 +33,8 @@ function magazine(h,index,gun,ids,root,tools,update){
         <button type="button" data-load>Зарядить</button></div>
       <div class="row wrapRow"><button type="button" class="small" data-unload>Разрядить</button>
         <button type="button" class="small" data-untrack>Без учёта</button>
-        ${button('cpMarket','Купить','backpack','small','','data-qty="1"')}</div>
+        ${button('cpMarket','Купить','backpack','small','','data-qty="1"')}
+        ${button('read','Цена и зарядка','book-open','plain small','cp2020/rule/ammo')}</div>
       <small>При смене патронов остаток вернётся в запас. «Разрядить» оставит пустой магазин, «Без учёта» отключит списание.</small>
       <div class="cpAlert" role="alert"></div>
     </div>`
@@ -85,6 +88,7 @@ function controls(h,gun,ids,luck,series){
     </div>
     <div class="cpFields" data-target>
       ${rivalField(h)}
+      ${linkField(h,'gun')}
       <div class="cpPair">
         <label class="field"><span>Место попадания</span><select data-zone>${option('','Случайное','')}${options(zones,'')}${option('vehicle','Транспорт')}</select></label>
         <label class="field"><span>Прицеливание</span><select data-aim>${range(3,n=>n?n+(n===1?' раунд':' раунда'):'Нет')}</select></label>
@@ -110,6 +114,7 @@ function preview(plan,item){
   const {mode,band,skill,base,accuracy,rate,zone,aim,luck,mod,width,count,difficulty,spread}=plan
   const suppression=mode==='suppress'
   const modifiers=[skills[item.skill].name+' с РЕФ '+skill,'точность '+signed(accuracy),
+    plan.connection&&plan.connection.name+' +'+plan.connection.bonus,
     rate&&'режим '+signed(rate),zone==='vehicle'?'транспорт без выбора зоны':zone&&'зона −4',
     plan.mount&&'крепление '+signed(plan.mount),aim&&'прицеливание +'+aim,rivalText(plan.rival),luck&&'Удача +'+luck,mod&&'прочее '+signed(mod)]
   const title=suppression?'Атлетика + РЕФ + 1к10 у цели':'1к10'+(base?' '+signed(base):'')
@@ -143,13 +148,9 @@ function breakdown(result){
     <div>${count} выстр. / ${width} м · цель проверяет Атлетику + РЕФ + 1к10. При провале бросьте 1к6 попаданий.</div></div>`
   let detail=''
   if(check.fumble){
-    const failure=extra<=4?'Только промах.':extra===5?'Вы уронили оружие.':
-      extra===6?'Непроизвольный выстрел или вред. Проверьте надёжность.':
-      extra===7?'Оружие заклинило или вы сбиты с ног на раунд. Проверьте надёжность.':
-      extra===8?'Вы ранили себя. Определите зону попадания.':'Ранен участник вашей группы.'
     const reliability=jam===null?'Надёжность неизвестна. Решение за Рефери.':
       'Порог '+jam+' · '+(jammed?'оружие заклинило.':'оружие исправно.')
-    detail='Сбой · 1к10 ('+extra+') · '+(automatic?reliability:failure)
+    detail='Сбой · 1к10 ('+extra+') · '+(automatic?reliability:fumbleHint('combat',extra))
   }else if(burst)detail='Очередь · 1к6 ('+burst+') / 2 · округление вниз, минимум 1.'
   else if(mode==='auto')detail='По одному попаданию за пункт сверх СЛ, максимум '+count+'.'
   return `<div class="cpTotal"><strong>${hits?'Попаданий · '+hits:'Промах'}</strong>
@@ -282,7 +283,7 @@ export function shooting(h,index,tools,series=1){
     settings.rival=selectRival(root,mode.value!=='suppress'&&get('zone').value!=='vehicle')
     if(mode.value==='suppress')return {...settings,width:get('width').valueAsNumber}
     return {...settings,zone:get('zone').value,mount:Number(get('mount').value),aim:Number(get('aim').value),luck:Number(get('luck').value),
-      mod:get('mod').valueAsNumber,series:Number(get('series')?.value??1),ammoId:row.load?'':get('slug')?.value}
+      mod:get('mod').valueAsNumber,link:get('link')?.value,series:Number(get('series')?.value??1),ammoId:row.load?'':get('slug')?.value}
   }
   function update(){
     const suppress=mode.value==='suppress'

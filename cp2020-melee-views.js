@@ -1,5 +1,5 @@
 import {button,esc,icon,option} from './views.js'
-import {calculateCP,trainedStyles,zones} from './cp2020.js'
+import {calculateCP,zones} from './cp2020.js'
 import {skills} from './cp2020-data.js'
 import {actions,defendingMove,attackMove,aimedMove,limbBoosts,meleeMethods,meleePlan,needsHold,resolveMelee,meleeDice,meleeDamage} from './cp2020-melee.js'
 import {rivalField,selectRival,rivalText} from './cp2020-reputation-views.js'
@@ -120,14 +120,15 @@ export function meleeDialog(h,initial='',tools,initialMove=initial.includes('/')
   show('Ближний бой',form(h,initialMove))
   const root=modal.querySelector('.cpMelee'),get=key=>field(root,key)
   const move=get('move'),method=get('method'),info=get('preview'),control=get('roll')
-  const styles=trainedStyles(h)
-  const preferred=initial||Object.keys(styles)[0]||'brawling'
+  const d=calculateCP(h)
+  const preferred=initial||Object.keys(d.schools)[0]||'brawling'
   function fillMethods(){
-    const choices=meleeMethods(h,move.value)
+    const choices=meleeMethods(h,move.value,d)
     const current=choices.has(method.value)?method.value:preferred
     method.innerHTML=Array.from(choices,([id,m])=>{
-      const rank=m.rank??h.ranks[m.skill]??0
-      return option(id,m.name+' · '+(m.item?skills[m.skill].name+' ':'')+'+'+rank,current)
+      const rank=m.rank??d.ranks[m.skill]??0
+      const chip=d.neural.applied[m.style||m.skill]
+      return option(id,m.name+' · '+(m.item?skills[m.skill].name+' ':'')+(chip?'чип ':'')+'+'+rank,current)
     }).join('')
     const defending=defendingMove(move.value)
     get('opp-label').textContent=move.value==='dodge'?'Атака соперника до штрафа за уклонение':defending?'Атака соперника':'Защита соперника'
@@ -138,7 +139,7 @@ export function meleeDialog(h,initial='',tools,initialMove=initial.includes('/')
     fillSource()
   }
   function fillSource(){
-    const source=meleeMethods(h,move.value).get(method.value)
+    const source=meleeMethods(h,move.value,d).get(method.value)
     const boosts=limbBoosts(h,move.value,source)
     get('boost').parentElement.hidden=Object.keys(boosts).length===1
     get('boost').innerHTML=choices(boosts,1)

@@ -213,7 +213,7 @@ export const chromebook=[
     {accuracy:-1,conceal:'J',availability:'C',damage:'Оглушение',ammo:'Дротик .45',mag:2,rof:2,reliability:'VR'},'Спасбросок с −1. Эффект сохраняется до часа.'),
   heavy('wrist-racate',49,'Rostovic Wrist Racate',380,
     {accuracy:0,conceal:'N',availability:'P',damage:'5D6',ammo:'30 мм',mag:6,rof:3,reliability:'ST'},'Нужна киберрука или боевая перчатка. Диаметр зоны 3 м.'),
-  gear('racate-pack','Боеприпасы',49,'Wrist Racate · Боекомплект',200,'Упаковка на шесть зарядов.'),
+  gear('racate-pack','Боеприпасы',49,'Wrist Racate · Боекомплект',200,'Упаковка на шесть зарядов.',{ammoSize:6}),
   special('black-zap',49,'Techtronica Black-Zap Glove',90,
     {accuracy:0,conceal:'P',availability:'C',damage:'Оглушение',rof:1,reliability:'ST'},'Электроперчатка с эффектом тазера. Можно использовать вместе с ручным оружием.'),
   rifle('darra-m9',50,'Darra-Polytechnic M-9',300,

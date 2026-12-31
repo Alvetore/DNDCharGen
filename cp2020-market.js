@@ -1,12 +1,13 @@
 import {weapons} from './cp2020-weapons.js'
 import {firearm} from './cp2020-firearms.js'
 import {vehicleProfile,vehicleSections} from './cp2020-transport.js'
-import {gear,bodyRollResult} from './cp2020-gear.js'
+import {gear,bodyRollResult,livingCosts} from './cp2020-gear.js'
 import {customDrug,formulaItem} from './cp2020-formula.js'
 import {deckProfile} from './cp2020-decks.js'
 import {softwareCards} from './cp2020-software.js'
 import {deckMemory,muLabel,readDemons,reconcileDeck} from './cp2020-demons.js'
 import {cyberware} from './cp2020-cyber.js'
+import {readChip,readSpeed,chipSets} from './cp2020-neural.js'
 import {chromebook} from './cp2020-chromebook.js'
 import {ukGear} from './cp2020-uk-gear.js'
 import {ukTravel} from './cp2020-uk-travel.js'
@@ -160,8 +161,10 @@ function pricing(item,row){
   }
   return {unit,units,fee}
 }
-function checkPrice(item,unit){
+function checkPrice(item,unit,recorded=false){
   ensure(integer(unit,0,cents(maxMoney)),'Укажите цену в eb, до двух знаков после запятой.')
+  // В старых сохранениях согласованный с Рефери тариф связи мог быть ниже прайса.
+  if(recorded&&(item.id==='g-cell-service'||item.id==='g-phone-service'))return
   if(item.minPrice!=null)ensure(unit>=cents(item.minPrice),'Минимальная цена · '+item.minPrice+' eb.')
   if(item.maxPrice!=null)ensure(unit<=cents(item.maxPrice),'Максимальная цена · '+item.maxPrice+' eb.')
 }
@@ -171,16 +174,8 @@ function checkWear(item,wear){
   for(const [zone,n] of Object.entries(wear))ensure(item.zones.includes(zone)&&integer(n,1,item.sp))
 }
 
-// С. 64. Цена и qty относятся к коробкам. ББ и гильзовые меняют цену, но не фасовку.
-const packSizes=new Map([
-  ['w-ammo-cannon',1],['w-arrows',12],['w-bolts',12],['w-needles',50],
-  ['w-pellets',100],['w-pellets-drug',100],['w-micro-grenades',4],
-  ['cb-racate-pack',6],['uk-mpk-ammo',25],['gw-sky-marshal',50]
-])
-for(const [type,size] of Object.entries({light:100,medium:50,heavy:50,'very-heavy':50,rifle:100,shotgun:12})){
-  for(const prefix of ['','ap-','cased-'])packSizes.set('w-ammo-'+prefix+type,size)
-}
-export const ammoSize=id=>packSizes.get(id)??0
+// Цена и qty относятся к упаковкам, расход и зарядка — к отдельным выстрелам.
+export const ammoSize=id=>catalog.get(id)?.ammoSize??0
 
 // На с. 61 категория важнее калибра. Например, MP-2013 относится к лёгким ПП.
 const ammoGroups=new Map([
@@ -412,7 +407,7 @@ export function readInventory(rows,custom){
     if(row.paid){
       const {unit,units,fee}=pricing(item,row)
       const actual=(cents(row.paid)-fee)/units
-      checkPrice(item,actual)
+      checkPrice(item,actual,true)
       ensure(unit===null||actual===unit)
     }
     if(item.kind==='cyber'){
@@ -428,6 +423,8 @@ export function readInventory(rows,custom){
       row.wear={...saved.wear}
     }
     if(Object.hasOwn(saved,'spent'))row.spent=spentUnits(saved,item.drug?.pack??ammoSize(row.id))
+    if(Object.hasOwn(saved,'chip'))row.chip=readChip(item,row.level,saved.chip)
+    if(Object.hasOwn(saved,'sandevistan'))row.sandevistan=readSpeed(item,saved.sandevistan)
     if(Object.hasOwn(saved,'structure'))row.structure=readStructure(item,row.qty,saved.structure)
     if(Object.hasOwn(saved,'load')){
       checkLoad(item,saved.load)
@@ -448,6 +445,7 @@ export function readInventory(rows,custom){
   const loaded=new Set(list.filter(row=>row.load).map(row=>row.load.id))
   for(const id of loaded)ensure(ammoStock(list,id).free>=0,'Патронов в магазинах больше, чем в запасе.')
   checkImplants(list)
+  chipSets(list,catalog)
   armorProfile(list)
   return list
 }
@@ -503,26 +501,46 @@ export function acquire(h,id,options,roll){
   return row
 }
 
-// Один расчёт для предпросмотра и оплаты. До проверки последней строки герой не меняется.
-export function monthlyBill(h,ids,options){
-  ensure(ids.length>0,'Выберите статьи расходов.')
-  const selected=euMonthly.filter(item=>ids.includes(item.id))
-  ensure(selected.length===ids.length,'Проверьте статьи расходов.')
-  ensure(h.inventory.length+selected.length<=500,'Недостаточно места в инвентаре.')
-  const rows=selected.map(item=>quote(h,item.id,{...options,free:false}).row)
+// В обоих прайсах до проверки последней строки герой не меняется.
+function expenseBill(h,orders){
+  ensure(orders.length>0,'Выберите статьи расходов.')
+  ensure(h.inventory.length+orders.length<=500,'Недостаточно места в инвентаре.')
+  const rows=orders.map(({id,options})=>quote(h,id,{...options,free:false}).row)
   const total=rows.reduce((sum,row)=>sum+cents(row.paid),0)
   return {rows,paid:total/100,balance:(cents(h.money)-total)/100}
 }
-export function payMonthlyBill(h,ids,options){
-  const bill=monthlyBill(h,ids,options)
+function payExpenses(h,bill){
   ensure(bill.balance>=0,'Недостаточно наличных.')
   h.inventory.push(...bill.rows)
   h.money=bill.balance
   return bill
 }
+export function monthlyBill(h,ids,options){
+  const selected=euMonthly.filter(item=>ids.includes(item.id))
+  ensure(selected.length===ids.length,'Проверьте статьи расходов.')
+  return expenseBill(h,selected.map(({id})=>({id,options})))
+}
+export function payMonthlyBill(h,ids,options){
+  return payExpenses(h,monthlyBill(h,ids,options))
+}
+export function livingBill(h,lines){
+  ensure(h?.system==='cp2020'&&validMoney(h.money)&&Array.isArray(h.inventory),'Проверьте наличные и снаряжение героя Cyberpunk 2020.')
+  const remaining=new Set(livingCosts.map(item=>item.id))
+  ensure(Array.isArray(lines)&&lines.length<=remaining.size,'Проверьте статьи расходов.')
+  return expenseBill(h,Array.from(lines,line=>{
+    ensure(line&&remaining.delete(line.id),'Проверьте статьи расходов.')
+    const {id,qty,variant,price}=line
+    return {id,options:{qty,variant,price}}
+  }))
+}
+export function payLivingBill(h,lines){
+  return payExpenses(h,livingBill(h,lines))
+}
 export function removeItem(h,index,undo=false){
   ensure(integer(index,0,h.inventory.length-1))
   const row=h.inventory[index]
+  if(row.id==='cb-chip-compression'||row.id==='cb-chip-neural-feedback')
+    chipSets(h.inventory.filter((_,i)=>i!==index),catalog)
   const size=ammoSize(row.id)
   ensure(!undo||!row.spent,size?'Нельзя вернуть деньги за уже использованные боеприпасы.':'Нельзя вернуть деньги за использованный препарат.')
   if(size){

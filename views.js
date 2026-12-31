@@ -85,7 +85,7 @@ export function link(key,label,rank){
   const entry=entryFor(key)
   label??=entry.name
   const title=Number.isInteger(rank)?label+' · '+rank+' ранг':
-    entry.pf&&entry.type===22&&entry.group==='Общая'?label:entry.name
+    (entry.pf&&entry.type===22&&entry.group==='Общая'||entry.cp2020&&entry.nameHint)?label:entry.name
   return `<button type="button" class="plain readLink" data-action="read" data-value="${esc(key)}" ${Number.isInteger(rank)?'data-magic-rank="'+rank+'" ':''}aria-haspopup="dialog" aria-label="Открыть описание — ${esc(title)}">${esc(label)} ${icon('book-open',14)}</button>`
 }
 const itemKeys=new Map(equipment.map(e=>[e.name.toLowerCase(),'equipment/'+e.id]))
@@ -2753,8 +2753,9 @@ function relatedLinks(keys){
     const title=guideFor(key).sections[item.type]
     const heading=title===group?'':`<h4>${title}</h4>`
     group=title
+    const source=item.cp2020&&item.nameHint?`<small>${esc(item.nameHint)}</small>`:''
     const note=item.monster14?item.bookCodes.join(' / '):item.spell?(item.spell.level?item.spell.level+' ур.':'Заговор'):item.detail.match(/\d+ ур\.$/)?.[0]
-    return heading+`<button class="plain" data-action="read" data-value="${esc(key)}" aria-haspopup="dialog"><span>${esc(item.name)}</span>${note?' <small>'+esc(note)+'</small>':icon('chevron-right',15)}</button>`
+    return heading+`<button class="plain" data-action="read" data-value="${esc(key)}" aria-haspopup="dialog"><span>${esc(item.name)}${source}</span>${note?' <small>'+esc(note)+'</small>':icon('chevron-right',15)}</button>`
   }).join('')
 }
 function skillPanel(e,d){
@@ -2988,6 +2989,7 @@ export function article(key,back=false,saved=false,level,pinned,carried=false,d,
   if(e.pf&&e.group==='Мутагены')skip.push('Недостаток')
   const fields=Object.entries(e.fields).filter(([k])=>!skip.includes(k))
   const proseField=(name,value)=>{
+    if(e.cp2020)return value.length>60
     if(e.classic&&e.spell)return value.length>40||e.spell.fields?.[name]
     return e.pf&&(name==='Цель'&&value.length>40||
       (e.type===23||e.group==='Руны рунотворца')&&/^(Критический |Провал|Успех|Завершение|Длительность|Активация|Усиление|Особенности)/.test(name))

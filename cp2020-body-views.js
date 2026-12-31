@@ -2,6 +2,7 @@ import {button,icon,option} from './views.js'
 import {checkCP} from './cp2020.js'
 import {bankReward,bodyRollKind,bodyRollResult} from './cp2020-gear.js'
 import {askCPCheck} from './cp2020-check-views.js'
+import {fumbleHint} from './cp2020-fumbles.js'
 
 // До подтверждения заказа бросок принадлежит только открытой карточке.
 // Смена состояния меняет цену, но не позволяет перебросить наличие.
@@ -79,7 +80,7 @@ export function detectionDialog(item,{show,modal,askDice}){
       const {success,total,fumble}=checkCP(base,target,face,extra)
       result.innerHTML=`<div class="cpTotal"><strong>${success?'Изменения заметны':'Изменения не замечены'}</strong>
         <div>${base} + 1к10 (${face})${face===10?' + 1к10 ('+extra+')':''} = ${total} · СЛ ${target}</div>
-        ${fumble?'<div>Сбой · 1к10 ('+fumble+')</div>':''}</div>`
+        ${fumble?'<div>Сбой · 1к10 ('+fumble+') · '+fumbleHint('awareness',fumble)+'</div>':''}</div>`
     })
   }
 }

@@ -2,11 +2,96 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {roles} from '../cp2020-data.js'
 import {createCP,calculateCP,readCP} from '../cp2020.js'
-import {maxMoney} from '../cp2020-market.js'
+import {maxMoney,quote,removeItem,livingBill,payLivingBill} from '../cp2020-market.js'
+import {livingCosts,livingRates,rentZones} from '../cp2020-gear.js'
+import {editor,sheet} from '../cp2020-views.js'
 import {income,salaryFor,readStartFund,startAmount,incomeInfo,incomePreview,incomeChange} from '../cp2020-income.js'
 import {incomeSummary} from '../cp2020-income-views.js'
 
 const hero=()=>({...createCP(),role:'media',ranks:{credibility:6},money:10.01})
+
+test('CP2020 living prices match the catalog in all rental zones and keep the original units',()=>{
+  const h={...hero(),money:maxMoney}
+  const costs=Object.values(livingRates).flat()
+  assert.equal(costs.length,21)
+  assert.deepEqual(new Set(costs),new Set(livingCosts))
+  assert.deepEqual(rentZones.map(([,m])=>m),[1,2,4,6])
+  for(const item of costs){
+    for(let variant=0;variant<(item.variants?.length??1);variant++){
+      const line={id:item.id,qty:3,price:item.minPrice??0,variant}
+      const {rows,paid}=livingBill(h,[line])
+      assert.deepEqual(rows,[quote(h,item.id,line).row])
+      assert.equal(paid,3*(item.price??item.minPrice)*(item.variants?.[variant][1]??1),item.id)
+    }
+  }
+  assert.equal(h.inventory.length,0)
+  const d=calculateCP(h)
+  for(const html of [editor(h,d,{step:5}),sheet(h,d)])assert.match(html,/data-action="cpLiving"/)
+  assert.doesNotMatch(sheet(h,d,true),/cpLiving/)
+})
+
+test('CP2020 a combined living bill uses cents, charges once, saves each item and allows individual refunds',()=>{
+  const h={...hero(),money:2000},before=structuredClone(h)
+  const lines=[
+    {id:'g-apartment',qty:2,variant:1},{id:'g-kibble',qty:4},{id:'g-utilities',qty:1},
+    {id:'g-phone-service',qty:1,price:30.17},{id:'g-maglev',qty:6},
+    {id:'g-dataterm',qty:3},{id:'g-taxi',qty:2}
+  ]
+  assert.equal(livingBill(h,lines.slice(0,3)).paid,1100)
+  assert.equal(livingBill(h,lines.slice(4)).paid,15.5)
+  const preview=livingBill(h,lines)
+  assert.deepEqual(h,before)
+  assert.deepEqual(preview.rows.map(r=>r.paid),[800,200,100,30.17,1.5,3,11])
+  assert.equal(preview.paid,1145.67)
+  assert.deepEqual(payLivingBill(h,lines),preview)
+  assert.equal(h.money,854.33)
+  assert.equal(h.inventory.length,7)
+  const restored=readCP(JSON.parse(JSON.stringify(h)))
+  assert.deepEqual(restored,h)
+  assert.match(sheet(restored,calculateCP(restored),true),/комната в месяц ×2 · Умеренная зона/)
+  removeItem(restored,0,true)
+  assert.equal(restored.money,1654.33)
+  while(restored.inventory.length)removeItem(restored,0,true)
+  assert.deepEqual(restored,before)
+})
+
+test('CP2020 no partial living charges on bad rows, another system, insufficient cash or a full inventory',()=>{
+  const taxi={id:'g-taxi',qty:2},meal={id:'g-kibble',qty:1}
+  const h={...hero(),money:60.99}
+  const reject=(lines,patch={})=>{
+    const target={...h,...patch},before=structuredClone(target)
+    assert.throws(()=>payLivingBill(target,lines))
+    assert.deepEqual(target,before)
+  }
+  reject([taxi,meal])
+  for(const bad of [{id:'g-house',qty:1,variant:4},{id:'g-house',qty:1},{id:'g-call',qty:0},
+    {id:'g-maglev',qty:1.5},{id:'g-air',qty:'1'},{id:'g-air',qty:10000},taxi,null,
+    {id:'eu-power',qty:1},{id:'w-knife',qty:1},{id:'constructor',qty:1},{id:'g-cell-service',qty:1,price:99.99}
+  ])reject([taxi,bad],{money:maxMoney})
+  for(const invalid of [[],{},null,undefined,Array(2)])reject(invalid)
+  for(const money of [-1,0.123,NaN,'99',maxMoney+1])reject([taxi],{money})
+  reject([taxi],{system:'red'})
+  reject([taxi,meal],{money:61,inventory:Array(499).fill({id:'g-call',qty:1,paid:0.5})})
+  h.money=61
+  assert.equal(payLivingBill(h,[{...taxi,price:0,free:true},meal]).paid,61)
+  assert.equal(h.money,0)
+})
+
+test('CP2020 telephone minimums apply to new bills and purchases without repricing previous saves',()=>{
+  for(const [id,minimum] of [['g-cell-service',100],['g-phone-service',30]]){
+    const old={...hero(),inventory:[{id,qty:2,paid:50.5}]}
+    const h=readCP(old)
+    assert.deepEqual(h,old)
+    removeItem(h,0,true)
+    assert.equal(h.money,60.51)
+    for(const price of [0,minimum-0.01,minimum+0.001,undefined,NaN,'120']){
+      assert.throws(()=>quote(h,id,{price}))
+      assert.throws(()=>livingBill(h,[{id,qty:1,price}]))
+    }
+    assert.equal(quote(h,id,{price:minimum}).row.paid,minimum)
+    assert.throws(()=>readCP({...old,inventory:[{id,qty:2,paid:50.51}]}))
+  }
+})
 
 test('CP2020 profession table uses the active special ability and the corrected Media rank 6',()=>{
   assert.deepEqual(Object.keys(income).sort(),Object.keys(roles).sort())

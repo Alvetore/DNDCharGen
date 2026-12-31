@@ -28,6 +28,7 @@
 .cpBook #refFilters .filtered{border-color:#618e90;color:var(--gold)}
 #reader[data-key^="cp2020/"] .readerBar{background:linear-gradient(105deg,#233138,var(--panel))}
 #reader[data-key^="cp2020/"] :is(.expanded summary,.related button.plain):hover{color:#e6eeed}
+#reader[data-key^="cp2020/"] .related span small{display:block;color:var(--sub);white-space:normal}
 #reader[data-key^="cp2020/"] .readerBody dl{border-radius:4px;background:#0e151b}
 #reader[data-key^="cp2020/"] .readerFoot small{display:block;min-width:0;overflow-wrap:anywhere}
 #reader[data-key^="cp2020/"] .readerFoot button{flex:none}
@@ -67,7 +68,6 @@
   inset:50% auto auto 50%;translate:-50% -50%;aspect-ratio:9/4;
   width:104%;width:max(104cqw,234cqh)
 }
-.cpSections [data-value="9"]{grid-column:span 2}
 .sectionGrid.cpSections button{
   min-width:0;min-height:0;height:clamp(125px,17dvh,165px);gap:4px;
   font:800 clamp(15px,1.5vw,19px)/1.17 Manrope,Arial,sans-serif;
@@ -98,6 +98,9 @@
 .cpIllustration{display:block;position:relative;overflow:hidden;flex:none;width:132px;aspect-ratio:1}
 .cpIllustration:has(.cpArt-index-west,.cpArt-index-east){width:min(44%,267px);aspect-ratio:9/4}
 .readerBody .cpBrief .brief{min-width:0;border:0;padding:0;margin:0}
+#reader[data-key^="cp2020/"] .readerBody dt{overflow-wrap:break-word;hyphens:auto}
+#reader[data-key="cp2020/rule/encounters"] .tableScroll :is(th,td):first-child{width:1%;white-space:nowrap;font-variant-numeric:tabular-nums}
+#reader[data-key^="cp2020/item/"] .tableScroll tr:has(.readLink) td:not(:first-child){white-space:nowrap;font-variant-numeric:tabular-nums;text-align:center}
 @container (max-width:440px){
   .refRow .cpThumb{width:39px}
   .cpBook .refHeadline{display:grid;gap:2px;grid-template-columns:minmax(0,1fr)}
@@ -113,8 +116,6 @@
 }
 @media(max-width:660px){
   .sectionGrid.cpSections{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-  .cpSections [data-value="9"]{grid-column:auto}
-  .cpSections [data-value="10"]{grid-column:span 2}
   .sectionGrid.cpSections button{padding:9px;height:clamp(98px,29vw,140px);font-size:clamp(14px,3.8vw,18px)}
   .cpBrief{gap:11px;margin-bottom:10px}
   .cpIllustration{width:clamp(88px,26vw,118px)}
@@ -125,6 +126,12 @@
   .cpBook #refFilters .select:nth-child(3){grid-column:1/-1}
   .cpBrief:has(.cpArt-index-west,.cpArt-index-east){display:block}
   .cpIllustration:has(.cpArt-index-west,.cpArt-index-east){width:100%;margin-bottom:10px}
+}
+@media(max-width:440px){
+  #reader[data-key^="cp2020/"] .tableScroll :is(th,td){min-width:32px;padding-inline:5px}
+  #reader[data-key^="cp2020/"] .tableScroll table:has(th:nth-child(3)){font-size:clamp(12px,3.7vw,13px)}
+  #reader[data-key^="cp2020/"] .tableScroll tr:has(:nth-child(3))>:is(th,td){min-width:28px;padding-inline:3px;hyphens:auto}
+  #reader[data-key="cp2020/rule/income"] .tableScroll tr>:is(th,td):not(:first-child){padding-inline:2px;text-align:right}
 }
 @media(max-width:400px){
   .cpBook .guideBar{gap:4px}
@@ -242,6 +249,12 @@ button.cpRead{justify-self:start;min-height:32px;text-align:left;font-size:13px}
 .cpChecks>*{display:flex;align-items:center;gap:6px;justify-content:space-between;text-align:left;padding:8px;overflow-wrap:anywhere;font-size:13px}
 .cpChecks b{white-space:nowrap;font-size:12px}
 .cpActions{flex-wrap:wrap;margin:8px 0}
+.cpNeural,.cpNeural>*{min-width:0;overflow-wrap:anywhere}
+.cpNeural .field+.field{margin:0}
+.cpNeural .cpInset{padding:10px 12px}
+.cpNeural .cpInset>b,.cpNeural [data-preview]{color:var(--gold)}
+.cpNeural [data-preview]:empty,.cpNeural .row:not(:has(button)){display:none}
+.cpActions [data-action=cpNeural]{white-space:normal;overflow-wrap:anywhere;max-width:100%}
 .cpText{white-space:pre-wrap;overflow-wrap:anywhere}
 .cpBag,.cpOwned,.cpBrowse,.cpOrder,.cpFilters,.cpStock{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
 .cpOwned{grid-template-columns:minmax(0,1fr) auto auto;gap:4px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:5px}
@@ -370,7 +383,17 @@ button.cpRead{justify-self:start;min-height:32px;text-align:left;font-size:13px}
 .cpFort .cpPair{align-items:end}
 .cpEffects [data-fx-result]:empty,.cpEffects [data-fx-log]:empty{display:none}
 .cpSoftware{overflow-wrap:anywhere}
-.cpReputation,.cpIncome{overflow-wrap:anywhere}
+.cpReputation,.cpIncome,.cpLiving{overflow-wrap:anywhere}
+.cpLiving .cpPair:has(.field[hidden]){grid-template-columns:minmax(0,1fr)}
+.cpLiving .euRows{max-height:none;overflow:visible}
+.cpLiving .euRows .field:not([hidden]){display:block;padding-bottom:8px}
+.cpLiving .euRows .field+.euCheck{border-top:1px solid var(--line)}
+.cpLiving :is(.euCheck,.between) b{flex:none}
+.cpLiving [data-receipt] .between{align-items:flex-start;gap:12px}
+.cpLiving [data-receipt] strong{display:block;margin-top:5px}
+@media(max-width:480px){
+  .cpLiving .cpPair{grid-template-columns:minmax(0,1fr)}
+}
 .cpReputation .field input{width:100%;min-width:0}
 .cpReputation [data-rep="rivals"]:empty{display:none}
 .cpReputation [data-rep="result"] .cpTotal{margin-bottom:6px}

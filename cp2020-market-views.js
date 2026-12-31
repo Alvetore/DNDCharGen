@@ -10,8 +10,9 @@ import {meleeWeapons} from './cp2020-melee-weapons.js'
 import {vehicleProfile,vehicleSections} from './cp2020-transport.js'
 import {areaWeapon} from './cp2020-area.js'
 import {euRegions,euAreas,euZones} from './cp2020-europe-gear.js'
-import {bodyRollResult} from './cp2020-gear.js'
+import {bodyRollResult,livingCosts,rentZones} from './cp2020-gear.js'
 import {bodyOrder,detectionDialog} from './cp2020-body-views.js'
+import {chipDetails} from './cp2020-neural-views.js'
 
 const facts=item=>cpGuide.book.get(itemKey(item.id))
 const label=(item,row)=>[item.name,item.unit?item.unit+' ×'+row.qty:row.qty>1?'×'+row.qty:'',row.level?'ур. '+row.level:'',item.variants?.[row.variant][0]].filter(Boolean).join(' · ')
@@ -63,15 +64,16 @@ const brief=(item,row,loss,stock,custom,print=false)=>{
     }).join(', '))
   }
   if(row.base)data.push((row.rate??item.percent)+'% от '+row.base+' eb')
-  if(row.loss!=null)data.push('ПЧ '+loss+(loss===row.loss?'':' (бросок '+row.loss+')'))
+  if(row.loss!=null&&!item.chip)data.push('ПЧ '+loss+(loss===row.loss?'':' (бросок '+row.loss+')'))
   const paid=refund(row)
   data.push(paid?paid+' eb':'Без оплаты')
   if(paid>row.paid)data.push('из них за улучшения '+(paid-row.paid)+' eb')
   return data.join(' · ')
 }
 
-export function inventory(h,print=false){
+export function inventory(h,print=false,neural){
   const losses=implantLosses(h.inventory)
+  const chips=new Map(neural?.chips.map(c=>[c.index,c]))
   const custom=softwareCards(h.software)
   const stock=custom.size||h.inventory.some(r=>r.deck?.demons)?programStock(h.inventory,custom):null
   let memory=0,unknown=0
@@ -82,13 +84,16 @@ export function inventory(h,print=false){
       if(mu)memory+=row.qty*mu
       else unknown+=row.qty
     }
-    const details=`<small>${esc(brief(item,row,losses[i],stock,custom,print))}</small>`
+    const state=chips.has(i)?chipDetails(chips.get(i))+' · ':''
+    const details=`<small>${esc(state+brief(item,row,losses[i],stock,custom,print))}</small>`
     if(print)return `<div><b>${esc(name)}</b> ${details}</div>`
     const action=row.formula?'cpPharmacy':'read',value=row.formula?i:itemKey(row.id)
     return `<div class="cpOwned">
       <button type="button" class="plain" data-action="${action}" data-value="${value}"><span>${esc(name)}${details}</span></button>
       ${item.kind==='armor'?button('cpWear',row.worn?'Снять':'Надеть','','small',i):''}
       ${item.drug&&drugStock(row)>0?button('cpDrugs','Применить','','small',i):''}
+      ${item.chip?button('cpNeural','Чипсет','','small',i):''}
+      ${item.id==='c-sandevistan'?button('cpNeural','Ускорение','','small','speed'):''}
       ${item.detect?button('cpDetect','Заметить','dices','small',i):''}
       ${firearm(item)?button('cpShoot','Стрельба','','small',i):''}
       ${meleeWeapons(item).length?button('cpMelee','Ближний бой','','small',i+'/0'):''}
@@ -123,6 +128,7 @@ function removeDialog(h,i,{modal,show,render}){
   const row=h.inventory[i],item=inventoryItem(row)
   show(label(item,row),`<p>${esc(brief(item,row,implantLosses(h.inventory)[i],null,softwareCards(h.software)))}</p>
     ${row.formula?'<p>Формула хранится в этой записи. Если убрать её, уже принятые дозы продолжат действовать.</p>':''}
+    ${row.chip?'<p>Вместе с чипом удалятся его настройки и практика. Чтобы сохранить их, выберите «Извлечён» в чипсете.</p>'+button('cpNeural','Открыть чипсет','binary','small',i):''}
     <p>Если убрать предмет, деньги останутся без изменений.${row.loss>0?' Потеря Человечности перейдёт в ручной учёт до терапии.':''}</p>
     ${row.load?.count?'<p>Остаток из магазина вернётся в запас · '+row.load.count+'.</p>':''}
     ${h.inventory.some(r=>r.deck?.programs.includes(row.id)||demonPrograms(r.deck).has(row.id))?'<p>Если другой подходящей копии не останется, программа выгрузится из дек.</p>':''}
@@ -150,7 +156,7 @@ function formFields(item,qty){
   const choice=(key,title,values)=>`<label class="field"><span>${title}</span><select data-option="${key}">${values}</select></label>`
   const list=(key,title,values)=>choice(key,title,values.map((s,i)=>option(i,s,0)).join(''))
   return [
-    item.variants&&choice('variant',item.reward?'Состояние или источник':'Вариант',item.variants.map(([s,m],i)=>option(i,s+' ×'+String(m).replace('.',','),0)).join('')),
+    item.variants&&choice('variant',item.reward?'Состояние или источник':item.variants===rentZones?'Зона аренды':'Вариант',item.variants.map(([s,m],i)=>option(i,s+' ×'+String(m).replace('.',','),0)).join('')),
     item.levels&&choice('level','Уровень',Array.from({length:item.levels},(_,i)=>option(i+1,i+1,1)).join('')),
     item.kind==='gear'&&(item.limit??item.maxQty)!==1&&number('qty',item.visa?'Срок в неделях · до '+item.maxQty:
       item.drug?.pack>1?'Упаковок по '+item.drug.pack+' банок':item.drug?'Количество доз':
@@ -171,8 +177,8 @@ function formFields(item,qty){
   ].filter(Boolean).join('')
 }
 function order(h,item,root,{askDice,render},back,qty=1){
-  const entry=facts(item),cyber=item.kind==='cyber'
-  const payment=item.group==='Услуги'||item.group==='Жильё'&&item.unit||item.rates||item.group==='Еврокарты'||item.group==='Бодискульптинг'
+  const entry=facts(item),cyber=item.kind==='cyber'&&!item.chip
+  const payment=item.group==='Услуги'||item.group==='Жильё'&&item.unit||item.rates||item.group==='Еврокарты'||item.group==='Бодискульптинг'||livingCosts.some(v=>v.id===item.id)
   // В Банке Тел состояние и вознаграждение показаны ниже для текущего выбора.
   const details=item.reward?{'Обычная цена':entry.fields.Цена}:entry.fields
   const fields=Object.entries(details).map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')
@@ -180,6 +186,7 @@ function order(h,item,root,{askDice,render},back,qty=1){
     <small>${esc(entry.publication)} · ${esc(item.group)}</small><h3>${esc(item.name)}</h3>
     <dl>${fields}</dl>${item.note?'<p>'+esc(item.note)+'</p>':''}
     ${cyber?'<small>Потеря Человечности учитывается при добавлении. Слоты и требования проверьте с Рефери.</small>':''}
+    ${item.chip?'<small>После покупки откройте «Чипсет» в инвентаре. Чип можно подключить и извлечь без операции.</small>':''}
     ${item.surgery?'<small>Для расчёта урона на листе откройте «Состояние» → «Плановая операция».</small>':''}
     ${item.reward?'<small>Покупка не меняет ранения. Пересадку согласуйте с Рефери.</small>':''}
     ${item.bio?'<small>Перед применением нужна картография ДНК. Её оплата учитывается отдельно. Временные эффекты отмечайте вручную.</small>':''}

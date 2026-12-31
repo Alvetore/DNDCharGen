@@ -25,10 +25,10 @@ function rejected(h,...args){
   assert.deepEqual(h,before)
 }
 
-test('CP2020 all 42 vehicles save damage on each section and return to the original JSON after repair',()=>{
+test('CP2020 all 48 vehicles save damage on each section and return to the original JSON after repair',()=>{
   const ids=[...catalog.values()].filter(item=>vehicleProfile(item)).map(item=>item.id)
   const h=equipped(...ids),before=structuredClone(h)
-  assert.equal(h.inventory.length,42)
+  assert.equal(h.inventory.length,48)
   let count=0
   for(const [index,id] of ids.entries()){
     const expected={}
@@ -40,7 +40,7 @@ test('CP2020 all 42 vehicles save damage on each section and return to the origi
     }
     assert.deepEqual(h.inventory[index],{...before.inventory[index],structure:expected},id)
   }
-  assert.equal(count,78)
+  assert.equal(count,84)
   assert.deepEqual(calculateCP(h),calculateCP(before))
   const file=importFile(JSON.stringify(h))
   assert.deepEqual(file,{native:true,hero:h})

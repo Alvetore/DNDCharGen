@@ -23,7 +23,7 @@ function cell(html){
   return sheet+'/'+(Math.round(row)*cols+Math.round(col))
 }
 
-test('CP2020 uses its own eleven covers on both guide and character home',()=>{
+test('CP2020 uses its own twelve covers on both guide and character home',()=>{
   const home=referenceHome([],new Set(),cpGuide),start=emptySystem(false,cpGuide)
   for(const [type] of cpGuide.sections.entries()){
     const cover=cpCover(type)
@@ -71,7 +71,7 @@ test('CP2020 roles keep their portraits across abilities and supplements',()=>{
 
 test('CP2020 city districts, gangs, locations, equipment and adventures have distinct motifs',()=>{
   for(const [prefix,count] of [['nightcity/zone-',25],['nightcity/gang-',36],['greenwar/',10],
-    ['vegas/',21],['northwest/',14],['eurotour/',18]]){
+    ['vegas/',21],['northwest/',14],['eurotour/',18],['world/',30]]){
     assert.equal(new Set(group(prefix).map(cpArticleArt)).size,count,prefix)
   }
   for(const [key,expected] of Object.entries({

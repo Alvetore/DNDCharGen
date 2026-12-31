@@ -5,7 +5,7 @@ import {deckSpeed,speedLabel} from './cp2020-demons.js'
 import {routeValues} from './cp2020-ldl.js'
 import {softwareCards} from './cp2020-software.js'
 import {effectPlan} from './cp2020-net-effects.js'
-import {activeDeck,netModes,connections,netPrograms,netPlan,resolveNet} from './cp2020-net.js'
+import {activeDeck,netModes,netConnections,netPrograms,netPlan,resolveNet} from './cp2020-net.js'
 
 const options=values=>Object.entries(values).map(([id,name])=>option(id,name)).join('')
 const signed=n=>n<0?'− '+Math.abs(n):'+ '+n
@@ -26,7 +26,7 @@ const resultText={
   trace:['След потерян','След найден']
 }
 
-function fields(programs,row,custom){
+function fields(programs,row,custom,connections){
   const boosters=programs.filter(p=>p.params?.includes('speed'))
   const speed=deckSpeed(row?.deck,custom)
   return `<div class="cpNet cpShot cpFields">
@@ -75,6 +75,7 @@ function preview(plan,speed,boost){
   if(boost)pieces.push('программа +2')
   if(personal(mode))pieces.push('ИНТ '+int,'Интерфейс '+rank)
   if(penalty)pieces.push('подключение −'+Math.abs(penalty))
+  if(plan.low)pieces.push('кабель низкого сопротивления +1')
   if(mode==='trace')pieces.push('сумма LDL '+opposition)
   const target=dice===2?rollText(opposition):opposition
   const condition=mode==='initiative'?'против':comparison
@@ -85,7 +86,7 @@ function preview(plan,speed,boost){
 export function netDialog(h,{modal,show,askDice,toast},preset){
   if(!isCP(h)||h.role!=='netrunner')return toast('Проверки в Сети доступны только Нетраннеру.')
   const programs=netPrograms(h)
-  show('Нетраннинг',fields(programs,activeDeck(h),softwareCards(h.software)))
+  show('Нетраннинг',fields(programs,activeDeck(h),softwareCards(h.software),netConnections(h)))
   const root=modal.querySelector('.cpNet')
   modal.addEventListener('close',()=>root.remove(),{once:true})
   const get=key=>root.querySelector('[data-net-'+key+']')

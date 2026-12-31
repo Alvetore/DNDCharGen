@@ -1,5 +1,6 @@
 import {calculateCP,skillBase,isCP} from './cp2020.js'
 import {divided} from './cp2020-hit.js'
+import {directLink} from './cp2020-neural.js'
 
 // Поправки за тип транспорта, а не за конкретную модель (с. 113).
 export const vehicleTypes={
@@ -10,12 +11,7 @@ export const vehicleTypes={
 }
 export const controls=['driving','motorcycle','heavyMachinery','pilotRotor','pilotFixed','pilotDirigible','pilotAV']
 
-// С. 181–182. Эти примеры для ручного расчёта не создают записей в инвентаре.
-export const vehicleExamples={
-  car:['Автомобиль','car',0,50],osprey:['Bell Boeing V-22B Osprey','tilt',0,200],
-  train:['МагЛев · вагон','other',null,80],bell:['Bell F-152 Aerogyro','rotor',null,40],
-  av4:['AV-4','av4',40,100],av6:['AV-6','av6',40,100],av7:['AV-7','av7',null,50]
-}
+export {vehicleExamples} from './cp2020-transport.js'
 const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max
 function die(roll,sides){
   const n=roll(sides)
@@ -23,7 +19,7 @@ function die(roll,sides){
   return n
 }
 
-export function drivePlan(h,{type,skill,difficulty,speed=1,handling=0,luck=0,mod=0}){
+export function drivePlan(h,{type,skill,difficulty,speed=1,handling=0,luck=0,mod=0,link=''}){
   if(!isCP(h)||typeof type!=='string'||!Object.hasOwn(vehicleTypes,type))throw Error('Выберите тип транспорта.')
   if(!controls.includes(skill))throw Error('Уточните навык управления у Рефери.')
   if(![15,20,25].includes(difficulty)||!integer(speed,1,4))throw Error('Укажите сложность и превышение скорости.')
@@ -32,8 +28,9 @@ export function drivePlan(h,{type,skill,difficulty,speed=1,handling=0,luck=0,mod
   if(!integer(luck,0,d.luck))throw Error('Доступная Удача · '+d.luck+'.')
   const skillTotal=skillBase(h,d,skill)
   const typeBonus=vehicleTypes[type][1],penalty=2*(speed-1)
-  const base=skillTotal+typeBonus+handling-penalty+luck+mod
-  return {base,skill,skillTotal,typeBonus,handling,penalty,mod,difficulty,luck,air:skill.startsWith('pilot')}
+  const connection=directLink(h.inventory,d.neural,'vehicle',link)
+  const base=skillTotal+typeBonus+handling-penalty+luck+mod+(connection?.bonus||0)
+  return {base,skill,skillTotal,typeBonus,handling,penalty,mod,difficulty,luck,air:skill.startsWith('pilot'),...(connection&&{connection})}
 }
 
 // После неудачного манёвра отдельный бросок определяет, нужны ли кости заноса и урона.

@@ -109,7 +109,7 @@ export function softwareDialog(h,{modal,show,askDice,render,toast}){
     })
   }
   function editor(d,id=''){
-    const intelligence=calculateCP(h).current.int,rank=h.ranks.programming||0
+    const hero=calculateCP(h),intelligence=hero.current.int,rank=hero.ranks.programming||0
     const sources=h.software.filter(r=>r.id!==id&&!r.design.functions.includes('compiler'))
     const form=open(id?'Проект программы':'Новая программа',`
       ${title('name','Название',d.name)}

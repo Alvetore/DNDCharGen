@@ -1,6 +1,6 @@
 // Bump the revision when publishing changed app files.
 const prefix='forge24:'+self.registration.scope+':'
-const version=prefix+'3.3.1-1'
+const version=prefix+'3.3.2-1'
 const root=new URL(self.registration.scope)
 const files=[
   'dnd-forms.js','dnd-companions.js','dnd-crafted.js','dnd-crafted-views.js',
@@ -14,8 +14,8 @@ const files=[
   'dnd-azeroth-features.js','dnd-azeroth-domains.js',
   'dnd-spells.js','dnd-dice.js','dnd-spirits.js','dnd-check.js',
   './','style.css','app.js','views.js','book.js','book-data.js','catalog.js',
-  'cp2020-data.js','cp2020.js','cp2020-book.js','cp2020-views.js','cp2020.css',
-  'cp2020-guide-art.js','assets/cp2020-index-west.webp','assets/cp2020-index-east.webp',
+  'cp2020-data.js','cp2020.js','cp2020-book.js','cp2020-fumbles.js','cp2020-skill-guide.js','cp2020-views.js','cp2020.css',
+  'cp2020-world-guide.js','cp2020-guide-art.js','assets/cp2020-index-west.webp','assets/cp2020-index-east.webp',
   'assets/cp2020-roles.webp','assets/cp2020-skills.webp','assets/cp2020-rules.webp',
   'assets/cp2020-equipment.webp','assets/cp2020-cyberware.webp','assets/cp2020-net.webp',
   'assets/cp2020-transport.webp','assets/cp2020-range.webp','assets/cp2020-museum.webp',
@@ -40,6 +40,7 @@ const files=[
   'cp2020-transport.js','cp2020-driving.js','cp2020-driving-views.js','cp2020-area.js','cp2020-area-views.js',
   'cp2020-firearms.js','cp2020-shooting.js','cp2020-shooting-views.js',
   'cp2020-market.js','cp2020-market-views.js','cp2020-weapons.js','cp2020-gear.js','cp2020-cyber.js','cp2020-chromebook.js',
+  'cp2020-neural.js','cp2020-neural-views.js',
   'cp2020-vehicles.js','cp2020-services.js','cp2020-housing.js','cp2020-chipware.js',
   'cp2020-uk.js','cp2020-uk-gear.js','cp2020-uk-travel.js','cp2020-uk-cities.js',
   'cp2020-uk-regions.js','cp2020-uk-factions.js','cp2020-uk-nomads.js',

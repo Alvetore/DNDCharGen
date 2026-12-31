@@ -90,7 +90,7 @@ test('CP2020 quick rolls require nine values after rerolls, life events start at
 
 test('CP2020 has its own searchable offline catalog, linked articles and bookmarks',()=>{
   const {book}=cpGuide
-  assert.deepEqual(cpGuide.sectionCounts,[10,93,45,catalog.size,77,10,21,130,14,542,18])
+  assert.deepEqual(cpGuide.sectionCounts,[10,93,71,catalog.size,77,10,21,130,14,542,18,30])
   assert.equal(cpGuide.sectionCounts.reduce((n,x)=>n+x),book.size)
   assert.equal(findEntries(3,'',{edition:'Chromebook № 1'},new Set(),cpGuide).length,330)
   assert.equal(findEntries(3,'',{kind:'Оружие'},new Set(),cpGuide).length,144)

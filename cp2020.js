@@ -1,5 +1,6 @@
 import {roles,skills} from './cp2020-data.js'
 import {styles} from './cp2020-martial.js'
+import {neuralProfile} from './cp2020-neural.js'
 import {earnedLevels,maxIP,readTraining,requirement} from './cp2020-training.js'
 import {readCare,stable} from './cp2020-care.js'
 import {newDrugs,readDrugs,drugModifiers} from './cp2020-drug-effects.js'
@@ -190,7 +191,6 @@ export function calculateCP(h){
   const salary=salaryFor(h.role,rank)
   const sense=h.role==='solo'?rank:0
   const installed=new Map(h.inventory.filter(row=>row.loss!=null).map(row=>[row.id,row.level||1]))
-  const boost=installed.get('c-kerenzikov')||0
   const cold=coldEffects(h.nwCold)
   const body=enhanced.body+(installed.get('c-grafted-muscle')||0)-cold.body
   const run=ma*3,btm=body<=2?0:body<=4?1:body<=7?2:body<=9?3:body<=10?4:5
@@ -213,6 +213,16 @@ export function calculateCP(h){
   if(installed.has('c-optic-mount'))current.attr=Math.max(1,current.attr-1)
   if(tier===1)current.ref=Math.max(1,current.ref-2)
   if(tier>=2)for(const k of ['ref','int','cool'])current[k]=Math.ceil(current[k]/(tier===2?2:3))
+  const neural=neuralProfile(h.inventory,current.int,catalog)
+  const boost=neural.accelerated?3:installed.get('c-kerenzikov')||0
+  // Только для игры. Карьера, бюджет и ОУ по-прежнему читают собственные уровни h.
+  const ranks={...h.ranks},schools=trainedStyles(h)
+  for(const [key,chip] of Object.entries(neural.applied)){
+    if(chip.item.chip.skill==='martialArts'){
+      schools[key]=chip.rank
+      if(key===h.school)ranks.martialArts=chip.rank
+    }else ranks[key]=chip.rank
+  }
   const issues=[]
   if(h.ranks.martialArts&&!h.school)issues.push('Выберите основную школу боевых искусств для бонусов к приёмам.')
   for(const id of euMissing(h))issues.push('Европа · «'+skills[id].name+'» нужно поднять до +2.')
@@ -224,15 +234,15 @@ export function calculateCP(h){
     if(h.ranks[id]&&warning)issues.push(warning)
   }
   if(!current.emp)issues.push('Эмпатия исчерпана. Обсудите с мастером киберпсихоз.')
-  return {role,career,pickup,special,rank,budgets,salary,sense,current,issues,loss,armor,protection,boost,bonuses,
+  return {role,career,pickup,special,rank,budgets,salary,sense,current,issues,loss,armor,protection,boost,bonuses,neural,ranks,schools,
     luck:luck-h.luckSpent,humanity:empathy*10-loss,run,jump:Math.floor(run/4),carry:(frame||body)*10,lift:frame?frame*50:body*40,btm,
     wound,stun,deathTarget,death:stable(h)?null:deathTarget,initiative:current.ref+sense+boost}
 }
 export function skillBase(h,d,id){
   const stat=skills[id].stat
   let bonus=id==='awareness'?d.sense:0
-  if((id==='charismaticLeadership'&&h.ranks.oratory>=6)||(id==='survival'&&h.ranks.zoology>=8))bonus=1
-  return (stat?d.current[stat]:0)+(h.ranks[id]||0)+bonus+(d.bonuses[id]||0)
+  if((id==='charismaticLeadership'&&d.ranks.oratory>=6)||(id==='survival'&&d.ranks.zoology>=8))bonus=1
+  return (stat?d.current[stat]:0)+(d.ranks[id]||0)+bonus+(d.bonuses[id]||0)
 }
 // На с. 25 быстрый способ даёт девять отдельных значений. Единицы и двойки перебрасывают.
 export function quickStats(h,faces){

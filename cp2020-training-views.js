@@ -79,7 +79,8 @@ export function trainingDialog(h,{modal,show,render,toast}){
     const warning=styles[id]&&h.ranks.martialArts&&!h.school?'Укажите основную школу в конструкторе. Иначе эта школа будет дополнительной.':''
     get('info').innerHTML=`<strong>${name(id)} +${rank} · ${points} ОУ</strong>
       ${levels?'<div>Повышения за ОУ · +'+levels+'</div>':''}<div>${next}</div>
-      ${missing?'<div>'+missing+'</div>':''}${warning?'<small>'+warning+'</small>':''}`
+      ${missing?'<div>'+missing+'</div>':''}${warning?'<small>'+warning+'</small>':''}
+      ${id==='language'?button('read','Языковые семейства','book-open','plain small','cp2020/rule/languages'):''}`
     get('raise').disabled=cost===null||points<cost||!!requirement
     get('funds').hidden=cost===null||points===maxIP
     undo.hidden=!previous

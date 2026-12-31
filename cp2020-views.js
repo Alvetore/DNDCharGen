@@ -1,8 +1,10 @@
 import {roles,skills} from './cp2020-data.js'
 import {askCPCheck} from './cp2020-check-views.js'
+import {fumbleHint} from './cp2020-fumbles.js'
 import {stats,zones,budgets,limits,textLimits,choiceOptions,skillBase,checkCP,quickStats,lifeThemes} from './cp2020.js'
 import {esc,button,ib,option,select,icon,portrait,nameOf,textField,stepNav as steps} from './views.js'
 import {inventory} from './cp2020-market-views.js'
+import {neuralSummary} from './cp2020-neural-views.js'
 import {styles} from './cp2020-martial.js'
 import {careSummary} from './cp2020-care-views.js'
 import {drugSummary} from './cp2020-drug-views.js'
@@ -36,7 +38,8 @@ export {ldlDialog} from './cp2020-ldl-views.js'
 export {effectsDialog} from './cp2020-net-effect-views.js'
 export {deckDialog} from './cp2020-deck-views.js'
 export {trainingDialog} from './cp2020-training-views.js'
-export {incomeDialog} from './cp2020-income-views.js'
+export {neuralDialog} from './cp2020-neural-views.js'
+export {incomeDialog,livingDialog} from './cp2020-income-views.js'
 export {reputationDialog} from './cp2020-reputation-views.js'
 export {vehicleDialog} from './cp2020-driving-views.js'
 export {areaDialog} from './cp2020-area-views.js'
@@ -118,7 +121,7 @@ function skillRow(h,d,id){
   const s=skills[id],rank=h.ranks[id]||0
   const earned=earnedLevels(h,id)
   const row=`<div class="cpRank ${s.special?'cpSpecial':''}">${info(id,s.name)}
-    <label><span>${s.name}<small>${s.stat?stats[s.stat].short+' · база '+skillBase(h,d,id):'Пассивная способность'}${earned?' · +'+earned+' за ОУ':''}</small></span>
+    <label><span>${s.name}<small>${s.stat?stats[s.stat].short+' · база '+skillBase(h,d,id):'Пассивная способность'}${d.neural.applied[id==='martialArts'?h.school:id]?' · чип +'+d.ranks[id]:''}${earned?' · +'+earned+' за ОУ':''}</small></span>
     <select data-key="ranks.${id}" data-number aria-label="${s.name}">${range(earned,10).map(i=>option(i,'+'+i,rank)).join('')}</select></label></div>`
   if(id!=='martialArts')return row
   if(earned)return `<div class="cpSchool">${row}<small>Основная школа · ${styles[h.school].name}. После повышения за ОУ школа закреплена.</small></div>`
@@ -188,7 +191,7 @@ function vegas(h,print=false){
 const campaigns=(h,print=false,d)=>europe(h,print)+britain(h,print)+gwLink(h,print)+vegas(h,print)+northwest(h,print)+nightcity(h,print)+eurotour(h,print,d)
 const lifeButton=()=>button('cpLife','Составить жизненный путь','map')
 const repButton=()=>button('cpReputation','Репутация','award')
-const incomeButton=()=>button('cpIncome','Доходы','hand-coins')
+const walletButtons=()=>'<div class="cpPair">'+button('cpIncome','Доходы','hand-coins')+button('cpLiving','Расходы','coins')+'</div>'
 function history(h){
   return `<div class="cpFields"><div class="cpStats">${number(h,'age','Возраст')}${number(h,'reputation','Репутация')}${number(h,'ip','Очки улучшения')}</div>
     <div class="row wrapRow">${button('cpAge','Возраст · 2к6 + 16','dices')}${read('rule/lifepath','Как составить жизненный путь')}</div>
@@ -205,10 +208,11 @@ function armorEditor(h,d){
 }
 function equipment(h,d){
   return `<div class="cpFields"><div class="between wrapRow"><b>${d.salary?'Заработок · '+d.salary+' eb/мес.':'Выберите уровень особой способности для расчёта дохода'}</b>${read('rule/income','Начальный фонд')}</div>
-    ${incomeButton()}
+    ${walletButtons()}
     <div class="cpPair">${number(h,'money','Наличные, eb')}${number(h,'loss','Потери вручную')}</div>
     <small>Потеря Человечности · <b id="cpLoss">${d.loss}</b>. Вручную укажите только потери вне каталога.</small>
-    ${inventory(h)}
+    <div class="row wrapRow">${read('rule/humanity','Эмпатия и импланты')}${read('rule/sponsor','Закончились деньги?')}</div>
+    ${inventory(h,false,d.neural)}
     <div class="between wrapRow"><h3>Броня · SP</h3>${read('rule/armor','Слои и утяжеление')}</div>
     ${armorEditor(h,d)}
     ${area(h,'gear')}${area(h,'chrome')}</div>`
@@ -229,14 +233,16 @@ function attributes(h,d,print){
   }).join('')}</div>`
 }
 function checks(h,d,print){
-  const list=[...d.career,...d.pickup.filter(id=>h.ranks[id]||d.bonuses[id])]
-  const extras=Object.keys(h.extraStyles)
+  const list=[...d.career,...d.pickup.filter(id=>d.ranks[id]||d.bonuses[id])]
+  const extras=Object.keys(d.schools).filter(id=>id!==h.school)
   return `<div class="cpChecks">${[...list,...extras].map(id=>{
-    const extra=Object.hasOwn(h.extraStyles,id)
+    const extra=Object.hasOwn(d.schools,id)
     const school=extra?id:id==='martialArts'?h.school:''
-    const s=skills[extra?'martialArts':id],base=extra?d.current.ref+h.extraStyles[id]:skillBase(h,d,id)
-    const rank=extra?h.extraStyles[id]:h.ranks[id]||0
-    const row=`<span>${school?styles[school].name:s.name} <small>+${rank}</small></span><b>${s.stat?stats[s.stat].short+' · '+base:'Пассивно'}</b>`
+    const s=skills[extra?'martialArts':id],base=extra?d.current.ref+d.schools[id]:skillBase(h,d,id)
+    const rank=extra?d.schools[id]:d.ranks[id]||0,chip=d.neural.applied[school||id]
+    const own=(extra?h.extraStyles[id]:h.ranks[id])||0
+    const name=school?styles[school].name:s.name+(chip?.topic?' · '+esc(chip.topic):'')
+    const row=`<span>${name} <small>${chip?'чип +'+rank+' · свой +'+own:'+'+rank}</small></span><b>${s.stat?stats[s.stat].short+' · '+base:'Пассивно'}</b>`
     return print?'<div>'+row+'</div>':`<button data-action="${school?'cpMelee':s.stat?'cpRoll':'read'}" data-value="${school||(s.stat?id:'cp2020/skill/'+id)}">${row}</button>`
   }).join('')}</div>`
 }
@@ -256,15 +262,18 @@ export function sheet(h,d,print=false){
   const injury=`<p>${d.wound} · ${h.wounds} / 40${care?'<br>'+esc(care):''}</p>`+drugSummary(h.drugs)
   const stun=d.stun===null?'Иммунитет к оглушению и шоку':'Оглушение ≤ '+d.stun
   if(print)return `<div class="sheet cpPrint"><h2>Cyberpunk 2020</h2>${head}${reputationSummary(h)}${incomeSummary(h)}${attributes(h,d,true)}${derived(h,d)}${ability}
-    <h3>Профессиональные и приобретённые навыки</h3>${checks(h,d,true)}${trainingSummary(h)}
+    <h3>Профессиональные и приобретённые навыки</h3>${checks(h,d,true)}${neuralSummary(d.neural,true)}${trainingSummary(h)}
     <h3>Ранения и броня</h3>${injury}<p>${stun}${d.death===null?'':' · Смерть ≤ '+d.death} · Потеря человечности ${d.loss}</p>
     ${protection(h,d)}${ldlSummary(h.ldl)}${softwareSummary(h)}${netSummary(h.netLog,true)}<h3>Снаряжение и жизненный путь</h3>${inventory(h,true)}
     <div class="cpPrintedNotes">${h.age?'Возраст · '+h.age:''}${campaigns(h,true)}${Object.keys(areas).map(k=>printed(h,k)).join('')}</div></div>`
   const config=`<div class="cpPair">
     <label class="field"><span>Сложность</span><select id="cpDifficulty">${[10,15,20,25,30].map((n,i)=>option(n,n+' · '+['Легко','Средне','Сложно','Очень сложно','Почти невозможно'][i],15)).join('')}</select></label>
-    <label class="field"><span>Потратить удачу</span><select id="cpSpend">${range(0,d.luck).map(n=>option(n,n+' из '+d.luck,0)).join('')}</select></label></div>`
+    <label class="field"><span>Потратить удачу</span><select id="cpSpend">${range(0,d.luck).map(n=>option(n,n+' из '+d.luck,0)).join('')}</select></label>
+    <label class="field"><span>Добавить к сложности</span><input id="cpDifficultyMod" type="number" min="0" step="1" inputmode="numeric" value="0"></label>
+    ${read('rule/difficulties','Модификаторы сложности')}</div>`
   const roll=(key,label)=>button('cpRoll',label,'dices','',key)
   const status=`<div class="cpActions">${roll('initiative','Инициатива +'+d.initiative)}${button('cpLuck','Восстановить удачу','clover','','',h.luckSpent?'':'disabled')}
+    ${neuralSummary(d.neural)}
     ${button('cpTrain','Развитие навыков','graduation-cap')}${repButton()}
     ${h.role==='netrunner'?button('cpDeck','Кибердека','binary')+button('cpSoftware','Создание программ','binary')+button('cpNet','Нетраннинг','dices')+button('cpLDL','Карта Сети','map'):''}
     ${h.role==='netrunner'&&h.netLog?button('cpNetEffects','Эффекты · раунд '+h.netLog.round,'binary'):''}
@@ -272,7 +281,7 @@ export function sheet(h,d,print=false){
   const saves=`<div class="cpActions">${d.stun===null?stun:roll('stun',stun)}${d.death!==null?roll('death','Смерть ≤ '+d.death):''}</div>`
   const damage=`<div class="cpActions">${button('cpMelee','Ближний бой','dices')}${button('cpArea','Урон по площади','dices')}
     ${button('cpVehicle','Транспорт','compass')}${button('cpHit','Рассчитать попадание','dices')}
-    ${read('rule/hit','Правила урона')}</div>`+
+    ${read('rule/round','Действия в раунде')}${read('rule/hit','Правила урона')}</div>`+
     select('wounds','Полученный урон после брони и МТЕЛ',h.wounds,range(permanentDamage(h),40),true)+injury+saves+
     `<div class="cpActions">${h.wounds>permanentDamage(h)?button('cpCare','Лечение','heart-pulse'):''}${button('cpTrauma','Trauma Team','heart-pulse')}
     ${button('cpSurgery','Плановая операция','dices')}${button('cpMedicalBill','Медицинский счёт','hand-coins')}
@@ -280,8 +289,8 @@ export function sheet(h,d,print=false){
     `<p>Штрафы от ранений уже учтены в характеристиках и проверках.</p>${read('rule/wounds','Последствия ранений')}
     ${h.nwCold?'<p class="cpAlert">Холод · '+esc(coldEffects(h.nwCold).text)+'</p>':''}
     <h4>Броня · SP</h4>${armorEditor(h,d)}${read('rule/armor','Слои и утяжеление')}`
-  const gear=`<div class="cpPair">${number(h,'money','Наличные, eb')}${incomeButton()}</div>
-    <p>Потеря Человечности · ${d.loss} (вручную ${h.loss})</p>`+inventory(h)+area(h,'gear')+area(h,'chrome')
+  const gear=`${number(h,'money','Наличные, eb')}${walletButtons()}
+    <p>Потеря Человечности · ${d.loss} (вручную ${h.loss})</p>${read('rule/humanity','Эмпатия и импланты')}`+inventory(h,false,d.neural)+area(h,'gear')+area(h,'chrome')
   const historyText=`<div class="cpActions">${h.age?'Возраст · '+h.age:''}${lifeButton()}</div>`+campaigns(h,false,d)+['style','background','events'].map(k=>printed(h,k)).join('')+area(h,'notes')
   return `<div class="sheet cpSheet"><div data-part="top" class="cpTop">${profile(h,d)}<div>${resources}${status}</div>${ib('step','pencil','Изменить профиль',0)}</div>
     <div class="cpColumns"><div>${section('checks','Проверки',config+attributes(h,d)+read('rule/check','Правила проверок')+ability+checks(h,d),2)}
@@ -341,7 +350,8 @@ export function action(h,d,target,{askDice,show,render,toast}){
     const title={initiative:'Инициатива',stun:'Оглушение / шок',death:'Спасбросок против смерти'}[id]
     return askDice(title,die,roll=>{
       const face=roll(10)
-      if(id==='initiative')return show(title,`<h3>${face+d.initiative}</h3><p>1к10 (${face}) + РЕФ ${d.current.ref}${d.sense?' + Чувство боя '+d.sense:''}${d.boost?' + Керезников '+d.boost:''}</p>`)
+      if(id==='initiative')return show(title,`<h3>${face+d.initiative}</h3><p>1к10 (${face}) + РЕФ ${d.current.ref}${d.sense?' + Чувство боя '+d.sense:''}${d.neural.accelerated?' + Сандевистан 3':d.boost?' + Керезников '+d.boost:''}</p>
+        ${read('rule/initiative','Порядок хода')}${read('rule/round','Действия в раунде')}`)
       const help=id==='death'&&d.death!==null&&face>d.death?
         '<p>В конце раунда наступает клиническая смерть.</p>'+button('cpTrauma','Trauma Team','heart-pulse'):''
       show(title,`<h3>${face<=d[id]?'Успех':'Неудача'}</h3><p>1к10 (${face}) · нужно ${d[id]} или меньше</p>${help}`)
@@ -350,14 +360,21 @@ export function action(h,d,target,{askDice,show,render,toast}){
   const stat=stats[id],skill=skills[id]
   const label=(stat||skill).name
   const luck=Number(document.getElementById('cpSpend').value)
-  const difficulty=Number(document.getElementById('cpDifficulty').value)
+  const targetDC=Number(document.getElementById('cpDifficulty').value)
+  const modifier=document.getElementById('cpDifficultyMod').valueAsNumber
+  const difficulty=targetDC+modifier
+  if(!Number.isSafeInteger(modifier)||modifier<0||!Number.isSafeInteger(difficulty)){
+    return toast('Добавка к сложности должна быть целым числом от 0.')
+  }
   const base=stat?d.current[id]:skillBase(h,d,id)
   if(!Number.isInteger(luck)||luck<0||luck>d.luck)return
-  askCPCheck(askDice,label+' · база '+base+(luck?' + удача '+luck:''),(face,extra)=>{
+  askCPCheck(askDice,label+' · база '+base+(luck?' + удача '+luck:'')+' · СЛ '+difficulty,(face,extra)=>{
     const {total,success,fumble}=checkCP(base+luck,difficulty,face,extra)
     if(luck){h.luckSpent+=luck;render()}
     const result=fumble?'Автоматическая неудача':success?'Успех':'Неудача'
-    show(label,`<h3>${result} · ${total}</h3><p>База ${base}${luck?' + удача '+luck:''} + 1к10 (${face})${face===10?' + 1к10 ('+extra+')':''} · сложность ${difficulty}</p>
-      ${fumble?'<p>Бросок по таблице сбоев · '+fumble+'</p>'+read('rule/fumble','Разобрать сбой'):''}`)
+    const chip=d.neural.applied[id]
+    show(label,`<h3>${result} · ${total}</h3><p>База ${base}${luck?' + удача '+luck:''} + 1к10 (${face})${face===10?' + 1к10 ('+extra+')':''} · сложность ${difficulty}${modifier?' ('+targetDC+' + '+modifier+')':''}</p>
+      ${chip?'<p>Чип +'+chip.rank+(chip.topic?' · '+esc(chip.topic):'')+' · свой ранг +'+(h.ranks[id]||0)+'</p>':''}
+      ${fumble?'<p>Бросок по таблице сбоев · '+fumble+'</p><p>'+fumbleHint(id,fumble)+'</p>'+read('rule/fumble','Разобрать сбой'):''}`)
   })
 }

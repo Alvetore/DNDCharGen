@@ -75,7 +75,7 @@ export const gwGear=[
   {id:'gw-bell',name:'Белл-Мицубиси · низкоорбитальный самолёт',page:39,price:10000000,kind:'gear',group:'Транспорт',
     fields:{Скорость:'1,5 Маха',Дальность:'8 000 миль','Экипаж + пассажиры':'5 + 5',Груз:'200 т',Масса:'100 т',SP:'25',SDP:'150',Манёвренность:'500'},
     note:'Bell-Mitsubishi Stratosphere Lift Aircraft. Рабочая высота 22 км. При нехватке кислорода проверки на оглушение нужны каждые три минуты.',links:['gw-sky-marshal']},
-  {id:'gw-sky-marshal',name:'Sky Marshal Safety',page:39,price:100,kind:'gear',group:'Боеприпасы',unit:'коробка 50 шт.',
+  {id:'gw-sky-marshal',name:'Sky Marshal Safety',page:39,price:100,kind:'gear',group:'Боеприпасы',unit:'коробка 50 шт.',ammoSize:50,
     note:'Для проверки пробития удвойте SP цели. Урон по цели без брони или урон, прошедший через броню, удваивается.',links:['gw-bell']},
   {id:'gw-cetaen',name:'Cetaen · грузовое судно',page:41,price:20000000,kind:'gear',group:'Транспорт',
     fields:{Скорость:'30 узлов',Дальность:'4 000 миль','Экипаж + пассажиры':'25 + 20',Груз:'15 000 т',Масса:'2 500 т',SP:'40',SDP:'500',Манёвренность:'25'},

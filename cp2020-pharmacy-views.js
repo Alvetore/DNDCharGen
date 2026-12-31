@@ -1,5 +1,6 @@
 import {button,esc,icon,option} from './views.js'
 import {askCPCheck} from './cp2020-check-views.js'
+import {fumbleHint} from './cp2020-fumbles.js'
 import {drugStock} from './cp2020-market.js'
 import {formulaRows,pharmacyEffects,pharmacySideEffects,pharmacyDurations,pharmacyPlan} from './cp2020-formula.js'
 import {pharmacySkill,pharmacyCheck,pharmacyOrder} from './cp2020-pharmacy.js'
@@ -142,7 +143,7 @@ export function pharmacyDialog(h,tools,initial=null){
       const extraText=face===10?' + 1к10 ('+extra+')':''
       result.innerHTML=`<div class="cpTotal"><strong>${success?'Успех':'Неудача'} · ${total} против ${current.difficulty}</strong>
         <div>${skill.base} + 1к10 (${face})${extraText} = ${total}</div>
-        ${fumble?'<div class="cpAlert">Сбой · 1к10 ('+fumble+') · см. с. 43</div>':''}</div>`
+        ${fumble?'<div class="cpAlert">Сбой · 1к10 ('+fumble+') · '+fumbleHint('pharmaceuticals',fumble)+'</div>':''}</div>`
       result.scrollIntoView({block:'nearest'})
     })
   }

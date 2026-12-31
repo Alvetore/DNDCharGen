@@ -1,4 +1,4 @@
-import {calculateCP,checkCP,skillBase,trainedStyles,zones} from './cp2020.js'
+import {calculateCP,checkCP,skillBase,zones} from './cp2020.js'
 import {skills} from './cp2020-data.js'
 import {moves,styles,styleBonus,bodyBonus} from './cp2020-martial.js'
 import {catalog} from './cp2020-market.js'
@@ -16,13 +16,13 @@ const numbers=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max
 
 // Для удара и парирования используем только оружие и импланты из инвентаря.
 // Ключ варианта локален для текущего диалога, в героя не записывается.
-export function meleeMethods(h,move){
+export function meleeMethods(h,move,d=calculateCP(h)){
   if(typeof move!=='string'||!Object.hasOwn(actions,move))throw Error('Выберите приём.')
   const list=new Map()
   if(move!=='strike'){
     const available=move==='dodge'?['dodge','athletics']:move==='block'?['brawling','fencing','melee','athletics']:['brawling']
     for(const id of available)list.set(id,{name:skills[id].name,skill:id})
-    for(const [id,rank] of Object.entries(trainedStyles(h)))list.set(id,{name:styles[id].name,style:id,rank})
+    for(const [id,rank] of Object.entries(d.schools))list.set(id,{name:styles[id].name,style:id,rank})
   }
   if(['strike','block','disarm'].includes(move))h.inventory.forEach((row,index)=>{
     const item=catalog.get(row.id)
@@ -47,7 +47,7 @@ export function limbBoosts(h,move,source){
 }
 
 export function meleePlan(h,{move,method,opponent,mod=0,luck=0,zone='',held=false,dodging=false,boost=1,rival=''}){
-  const source=meleeMethods(h,move).get(method)
+  const d=calculateCP(h),source=meleeMethods(h,move,d).get(method)
   if(!source)throw Error('Выберите навык или доступное оружие.')
   if(!numbers(opponent,-99,999))throw Error('Укажите итог соперника с учётом его броска.')
   if(!numbers(mod,-99,99))throw Error('Укажите целую поправку от −99 до +99.')
@@ -55,7 +55,6 @@ export function meleePlan(h,{move,method,opponent,mod=0,luck=0,zone='',held=fals
   if(typeof dodging!=='boolean'||dodging&&defending)throw Error('Проверьте уклонение соперника.')
   if(needsHold(move,source)&&held!==true)throw Error('Сначала подтвердите захват.')
   if(zone!==''&&(!aimedMove(move)||typeof zone!=='string'||!Object.hasOwn(zones,zone)))throw Error('Проверьте место попадания.')
-  const d=calculateCP(h)
   if(!numbers(luck,0,d.luck))throw Error('Доступная Удача · '+d.luck+'.')
   const {style,skill,rank=0,accuracy=0,kind='normal'}=source
   const key=styleBonus(style,move)

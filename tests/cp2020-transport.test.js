@@ -12,8 +12,8 @@ const stats=id=>{
 
 test('CP2020 transport covers vehicles from five sources, excluding rides and upgrades',()=>{
   const vehicles=[...catalog.values()].filter(item=>vehicleProfile(item))
-  assert.equal(vehicles.length,42)
-  assert.deepEqual(['g','cb','uk','gw','nw'].map(prefix=>vehicles.filter(item=>item.id.startsWith(prefix+'-')).length),[7,13,8,2,12])
+  assert.equal(vehicles.length,48)
+  assert.deepEqual(['g','cb','uk','gw','nw'].map(prefix=>vehicles.filter(item=>item.id.startsWith(prefix+'-')).length),[13,13,8,2,12])
   const rejected=[...catalog.values()].filter(item=>item.group==='Транспорт'&&!vehicleProfile(item))
   assert.deepEqual(rejected.map(item=>item.id).sort(),[
     'cb-bell-ir','cb-bell-modem','cb-pedicab-ride','cb-shiva-plugs','cb-thundergod-control'

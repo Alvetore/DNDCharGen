@@ -3,6 +3,7 @@ import {catalog} from './cp2020-market.js'
 import {demonPrograms,deckSpeed} from './cp2020-demons.js'
 import {routeValues} from './cp2020-ldl.js'
 import {softwareCards} from './cp2020-software.js'
+import {directLinks} from './cp2020-neural.js'
 
 // С. 151–153. Только броски настольной игры, без изменения героя или программ.
 export const netModes={
@@ -15,6 +16,9 @@ export const connections={
   terminal:'Терминал · Интерфейс −5',electrodes70:'Электроды · Интерфейс −2 (с. 70)'
 }
 const runner=h=>isCP(h)&&h.role==='netrunner'
+export function netConnections(h,neural=calculateCP(h).neural){
+  return directLinks(h.inventory,neural,'net').has('low')?{...connections,low:'Кабель низкого сопротивления · +1'}:connections
+}
 export const activeDeck=h=>runner(h)?h.inventory.find(row=>row.deck?.active):undefined
 const has=(list,key)=>typeof key==='string'&&Object.hasOwn(list,key)
 function number(value,label,min=0,max=99){
@@ -61,8 +65,8 @@ function routeTotal(route){
 
 export function netPlan(h,{mode,speed,boost='',program='',power,foe,foeInt,foeInterface,connection='cable',route}){
   if(!runner(h))throw Error('Эти проверки доступны только Нетраннеру.')
-  if(!has(netModes,mode)||!has(connections,connection))throw Error('Проверьте режим и способ подключения.')
-  const {current:{int,ref},rank}=calculateCP(h)
+  const {current:{int,ref},rank,neural}=calculateCP(h)
+  if(!has(netModes,mode)||!has(netConnections(h,neural),connection))throw Error('Проверьте режим и способ подключения.')
   let base=0,opposition,penalty=0,dice=2,comparison='>'
   if(mode==='initiative'){
     const effective=deckSpeed(activeDeck(h)?.deck,softwareCards(h.software))
@@ -96,7 +100,9 @@ export function netPlan(h,{mode,speed,boost='',program='',power,foe,foeInt,foeIn
       if(mode==='stealth'||mode==='attack')comparison='≥'
     }
   }
-  return {mode,base,opposition,power,ref,int,rank,penalty,dice,comparison}
+  const low=connection==='low'&&['initiative','attack','defense'].includes(mode)
+  if(low)base++
+  return {mode,base,opposition,power,ref,int,rank,penalty,dice,comparison,...(low&&{low})}
 }
 
 export function resolveNet(h,options,face,opposingFace){

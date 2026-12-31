@@ -12,6 +12,13 @@ const standardCar=(speed,type='car')=>({
   ...car,type,speed,sdp:50,hint:'Для типового автомобиля взяты 50 SDP. У бронированных версий до 20 SP, включая окна (с. 181).'
 })
 
+// С. 181–182. Примеры для ручного расчёта. Отсутствие значения SP не означает нулевую защиту.
+export const vehicleExamples={
+  car:['Автомобиль','car',0,50],osprey:['Bell Boeing V-22B Osprey','tilt',0,200],
+  train:['МагЛев · вагон','other',null,80],bell:['Bell F-152 Aerogyro','rotor',null,40],
+  av4:['AV-4','av4',40,100],av6:['AV-6','av6',40,100],av7:['AV-7','av7',null,50]
+}
+
 // В той же группе каталога продаются поездки и дооснащение. Выбираем только машины.
 const models=new Map([
   ['g-scooter',{...motorcycle,speed:'80 км/ч'}],
@@ -21,6 +28,12 @@ const models=new Map([
   ['g-sedan',standardCar('145 км/ч')],
   ['g-sports-car',standardCar('340 км/ч','sport')],
   ['g-luxury-car',standardCar('145 км/ч')],
+  ['g-toyo-omega',standardCar()],
+  ['g-av-7',{type:'av7',skill:'pilotAV',sdp:vehicleExamples.av7[3]}],
+  ['g-metrocar',standardCar()],
+  ['g-avante',standardCar(undefined,'sport')],
+  ['g-v-22f',{type:'tilt',skill:'pilotRotor'}],
+  ['g-luxus-14',standardCar()],
 
   ['cb-countach',{type:'sport',skill:'driving'}],
   ['cb-bensen-cascade',{...ground,hint:'Требуется Вождение 8 или выше.'}],

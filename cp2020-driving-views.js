@@ -1,5 +1,6 @@
 import {button,esc,icon,option} from './views.js'
 import {calculateCP,checkCP} from './cp2020.js'
+import {linkField} from './cp2020-neural-views.js'
 import {skills} from './cp2020-data.js'
 import {catalog,changeStructure} from './cp2020-market.js'
 import {vehicleProfile,vehicleSections} from './cp2020-transport.js'
@@ -38,6 +39,7 @@ function form(h,initial,shot){
           ${number('handling','Манёвренность',99,0,-99)}
           ${number('mod','Поправки, ±',99,0,-99)}
         </div>
+        ${linkField(h,'vehicle')}
         ${choose('luck','Потратить Удачу','')}
       </div>
       <div class="cpFields" data-drive-crash>
@@ -93,7 +95,7 @@ function driveReport(plan,result,failure){
   const sum=plan.base+' + '+result.face+(result.face===10?' + '+result.extra:'')+' = '+result.total+' · СЛ '+plan.difficulty
   const label=result.success?'Манёвр выполнен':'Потеря управления'
   let html=total(label,sum+(plan.luck?' · Удача −'+plan.luck:''))
-  if(result.fumble)html+='<div>Сбой · 1к10 ('+result.fumble+'). Последствия уточните у Рефери.</div>'
+  if(result.fumble)html+='<div>Сбой · 1к10 ('+result.fumble+'). Последствия уточните у Рефери.</div>'+read('fumble','Таблица сбоев')
   if(!failure)return html
   const {face,meters,faces}=failure
   const effect=!meters?'Скольжение без других последствий.':plan.air?
@@ -104,6 +106,7 @@ function driveReport(plan,result,failure){
 
 function previewDrive(p){
   const details=[skills[p.skill].name+' с РЕФ '+p.skillTotal,'тип '+signed(p.typeBonus),
+    p.connection&&p.connection.name+' +'+p.connection.bonus,
     p.handling&&'модель '+signed(p.handling),p.penalty&&'скорость −'+p.penalty,
     p.mod&&'прочее '+signed(p.mod),p.luck&&'Удача +'+p.luck]
   return total('1к10 '+signed(p.base)+' · СЛ '+p.difficulty,details.filter(Boolean).join(' · '))
@@ -151,6 +154,8 @@ export function vehicleDialog(h,initial,tools,shot){
   }
   function chooseSource(){
     profile=vehicleOptions(h,val('source'))
+    const link=root.querySelector('[data-link]')
+    if(link)link.value=''
     get('type').value=profile.type
     get('skill').value=profile.skill||''
     get('handling').value=profile.handling??0
@@ -163,7 +168,7 @@ export function vehicleDialog(h,initial,tools,shot){
     if(val('mode')==='maneuver'){
       if(state?.left===0&&part.id==='hull')throw Error('Машина выведена из строя. Сначала восстановите SDP.')
       return drivePlan(h,{type:val('type'),skill:val('skill'),difficulty:selected('difficulty'),
-        speed:selected('speed'),handling:num('handling'),mod:num('mod'),luck:selected('luck')})
+        speed:selected('speed'),handling:num('handling'),mod:num('mod'),luck:selected('luck'),link:root.querySelector('[data-link]')?.value})
     }
     if(val('mode')==='crash')return collisionPlan(num('velocity'),val('weight'))
     const text=val('hits').trim()

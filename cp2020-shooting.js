@@ -3,6 +3,7 @@ import {catalog,ammoOptions,spendAmmo} from './cp2020-market.js'
 import {firearm,shotStats} from './cp2020-firearms.js'
 import {hitZone} from './cp2020-hit.js'
 import {rivalPenalty} from './cp2020-reputation.js'
+import {directLink} from './cp2020-neural.js'
 
 export const distances=['В упор','Близко','Средне','Далеко','Экстремально']
 export function fireModes(gun){
@@ -25,7 +26,7 @@ export function distance(range,meters,band){
 }
 
 // С. 99, 105–109. Одна цель или одна зона подавления. Состояние листа не меняется.
-export function shotPlan(h,index,{mode='single',band=1,meters=null,rounds,width,zone='',mount=0,aim=0,luck=0,mod=0,series=1,ammoId='',rival=''}={}){
+export function shotPlan(h,index,{mode='single',band=1,meters=null,rounds,width,zone='',mount=0,aim=0,luck=0,mod=0,series=1,ammoId='',rival='',link=''}={}){
   integer(index,0,h.inventory.length-1,'Выберите оружие.')
   const row=h.inventory[index],item=catalog.get(row.id),gun=firearm(item)
   if(!gun||typeof mode!=='string'||!Object.hasOwn(fireModes(gun),mode))throw Error('Недоступный режим стрельбы.')
@@ -41,7 +42,7 @@ export function shotPlan(h,index,{mode='single',band=1,meters=null,rounds,width,
   const fear=rivalPenalty(h,rival,mode!=='suppress'&&zone!=='vehicle')
   if(mode==='suppress'){
     if(!Number.isFinite(width)||width<2)throw Error('Минимальная ширина зоны огня · 2 м.')
-    if(zone!==''||aim!==0||luck!==0||mod!==0||mount!==0)throw Error('При подавлении проверку делает цель.')
+    if(zone!==''||aim!==0||luck!==0||mod!==0||mount!==0||link!=='')throw Error('При подавлении проверку делает цель.')
     return {...plan,width,difficulty:Math.max(1,Math.floor(count/width))}
   }
   if(typeof zone!=='string'||zone!==''&&zone!=='vehicle'&&!Object.hasOwn(zones,zone))throw Error('Проверьте место попадания.')
@@ -57,7 +58,9 @@ export function shotPlan(h,index,{mode='single',band=1,meters=null,rounds,width,
   // С. 109. Штраф одинаков для каждой атаки в объявленной серии дробовика.
   if(series>1)rate=-2*(series-1)
   const skill=skillBase(h,d,item.skill)
-  const base=skill+plan.accuracy+rate+aim-(Object.hasOwn(zones,zone)?4:0)+mount+luck+mod+fear
+  const connection=directLink(h.inventory,d.neural,'gun',link)
+  if(connection)plan.connection=connection
+  const base=skill+plan.accuracy+rate+aim-(Object.hasOwn(zones,zone)?4:0)+mount+luck+mod+fear+(connection?.bonus||0)
   return {...plan,skill,aim,mod,mount,rate,series,base,rival,difficulty:10+5*band,automatic:!!(gun.auto||gun.burst),jam:gun.jam}
 }
 
