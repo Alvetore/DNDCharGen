@@ -657,7 +657,7 @@ function render(keepView=true,redSource){
   const ranksClosed=keepView&&ui.step===4&&$('editor').querySelector('.pfSkillPoints:not([open])')
   const panelScroll=picker?.scrollTop
   const folk=search&&{query:search.value,rarity:$('pfRarity').value,scroll:$('editor').querySelector('.pfGallery').scrollTop}
-  const scroll=$('results')?.scrollTop||0
+  const scroll=!keepView&&is14(h)?0:$('results')?.scrollTop||0
   const side=keepView?($('jumpLinks')||$('steps')).scrollLeft:0
   d=isCP(h)?calculateCP(h):isRed(h)?calculateRed(h):isPF(h)?calculatePF(ui.pfAssist?h:sheetHero(h)):is14(h)?calculate14(h,ui.step===8):calculate(h)
   if(h.coins&&d.coins!==h.coins)h.coins=null
@@ -690,14 +690,21 @@ function render(keepView=true,redSource){
   }
   $('summary').innerHTML=playing?'':screenView.summary(h,d)
   if($('results')) $('results').scrollTop=scroll
-  if(is14(h)&&ui.step===0){
+  if(is14(h)&&(ui.step===0||ui.step===2)){
     const gallery=$('results'),card=gallery?.querySelector('[aria-pressed=true]')
     if(card&&(card.offsetTop<scroll||card.offsetTop+card.offsetHeight>scroll+gallery.clientHeight))
       gallery.scrollTop=card.offsetTop-(gallery.clientHeight-card.offsetHeight)/2
   }
   save()
 }
-function clearSearch(){ui.query=ui.queryFilter=ui.spellClass=ui.spellLevel=''}
+function clearSearch(){
+  ui.query=ui.queryFilter=ui.spellClass=ui.spellLevel=''
+  ui.originBook14=ui.originType14=ui.originSkill14=''
+}
+function filterOrigin14(key,value){
+  ui[key]=value
+  $('originResults14').innerHTML=classicView.originRows14(h,ui)
+}
 function clearBackgroundFilters(){ui.world=ui.bgStat=ui.bgSkill=ui.bgFeat=''}
 function go(step,group=''){
   if(!h)return switchSystem(system)
@@ -1576,6 +1583,7 @@ function update(key,value){
     return
   }
   if(is14(h)){
+    if(['originBook14','originType14','originSkill14'].includes(key))return filterOrigin14(key,value)
     if(key==='levelFilter14')ui.spellLevel=value
     else if(key==='gearFilter14')ui.queryFilter=value
     else change14(h,d,key,value)
@@ -3925,7 +3933,19 @@ document.addEventListener('click',e=>{
     case 'recovery14':return recovery14(h,d,v,target,{
       show,done:finishAction14,rest:()=>rest14(h,d,false),render:()=>{render();return d}
     })
-    case 'race14':return update('race',i)
+    case 'resetOrigin14':
+      clearSearch()
+      return render(false)
+    case 'race14':
+      if(target.hasAttribute('data-line')){
+        if(i!==h.race)change14(h,d,'race',i)
+        return update('line',Number(target.dataset.line))
+      }
+      if(i!==h.race)update('race',i)
+      return
+    case 'bg14':
+      if(target.dataset.variant)change14(h,d,'choice.bg.variant',target.dataset.variant)
+      return update('bg',i)
     case 'job14':return update('path.0',classes14[i].id)
     case 'mode14':return v==='roll'?rollAbilities():update('mode',v)
     case 'score14':{
@@ -4296,6 +4316,7 @@ document.addEventListener('input',e=>{
   if(search==='pfFamiliar')filterFamiliar(e.target.form)
   if(search==='pfAnimal')searchAnimals(e.target.form)
   if(search==='pfSpells')filterSpells(e.target)
+  if(search==='origin14')return filterOrigin14('query',e.target.value)
   if(search==='classic'){
     ui.query=e.target.value
     $('results').innerHTML=ui.step===5?classicView.spellRows14(d,ui):classicView.shopRows14(d,ui)

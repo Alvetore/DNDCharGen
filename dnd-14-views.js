@@ -1,10 +1,10 @@
-import {abilities,skillLabel} from './dnd-skills.js'
+import {abilities,skills,skillLabel} from './dnd-skills.js'
 import {short,sign,points,conditions,standard,buyScores,physical} from './rules.js'
-import {button,ib,esc,icon,portrait,nameOf,link,select,option,textField,info,levelControl,portraitChoices,art14,school14,backgroundArt14,
+import {button,ib,esc,icon,portrait,nameOf,link,select,textField,info,levelControl,portraitChoices,art14,school14,backgroundArt14,
   stepNav as nav,steps as steps24,personalStep,attributes,skillList,counters,pinnedRules,combat} from './views.js'
 import {guide14,backgroundGroups14} from './dnd-14-book.js'
 import {classes14} from './dnd-14-classes.js'
-import {races14,feats14,racialFeatAllowed14,multiverseStart14,settingRaceStart14,legacyRaceStart14} from './dnd-14-origins.js'
+import {races14,backgrounds14,feats14,racialFeatAllowed14} from './dnd-14-origins.js'
 import {lineageKey14,raceIntro14} from './dnd-14-lineages.js'
 import {inventoryItems14} from './dnd-14-gear.js'
 import {methods14,spellById14,focusName14,rollsFor14,divinationMenu14} from './dnd-14-magic.js'
@@ -59,14 +59,67 @@ const featPick=g=>g.key.startsWith('feat.')||g.key==='invocationAdept'
 const spellPick=g=>g.key.startsWith('tceSpells.')||g.key==='egwSpells.wizard'
 const pairs=list=>list.map((x,i)=>[i,withBook(x)])
 const picks=list=>grid(list.map(g=>`<div>${select('choice.'+g.key,g.label,g.value,g.value?g.options:[['','Выберите вариант'],...g.options])}${g.brief?'<small>'+esc(g.brief)+'</small>':''}</div>`).join(''))
-const gallery=(list,action,current,atlas,start=0,line)=>`<div class="gallery ${action}">${list.map((x,index)=>{
-  const i=start+index
-  const book=action==='race14'&&i>=settingRaceStart14?'<small class="raceSource14">'+esc(x.source)+'</small>':''
-  return `<button type="button" class="card ${x.name.length>=10?'long':''}" aria-pressed="${current===i}" data-action="${action}" data-value="${i}">${art14(i,atlas,current===i?line:undefined)}${book}<strong>${esc(x.name).replace('Драконо','Драконо<wbr>')}</strong>${current===i?'<i>'+icon('check',14)+'</i>':''}</button>`
+const classGallery=current=>`<div class="gallery job14">${classes14.map((x,i)=>{
+  return `<button type="button" class="card ${x.name.length>=10?'long':''}" aria-pressed="${current===i}" data-action="job14" data-value="${i}">${art14(i,'class')}<strong>${esc(x.name)}</strong>${current===i?'<i>'+icon('check',14)+'</i>':''}</button>`
 }).join('')}</div>`
 const subLink=j=>link('14/sub/'+j.id+'/'+(j.c.sub.indexOf(j.sub)+1),j.sub.name)
 const byKey=(o,prefix)=>o.groups.filter(g=>g.key.startsWith(prefix))
-const raceList=pairs(races14).sort((a,b)=>a[1].localeCompare(b[1],'ru'))
+const raceBooks=guide14.filters[4].find(([key])=>key==='bookCode')[2]
+const bgBooks=backgroundGroups14.map(({code,label})=>[code,label])
+const raceType=r=>guide14.book.get('14/race/'+r.id).fields['Тип существа']
+const raceTypes=[...new Set(races14.map(raceType))]
+const skillOptions=skills.map(s=>[s,skillLabel(s)]).sort((a,b)=>a[1].localeCompare(b[1],'ru'))
+function originPicker(h,ui){
+  const isRace=ui.step===0,books=isRace?raceBooks:bgBooks
+  const label=isRace?'Раса или разновидность':'Предыстория или вариант'
+  return `<div class="fields originFilters14">
+    <input type="search" data-search="origin14" aria-label="${label}" placeholder="${label}" autocomplete="off" value="${esc(ui.query)}">
+    ${select('originBook14','Источник',ui.originBook14,[['','Все книги'],...books.map(([code,name])=>[code,code+' · '+name])])}
+    ${isRace?select('originType14','Тип существа',ui.originType14,[['','Все типы'],...raceTypes]):
+      select('originSkill14','Навык',ui.originSkill14,[['','Все навыки'],...skillOptions])}
+  </div><div id="originResults14">${originRows14(h,ui)}</div>`
+}
+// Keep the saved indices even when sorting, filtering or showing a matching variant directly.
+function raceCards(h,ui){
+  const rows=[]
+  const matches=(source,name)=>(!ui.originBook14||source===ui.originBook14)&&includes(name+' '+source,ui.query||'')
+  for(const [i,r] of races14.entries()){
+    if(ui.originType14&&raceType(r)!==ui.originType14)continue
+    const base=r.name+' '+r.en
+    if(matches(r.source,base))rows.push({i,name:r.name,source:r.source})
+    else for(const [line,sub] of r.sub.entries()){
+      const source=sub.source||r.source
+      if(matches(source,[base,sub.name,sub.en].join(' ')))rows.push({i,line,name:sub.name,source})
+    }
+  }
+  return rows.sort((a,b)=>Number(b.source==='PHB')-Number(a.source==='PHB')||a.name.localeCompare(b.name,'ru')).map(({i,line,name,source})=>{
+    const active=h.race===i&&(line==null||line===h.line)
+    const label=line==null?source:source+' · '+races14[i].name
+    return `<button type="button" class="raceChoice14" aria-pressed="${active}" ${line==null?'':'data-line="'+line+'"'} data-action="race14" data-value="${i}">${art14(i,h.portraitStyle,line??(active?h.line:undefined))}<small class="raceSource14">${esc(label)}</small><strong>${esc(name).replace('Драконо','Драконо<wbr>')}</strong>${active?'<i>'+icon('check',13)+'</i>':''}</button>`
+  })
+}
+function backgroundCards(h,ui){
+  const rows=[]
+  for(const [i,b] of backgrounds14.entries()){
+    if(ui.originBook14&&b.source!==ui.originBook14)continue
+    const hasSkill=list=>!ui.originSkill14||list.includes(ui.originSkill14)||b.skillOptions?.includes(ui.originSkill14)
+    const matches=includes([b.name,b.en,b.id.replaceAll('-',' '),b.source].join(' '),ui.query||'')
+    const base=matches&&hasSkill(b.skills)
+    const variant=b.variant&&hasSkill(b.variant.skills||b.skills)&&(matches||includes(b.variant.name,ui.query||''))
+    if(!base&&!variant)continue
+    const pick=!base?b.variant.name:b.variant&&!variant?b.name:''
+    const selected=b.variant&&h.choices['bg.variant']===b.variant.name?b.variant.name:b.name
+    const active=h.bg===i&&(!pick||selected===pick)
+    rows.push(button('bg14',base?b.name:b.variant.name+' · '+b.name,active?'check':'',active?'picked':'',i,
+      `aria-pressed="${active}"${pick?' data-variant="'+esc(pick)+'"':''}`))
+  }
+  return rows
+}
+export function originRows14(h,ui){
+  const isRace=ui.step===0,rows=isRace?raceCards(h,ui):backgroundCards(h,ui)
+  return `<div class="between originCount14"><small role="status">Найдено · ${rows.length}</small>${button('resetOrigin14','Сбросить фильтры','','small')}</div>
+    <div id="results" class="${isRace?'racePicker14':'bgList'}">${rows.join('')||'<p>Совпадений нет.</p>'}</div>`
+}
 function raceTraits(d,paper=false,withAbilities=true){
   const {origin:o}=d
   if(!o.raceTraits)return ''
@@ -74,15 +127,10 @@ function raceTraits(d,paper=false,withAbilities=true){
     o.raceTraits.map(([name,brief])=>paper?info(name,withAbilities?brief:''):
       `<details class="feature14"><summary>${esc(name)}</summary>${notes([brief])}</details>`).join('')
 }
-function race(h,d){
+function race(h,d,ui){
   const {r,origin:o}=d
   const sub=r.sub[h.line]
-  return title('Выберите расу',portraitChoices(h))+select('race','Раса или происхождение',h.race,raceList,true)+
-    '<div class="racePicker14" id="results"><h3>Книга игрока и Таша</h3>'+
-    gallery(races14.slice(0,multiverseStart14),'race14',h.race,h.portraitStyle,0,h.line)+
-    '<h3>Монстры Мультивселенной</h3>'+gallery(races14.slice(multiverseStart14,settingRaceStart14),'race14',h.race,h.portraitStyle,multiverseStart14,h.line)+
-    '<h3>Другие книги и сеттинги</h3>'+gallery(races14.slice(settingRaceStart14,legacyRaceStart14),'race14',h.race,h.portraitStyle,settingRaceStart14,h.line)+
-    '<h3>Ранние издания</h3>'+gallery(races14.slice(legacyRaceStart14),'race14',h.race,h.portraitStyle,legacyRaceStart14,h.line)+'</div>'+
+  return title('Выберите расу',portraitChoices(h))+originPicker(h,ui)+
     title(withBook(r),link('14/race/'+r.id,'О расе'),'h3')+notes([raceIntro14(r,sub)])+
     (sub?select('line','Разновидность',h.line,pairs(r.sub),true)+
       (sub.source?link(lineageKey14(r,sub),sub.spells?'О метке и заклинаниях':'О разновидности'):'')+notes([sub.brief]):'')+
@@ -91,7 +139,7 @@ function race(h,d){
 }
 function career(h,d){
   const jobNames=classes14.map(c=>[c.id,c.name])
-  return title('Выберите класс',levelControl(h))+gallery(classes14,'job14',classes14.indexOf(d.c),'class')+
+  return title('Выберите класс',levelControl(h))+classGallery(classes14.indexOf(d.c))+
     (h.level>1?`<details class="track14" ${d.jobs.length>1?'open':''}><summary>Мультикласс · уровни по порядку ${icon('chevron-down',16)}</summary>
       <p>Выберите, какой класс развивать на каждом уровне. Первый определяет начальную экипировку и спасброски.</p>
       ${grid(h.path.map((v,i)=>select('path.'+i,'Уровень '+(i+1),v,jobNames)).join(''))}</details>`:'')+
@@ -110,14 +158,12 @@ function bonusFeatLinks(b){
   return '<div><small>'+label+'</small>'+b.bonusFeats.map(id=>link('14/feats/'+id)).join(' ')+
     '<small>Учитывайте эту черту вручную. Тратить повышение уровня на неё не нужно.</small></div>'
 }
-function background(h,d){
+function background(h,d,ui){
   const {b,origin:o}=d
-  const groups=backgroundGroups14.map(({label,items})=>
-    `<optgroup label="${esc(label)}">${items.map(([i,name])=>option(i,name,h.bg)).join('')}</optgroup>`).join('')
   const book=guide14.book.get('14/bg/'+b.id).fields.Источник
-  return title('Предыстория',link('14/bg/'+b.id,'Подробнее'))+
-    `<label class="field"><span>Происхождение</span><span class="select"><select data-key="bg" data-number aria-label="Происхождение">${groups}</select>${icon('chevron-down',15)}</span></label>
-    <div class="bgBook14">${backgroundArt14(b.source)}<div><small>${esc(book)}</small><strong>${esc(b.feature||b.name)}</strong></div></div>`+
+  const feature=o.variant?.name||b.feature
+  return title('Предыстория')+originPicker(h,ui)+title(b.name,link('14/bg/'+b.id,'Подробнее'),'h3')+
+    `<div class="bgBook14">${backgroundArt14(b.source)}<div><small>${esc(book)}</small>${feature&&feature!==b.name?'<strong>'+esc(feature)+'</strong>':''}</div></div>`+
     notes([b.brief])+picks(o.groups.filter(g=>!g.key.startsWith('race.')&&!g.key.startsWith('feat.')))+notes([o.variant?.brief])+
     info('Навыки',o.backgroundSkills.map(skillLabel).join(', '))+
     (o.backgroundTools.length?info('Владения',o.backgroundTools.join(', ')):'')+

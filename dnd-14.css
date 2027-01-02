@@ -44,9 +44,42 @@
 .magicRow14 .thumb{width:34px}
 .classic14 .gallery{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:20px}
 .classic14 .gallery.job14{grid-template-columns:repeat(4,minmax(0,1fr))}
-.classic14 .racePicker14{max-height:min(46vh,480px);position:relative;overflow:auto;padding:3px 7px 3px 3px;margin:6px 0 18px;scrollbar-color:#916b41 #111e20}
-.classic14 .racePicker14 h3{margin:2px 0 10px;font-size:15px;color:var(--gold)}
-.classic14 .racePicker14 .gallery:last-child{margin-bottom:0}
+.classic14 .originFilters14{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,.88fr);gap:8px;margin:12px 0 6px}
+.originFilters14 .field>span:first-child:not(.select){display:none}
+.originFilters14 :is(input,select){min-height:40px;font-size:13px;padding-block:8px}
+.originCount14 small{font-variant-numeric:tabular-nums}
+#originResults14 :is(.racePicker14,.bgList){
+  position:relative;overflow:auto;align-content:start;margin:5px 0 16px;padding:3px;scrollbar-color:#916b41 #111e20
+}
+#originResults14 p{grid-column:1/-1}
+.racePicker14{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,calc(50% - 3px)),1fr));gap:6px;
+  max-height:clamp(222px,50vh,438px)
+}
+.raceChoice14{
+  position:relative;display:grid;grid-template-columns:46px minmax(0,1fr);grid-template-rows:auto auto;
+  gap:1px 7px;padding:0 6px 0 0;text-align:left;overflow:hidden;line-height:1.15
+}
+.raceChoice14 .art14{grid-row:1/3;position:static;z-index:auto;width:100%;aspect-ratio:1}
+.raceChoice14 strong{grid-row:1;align-self:end;font-size:13px;font-weight:700;overflow-wrap:anywhere}
+.raceSource14{grid-column:2;grid-row:2;align-self:start;font-size:10px;line-height:1.2;color:var(--sub);overflow-wrap:anywhere}
+.raceChoice14 i{display:grid;place-items:center;position:absolute;top:3px;left:3px;background:#ffe2ae;color:#291707;width:16px;height:16px;border-radius:50%}
+.classic14 .raceChoice14[aria-pressed=true]{border-color:#ffdaa4;box-shadow:0 0 0 1px #d38b4e;background:#463321}
+.classic14 .bgList button{padding:7px;gap:4px}
+.classic14 .bgList button .icon{flex:none}
+@media(max-width:700px){
+  .classic14:has(.originFilters14) .kicker{display:none}
+  .classic14 .originFilters14{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
+  .originFilters14 input{grid-column:1/-1}
+  .originFilters14 select{padding-left:8px;padding-right:25px}
+  .originFilters14 .select .icon{right:6px}
+  .racePicker14{max-height:clamp(210px,52vh,438px)}
+  .raceChoice14{grid-template-columns:42px minmax(0,1fr);column-gap:5px;padding-right:4px;min-height:46px}
+  .raceChoice14 strong{font-size:clamp(11px,3.15vw,13px)}
+}
+@media(max-width:360px){
+  .raceChoice14{grid-template-columns:34px minmax(0,1fr)}
+}
 .classic14 .card{
   display:block;position:relative;aspect-ratio:1.28;min-height:0;padding:0;border-radius:7px;
   background:#102121;border:1px solid #a48a61a1;text-align:center
@@ -56,16 +89,11 @@
   display:block;position:absolute;inset:50% auto auto 50%;translate:-50% -47%;
   width:103%;aspect-ratio:1;align-self:auto
 }
-.classic14 .race14 .card .art14-mpmm-female{width:111%}
-.classic14 .raceSource14{position:absolute;top:4px;left:4px;padding:2px 4px;border-radius:4px;background:#08191ae6;color:#ffdaa4;font-size:10px;font-weight:700;line-height:1.2}
 .classic14 .card strong{
   display:block;position:absolute;left:0;bottom:7px;line-height:1.2;width:100%;padding:0 3px;
   font:var(--title);font-size:clamp(14px,1.15vw,18px);color:#fff7e6;letter-spacing:0;text-shadow:0 1px 5px #000
 }
 .classic14 .card.long strong{bottom:8px;font-size:clamp(11.5px,1vw,15px);overflow-wrap:anywhere}
-@media(min-width:1101px){
-  .classic14 .race14 .card .art14{translate:-50% -42%}
-}
 .classic14 .card:after{
   display:block;background:linear-gradient(0deg,#071617 1%,#0a1616c9 15%,#08111310 41%,transparent 55%);
   box-shadow:inset 0 0 0 2px #0e14186b
@@ -91,10 +119,6 @@
   .classic14 .kicker{font-size:10px;letter-spacing:1.1px}
 }
 
-@media(max-width:350px){
-  .classic14 .racePicker14 .gallery{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .classic14 .racePicker14 .card{aspect-ratio:1}
-}
 @media screen{
   /* The reference system can be switched independently of the hero. */
   :root[data-system=dnd5e14]{--page:#0d191b}

@@ -7,7 +7,7 @@ import {races14,backgrounds14} from '../dnd-14-origins.js'
 import {guide14} from '../dnd-14-book.js'
 import {findEntries,ALL,SAVED,entryFor,guideFor} from '../book.js'
 import {article,reference,referenceHome,referenceRows,referenceFilters,esc,art14} from '../views.js'
-import {editor,stepNav,summary,sheetNav,sheet,spellRows14,shopRows14,castMenu14,report14} from '../dnd-14-views.js'
+import {editor,stepNav,summary,sheetNav,sheet,originRows14,spellRows14,shopRows14,castMenu14,report14} from '../dnd-14-views.js'
 
 const ui={query:'',spellLevel:'',queryFilter:'',group:''}
 const headings=['Выберите расу','Выберите класс','Предыстория','Характеристики','Владения','Заклинания','Стартовое снаряжение','Личность героя']
@@ -22,6 +22,47 @@ function check(html,context){
   for(const key of links)assert.ok(guide14.book.has(key),context+' → '+key)
   return links
 }
+
+test('2014 race cards keep original indices and distinguish source, creature type and matching lineages',()=>{
+  const h=create14(),d=calculate14(h),before=JSON.stringify(h)
+  const list=filter=>originRows14(h,{step:0,...filter})
+  const html=editor(h,d,{step:0})
+  assert.doesNotMatch(html,/data-key="race"/)
+  assert.deepEqual(values(html,'race14').map(Number).sort((a,b)=>a-b),races14.map((r,i)=>i))
+  const birds=values(list({query:'  AARAKOCRA '}),'race14')
+  assert.deepEqual(birds.map(i=>races14[i].source).sort(),['MPMM','POA'])
+  for(const i of birds){
+    const source=races14[i].source
+    const result=list({query:'Ааракокра',originBook14:source})
+    assert.deepEqual(values(result,'race14'),[i])
+    assert.ok(result.includes('<small class="raceSource14">'+source+'</small>'))
+  }
+  const elf=races14.findIndex(r=>r.id==='elf'),line=races14[elf].sub.findIndex(s=>s.id==='drow')
+  assert.ok(list({query:'темный эльф',originBook14:'PHB'}).includes('data-line="'+line+'" data-action="race14" data-value="'+elf+'"'))
+  assert.equal(values(list({originBook14:'FTD'}),'race14').length,3)
+  assert.deepEqual(values(list({originType14:'Конструкт'}),'race14').map(i=>races14[i].id),['autognome'])
+  assert.match(list({originBook14:'PHB',originType14:'Конструкт'}),/Совпадений нет/)
+  assert.equal(JSON.stringify(h),before)
+})
+
+test('2014 background filters include optional skills and variants without changing the saved choice',()=>{
+  const h=create14(),d=calculate14(h),before=JSON.stringify(h)
+  const list=filter=>originRows14(h,{step:2,...filter})
+  const html=editor(h,d,{step:2})
+  assert.doesNotMatch(html,/data-key="bg"|value="HDQ"|value="OTA"/)
+  assert.deepEqual(values(html,'bg14').map(Number),backgrounds14.map((b,i)=>i))
+  assert.match(html,new RegExp('data-value="'+h.bg+'" aria-pressed="true"'))
+  const ids=filter=>values(list(filter),'bg14').map(i=>backgrounds14[i].id)
+  assert.deepEqual(ids({originBook14:'PHB',query:'sailor'}),['sailor'])
+  assert.deepEqual(ids({query:'Пират'}),['sailor'])
+  assert.match(list({query:'Пират'}),/data-variant="Пират"/)
+  assert.match(list({originBook14:'SCAG',originSkill14:'Расследование'}),/data-variant="Сыщик"/)
+  assert.match(list({query:'Городской стражник',originSkill14:'Расследование'}),/data-variant="Сыщик"/)
+  assert.deepEqual(ids({query:'Городской стражник',originSkill14:'Атлетика'}),['city-watch'])
+  assert.ok(ids({originSkill14:'Скрытность'}).includes('urban-bounty-hunter'))
+  assert.match(list({originBook14:'PHB',query:'Сыщик'}),/Совпадений нет/)
+  assert.equal(JSON.stringify(h),before)
+})
 
 test('2014 artificer and custom lineage use three distinct tiles without replacing PHB artwork',()=>{
   const c=classes14.findIndex(c=>c.id==='artificer'),r=races14.findIndex(r=>r.id==='custom-lineage')

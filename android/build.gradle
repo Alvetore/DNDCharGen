@@ -35,8 +35,8 @@ android {
         applicationId = 'io.github.alvetore.dndchargen'
         minSdk = 26
         targetSdk = 36
-        versionCode = 189
-        versionName = '3.3.2'
+        versionCode = 190
+        versionName = '3.3.3'
     }
 
     compileOptions {

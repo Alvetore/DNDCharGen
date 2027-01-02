@@ -30,7 +30,7 @@ const books=[['PHB','Книга игрока 2014'],['DMG','Руководств
   ['MFF1','Бестиарий Морденкайнена. Том 1'],['AAM','Атлас приключений. Мортуарий'],['MiM','Затерянные чудовища. Том 1']]
 const bookNames=new Map(books)
 export const backgroundGroups14=books.map(([code,label])=>({
-  label,items:backgrounds14.flatMap((b,i)=>b.source===code?[[i,b.name]]:[])
+  code,label,items:backgrounds14.flatMap((b,i)=>b.source===code?[[i,b.name]]:[])
 })).filter(group=>group.items.length)
 function bookFilter(type){
   const sources=new Set()
